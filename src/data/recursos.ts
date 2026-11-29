@@ -181,6 +181,18 @@ export const RECURSOS: Recurso[] = [
     tema: "Presentaciones",
   },
 
+  {
+    slug: "curso-presentaciones",
+    url: "/recursos/curso-presentaciones",
+    titulo: "Curso de presentaciones con IA",
+    descripcion: "Un método de 5 pasos para convertir información dispersa en una presentación ejecutiva verificable.",
+    banda: "guias-herramientas",
+    formato: "Guía",
+    tema: "Presentaciones",
+    acceso: "de-pago",
+    precio: "curso-presentaciones",
+  },
+
   // Herramientas
   {
     slug: "prompteador",
@@ -199,6 +211,8 @@ export const RECURSOS: Recurso[] = [
     banda: "guias-herramientas",
     formato: "Herramienta",
     tema: "Presentaciones",
+    acceso: "de-pago",
+    precio: "bot-presentaciones",
   },
   {
     slug: "crear-imagenes-ia",
