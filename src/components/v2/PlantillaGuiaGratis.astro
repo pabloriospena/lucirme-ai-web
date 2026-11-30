@@ -4,6 +4,7 @@
 // El correo se guarda con /api/unlock-recurso (grupo de recursos gratis) y el acceso se recuerda con su cookie y con el navegador.
 // Una sola acción en pantalla. La casilla de privacidad lleva el texto de ejemplo hasta tener la validación legal de Habeas Data.
 import { verificar, COOKIE_NAME } from "../../lib/acceso-ruta";
+import { idClerk } from "../../lib/cuenta-v2.ts";
 import ContenidoRelacionado from "./ContenidoRelacionado.astro";
 
 interface Props {
@@ -26,6 +27,10 @@ try {
 } catch {
   desbloqueada = false;
 }
+// Quien ya tiene sesión no vuelve a dejar su correo: la cuenta reemplaza el muro (decisión de Pablo, 30 nov 2026).
+try {
+  if (idClerk(Astro.locals)) desbloqueada = true;
+} catch {}
 const etiqueta = "inline-flex items-center rounded-full border-[0.8px] px-3 py-1 text-xs font-bold";
 const campo = "min-h-[52px] rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto aria-[invalid=true]:border-v2-error disabled:opacity-60";
 ---

@@ -3,6 +3,7 @@
 // Envuelve el contenido: si la cookie de acceso es válida lo muestra de una vez; si no, pide el correo.
 // Usa /api/unlock-recurso (mismo grupo de recursos gratis). Pendiente de diseño: estados de la tarjeta.
 import { verificar, COOKIE_NAME } from "../../lib/acceso-ruta";
+import { idClerk } from "../../lib/cuenta-v2.ts";
 
 interface Props {
   recurso: string;
@@ -17,6 +18,10 @@ try {
 } catch {
   desbloqueado = false;
 }
+// Quien ya tiene sesión no vuelve a dejar su correo: la cuenta reemplaza el muro (decisión de Pablo, 30 nov 2026).
+try {
+  if (idClerk(Astro.locals)) desbloqueado = true;
+} catch {}
 const id = recurso.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 ---
 
