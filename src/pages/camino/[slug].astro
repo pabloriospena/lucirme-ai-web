@@ -1,0 +1,77 @@
+---
+// Página de un camino (Web v2, lienzo Caminos, página y estados). Una página, un trabajo: recorrer el camino.
+// Arriba no hay botón de color. El único botón de color es el de compra del paso de pago.
+// Sin cuenta, los pasos solo muestran el acceso. Los estados con cuenta llegan con la Fase 2.
+// Vista de muestra para revisar el diseño, sin indexar: ?muestra=estados o ?muestra=fin.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import BarraProgreso from "../../components/v2/BarraProgreso.astro";
+import PasoCamino from "../../components/v2/PasoCamino.astro";
+import TarjetaCamino from "../../components/v2/TarjetaCamino.astro";
+import CierreCamino from "../../components/v2/CierreCamino.astro";
+import { CAMINOS, caminoPorSlug, esPago, resumenPasos } from "../../data/caminos.ts";
+import type { EstadoPaso } from "../../components/v2/TarjetaPaso.astro";
+
+const { slug } = Astro.params;
+const camino = caminoPorSlug(slug);
+if (!camino) return new Response(null, { status: 404 });
+
+const muestra = Astro.url.searchParams.get("muestra");
+const secuencia: EstadoPaso[] = ["aplicada", "leida", "abierta", "desbloqueada"];
+const pasos = camino.pasos;
+let estados: (EstadoPaso | undefined)[] = pasos.map(() => undefined);
+if (muestra === "estados") {
+  let i = 0;
+  estados = pasos.map((p) => (esPago(p) || p.acceso === "cierre-por-definir" ? undefined : secuencia[i++ % secuencia.length]));
+}
+if (muestra === "fin") estados = pasos.map((p) => (esPago(p) || p.acceso === "cierre-por-definir" ? undefined : "aplicada"));
+const aplicados = muestra === "fin" ? pasos.length : estados.filter((e) => e === "aplicada").length;
+const conCuenta = muestra === "estados" || muestra === "fin";
+
+// Los productos de pago seguidos al final se agrupan en un solo aviso, como en el cierre de Presentaciones.
+let primerPagoSeguido = pasos.length;
+while (primerPagoSeguido > 0 && esPago(pasos[primerPagoSeguido - 1])) primerPagoSeguido -= 1;
+const hayGrupo = pasos.length - primerPagoSeguido >= 2;
+const hasta = hayGrupo ? primerPagoSeguido : pasos.length;
+const grupo = hayGrupo ? pasos.slice(primerPagoSeguido).map((p) => ({ ...p, principal: p.principal === true })) : [];
+
+const indice = CAMINOS.findIndex((c) => c.slug === camino.slug);
+const otros = [CAMINOS[(indice + 1) % CAMINOS.length], CAMINOS[(indice + 2) % CAMINOS.length]];
+const evento = `if (window.posthog) { window.posthog.capture('camino_vista', { camino: '${camino.slug}' }); }`;
+---
+
+<LayoutV2 title={`${camino.titulo}, camino paso a paso | LuciRMe AI`} description={camino.enfoque} noindex={Boolean(muestra)}>
+  {muestra && <div class="bg-v2-superficie px-4 py-2 text-center text-xs text-v2-cuerpo">Vista de muestra para revisar el diseño. Estados de ejemplo, sin cuenta.</div>}
+  <main class="px-4 pb-14 pt-5 sm:px-6">
+    <div class="mx-auto flex max-w-[720px] flex-col gap-8">
+      <header class="flex flex-col gap-2">
+        <a href="/recursos#banda-paso-a-paso" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">‹ Paso a paso</a>
+        <span class="text-xs font-bold uppercase tracking-[0.5px] text-v2-suave">Camino</span>
+        <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">{camino.titulo}</h1>
+        <p class="text-sm font-semibold text-v2-accion">{camino.trayecto}</p>
+        <p class="text-base leading-6 text-v2-cuerpo">{camino.enfoque}</p>
+        <p class="text-xs text-v2-cuerpo">{resumenPasos(camino)}</p>
+        {conCuenta && <div class="mt-2"><BarraProgreso aplicados={aplicados} total={pasos.length} etiqueta={`Progreso de ${camino.titulo}`} /></div>}
+      </header>
+
+      {muestra === "fin" && <CierreCamino total={pasos.length} titulo={camino.titulo} />}
+
+      <section aria-labelledby="pasos-camino" class="flex flex-col gap-4">
+        <h2 id="pasos-camino" class="text-[22px] font-bold text-v2-texto">Sigue los pasos en orden</h2>
+        <ol class="flex flex-col gap-4">
+          {pasos.slice(0, hasta).map((p, i) => (
+            <PasoCamino n={i + 1} paso={p} estado={estados[i]} ultimo={i === pasos.length - 1 && !hayGrupo} camino={camino.slug} />
+          ))}
+          {hayGrupo && <PasoCamino n={primerPagoSeguido + 1} grupo={grupo} camino={camino.slug} ultimo />}
+        </ol>
+      </section>
+
+      <section aria-labelledby="otros-caminos" class="flex flex-col gap-3">
+        <h2 id="otros-caminos" class="text-[22px] font-bold text-v2-texto">Sigue con otro camino</h2>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {otros.map((c) => <TarjetaCamino camino={c} aplicados={muestra === "estados" || muestra === "fin" ? 0 : undefined} />)}
+        </div>
+      </section>
+    </div>
+  </main>
+  <script is:inline set:html={evento}></script>
+</LayoutV2>

@@ -1,5 +1,6 @@
 ---
 // Barra de progreso. Mide solo lo aplicado (decisión de Pablo, 26 nov 2026).
+// Un segmento por paso, de 8 px, con 4 px entre segmentos (lienzo Caminos, estados y componentes).
 interface Props { aplicados: number; total: number; etiqueta?: string }
 const { aplicados, total, etiqueta = "Progreso del camino" } = Astro.props;
 const pct = total > 0 ? Math.round((aplicados / total) * 100) : 0;
@@ -13,9 +14,9 @@ const pct = total > 0 ? Math.round((aplicados / total) * 100) : 0;
     aria-valuemax="100"
     aria-valuenow={pct}
     aria-valuetext={`${aplicados} de ${total} aplicados`}
-    class="h-2.5 overflow-hidden rounded-full bg-v2-barra-fondo"
+    class="flex gap-1"
   >
-    <div class="h-full bg-v2-barra-relleno" style={`width:${pct}%`}></div>
+    {Array.from({ length: total }, (_, i) => <span class:list={["h-2 flex-1 rounded-full", i < aplicados ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"]} />)}
   </div>
   <p class:list={["mt-1 text-xs", pct === 100 ? "font-bold text-v2-accion" : "text-v2-cuerpo"]}>
     {pct === 100 ? `${total} de ${total}, camino completo` : `${aplicados} de ${total} aplicados`}

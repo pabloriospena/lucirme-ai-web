@@ -1,0 +1,52 @@
+---
+// Tarjeta de camino del índice (lienzo Caminos, índice). Misma carcasa que la tarjeta de ruta.
+// Una tira de pasos, un segmento por paso: tinte teal si es gratis, ámbar si es de pago y punteado si el cierre está por definir.
+// Con cuenta, la tira cambia por la barra de progreso y el enlace pasa a Continuar el camino. Sin botón de color.
+import { esPago, resumenPasos, type Camino } from "../../data/caminos.ts";
+import BarraProgreso from "./BarraProgreso.astro";
+
+interface Props {
+  camino: Camino;
+  // Pasos aplicados. Si no llega, la persona no tiene cuenta y se muestra la tira de colores.
+  aplicados?: number;
+}
+const { camino: c, aplicados } = Astro.props;
+const conCuenta = aplicados !== undefined;
+const continuar = conCuenta && aplicados > 0;
+const url = `/camino/${c.slug}`;
+---
+
+<a
+  href={url}
+  class="flex h-full flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5 transition-colors duration-150 hover:border-v2-control"
+  onclick={`if (window.posthog) { window.posthog.capture('camino_card_click', { camino: '${c.slug}', banda: 'paso-a-paso' }); }`}
+>
+  <span class="text-xs font-bold uppercase tracking-[0.5px] text-v2-suave">Camino</span>
+  <span class="flex flex-col gap-1">
+    <span class="text-xl font-bold leading-6 text-v2-texto">{c.titulo}</span>
+    <span class="text-sm font-semibold text-v2-accion">{c.trayecto}</span>
+    <span class="text-sm leading-5 text-v2-cuerpo">{c.enfoque}</span>
+  </span>
+  {
+    conCuenta ? (
+      <BarraProgreso aplicados={aplicados} total={c.pasos.length} etiqueta={`Progreso de ${c.titulo}`} />
+    ) : (
+      <span class="flex gap-1" aria-hidden="true">
+        {c.pasos.map((p) => (
+          <span
+            class:list={[
+              "h-2 flex-1 rounded-full",
+              esPago(p) && "bg-v2-pago-borde",
+              p.acceso === "cierre-por-definir" && "border-[0.8px] border-dashed border-v2-pago-texto",
+              !esPago(p) && p.acceso !== "cierre-por-definir" && "bg-v2-marca-borde",
+            ]}
+          />
+        ))}
+      </span>
+    )
+  }
+  <span class="text-xs text-v2-cuerpo">{resumenPasos(c)}</span>
+  <span class="mt-auto inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">
+    {continuar ? "Continuar el camino" : "Ver el camino"}<span class="sr-only">: {c.titulo}</span><span aria-hidden="true">&nbsp;›</span>
+  </span>
+</a>

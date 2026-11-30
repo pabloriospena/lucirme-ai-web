@@ -5,6 +5,8 @@ import LayoutV2 from "../layouts/LayoutV2.astro";
 import { RECURSOS, recursosDeBanda } from "../data/recursos.ts";
 import TarjetaGuia from "../components/v2/TarjetaGuia.astro";
 import TarjetaRuta from "../components/v2/TarjetaRuta.astro";
+import TarjetaCamino from "../components/v2/TarjetaCamino.astro";
+import { CAMINOS } from "../data/caminos.ts";
 import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
 import { RUTA_CLAUDE_DATA } from "../data/ruta-claude.ts";
 import { RUTA_EVIDENCIA_DATA } from "../data/ruta-evidencia.ts";
@@ -76,21 +78,28 @@ const jsonLd = {
       }
     </nav>
 
-    {
-      rutas.length > 0 && (
-        <section id="banda-paso-a-paso" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-paso-a-paso">
-          <div>
-            <h2 id="titulo-paso-a-paso" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Paso a paso</h2>
-            <p class="mt-1 text-base text-v2-cuerpo">Empieza con el recurso gratis y sigue el camino.</p>
-          </div>
-          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {rutas.map((r, i) => (
-              <TarjetaRuta numero={i + 1} slug={r.slug} url={r.url} titulo={r.titulo} pasos={PASOS[r.slug]} />
-            ))}
-          </div>
-        </section>
-      )
-    }
+    <section id="banda-paso-a-paso" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-paso-a-paso">
+      <div>
+        <h2 id="titulo-paso-a-paso" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Paso a paso</h2>
+        <p class="mt-1 text-base text-v2-cuerpo">Elige el camino que va del problema que tienes al resultado que quieres.</p>
+      </div>
+      <h3 class="text-lg font-bold text-v2-texto">Los cinco caminos</h3>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {CAMINOS.map((c) => <TarjetaCamino camino={c} />)}
+      </div>
+      {
+        rutas.length > 0 && (
+          <>
+            <h3 class="mt-4 text-lg font-bold text-v2-texto">Rutas con ejemplos</h3>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {rutas.map((r, i) => (
+                <TarjetaRuta numero={i + 1} slug={r.slug} url={r.url} titulo={r.titulo} pasos={PASOS[r.slug]} />
+              ))}
+            </div>
+          </>
+        )
+      }
+    </section>
 
     <section id="banda-guias-herramientas" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-guias">
       <div class="flex flex-wrap items-end justify-between gap-3">

@@ -1,0 +1,145 @@
+// Los cinco caminos de Paso a paso (Web LuciRMe v2). Cada camino ordena recursos que ya existen en recursos.ts
+// y cierra con el producto de pago. Los títulos, descripciones, accesos y precios salen de recursos.ts y precios.ts.
+// Aquí solo va el orden, el tipo que se muestra, el enlace de pago y los textos propios de cada camino.
+// Textos en voz de la web: español neutro, tuteando. Sin precios ni fechas escritos a mano.
+import { RECURSOS, type Acceso } from "./recursos.ts";
+import { textoPrecio } from "./precios.ts";
+import { LINKS } from "../lib/constants.js";
+
+export type AccesoPaso = Acceso | "cierre-por-definir";
+
+export interface PasoCamino {
+  slug: string;
+  tipo: string;
+  titulo: string;
+  descripcion: string;
+  url: string;
+  acceso: AccesoPaso;
+  // Texto del precio leído de precios.ts. Solo en pasos de pago.
+  precio?: string;
+  hrefPago?: string;
+  // En un grupo de pago con dos productos, el que lleva el botón de color. El otro lleva botón secundario.
+  principal?: boolean;
+}
+
+export interface Camino {
+  slug: string;
+  titulo: string;
+  trayecto: string;
+  enfoque: string;
+  pasos: PasoCamino[];
+}
+
+const recurso = (slug: string) => {
+  const r = RECURSOS.find((x) => x.slug === slug);
+  if (!r) throw new Error(`Falta el recurso ${slug} en recursos.ts`);
+  return r;
+};
+
+interface Extra {
+  tipo?: string;
+  titulo?: string;
+  descripcion?: string;
+  url?: string;
+  hrefPago?: string;
+  principal?: boolean;
+}
+
+const paso = (slug: string, extra: Extra = {}): PasoCamino => {
+  const r = recurso(slug);
+  return {
+    slug,
+    tipo: extra.tipo ?? r.formato,
+    titulo: extra.titulo ?? r.titulo,
+    descripcion: extra.descripcion ?? r.descripcion,
+    url: extra.url ?? r.url,
+    acceso: r.acceso ?? "gratis",
+    precio: r.acceso === "de-pago" ? textoPrecio(r.precio) : undefined,
+    hrefPago: extra.hrefPago,
+    principal: extra.principal,
+  };
+};
+
+export const CAMINOS: Camino[] = [
+  {
+    slug: "presentaciones",
+    titulo: "Presentaciones",
+    trayecto: "De ideas sueltas a una presentación clara",
+    enfoque: "Empieza con un método corto y sigue con el bot que ordena tus ideas o con el curso completo.",
+    pasos: [
+      paso("presentaciones-con-ia"),
+      // Decisión de Pablo, 29 nov 2026: el camino de Presentaciones lleva el botón de color al curso y el bot va con botón secundario.
+      paso("bot-presentaciones", { hrefPago: LINKS.bot_presentaciones }),
+      paso("curso-presentaciones", { tipo: "Curso", hrefPago: LINKS.curso_presentaciones, principal: true }),
+    ],
+  },
+  {
+    slug: "informacion-y-sintesis",
+    titulo: "Información y síntesis",
+    trayecto: "De mucha información a una síntesis útil",
+    enfoque: "Estudia e investiga con tus propios documentos, y cierra con prompts listos para el día a día.",
+    pasos: [
+      paso("guia-notebooklm"),
+      paso("guia-deepresearch"),
+      paso("atajos-ia", { hrefPago: LINKS.atajos_ia }),
+    ],
+  },
+  {
+    slug: "product-management",
+    titulo: "Product Management",
+    trayecto: "De una idea de producto a un pitch listo",
+    enfoque: "Mapea tu idea, depura tu backlog y escribe tu pitch, con un ebook para ir más a fondo.",
+    pasos: [
+      paso("ideador-producto"),
+      paso("backlog-detox"),
+      paso("shapeup-builder"),
+      paso("ebook-pm", { tipo: "Ebook", titulo: "Ebook Product Management sin bullshit", hrefPago: LINKS.ebook }),
+    ],
+  },
+  {
+    slug: "carrera-profesional",
+    titulo: "Carrera profesional",
+    trayecto: "De tu CV actual a una búsqueda con plan",
+    enfoque: "Mejora tu CV, busca vacantes con un prompt y cierra con un plan de carrera de 8 semanas.",
+    pasos: [
+      paso("cv-con-ia"),
+      paso("job-prompt-ai"),
+      // Cierre por definir. Hoy el plan va gratis dentro de la guía de NotebookLM y no hay producto de pago (Pablo, 29 nov 2026).
+      {
+        slug: "plan-carrera-8-semanas",
+        tipo: "Cierre del camino",
+        titulo: "Plan de carrera de 8 semanas",
+        descripcion: "Hoy va gratis dentro de la guía de NotebookLM.",
+        url: "/recursos/guia-notebooklm#carrera",
+        acceso: "cierre-por-definir",
+      },
+    ],
+  },
+  {
+    slug: "imagenes-y-videos",
+    titulo: "Imágenes y videos",
+    trayecto: "De cero a tus primeras imágenes con IA",
+    enfoque: "Crea tu primera imagen y sigue con comandos listos para imágenes y video.",
+    pasos: [
+      paso("crear-imagenes-ia"),
+      paso("atajos-visuales", { tipo: "Guía", hrefPago: LINKS.atajos_visuales }),
+    ],
+  },
+];
+
+export const caminoPorSlug = (slug?: string) => CAMINOS.find((c) => c.slug === slug);
+
+export const esPago = (p: PasoCamino) => p.acceso === "de-pago" || p.acceso === "o-con-invitaciones";
+
+// Texto de cuántos pasos hay y cómo se reparten. El cierre por definir se cuenta aparte.
+export const resumenPasos = (c: Camino) => {
+  const n = c.pasos.length;
+  const pago = c.pasos.filter(esPago).length;
+  const porDefinir = c.pasos.filter((p) => p.acceso === "cierre-por-definir").length;
+  const gratis = n - pago - porDefinir;
+  const partes = [`${gratis} gratis`];
+  if (pago) partes.push(`${pago} de pago`);
+  if (porDefinir) partes.push(`${porDefinir} cierre por definir`);
+  const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0];
+  return `${n} pasos, ${lista}`;
+};

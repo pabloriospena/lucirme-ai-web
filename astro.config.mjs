@@ -18,7 +18,8 @@ export default defineConfig({
     '/curso-presentaciones': '/recursos/curso-presentaciones',
     '/recursos/guia-estudio-notebooklm': '/recursos/guia-notebooklm',
     '/recursos/guia-20prompts-notebooklm': '/recursos/guia-notebooklm',
-    '/recursos/career-path-notebooklm': '/recursos/guia-notebooklm'
+    '/recursos/career-path-notebooklm': '/recursos/guia-notebooklm',
+    '/v2/camino': '/recursos#banda-paso-a-paso'
   },
   adapter: isVercel ? vercel() : node({ mode: 'standalone' }),
   server: {
