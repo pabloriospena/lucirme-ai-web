@@ -17,9 +17,9 @@ const otros = [
 ];
 // Estado de cuenta. Sin sesión, el icono lleva a Entrar y el botón de color dice Empieza gratis.
 // Con sesión, el icono lleva a Mi cuenta (con tinte teal) y el botón de color cambia según el progreso.
-// Hoy no hay fuente de sesión: leerSesion devuelve sin sesión hasta la Fase 2 (src/lib/cuenta-v2.ts).
+// La sesión sale de leerSesion (Clerk y Neon, src/lib/cuenta-v2.ts).
 interface Props { sesion?: SesionV2 }
-const sesion = Astro.props.sesion ?? leerSesion(Astro);
+const sesion = Astro.props.sesion ?? (await leerSesion(Astro));
 const color = botonColor(sesion);
 const cuenta = iconoCuenta(sesion);
 const path = Astro.url.pathname;

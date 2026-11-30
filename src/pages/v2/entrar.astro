@@ -1,0 +1,30 @@
+---
+// Entrar (Web v2). La cuenta se pide solo para guardar el progreso; las guías gratis se leen sin cuenta.
+// El método de entrada (enlace o código al correo y Google, sin contraseñas) se configura en Clerk.
+// Sin indexar. Si la persona ya tiene sesión, pasa directo a su destino.
+import { SignIn } from "@clerk/astro/components";
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { RUTA_MI_CUENTA, idClerk } from "../../lib/cuenta-v2.ts";
+
+// Solo destinos dentro del sitio, para que nadie use esta página para mandar a otra web.
+const pedido = Astro.url.searchParams.get("redirect_url") ?? "";
+const destino = pedido.startsWith("/") && !pedido.startsWith("//") ? pedido : RUTA_MI_CUENTA;
+
+let conSesion = false;
+try {
+  conSesion = Boolean(idClerk(Astro.locals));
+} catch {}
+if (conSesion) return Astro.redirect(destino);
+
+const SignInV2 = SignIn as any;
+---
+
+<LayoutV2 title="Entrar | LuciRMe AI" noindex>
+  <main class="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-6 px-4 py-12 sm:px-8">
+    <div class="flex max-w-[480px] flex-col gap-2 text-center">
+      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">Entrar</h1>
+      <p class="text-base leading-6 text-v2-cuerpo">Entra para guardar tu progreso. Las guías gratis las puedes leer sin cuenta.</p>
+    </div>
+    <SignInV2 forceRedirectUrl={destino} signUpForceRedirectUrl={destino} />
+  </main>
+</LayoutV2>

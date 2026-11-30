@@ -1,14 +1,14 @@
 // Estado de cuenta de la web nueva (Web LuciRMe v2).
 //
-// Todavía no hay cuentas, sesión ni base de datos: llegan en la Fase 2 del PRD y el método de entrada
-// (enlace al correo o clave) lo decide Pablo. Por eso este archivo solo fija la forma del estado y las
-// reglas que la cabecera y /v2/mi-cuenta ya necesitan, y deja un único punto, leerSesion, para conectar
-// la sesión real cuando exista. Mientras tanto, leerSesion devuelve siempre sin sesión.
+// Fase 2 del PRD: la sesión viene de Clerk y el progreso, los derechos y las invitaciones de Neon.
+// Este archivo fija la forma del estado, las reglas que la cabecera y /v2/mi-cuenta necesitan y
+// leerSesion, el único punto que lee la sesión real.
 //
 // Nombres de caminos y de pasos salen de src/data/caminos.ts, precios de precios.ts y accesos de recursos.ts.
 // Nada de eso se escribe a mano aquí.
 import { CAMINOS, type Camino, type PasoCamino } from "../data/caminos.ts";
 import { RECURSOS, type Recurso } from "../data/recursos.ts";
+import { hayBaseDeDatos, sql } from "./db.ts";
 
 export type EstadoMuestra = "nueva" | "mitad" | "terminado" | "sin-acceso";
 export const ESTADOS_MUESTRA: EstadoMuestra[] = ["nueva", "mitad", "terminado", "sin-acceso"];
@@ -76,7 +76,7 @@ export const botonColor = (s: SesionV2): BotonColor => {
   return { texto: "Continuar mi camino", href: sigue.paso.url, clave: "continuar-camino" };
 };
 
-// Destino del icono de cuenta. /v2/entrar no se construye hasta que Pablo defina el método de entrada.
+// Destino del icono de cuenta.
 export const RUTA_ENTRAR = "/v2/entrar";
 export const RUTA_MI_CUENTA = "/v2/mi-cuenta";
 
@@ -89,8 +89,66 @@ export const iconoCuenta = (s: SesionV2) =>
 // Sesión
 // ---------------------------------------------------------------------------------------------
 
-// Punto único para conectar la sesión real. Hoy no existe ninguna fuente, así que siempre es sin sesión.
-export const leerSesion = (_astro?: unknown): SesionV2 => SIN_SESION;
+// Punto único de la sesión. Con sesión de Clerk, lee de Neon el progreso, los derechos y las invitaciones.
+// Sin sesión, o si Clerk no está configurado, devuelve sin sesión y la web se ve como siempre.
+// Solo usa el id de Clerk que ya viene en la petición: no llama a la API de Clerk en cada página.
+// Si la base falla, la persona sigue con sesión pero sin datos, para no romper la cabecera.
+export const idClerk = (locals: any): string | undefined => {
+  const auth = typeof locals?.auth === "function" ? locals.auth() : locals?.auth;
+  return auth?.userId ?? undefined;
+};
+
+const VIA: Record<string, Acceso["via"]> = { compra: "compra", invitacion: "invitaciones", gratis: "correo" };
+
+export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> => {
+  let clerkId: string | undefined;
+  try {
+    clerkId = idClerk(astro?.locals);
+  } catch {
+    return SIN_SESION;
+  }
+  if (!clerkId) return SIN_SESION;
+
+  const vacia: SesionV2 = { conSesion: true, estado: "nueva", progreso: {}, accesos: [], invitadasConCuenta: 0 };
+  if (!hayBaseDeDatos()) return vacia;
+
+  try {
+    const db = sql();
+    const [filas, derechos, invitadas] = await Promise.all([
+      db`select p.contenido_slug, p.estado from progreso p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkId}`,
+      db`select d.contenido_slug, d.origen from derechos d join usuarios u on u.id = d.usuario_id
+         where u.clerk_user_id = ${clerkId} and (d.hasta is null or d.hasta > now())`,
+      db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id where u.clerk_user_id = ${clerkId}`,
+    ]);
+
+    // La barra cuenta solo lo aplicado (decisión de Pablo, 26 nov 2026).
+    const aplicados = new Set(filas.filter((f) => f.estado === "aplicada").map((f) => f.contenido_slug as string));
+    const progreso: ProgresoCaminos = Object.fromEntries(
+      CAMINOS.map((c) => [c.slug, c.pasos.filter((p) => aplicados.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
+    );
+
+    const accesos: Acceso[] = [];
+    const vistos = new Set<string>();
+    for (const d of derechos) {
+      const r = RECURSOS.find((x) => x.slug === d.contenido_slug);
+      if (!r || vistos.has(r.slug)) continue;
+      vistos.add(r.slug);
+      accesos.push({ recurso: r, via: VIA[d.origen as string] ?? "correo" });
+    }
+    for (const f of filas) {
+      const r = RECURSOS.find((x) => x.slug === f.contenido_slug);
+      if (!r || vistos.has(r.slug) || r.acceso === "de-pago") continue;
+      vistos.add(r.slug);
+      accesos.push({ recurso: r, via: "correo" });
+    }
+
+    const estado: EstadoMuestra = todosTerminados(progreso) ? "terminado" : hayProgreso(progreso) || accesos.length ? "mitad" : "nueva";
+    return { conSesion: true, estado, progreso, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0 };
+  } catch (e) {
+    console.warn("No se pudo leer la sesión de Neon", e);
+    return vacia;
+  }
+};
 
 // ---------------------------------------------------------------------------------------------
 // Vista de muestra de /v2/mi-cuenta, solo para revisar el diseño. No usa datos de personas.
