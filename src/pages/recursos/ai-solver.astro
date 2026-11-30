@@ -1,511 +1,395 @@
 ---
-import ActionHub from '../../components/ActionHub.astro';
-import Layout from '../../layouts/Layout.astro';
-import { LINKS } from '../../lib/constants.js';
+// AI Solver con el lienzo Herramienta AI Solver (Web v2): tabla editable, tres grupos de viabilidad y una sola acción de color.
+// La lógica de clasificación y la clave de guardado (ia-solver-tasks) son las de la página anterior, que queda en _ai-solver-anterior.astro.
+// Se quitan el banner de café y ActionHub. La fórmula pasa de modal a un bloque desplegable.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import MuroCorreo from "../../components/v2/MuroCorreo.astro";
 
+const boton = "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-bold";
+const primario = `${boton} min-h-[52px] bg-v2-accion px-7 text-base text-v2-accion-texto hover:bg-v2-accion-hover`;
+const secundario = `${boton} min-h-12 border-[0.8px] border-v2-control bg-v2-fondo px-6 text-sm text-v2-accion`;
 ---
 
-<Layout title="IA-Solver | LuciRMe AI">
+<LayoutV2 title="AI Solver | LuciRMe AI" description="Lista tus tareas y descubre cuáles puede resolver la IA, cuáles necesitan ajuste humano y cuáles no.">
+  <div class="w-full bg-v2-fondo">
+    <div class="mx-auto flex w-full max-w-[1100px] flex-col gap-8 px-5 py-10 sm:px-8 sm:py-14">
+      <header class="flex w-full max-w-[640px] flex-col gap-3">
+        <a href="/recursos" class="text-sm font-semibold text-v2-accion underline">Volver a recursos</a>
+        <div class="flex flex-wrap gap-2">
+          <span class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Herramienta</span>
+          <span class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Gratis con correo</span>
+        </div>
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.8px] text-v2-texto sm:text-[40px]">AI Solver</h1>
+        <p class="text-base leading-6 text-v2-cuerpo">Lista tus tareas, marca qué cumplen y descubre cuáles puede resolver la IA. Tus tareas se guardan en este navegador.</p>
+      </header>
 
-  <!-- SUB-NAV (Breadcrumb) -->
-  <nav class="bg-white border-b border-gray-100 px-4 py-3">
-    <div class="max-w-6xl mx-auto flex justify-between items-center">
-      <a href="/recursos" class="text-sm font-bold text-gray-400 hover:text-teal transition">← Volver a Recursos</a>
-      <span class="text-xs font-bold text-teal uppercase tracking-widest flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-teal animate-pulse"></span> Evaluador de IA
-      </span>
-    </div>
-  </nav>
+      <MuroCorreo recurso="AI Solver" titulo="Abre AI Solver" texto="Escribe tu correo y usas la herramienta ahora. Es gratis y sin contraseña." boton="Abrir la herramienta">
+        <div id="as-raiz" class="flex flex-col gap-8">
+          <section aria-labelledby="as-h-entrada" class="flex flex-col gap-4">
+            <h2 id="as-h-entrada" class="text-[22px] font-bold text-v2-texto">1. Tus tareas</h2>
 
-  <!-- BANNER CAFÉ GRATIS -->
-  <div class="bg-gradient-to-r from-teal to-tealHover text-white px-4 py-3 text-center relative overflow-hidden">
-    <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-3">
-      <span class="text-2xl">☕</span>
-      <div class="text-sm sm:text-base">
-        <strong>¿Tienes dudas sobre los resultados?</strong> Agenda un café virtual de 30 minutos y te ayudo a priorizar tus tareas.
-      </div>
-      <a href={LINKS.calendly} target="_blank" class="bg-white text-teal px-4 py-2 rounded-lg font-bold text-sm hover:bg-gray-100 transition whitespace-nowrap">
-        Agendar café gratis →
-      </a>
+            <div id="as-vacio" class="hidden flex-col items-center gap-2 rounded-[20px] border-[0.8px] border-dashed border-v2-control bg-v2-fondo px-6 py-8 text-center">
+              <b class="text-lg text-v2-texto">Aún no tienes tareas</b>
+              <span class="max-w-[420px] text-sm leading-5 text-v2-cuerpo">Agrega la primera para clasificarla. También puedes pegar varias filas desde Excel o Sheets dentro del nombre de una tarea.</span>
+              <button type="button" id="as-agregar-vacio" class={secundario}>Agregar la primera tarea</button>
+            </div>
+
+            <div id="as-tabla-caja" class="overflow-x-auto rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo">
+              <table id="as-tabla" class="w-full border-collapse md:min-w-[860px]">
+                <caption class="sr-only">Tareas para clasificar</caption>
+                <thead class="hidden md:table-header-group">
+                  <tr>
+                    <th scope="col" class="p-2 text-left text-xs font-bold uppercase tracking-[0.5px] text-v2-cuerpo">Tarea</th>
+                    <th scope="col" class="p-2 text-left text-xs font-bold uppercase tracking-[0.5px] text-v2-cuerpo">Criterios</th>
+                    <th scope="col" class="p-2 text-left text-xs font-bold uppercase tracking-[0.5px] text-v2-cuerpo">Frecuencia</th>
+                    <th scope="col" class="p-2 text-left text-xs font-bold uppercase tracking-[0.5px] text-v2-cuerpo">Complejidad</th>
+                    <th scope="col" class="p-2 text-left text-xs font-bold uppercase tracking-[0.5px] text-v2-cuerpo">Datos</th>
+                    <th scope="col" class="p-2"><span class="sr-only">Quitar</span></th>
+                  </tr>
+                </thead>
+                <tbody id="as-filas"></tbody>
+              </table>
+            </div>
+
+            <p id="as-aviso" role="status" class="hidden text-sm font-semibold text-v2-cuerpo"></p>
+            <p id="as-error" role="alert" class="hidden text-sm font-semibold text-v2-error"></p>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span class="flex flex-wrap items-center gap-3">
+                <button type="button" id="as-agregar" class={secundario}>Agregar una tarea</button>
+                <button type="button" id="as-limpiar" class={secundario}>Limpiar todo</button>
+                <span id="as-conteo" class="text-sm text-v2-cuerpo"></span>
+              </span>
+              <button type="button" id="as-clasificar" class={primario} data-primario={primario} data-secundario={`${boton} min-h-[52px] border-[0.8px] border-v2-control bg-v2-fondo px-7 text-base text-v2-accion`}>Clasificar mis tareas</button>
+            </div>
+          </section>
+
+          <section id="as-resultado" aria-labelledby="as-h-resultado" class="hidden flex-col gap-4 scroll-mt-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="as-h-resultado" tabindex="-1" class="text-[22px] font-bold text-v2-texto">2. Tus tareas, clasificadas</h2>
+              <span class="flex flex-wrap items-center gap-3">
+                <button type="button" id="as-copiar" class={`${boton} min-h-12 bg-v2-accion px-6 text-sm text-v2-accion-texto hover:bg-v2-accion-hover`}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>
+                  <span id="as-copiar-etq">Copiar resultado</span>
+                </button>
+                <button type="button" id="as-exportar" class={secundario}>Exportar</button>
+              </span>
+            </div>
+            <p id="as-copiar-aviso" role="status" class="min-h-5 text-sm text-v2-cuerpo"></p>
+
+            <div class="grid gap-4 md:grid-cols-3">
+              <section aria-labelledby="as-g-alta" class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 id="as-g-alta" class="text-lg font-bold text-v2-texto">Viabilidad alta</h3>
+                  <span id="as-n-alta" class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion"></span>
+                </div>
+                <ul id="as-l-alta" class="m-0 list-none p-0"></ul>
+              </section>
+              <section aria-labelledby="as-g-media" class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 id="as-g-media" class="text-lg font-bold text-v2-texto">Viabilidad media</h3>
+                  <span id="as-n-media" class="rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto"></span>
+                </div>
+                <ul id="as-l-media" class="m-0 list-none p-0"></ul>
+              </section>
+              <section aria-labelledby="as-g-baja" class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 id="as-g-baja" class="text-lg font-bold text-v2-texto">Viabilidad baja</h3>
+                  <span id="as-n-baja" class="rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo"></span>
+                </div>
+                <ul id="as-l-baja" class="m-0 list-none p-0"></ul>
+              </section>
+            </div>
+
+            <details class="rounded-2xl border-[0.8px] border-v2-borde bg-v2-superficie p-5">
+              <summary class="min-h-11 cursor-pointer text-base font-bold text-v2-texto">Cómo se clasifica cada tarea</summary>
+              <div class="mt-3 flex flex-col gap-4 text-sm leading-6 text-v2-cuerpo">
+                <p>Se miran cinco criterios. Sin magia, solo lógica.</p>
+                <div>
+                  <b class="text-v2-texto">Viabilidad alta.</b> Cumple al menos cuatro criterios, es repetitiva, tiene reglas claras y trabaja con datos estructurados como PDF o normas, Excel o datos, o un sistema por API. Ejemplos, revisar un checklist normativo o generar el resumen de un informe.
+                </div>
+                <div>
+                  <b class="text-v2-texto">Viabilidad media.</b> Cumple al menos dos criterios y no exige juicio complejo o tiene un resultado que se puede verificar. La IA ayuda a redactar, buscar u organizar, pero la decisión final es tuya. Ejemplos, interpretar hallazgos o priorizar riesgos.
+                </div>
+                <div>
+                  <b class="text-v2-texto">Viabilidad baja.</b> Pide creatividad, intuición o juicio estratégico, o tiene un contexto ambiguo, o una responsabilidad legal o ética en la decisión. Ejemplos, diseñar la estrategia de un proyecto o negociar con un cliente.
+                </div>
+              </div>
+            </details>
+          </section>
+        </div>
+      </MuroCorreo>
     </div>
-    <button id="close-cafe-banner" class="absolute top-2 right-2 text-white/80 hover:text-white text-xl">×</button>
   </div>
 
-  <main class="py-12 px-4 bg-[#F8FAFC] min-h-screen">
-    <div class="container mx-auto max-w-6xl">
-      
-      <!-- HERO -->
-      <div class="text-center mb-10">
-        <h1 class="text-3xl md:text-4xl font-bold text-deep mb-3">🤖 IA-Solver</h1>
-        <p class="text-lg text-gray-600 max-w-2xl mx-auto mb-6">¿Tu tarea puede resolverla la IA? En 2 minutos evalúa viabilidad técnica y prioriza lo que sí genera retorno.</p>
-        <div class="bg-teal/5 border border-teal/20 inline-block px-4 py-2 rounded-lg text-sm text-teal font-medium">
-          💡 <strong>Tip:</strong> Tus tareas se guardan automáticamente. Puedes cerrar y volver cuando quieras.
-        </div>
-      </div>
-
-      <!-- CUADRÍCULA (APP) -->
-      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-6">
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm border-collapse min-w-[950px] table-auto">
-            <thead class="bg-gray-50 border-b border-gray-200">
-              <tr>
-                <th class="px-4 py-4 text-left font-bold text-deep min-w-[280px] max-w-[400px]">
-                  Tarea / Definición<br>
-                  <span class="text-xs font-normal text-gray-500">(describe claramente)</span>
-                </th>
-                <th class="px-3 py-4 text-left font-bold text-deep">Criterios IA<br><span class="text-xs font-normal text-gray-500">(marca los que aplican)</span></th>
-                <th class="px-3 py-4 text-left font-bold text-deep w-[120px]">Frecuencia</th>
-                <th class="px-3 py-4 text-left font-bold text-deep w-[120px]">Complejidad</th>
-                <th class="px-3 py-4 text-left font-bold text-deep">Datos disponibles<br><span class="text-xs font-normal text-gray-500">(selecciona múltiples)</span></th>
-                <th class="px-2 py-4 w-10"></th>
-              </tr>
-            </thead>
-            <tbody id="table-body" class="divide-y divide-gray-100">
-              <!-- Filas generadas por JS -->
-            </tbody>
-          </table>
-        </div>
-
-        <!-- CONTROLES -->
-        <div class="flex flex-col sm:flex-row justify-between items-center gap-4 px-6 py-4 bg-gray-50 border-t border-gray-200">
-          <div class="flex items-center gap-4">
-            <button id="add-row-btn" class="text-sm text-teal font-bold hover:text-tealHover flex items-center gap-1 transition">+ Agregar tarea</button>
-            <button id="clear-btn" class="text-sm text-gray-400 hover:text-red-500 font-bold transition">Limpiar todo</button>
-            <button id="export-btn" class="text-sm text-teal font-bold hover:text-tealHover flex items-center gap-1 transition">📥 Exportar</button>
-          </div>
-          <div class="flex items-center gap-4">
-            <span id="item-count" class="text-xs font-bold text-gray-400 uppercase tracking-widest">0 tareas</span>
-            <button id="evaluate-btn" class="bg-deep hover:bg-teal text-white px-8 py-3 rounded-lg font-bold transition shadow-md disabled:opacity-50 disabled:cursor-not-allowed" disabled>
-              Evaluar con IA
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- BANNER LÍMITE -->
-      <div id="soft-limit-banner" class="hidden mb-6 p-4 bg-orange/10 border border-orange/20 rounded-lg text-sm font-medium text-orange text-center">
-        💡 Consejo: Evalúa en lotes de 10-15 tareas para mantener el foco.
-      </div>
-
-      <!-- RESULTADOS -->
-      <div id="results-section" class="hidden space-y-8 mt-16 animate-fade-in">
-        <h2 class="text-3xl font-bold text-deep text-center">Tareas Clasificadas por Viabilidad IA</h2>
-        
-        <div class="grid lg:grid-cols-3 gap-6">
-          <!-- ✅ IDEAL PARA IA -->
-          <div class="bg-white border-2 border-emerald-500 p-6 rounded-xl shadow-sm relative">
-            <div class="absolute -top-3 left-1/2 transform -translate-x-1/2">
-              <span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-1 rounded-full">Fase 1: Taller</span>
-            </div>
-            <h3 class="font-bold text-emerald-700 text-lg mb-2 flex items-center justify-center gap-2 pt-2">✅ Ideal para IA</h3>
-            <p class="text-xs text-gray-500 mb-4 text-center">Alta viabilidad: automatizable con herramientas actuales</p>
-            <div id="list-ideal" class="space-y-4"></div>
-          </div>
-          
-          <!-- 🔍 REQUIERE AJUSTE HUMANO -->
-          <div class="bg-white border-2 border-amber-500 p-6 rounded-xl shadow-sm relative">
-            <div class="absolute -top-3 left-1/2 transform -translate-x-1/2">
-              <span class="bg-amber-100 text-amber-700 text-xs font-bold px-3 py-1 rounded-full">Fase 2: PRP</span>
-            </div>
-            <h3 class="font-bold text-amber-700 text-lg mb-2 flex items-center justify-center gap-2 pt-2">🔍 Requiere ajuste humano</h3>
-            <p class="text-xs text-gray-500 mb-4 text-center">Viabilidad media: IA asiste, humano decide</p>
-            <div id="list-hybrid" class="space-y-4"></div>
-          </div>
-          
-          <!-- ❌ NO APTO PARA IA -->
-          <div class="bg-white border-2 border-gray-300 p-6 rounded-xl shadow-sm">
-            <h3 class="font-bold text-gray-600 text-lg mb-2 flex items-center justify-center gap-2">❌ No apto para IA</h3>
-            <p class="text-xs text-gray-500 mb-4 text-center">Baja viabilidad: requiere criterio experto o creatividad</p>
-            <div id="list-no-fit" class="space-y-4"></div>
-          </div>
-        </div>
-
-        <!-- ACCIONES FINALES -->
-        <div class="bg-white p-8 rounded-2xl border border-gray-200 text-center shadow-sm mt-8">
-          <h3 class="text-xl font-bold text-deep mb-4">¿Listo para transformar estas tareas en realidad?</h3>
-          <div class="flex flex-col sm:flex-row justify-center gap-4 mb-6">
-            <button id="copy-results-btn" class="bg-gray-100 hover:bg-gray-200 text-deep px-6 py-3 rounded-lg font-bold transition flex items-center justify-center gap-2">
-              📋 Copiar resultados
-            </button>
-            <button id="explain-btn" class="bg-white hover:bg-gray-50 text-deep border-2 border-gray-200 px-6 py-3 rounded-lg font-bold transition flex items-center justify-center gap-2">
-              💡 Ver Fórmula de Evaluación
-            </button>
-            <a href="{LINKS.calendly}" target="_blank" class="bg-teal hover:bg-tealHover text-white px-8 py-3 rounded-lg font-bold transition shadow-md flex items-center justify-center gap-2">
-              ☕ Agendar café gratis (15 min)
-            </a>
-          </div>
-          <p class="text-xs text-gray-500">Sin compromiso. Te ayudo a priorizar y te muestro cómo empezar.</p>
-        </div>
-      </div>
-
-    </div>
-    <ActionHub />
-
-    <!-- MODAL EXPLICACIÓN FÓRMULA -->
-    <div id="explain-modal" class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-[#0F172A]/80 backdrop-blur-sm">
-      <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto relative animate-fade-in">
-        <button id="close-explain-btn" class="absolute top-6 right-6 text-gray-400 hover:text-deep text-2xl transition">✕</button>
-        
-        <h3 class="text-3xl font-bold text-deep mb-4">La Fórmula: ¿Es solucionable por IA?</h3>
-        <p class="text-base text-gray-600 mb-8">Evaluación basada en 5 criterios técnicos. Sin magia, solo lógica.</p>
-        
-        <div class="space-y-6">
-          <div class="bg-emerald-50 border border-emerald-200 p-5 rounded-xl">
-            <h4 class="font-bold text-emerald-800 text-lg mb-2">✅ IDEAL PARA IA</h4>
-            <ul class="text-sm text-emerald-900 space-y-2 ml-4 list-disc">
-              <li><strong>Repetitiva</strong> + <strong>Reglas claras</strong> + <strong>Datos estructurados</strong></li>
-              <li>Sin juicio humano complejo en cada paso</li>
-              <li>Resultado verificable y estructurado</li>
-              <li><em>Ej: Revisar checklist normativo, generar resumen de informe</em></li>
-            </ul>
-          </div>
-
-          <div class="bg-amber-50 border border-amber-200 p-5 rounded-xl">
-            <h4 class="font-bold text-amber-800 text-lg mb-2">🔍 REQUIERE AJUSTE HUMANO</h4>
-            <ul class="text-sm text-amber-900 space-y-2 ml-4 list-disc">
-              <li>Algunos criterios se cumplen, pero no todos</li>
-              <li>IA puede asistir en redacción, búsqueda u organización</li>
-              <li>Pero la decisión final requiere criterio experto</li>
-              <li><em>Ej: Interpretar hallazgos geotécnicos, priorizar riesgos</em></li>
-            </ul>
-          </div>
-
-          <div class="bg-gray-50 border border-gray-200 p-5 rounded-xl">
-            <h4 class="font-bold text-gray-700 text-lg mb-2">❌ NO APTO PARA IA</h4>
-            <ul class="text-sm text-gray-600 space-y-2 ml-4 list-disc">
-              <li>Requiere creatividad, intuición o juicio estratégico</li>
-              <li>Contexto ambiguo o datos no estructurados</li>
-              <li>Responsabilidad legal/ética en la decisión</li>
-              <li><em>Ej: Diseñar estrategia de proyecto, negociar con cliente</em></li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </div>
-
-  </main>
-
   <script is:inline>
-    // === ESTADO TIPADO ===
-    let tasks = [];
-    const MAX_SOFT = 15;
-    const MAX_HARD = 50;
-    const STORAGE_KEY = 'ia-solver-tasks';
+    (function () {
+      var CLAVE = "ia-solver-tasks";
+      var MAX_SUAVE = 15;
+      var MAX_DURO = 50;
+      var CRITERIOS = ["Repetitiva", "Reglas claras", "Datos estructurados", "Sin juicio complejo", "Resultado verificable"];
+      var FRECUENCIAS = ["Diaria", "Semanal", "Mensual", "Esporádica"];
+      var COMPLEJIDADES = ["Baja", "Media", "Alta"];
+      var DATOS = ["PDF/Normas", "Excel/Datos", "Texto libre", "Imágenes", "API/Sistema"];
+      var DATOS_ESTRUCTURADOS = ["PDF/Normas", "Excel/Datos", "API/Sistema"];
 
-    // === DOM ELEMENTS ===
-    const tbody = document.getElementById('table-body');
-    const addRowBtn = document.getElementById('add-row-btn');
-    const clearBtn = document.getElementById('clear-btn');
-    const exportBtn = document.getElementById('export-btn');
-    const evaluateBtn = document.getElementById('evaluate-btn');
-    const itemCount = document.getElementById('item-count');
-    const softBanner = document.getElementById('soft-limit-banner');
-    const resultsSection = document.getElementById('results-section');
-    const listIdeal = document.getElementById('list-ideal');
-    const listHybrid = document.getElementById('list-hybrid');
-    const listNoFit = document.getElementById('list-no-fit');
-    const copyBtn = document.getElementById('copy-results-btn');
-    const cafeBanner = document.getElementById('close-cafe-banner');
+      var $ = function (id) { return document.getElementById(id); };
+      var filas = $("as-filas");
+      if (!filas) return;
+      var tareas = [];
+      var ultimo = null;
+      var contador = 0;
+      var confirmando = false;
 
-    // === LOCALSTORAGE ===
-    function saveTasks() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-      } catch (e) {
-        console.warn('No se pudo guardar en localStorage:', e);
+      var campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2-fondo px-3 text-sm text-v2-texto aria-[invalid=true]:border-v2-error";
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
       }
-    }
+      function nuevoId() { contador += 1; return Date.now() * 100 + (contador % 100); }
 
-    function loadTasks() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          tasks = JSON.parse(saved);
-          renderTable();
+      function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(tareas)); } catch (e) {} }
+      function cargar() {
+        try {
+          var g = localStorage.getItem(CLAVE);
+          if (g) {
+            var arr = JSON.parse(g);
+            if (Array.isArray(arr)) tareas = arr.map(function (t) {
+              return { id: t.id || nuevoId(), name: t.name || "", criteria: t.criteria || [], frequency: t.frequency || "", complexity: t.complexity || "", dataTypes: t.dataTypes || [], error: false };
+            });
+          }
+        } catch (e) {}
+      }
+
+      function mensaje(id, texto) {
+        var el = $(id);
+        if (!el) return;
+        el.textContent = texto || "";
+        el.classList.toggle("hidden", !texto);
+      }
+
+      function grupoChecks(t, campoNombre, lista, etiqueta, nombreGrupo) {
+        var n = (campoNombre === "criterion" ? t.criteria : t.dataTypes).length;
+        var sel = campoNombre === "criterion" ? t.criteria : t.dataTypes;
+        var items = lista.map(function (v) {
+          return '<label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-v2-texto">' +
+            '<input type="checkbox" class="h-5 w-5 accent-[var(--color-v2-accion)]" data-campo="' + campoNombre + '" data-valor="' + esc(v) + '" data-id="' + t.id + '"' + (sel.indexOf(v) >= 0 ? " checked" : "") + " />" + esc(v) + "</label>";
+        }).join("");
+        return '<details class="relative" data-detalle="' + campoNombre + '-' + t.id + '"><summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl border-[0.8px] border-v2-control bg-v2-fondo px-3 text-sm text-v2-texto">' +
+          "<span>" + esc(etiqueta) + ", " + n + " de " + lista.length + '</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></summary>' +
+          '<div class="mt-1 flex flex-col rounded-xl border-[0.8px] border-v2-borde bg-v2-superficie px-3 py-1" role="group" aria-label="' + esc(nombreGrupo) + '">' + items + "</div></details>";
+      }
+
+      function opciones(lista, actual) {
+        return '<option value="">Elige</option>' + lista.map(function (v) { return '<option value="' + esc(v) + '"' + (actual === v ? " selected" : "") + ">" + esc(v) + "</option>"; }).join("");
+      }
+
+      function dibujar() {
+        var abiertos = {};
+        filas.querySelectorAll("details[open]").forEach(function (d) { abiertos[d.getAttribute("data-detalle")] = true; });
+        filas.innerHTML = tareas.map(function (t, i) {
+          var num = i + 1;
+          var etq = "block text-sm font-semibold text-v2-texto md:sr-only";
+          return '<tr class="block border-t-[0.8px] border-v2-borde p-3 first:border-t-0 md:table-row md:p-0 md:align-top">' +
+            '<td class="block p-2 md:table-cell"><div class="mb-1 flex items-center justify-between md:hidden"><b class="text-[15px] text-v2-texto">Tarea ' + num + '</b></div>' +
+            '<label class="flex flex-col gap-1"><span class="sr-only">Nombre de la tarea ' + num + '</span>' +
+            '<input type="text" class="' + campo + '" data-campo="name" data-id="' + t.id + '" value="' + esc(t.name) + '" maxlength="300" placeholder="Nombre de la tarea"' + (t.error ? ' aria-invalid="true" aria-describedby="as-err-' + t.id + '"' : "") + " /></label>" +
+            (t.error ? '<span id="as-err-' + t.id + '" class="mt-1 block text-xs font-semibold text-v2-error">Escribe el nombre.</span>' : "") + "</td>" +
+            '<td class="block p-2 md:table-cell">' + grupoChecks(t, "criterion", CRITERIOS, "Criterios", "Criterios de la tarea " + num) + "</td>" +
+            '<td class="block p-2 md:table-cell"><label class="flex flex-col gap-1"><span class="' + etq + '">Frecuencia de la tarea ' + num + '</span><select class="' + campo + '" data-campo="frequency" data-id="' + t.id + '">' + opciones(FRECUENCIAS, t.frequency) + "</select></label></td>" +
+            '<td class="block p-2 md:table-cell"><label class="flex flex-col gap-1"><span class="' + etq + '">Complejidad de la tarea ' + num + '</span><select class="' + campo + '" data-campo="complexity" data-id="' + t.id + '">' + opciones(COMPLEJIDADES, t.complexity) + "</select></label></td>" +
+            '<td class="block p-2 md:table-cell">' + grupoChecks(t, "dataType", DATOS, "Datos", "Datos de la tarea " + num) + "</td>" +
+            '<td class="block p-2 md:table-cell md:w-11"><button type="button" class="inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full text-v2-cuerpo hover:text-v2-error" data-quitar="' + t.id + '" aria-label="Quitar la tarea ' + num + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg><span class="text-sm font-semibold md:hidden">Quitar</span></button></td></tr>';
+        }).join("");
+        filas.querySelectorAll("details").forEach(function (d) { if (abiertos[d.getAttribute("data-detalle")]) d.open = true; });
+        var vacio = tareas.length === 0;
+        $("as-vacio").classList.toggle("hidden", !vacio);
+        $("as-vacio").classList.toggle("flex", vacio);
+        $("as-tabla-caja").classList.toggle("hidden", vacio);
+        $("as-conteo").textContent = tareas.length ? tareas.length + (tareas.length === 1 ? " tarea" : " tareas") : "";
+        $("as-clasificar").disabled = false;
+        mensaje("as-aviso", tareas.length > MAX_SUAVE ? "Con más de " + MAX_SUAVE + " tareas conviene evaluar por lotes para priorizar mejor." : "");
+      }
+
+      function agregar() {
+        if (tareas.length >= MAX_DURO) { mensaje("as-error", "El máximo es " + MAX_DURO + " tareas. Evalúa en lotes."); return; }
+        mensaje("as-error", "");
+        tareas.push({ id: nuevoId(), name: "", criteria: [], frequency: "", complexity: "", dataTypes: [], error: false });
+        guardar();
+        dibujar();
+        var campos = filas.querySelectorAll('input[data-campo="name"]');
+        if (campos.length) campos[campos.length - 1].focus();
+      }
+
+      function buscar(id) { return tareas.filter(function (t) { return String(t.id) === String(id); })[0]; }
+
+      function quitar(id) {
+        tareas = tareas.filter(function (t) { return String(t.id) !== String(id); });
+        guardar();
+        dibujar();
+        mensaje("as-error", "");
+      }
+
+      function pegar(e) {
+        var texto = (e.clipboardData && e.clipboardData.getData("text/plain")) || "";
+        if (!/\r?\n/.test(texto.trim())) return;
+        e.preventDefault();
+        var nuevas = texto.split(/\r?\n/).filter(function (r) { return r.trim(); }).map(function (fila) {
+          var d = fila.indexOf("\t") >= 0 ? "\t" : fila.indexOf(",") >= 0 ? "," : "|";
+          var c = fila.split(d).map(function (x) { return x.trim(); });
+          function lista(s) { return s ? s.split(";").map(function (x) { return x.trim(); }).filter(Boolean) : []; }
+          return { id: nuevoId(), name: c[0] || "", criteria: lista(c[1]), frequency: c[2] || "", complexity: c[3] || "", dataTypes: lista(c[4]), error: false };
+        }).filter(function (t) { return t.name; });
+        if (!nuevas.length) return;
+        if (tareas.length + nuevas.length > MAX_DURO) { mensaje("as-error", "El máximo es " + MAX_DURO + " tareas. Pega menos filas."); return; }
+        var ultimaVacia = tareas.length && !tareas[tareas.length - 1].name;
+        if (ultimaVacia) tareas.pop();
+        tareas = tareas.concat(nuevas);
+        mensaje("as-error", "");
+        guardar();
+        dibujar();
+      }
+
+      function clasificar(t) {
+        var n = t.criteria.length;
+        var estructurados = t.dataTypes.some(function (d) { return DATOS_ESTRUCTURADOS.indexOf(d) >= 0; });
+        var has = function (c) { return t.criteria.indexOf(c) >= 0; };
+        if (n >= 4 && estructurados && has("Repetitiva") && has("Reglas claras")) return { g: "alta", razon: "Se puede automatizar con las herramientas de hoy." };
+        if (n >= 2 && (has("Sin juicio complejo") || has("Resultado verificable"))) return { g: "media", razon: "La IA asiste y tú decides." };
+        return { g: "baja", razon: "Pide criterio experto o creatividad." };
+      }
+
+      var grupos = { alta: [], media: [], baja: [] };
+
+      function evaluar() {
+        mensaje("as-error", "");
+        if (!tareas.length) { mensaje("as-error", "Agrega al menos una tarea para clasificar."); return; }
+        var falta = false;
+        tareas.forEach(function (t) { t.error = !t.name.trim(); if (t.error) falta = true; });
+        if (falta) {
+          dibujar();
+          mensaje("as-error", "Falta el nombre de una tarea. Complétalo para clasificar.");
+          var inv = filas.querySelector('input[aria-invalid="true"]');
+          if (inv) inv.focus();
+          return;
         }
-      } catch (e) {
-        console.warn('No se pudo cargar desde localStorage:', e);
-      }
-    }
-
-    // === OPCIONES ===
-    const CRITERIA = ['Repetitiva', 'Reglas claras', 'Datos estructurados', 'Sin juicio complejo', 'Resultado verificable'];
-    const FREQUENCIES = ['Diaria', 'Semanal', 'Mensual', 'Esporádica'];
-    const COMPLEXITIES = ['Baja', 'Media', 'Alta'];
-    const DATA_TYPES = ['PDF/Normas', 'Excel/Datos', 'Texto libre', 'Imágenes', 'API/Sistema'];
-
-    // === RENDER TABLE ===
-    function renderTable() {
-      if (!tbody) return;
-      tbody.innerHTML = '';
-      
-      if (tasks.length === 0) {
-        tbody.innerHTML = `
-          <tr class="text-center text-gray-400">
-            <td colspan="6" class="py-12 border-b border-dashed border-gray-200">
-              Agrega una tarea o pega desde Excel/Sheets<br>
-              <span class="text-xs">💡 Tus tareas se guardan automáticamente</span>
-            </td>
-          </tr>`;
-      } else {
-        tasks.forEach(task => {
-          const tr = document.createElement('tr');
-          tr.className = 'hover:bg-gray-50 transition border-b border-gray-100';
-          
-          const criteriaHtml = CRITERIA.map(c => `
-            <label class="inline-flex items-center mr-3 mb-1 cursor-pointer">
-              <input type="checkbox" data-field="criterion" data-value="${c}" data-id="${task.id}" ${task.criteria.includes(c) ? 'checked' : ''} class="task-checkbox w-4 h-4 text-teal rounded border-gray-300 focus:ring-teal">
-              <span class="ml-1.5 text-xs font-medium text-gray-700">${c}</span>
-            </label>
-          `).join('');
-          
-          const dataHtml = DATA_TYPES.map(d => `
-            <label class="inline-flex items-center mr-3 mb-1 cursor-pointer">
-              <input type="checkbox" data-field="dataType" data-value="${d}" data-id="${task.id}" ${task.dataTypes.includes(d) ? 'checked' : ''} class="task-checkbox w-4 h-4 text-teal rounded border-gray-300 focus:ring-teal">
-              <span class="ml-1.5 text-xs font-medium text-gray-700">${d}</span>
-            </label>
-          `).join('');
-          
-          tr.innerHTML = `
-            <td class="p-3 align-top min-w-[280px] max-w-[400px]">
-              <textarea 
-                data-field="name" 
-                data-id="${task.id}" 
-                rows="2"
-                class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:ring-2 focus:ring-teal focus:border-transparent outline-none bg-white placeholder-gray-300 resize-none leading-tight"
-                placeholder="Ej: Revisar checklist de informe geotécnico antes de envío..."
-                oninput="this.style.height=''; this.style.height=this.scrollHeight+'px'; saveTasks()"
-                style="min-height: 64px; overflow: hidden; white-space: pre-wrap; word-break: break-word;"
-              >${task.name}</textarea>
-            </td>
-            <td class="p-3"><div class="flex flex-wrap">${criteriaHtml}</div></td>
-            <td class="p-3"><select data-field="frequency" data-id="${task.id}" onchange="saveTasks()" class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:ring-2 focus:ring-teal outline-none bg-white"><option value="">-</option>${FREQUENCIES.map(f => `<option value="${f}" ${task.frequency === f ? 'selected' : ''}>${f}</option>`).join('')}</select></td>
-            <td class="p-3"><select data-field="complexity" data-id="${task.id}" onchange="saveTasks()" class="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:ring-2 focus:ring-teal outline-none bg-white"><option value="">-</option>${COMPLEXITIES.map(c => `<option value="${c}" ${task.complexity === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td>
-            <td class="p-3"><div class="flex flex-wrap">${dataHtml}</div></td>
-            <td class="p-3 text-center align-top"><button data-remove-id="${task.id}" class="remove-btn text-gray-300 hover:text-red-500 transition text-xl font-bold mt-2">✕</button></td>
-          `;
-          tbody.appendChild(tr);
+        grupos = { alta: [], media: [], baja: [] };
+        tareas.forEach(function (t) { var r = clasificar(t); grupos[r.g].push({ t: t, razon: r.razon }); });
+        ["alta", "media", "baja"].forEach(function (g) {
+          var n = grupos[g].length;
+          $("as-n-" + g).textContent = n + (n === 1 ? " tarea" : " tareas");
+          $("as-l-" + g).innerHTML = n ? grupos[g].map(function (x) {
+            var meta = [];
+            if (x.t.frequency) meta.push(x.t.frequency);
+            if (x.t.complexity) meta.push("complejidad " + x.t.complexity.toLowerCase());
+            meta.push(x.t.criteria.length + " de 5 criterios");
+            return '<li class="flex flex-col gap-0.5 border-t-[0.8px] border-v2-borde py-2.5"><b class="text-[15px] text-v2-texto">' + esc(x.t.name) + '</b><span class="text-sm leading-5 text-v2-cuerpo">' + esc(x.razon) + '</span><span class="text-xs text-v2-suave">' + esc(meta.join(", ")) + "</span></li>";
+          }).join("") : '<li class="border-t-[0.8px] border-v2-borde py-2.5 text-sm text-v2-suave">Ninguna tarea en este grupo.</li>';
         });
+        var r = $("as-resultado");
+        r.classList.remove("hidden");
+        r.classList.add("flex");
+        var b = $("as-clasificar");
+        b.className = b.getAttribute("data-secundario");
+        var h = $("as-h-resultado");
+        r.scrollIntoView({ behavior: "smooth", block: "start" });
+        h.focus({ preventScroll: true });
       }
-      updateUI();
-    }
 
-    function updateUI() {
-      if (!itemCount || !evaluateBtn) return;
-      itemCount.textContent = `${tasks.length} tareas`;
-      evaluateBtn.disabled = tasks.length === 0;
-      if (softBanner) softBanner.classList.toggle('hidden', tasks.length <= MAX_SOFT);
-    }
-
-    // === LOGIC ===
-    function addTask() {
-      if (tasks.length >= MAX_HARD) return alert(`Límite máximo: ${MAX_HARD} tareas. Evalúa en lotes.`);
-      tasks.push({ id: Date.now(), name: '', criteria: [], frequency: '', complexity: '', dataTypes: [] });
-      renderTable();
-      saveTasks();
-    }
-
-    function removeTask(id) {
-      tasks = tasks.filter(t => t.id !== id);
-      renderTable();
-      saveTasks();
-    }
-
-    function updateTask(id, field, value) {
-      const task = tasks.find(t => t.id === id);
-      if (!task) return;
-      if (['name', 'frequency', 'complexity'].includes(field)) task[field] = value;
-      else if (['criterion', 'dataType'].includes(field)) {
-        const arr = field === 'criterion' ? task.criteria : task.dataTypes;
-        arr.includes(value) ? arr.splice(arr.indexOf(value), 1) : arr.push(value);
+      function textoResultado() {
+        var nombres = { alta: "Viabilidad alta", media: "Viabilidad media", baja: "Viabilidad baja" };
+        return ["alta", "media", "baja"].map(function (g) {
+          var l = grupos[g].map(function (x) { return "- " + x.t.name; }).join("\n");
+          return nombres[g] + ", " + grupos[g].length + (grupos[g].length === 1 ? " tarea" : " tareas") + "\n" + (l || "- Ninguna");
+        }).join("\n\n");
       }
-      saveTasks();
-    }
 
-    function clearAll() {
-      if (tasks.length === 0) return;
-      if (confirm('¿Limpiar todas las tareas? Esta acción no se puede deshacer.')) {
-        tasks = [];
-        localStorage.removeItem(STORAGE_KEY);
-        renderTable();
-        if (resultsSection) resultsSection.classList.add('hidden');
+      function copiar() {
+        var txt = textoResultado();
+        var ok = function () { $("as-copiar-etq").textContent = "Copiado"; $("as-copiar-aviso").textContent = "Resultado copiado."; setTimeout(function () { $("as-copiar-etq").textContent = "Copiar resultado"; $("as-copiar-aviso").textContent = ""; }, 2500); };
+        var mal = function () { $("as-copiar-aviso").textContent = "No pudimos copiar. Selecciona el texto y cópialo a mano."; };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, mal); else mal();
       }
-    }
 
-    function exportTasks() {
-      if (tasks.length === 0) return alert('No hay tareas para exportar');
-      
-      const csvContent = [
-        ['Tarea', 'Criterios', 'Frecuencia', 'Complejidad', 'Datos'].join('\t'),
-        ...tasks.map(t => [
-          t.name,
-          t.criteria.join('; '),
-          t.frequency,
-          t.complexity,
-          t.dataTypes.join('; ')
-        ].join('\t'))
-      ].join('\n');
+      function exportar() {
+        if (!tareas.length) return;
+        var cab = ["Tarea", "Criterios", "Frecuencia", "Complejidad", "Datos", "Viabilidad"].join("\t");
+        var cuerpo = tareas.map(function (t) {
+          return [t.name, t.criteria.join("; "), t.frequency, t.complexity, t.dataTypes.join("; "), clasificar(t).g].join("\t");
+        });
+        var blob = new Blob([[cab].concat(cuerpo).join("\n")], { type: "text/tab-separated-values;charset=utf-8;" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "ia-solver-tareas-" + new Date().toISOString().slice(0, 10) + ".tsv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
 
-      const blob = new Blob([csvContent], { type: 'text/tab-separated-values;charset=utf-8;' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `ia-solver-tareas-${new Date().toISOString().split('T')[0]}.tsv`;
-      link.click();
-    }
-
-    function handlePaste(e) {
-      e.preventDefault();
-      const text = e.clipboardData.getData('text/plain');
-      if (!text.trim()) return;
-      const rows = text.split(/\r?\n/).filter(r => r.trim());
-      const newTasks = rows.map((row, i) => {
-        const delimiter = row.includes('\t') ? '\t' : (row.includes(',') ? ',' : '|');
-        const cols = row.split(delimiter).map(c => c.trim());
-        return {
-          id: Date.now() + i + Math.random(),
-          name: cols[0] || '',
-          criteria: cols[1] ? cols[1].split(';').map(c => c.trim()).filter(Boolean) : [],
-          frequency: cols[2] || '',
-          complexity: cols[3] || '',
-          dataTypes: cols[4] ? cols[4].split(';').map(d => d.trim()).filter(Boolean) : []
-        };
-      }).filter(task => task.name);
-
-      if (tasks.length + newTasks.length > MAX_HARD) return alert(`Límite máximo: ${MAX_HARD} tareas.`);
-      tasks = [...tasks, ...newTasks];
-      renderTable();
-      saveTasks();
-    }
-
-    // === CLASIFICACIÓN IA ===
-    function classifyTasks() {
-      if (!listIdeal || !listHybrid || !listNoFit) return;
-      listIdeal.innerHTML = ''; listHybrid.innerHTML = ''; listNoFit.innerHTML = '';
-
-      tasks.forEach(task => {
-        const criteriaMet = task.criteria.length;
-        const hasStructuredData = task.dataTypes.some(d => ['PDF/Normas', 'Excel/Datos', 'API/Sistema'].includes(d));
-        const isRepetitive = task.criteria.includes('Repetitiva');
-        const hasClearRules = task.criteria.includes('Reglas claras');
-        const noComplexJudgment = task.criteria.includes('Sin juicio complejo');
-        const verifiableOutput = task.criteria.includes('Resultado verificable');
-
-        const card = document.createElement('div');
-        card.className = 'bg-gray-50 p-4 rounded-lg border border-gray-200 mb-3';
-        
-        let category, badge, reason;
-        
-        if (criteriaMet >= 4 && hasStructuredData && isRepetitive && hasClearRules) {
-          category = 'ideal';
-          badge = '<span class="text-emerald-700 font-bold text-xs uppercase tracking-wider bg-emerald-100 px-2 py-1 rounded">Alta viabilidad</span>';
-          reason = 'Automatizable con herramientas actuales';
-        } else if (criteriaMet >= 2 && (noComplexJudgment || verifiableOutput)) {
-          category = 'hybrid';
-          badge = '<span class="text-amber-700 font-bold text-xs uppercase tracking-wider bg-amber-100 px-2 py-1 rounded">Viabilidad media</span>';
-          reason = 'IA asiste, humano decide';
-        } else {
-          category = 'no-fit';
-          badge = '<span class="text-gray-600 font-bold text-xs uppercase tracking-wider bg-gray-200 px-2 py-1 rounded">Baja viabilidad</span>';
-          reason = 'Requiere criterio experto o creatividad';
+      function limpiar() {
+        var b = $("as-limpiar");
+        if (!tareas.length) return;
+        if (!confirmando) {
+          confirmando = true;
+          b.textContent = "Confirmar, borrar todo";
+          mensaje("as-aviso", "Se borrarán todas las tareas y no se puede deshacer. Pulsa de nuevo para confirmar.");
+          setTimeout(function () { if (confirmando) { confirmando = false; b.textContent = "Limpiar todo"; mensaje("as-aviso", ""); } }, 5000);
+          return;
         }
-
-        card.innerHTML = `
-          <div class="flex justify-between items-start mb-2">
-            <h4 class="font-bold text-deep leading-snug">${task.name || 'Tarea sin nombre'}</h4>
-            ${badge}
-          </div>
-          <p class="text-xs text-gray-500 mb-2">${reason}</p>
-          <div class="text-xs text-gray-500 flex flex-wrap gap-2 mt-2">
-            ${task.frequency ? `<span>📅 ${task.frequency}</span>` : ''}
-            ${task.complexity ? `<span>🎚️ ${task.complexity}</span>` : ''}
-            ${task.criteria.length ? `<span>✅ ${task.criteria.length}/5 criterios</span>` : ''}
-          </div>
-        `;
-        
-        if (category === 'ideal') listIdeal.appendChild(card);
-        else if (category === 'hybrid') listHybrid.appendChild(card);
-        else listNoFit.appendChild(card);
-      });
-
-      if (resultsSection) {
-        resultsSection.classList.remove('hidden');
-        resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        confirmando = false;
+        b.textContent = "Limpiar todo";
+        tareas = [];
+        try { localStorage.removeItem(CLAVE); } catch (e) {}
+        $("as-resultado").classList.add("hidden");
+        $("as-resultado").classList.remove("flex");
+        var c = $("as-clasificar");
+        c.className = c.getAttribute("data-primario");
+        mensaje("as-error", "");
+        dibujar();
       }
-    }
 
-    function copyResults() {
-      const getListText = (list) => Array.from(list?.querySelectorAll('h4') || []).map(el => `- ${el.textContent}`).join('\n');
-      const text = `✅ IDEAL PARA IA:\n${getListText(listIdeal) || '(vacío)'}\n\n🔍 REQUIERE AJUSTE HUMANO:\n${getListText(listHybrid) || '(vacío)'}\n\n❌ NO APTO PARA IA:\n${getListText(listNoFit) || '(vacío)'}`;
-      
-      navigator.clipboard.writeText(text).then(() => {
-        const original = copyBtn.innerHTML;
-        copyBtn.innerHTML = '✅ Copiado con éxito';
-        setTimeout(() => copyBtn.innerHTML = original, 2000);
+      filas.addEventListener("input", function (e) {
+        var el = e.target;
+        if (el.getAttribute("data-campo") === "name") {
+          var t = buscar(el.getAttribute("data-id"));
+          if (t) { t.name = el.value; if (t.error && el.value.trim()) { t.error = false; el.removeAttribute("aria-invalid"); var er = $("as-err-" + t.id); if (er) er.remove(); } guardar(); }
+        }
       });
-    }
+      filas.addEventListener("change", function (e) {
+        var el = e.target;
+        var campoN = el.getAttribute("data-campo");
+        var t = buscar(el.getAttribute("data-id"));
+        if (!t || !campoN) return;
+        if (campoN === "frequency" || campoN === "complexity") { t[campoN] = el.value; guardar(); return; }
+        if (campoN === "criterion" || campoN === "dataType") {
+          var arr = campoN === "criterion" ? t.criteria : t.dataTypes;
+          var v = el.getAttribute("data-valor");
+          var i = arr.indexOf(v);
+          if (el.checked && i < 0) arr.push(v);
+          if (!el.checked && i >= 0) arr.splice(i, 1);
+          guardar();
+          var det = el.closest("details");
+          if (det) {
+            var etq = campoN === "criterion" ? "Criterios" : "Datos";
+            var total = campoN === "criterion" ? CRITERIOS.length : DATOS.length;
+            det.querySelector("summary span").textContent = etq + ", " + arr.length + " de " + total;
+          }
+        }
+      });
+      filas.addEventListener("click", function (e) {
+        var q = e.target.closest("[data-quitar]");
+        if (q) quitar(q.getAttribute("data-quitar"));
+      });
+      filas.addEventListener("paste", pegar);
+      $("as-agregar").addEventListener("click", agregar);
+      $("as-agregar-vacio").addEventListener("click", agregar);
+      $("as-limpiar").addEventListener("click", limpiar);
+      $("as-clasificar").addEventListener("click", evaluar);
+      $("as-copiar").addEventListener("click", copiar);
+      $("as-exportar").addEventListener("click", exportar);
 
-    // MODAL
-    const explainBtn = document.getElementById('explain-btn');
-    const explainModal = document.getElementById('explain-modal');
-    const closeExplainBtn = document.getElementById('close-explain-btn');
-
-    if (explainBtn) explainBtn.addEventListener('click', () => { explainModal.classList.remove('hidden'); explainModal.classList.add('flex'); });
-    if (closeExplainBtn) closeExplainBtn.addEventListener('click', () => { explainModal.classList.add('hidden'); explainModal.classList.remove('flex'); });
-    
-    // CAFÉ BANNER
-    if (cafeBanner) {
-      cafeBanner.addEventListener('click', () => {
-        cafeBanner.closest('div').style.display = 'none';
-        localStorage.setItem('cafe-banner-closed', 'true');
-      });
-      
-      // Verificar si ya cerró el banner
-      if (localStorage.getItem('cafe-banner-closed') === 'true') {
-        cafeBanner.closest('div').style.display = 'none';
-      }
-    }
-    
-    // EVENTS
-    if (addRowBtn) addRowBtn.addEventListener('click', addTask);
-    if (clearBtn) clearBtn.addEventListener('click', clearAll);
-    if (exportBtn) exportBtn.addEventListener('click', exportTasks);
-    if (evaluateBtn) evaluateBtn.addEventListener('click', classifyTasks);
-    if (copyBtn) copyBtn.addEventListener('click', copyResults);
-    
-    if (tbody) {
-      tbody.addEventListener('paste', handlePaste);
-      tbody.addEventListener('input', e => {
-        const target = e.target;
-        if (target.dataset.field) updateTask(Number(target.dataset.id), target.dataset.field, target.value);
-      });
-      tbody.addEventListener('change', e => {
-        const target = e.target;
-        if (target.classList.contains('task-checkbox')) updateTask(Number(target.dataset.id), target.dataset.field, target.dataset.value);
-      });
-      tbody.addEventListener('click', e => {
-        const btn = e.target.closest('.remove-btn');
-        if (btn) removeTask(Number(btn.dataset.removeId));
-      });
-    }
-
-    // Cargar tareas guardadas al iniciar
-    loadTasks();
+      cargar();
+      dibujar();
+    })();
   </script>
-
-  <style>
-    .animate-fade-in { animation: fadeIn 0.5s ease-out; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    
-    /* Optimización específica para la columna de tareas */
-    #table-body td:first-child textarea {
-      white-space: pre-wrap;
-      word-break: break-word;
-      overflow-wrap: break-word;
-      line-height: 1.4;
-    }
-    #table-body td:first-child {
-      vertical-align: top;
-    }
-  </style>
-
-</Layout>
+</LayoutV2>
