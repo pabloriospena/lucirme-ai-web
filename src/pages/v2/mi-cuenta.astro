@@ -1,98 +1,289 @@
 ---
-// Vista de ejemplo de Mi cuenta: Progreso, Mis invitaciones, Mis datos y Autorizaciones. No se indexa.
-// Solo diseño. Las cuentas, el progreso y las invitaciones llegan en las fases 2 y 3 del PRD.
-// PENDIENTE LEGAL: validar con un asesor el texto de Habeas Data (Ley 1581 de 2012) antes de abrir cuentas.
+// Mi cuenta (Web v2). Lienzo aprobado por Pablo el 30 nov 2026: LuciRMe AI, Mi cuenta, Entrar y cabecera.
+// Cinco secciones: Mi progreso, Mis accesos, Mis invitaciones, Mis datos y Autorizaciones.
+// Cuatro estados: cuenta nueva, camino a la mitad, todos los caminos terminados y sin acceso comprado.
+// El único botón de color de la página es el de la cabecera. Todo lo demás es botón secundario o enlace.
+//
+// Todavía no hay cuentas ni sesión (Fase 2 del PRD) y el método de entrada no está definido. Mientras tanto la
+// página es una vista de muestra, sin indexar, con datos de muestra y los cuatro estados en ?muestra=
+// nueva, mitad, terminado o sin-acceso. Los botones de datos, copiar e invitar se conectan con la Fase 2 y 3.
+//
+// Nombres de caminos y pasos salen de src/data/caminos.ts, precios de precios.ts, accesos de recursos.ts
+// y el número de invitaciones de recursos.ts. Ninguno se escribe a mano aquí.
+//
+// PENDIENTE LEGAL: el texto de Habeas Data (Ley 1581 de 2012) sigue sin validar con un asesor legal.
+// Aquí solo va un marcador. No se publica hasta que se valide.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import BarraProgreso from "../../components/v2/BarraProgreso.astro";
 import ContadorInvitaciones from "../../components/v2/ContadorInvitaciones.astro";
-import SigueEnRedes from "../../components/v2/SigueEnRedes.astro";
+import EstadoAcceso from "../../components/v2/EstadoAcceso.astro";
+import { CAMINOS } from "../../data/caminos.ts";
+import { textoPrecio } from "../../data/precios.ts";
+import {
+  aplicadosEn,
+  caminoEmpezado,
+  caminoTerminado,
+  hayProgreso,
+  invitacionesRequeridas,
+  leerMuestra,
+  sesionDeMuestra,
+  siguientePaso,
+  todosTerminados,
+} from "../../lib/cuenta-v2.ts";
 
-const auths = [
-  { id: "a-ig", label: "Ya sigo a Pablo en Instagram", on: true },
-  { id: "a-tt", label: "Ya sigo a Pablo en TikTok", on: false },
-  { id: "a-fb", label: "Ya sigo a Pablo en Facebook", on: true },
-  { id: "a-li", label: "Ya sigo a Pablo en LinkedIn", on: false },
-  { id: "a-nombre", label: "Otras personas pueden ver mi nombre cuando las invito", on: false },
-  { id: "a-correos", label: "Recibir correos con contenido nuevo", on: true },
+const estado = leerMuestra(Astro.url.searchParams.get("muestra"));
+const sesion = sesionDeMuestra(estado);
+if (!sesion.conSesion) return new Response(null, { status: 404 });
+
+const { progreso, accesos, invitadasConCuenta } = sesion;
+const sigue = siguientePaso(progreso);
+const terminado = todosTerminados(progreso);
+const n = invitacionesRequeridas();
+const sinCompras = estado === "sin-acceso";
+
+const evento = (destino: string) =>
+  `if (window.posthog) { window.posthog.capture('cuenta_click', { destino: '${destino}', estado: '${estado}' }); }`;
+
+const estadosMuestra = [
+  { id: "nueva", texto: "Cuenta nueva" },
+  { id: "mitad", texto: "Camino a la mitad" },
+  { id: "terminado", texto: "Todos los caminos terminados" },
+  { id: "sin-acceso", texto: "Sin acceso comprado" },
 ];
-const seccion = "border-t-[0.8px] border-v2-borde px-5 py-4";
-const h2 = "mb-3 text-[22px] font-bold text-v2-texto";
-const etiqueta = "mb-1.5 block text-xs font-bold uppercase tracking-[0.04em] text-v2-suave";
-const campo = "box-border h-12 w-full rounded-xl border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-base text-v2-texto";
+
+// Autorizaciones de muestra por estado. Una cuenta nueva llega sin ninguna marcada.
+const marcadas = estado === "nueva" ? [false, false, false] : [true, false, true];
+const autorizaciones = [
+  { id: "a-redes", titulo: "Seguir a Pablo en redes", apoyo: "Es una declaración tuya. No desbloquea nada." },
+  { id: "a-nombre", titulo: "Mostrar mi nombre cuando invite a otras personas", apoyo: "Si no la marcas, tus invitadas no ven tu nombre." },
+  { id: "a-correos", titulo: "Recibir correos con contenido nuevo", apoyo: "Puedes cambiarla cuando quieras." },
+];
+
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
+const secundario =
+  "inline-flex h-11 items-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto transition-colors duration-150 hover:bg-v2-chip";
+const chip = "inline-flex h-7 items-center gap-1.5 rounded-full border-[0.8px] px-2.5 text-xs font-semibold";
+const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
 ---
 
-<LayoutV2 title="Vista de ejemplo de Mi cuenta | LuciRMe AI" noindex>
-  <div class="bg-v2-superficie px-4 py-2 text-center text-xs text-v2-cuerpo">Pantalla de ejemplo para revisar el diseño. Datos de muestra.</div>
-  <main class="mx-auto max-w-2xl pb-12">
-    <div class="px-5 pb-2 pt-6">
-      <h1 class="mb-3 text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">Mi cuenta</h1>
-      <nav aria-label="Secciones de Mi cuenta" class="flex flex-wrap gap-x-4 text-sm font-semibold">
-        <a href="#progreso" class="inline-flex min-h-11 items-center text-v2-accion">Progreso</a>
-        <a href="#invitaciones" class="inline-flex min-h-11 items-center text-v2-accion">Mis invitaciones</a>
-        <a href="#datos" class="inline-flex min-h-11 items-center text-v2-accion">Mis datos</a>
-        <a href="#autorizaciones" class="inline-flex min-h-11 items-center text-v2-accion">Autorizaciones</a>
-      </nav>
-    </div>
-
-    <section id="progreso" class={seccion} aria-labelledby="t-progreso">
-      <h2 id="t-progreso" class={h2}>Progreso</h2>
-      <div class="rounded-2xl border-[0.8px] border-v2-borde p-5">
-        <p class="text-base font-bold text-v2-texto">Estudia con tus documentos</p>
-        <div class="my-2"><BarraProgreso aplicados={1} total={5} etiqueta="Progreso de Estudia con tus documentos" /></div>
-        <a href="/v2/camino" class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Seguir donde quedé ›</a>
-      </div>
-    </section>
-
-    <section id="invitaciones" class={seccion} aria-labelledby="t-inv">
-      <h2 id="t-inv" class={h2}>Mis invitaciones</h2>
-      <div class="rounded-2xl border border-v2-pago-borde bg-v2-pago-fondo p-4">
-        <p class="mb-3 text-sm font-bold text-v2-pago-texto">Un recurso de pago se desbloquea con 3 invitaciones</p>
-        <ContadorInvitaciones actual={1} total={3} />
-      </div>
-      <label for="enlace" class={`mt-4 ${etiqueta}`}>Mi enlace</label>
-      <input id="enlace" type="text" readonly value="lucirme.com/i/tu-enlace" class={`${campo} bg-v2-superficie font-mono text-sm`} />
-      <button type="button" data-copiar-enlace class="mt-2 flex min-h-12 w-full items-center justify-center rounded-xl border-[1.5px] border-v2-accion text-sm font-bold text-v2-accion hover:bg-v2-marca-tinte">Copiar mi enlace</button>
-      <p class="mt-3 text-sm leading-6 text-v2-cuerpo">Solo cuenta quien crea su cuenta con el correo verificado. El nombre de cada persona lo ves solo si ella lo autoriza.</p>
-      <p class="mt-3 text-sm leading-7 text-v2-cuerpo">
-        <span class="font-bold text-v2-accion">Con 1 invitación</span> un recurso extra gratis.
-        <span class="font-bold text-v2-cuerpo">Con 3 invitaciones</span> acceso anticipado a lo nuevo.
-      </p>
-    </section>
-
-    <section id="datos" class={seccion} aria-labelledby="t-datos">
-      <h2 id="t-datos" class={h2}>Mis datos</h2>
-      <div class="flex flex-col gap-3">
-        <div><label for="nom" class={etiqueta}>Nombre</label><input id="nom" type="text" autocomplete="name" placeholder="Tu nombre" class={campo} /></div>
-        <div><label for="mail" class={etiqueta}>Correo</label><input id="mail" type="email" autocomplete="email" placeholder="tu@correo.com" class={campo} /></div>
-      </div>
-      <div class="mt-1 flex flex-wrap gap-x-5">
-        <a href="#datos" class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Descargar mis datos</a>
-        <a href="#datos" class="inline-flex min-h-11 items-center text-sm font-bold text-v2-texto underline">Borrar mi cuenta</a>
-      </div>
-    </section>
-
-    <section id="autorizaciones" class={seccion} aria-labelledby="t-aut">
-      <h2 id="t-aut" class="mb-1 text-[22px] font-bold text-v2-texto">Autorizaciones</h2>
-      <p class="mb-2 text-sm leading-6 text-v2-cuerpo">Marcar que ya me sigues es una declaración tuya. No desbloquea nada.</p>
+<LayoutV2 title="Mi cuenta | LuciRMe AI" noindex sesion={sesion}>
+  <div class="bg-v2-superficie px-4 py-2 text-center text-xs text-v2-cuerpo">
+    <p>Vista de ejemplo para revisar el diseño. Datos de muestra, sin cuenta real.</p>
+    <nav aria-label="Estados de muestra" class="mt-1 flex flex-wrap justify-center gap-x-4">
       {
-        auths.map((a) => (
-          <label for={a.id} class="flex min-h-12 cursor-pointer items-center gap-3 border-t-[0.8px] border-v2-borde text-base">
-            <input id={a.id} type="checkbox" checked={a.on} class="h-[22px] w-[22px] shrink-0 accent-v2-accion" />
-            {a.label}
-          </label>
+        estadosMuestra.map((e) => (
+          <a
+            href={`?muestra=${e.id}`}
+            class:list={["inline-flex min-h-11 items-center font-semibold", e.id === estado ? "text-v2-texto underline" : "text-v2-accion"]}
+            aria-current={e.id === estado ? "true" : undefined}
+          >
+            {e.texto}
+          </a>
         ))
       }
-      <div class="mt-4 border-t-[0.8px] border-v2-borde pt-3"><SigueEnRedes redes={["TikTok", "LinkedIn"]} tarjeta={false} posicion="mi-cuenta" /></div>
-    </section>
-  </main>
+    </nav>
+  </div>
 
-  <script is:inline>
-    document.querySelectorAll("[data-copiar-enlace]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var t = "https://lucirme.com/i/tu-enlace";
-        if (navigator.clipboard) navigator.clipboard.writeText(t);
-        b.textContent = "Enlace copiado";
-      });
-    });
-  </script>
+  <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-2 px-4 pt-12 sm:px-8">
+    <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px] md:tracking-[-1px]">Mi cuenta</h1>
+    <p class="text-base leading-6 text-v2-cuerpo">Tu progreso, tus accesos y tus datos en un solo lugar.</p>
+  </div>
+
+  <main class="mx-auto flex w-full max-w-[1120px] flex-wrap items-start gap-8 px-4 py-8 sm:px-8">
+    <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-8">
+      <section aria-labelledby="t-progreso" class="flex flex-col gap-4">
+        <h2 id="t-progreso" class={h2}>Mi progreso</h2>
+
+        {
+          !hayProgreso(progreso) && (
+            <div class={tarjeta}>
+              <p class="text-sm leading-5 text-v2-cuerpo">Aún no empiezas un camino. Elige uno y avanza paso a paso.</p>
+              <div>
+                <a href="/recursos#banda-paso-a-paso" class={secundario} onclick={evento("ver-caminos")}>Ver los caminos</a>
+              </div>
+            </div>
+          )
+        }
+
+        {
+          terminado && (
+            <div class={tarjeta}>
+              <h3 class={h2}>Terminaste todos los caminos.</h3>
+              <p class="text-sm leading-5 text-v2-cuerpo">Revisa los recursos nuevos cuando quieras.</p>
+              <div>
+                <a href="/recursos" class={secundario} onclick={evento("ver-recursos")}>Ver recursos</a>
+              </div>
+            </div>
+          )
+        }
+
+        {
+          sigue && (
+            <div class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+              <span class={`${etiqueta} !text-v2-accion`}>Tu siguiente paso</span>
+              <span class="text-[22px] font-bold leading-7 text-v2-texto">{sigue.paso.titulo}</span>
+              <p class="text-sm leading-5 text-v2-cuerpo">
+                {sigue.camino.titulo}, paso {sigue.numero} de {sigue.camino.pasos.length}.
+              </p>
+              <div>
+                <a href={sigue.paso.url} class={secundario} onclick={evento("siguiente-paso")}>Continuar el camino</a>
+              </div>
+            </div>
+          )
+        }
+
+        {
+          hayProgreso(progreso) &&
+            CAMINOS.map((c) => {
+              const hechos = aplicadosEn(c, progreso);
+              const completo = caminoTerminado(c, progreso);
+              const empezado = caminoEmpezado(c, progreso);
+              return (
+                <div class={tarjeta}>
+                  <div class="flex items-center justify-between gap-3">
+                    <h3 class={h2}>{c.titulo}</h3>
+                    {completo && (
+                      <span class={`${chip} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M5 12.5l4.5 4.5L19 7.5"></path>
+                        </svg>
+                        Completo
+                      </span>
+                    )}
+                    {!empezado && <span class={`${chip} border-v2-borde bg-v2-chip text-v2-cuerpo`}>Sin empezar</span>}
+                  </div>
+                  <BarraProgreso aplicados={hechos} total={c.pasos.length} etiqueta={`Pasos aplicados en ${c.titulo}`} />
+                  <div>
+                    <a href={`/camino/${c.slug}`} class={secundario} onclick={evento(`camino-${c.slug}`)}>
+                      {completo ? "Repasar el camino" : empezado ? "Continuar el camino" : "Empezar el camino"}
+                      <span class="sr-only">: {c.titulo}</span>
+                    </a>
+                  </div>
+                </div>
+              );
+            })
+        }
+      </section>
+
+      <section aria-labelledby="t-accesos" class={tarjeta}>
+        <h2 id="t-accesos" class={h2}>Mis accesos</h2>
+        {
+          accesos.length === 0 ? (
+            <p class="text-sm leading-5 text-v2-cuerpo">Todavía no tienes accesos. Cuando desbloquees una guía o compres un recurso, aparece aquí.</p>
+          ) : (
+            <ul class="-mt-2 flex flex-col">
+              {accesos.map((a) => {
+                const bloqueado = a.via === "bloqueado";
+                const precio = textoPrecio(a.recurso.precio);
+                const apoyo = { correo: "Gratis con correo", compra: "Comprada", invitaciones: "Desbloqueado con invitaciones", bloqueado: precio ? `De pago ${precio}` : "De pago" }[a.via];
+                return (
+                  <li class="flex flex-wrap items-center gap-4 border-t-[0.8px] border-v2-borde py-4">
+                    <span
+                      class:list={[
+                        "inline-flex h-11 w-11 flex-none items-center justify-center rounded-[14px]",
+                        bloqueado ? "bg-v2-pago-fondo text-v2-pago-texto" : "bg-v2-marca-tinte text-v2-accion",
+                      ]}
+                      aria-hidden="true"
+                    >
+                      {bloqueado ? (
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="5" y="11" width="14" height="9" rx="2"></rect>
+                          <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
+                        </svg>
+                      ) : (
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path>
+                          <path d="M5 17a3 3 0 0 1 3-3h11"></path>
+                        </svg>
+                      )}
+                    </span>
+                    <div class="flex min-w-[200px] flex-1 flex-col gap-0.5">
+                      <span class="text-base font-bold text-v2-texto">{a.recurso.titulo}</span>
+                      <span class="text-sm text-v2-cuerpo">{apoyo}</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <EstadoAcceso estado={bloqueado ? "de-pago" : "desbloqueada"} precio={bloqueado ? precio : undefined} />
+                      <a href={a.recurso.url} class={secundario} onclick={evento(`acceso-${a.recurso.slug}`)}>
+                        {bloqueado ? "Ver la guía" : "Abrir"}
+                        <span class="sr-only">: {a.recurso.titulo}</span>
+                      </a>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        }
+        {sinCompras && <p class="text-sm leading-5 text-v2-cuerpo">Aún no has comprado recursos.</p>}
+      </section>
+    </div>
+
+    <div class="flex min-w-0 max-w-[420px] flex-[1_1_340px] flex-col gap-6">
+      <section aria-labelledby="t-invitaciones" class={tarjeta}>
+        <h2 id="t-invitaciones" class={h2}>Mis invitaciones</h2>
+        {
+          n ? (
+            <ContadorInvitaciones actual={Math.min(invitadasConCuenta, n)} total={n} />
+          ) : (
+            <p class="text-sm leading-5 text-v2-cuerpo">
+              {invitadasConCuenta === 0
+                ? "Aún no hay personas con cuenta."
+                : invitadasConCuenta === 1
+                  ? "1 persona con cuenta."
+                  : `${invitadasConCuenta} personas con cuenta.`}
+            </p>
+          )
+        }
+        <div>
+          <button type="button" class={`${secundario} cursor-pointer`}>Copiar mi enlace</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="t-datos" class={tarjeta}>
+        <h2 id="t-datos" class={h2}>Mis datos</h2>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-col">
+            <span class={etiqueta}>Nombre</span>
+            <span class="text-base text-v2-texto">Nombre de muestra</span>
+          </div>
+          <button type="button" class={`${secundario} cursor-pointer`}>Editar<span class="sr-only"> el nombre</span></button>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-col">
+            <span class={etiqueta}>Correo</span>
+            <span class="text-base text-v2-texto">correo@ejemplo.com</span>
+          </div>
+          <button type="button" class={`${secundario} cursor-pointer`}>Editar<span class="sr-only"> el correo</span></button>
+        </div>
+        <div>
+          <button type="button" class={`${secundario} cursor-pointer`}>Cerrar sesión</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="t-autorizaciones" class={tarjeta}>
+        <h2 id="t-autorizaciones" class={h2}>Autorizaciones</h2>
+        {
+          autorizaciones.map((a, i) => (
+            <label for={a.id} class="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
+              <input id={a.id} type="checkbox" checked={marcadas[i]} class="peer sr-only" />
+              <span class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-lg border-[1.6px] border-v2-control text-v2-accion-texto peer-checked:border-v2-accion peer-checked:bg-v2-accion peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-v2-foco [&>svg]:hidden peer-checked:[&>svg]:block">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7.5"></path>
+                </svg>
+              </span>
+              <span class="flex flex-col gap-0.5">
+                <span class="text-base font-semibold text-v2-texto">{a.titulo}</span>
+                <span class="text-sm text-v2-cuerpo">{a.apoyo}</span>
+              </span>
+            </label>
+          ))
+        }
+        <!-- PENDIENTE LEGAL: aquí va el texto de Habeas Data cuando lo valide un asesor legal. No se escribe uno propio. -->
+        <div class="rounded-[14px] border-[0.8px] border-dashed border-v2-control px-4 py-3 text-sm text-v2-cuerpo">
+          Espacio para el texto de Habeas Data. Pendiente de validar con un asesor legal.
+        </div>
+      </section>
+    </div>
+  </main>
 </LayoutV2>
