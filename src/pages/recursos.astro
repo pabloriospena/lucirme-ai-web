@@ -8,6 +8,7 @@ import TarjetaRuta from "../components/v2/TarjetaRuta.astro";
 import TarjetaCamino from "../components/v2/TarjetaCamino.astro";
 import { CAMINOS } from "../data/caminos.ts";
 import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
+import { publicados } from "../data/biblioteca.js";
 import { RUTA_CLAUDE_DATA } from "../data/ruta-claude.ts";
 import { RUTA_EVIDENCIA_DATA } from "../data/ruta-evidencia.ts";
 
@@ -45,6 +46,7 @@ const jsonLd = {
     url: `https://lucirme.com${r.url}`,
   })),
 };
+const hayBiblioteca = publicados().length > 0;
 ---
 
 <LayoutV2
@@ -159,15 +161,25 @@ const jsonLd = {
         <span class="text-sm leading-5 text-v2-cuerpo">Muchos prompts listos para copiar, filtrados por tema.</span>
         <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Ver los prompts ›</span>
       </a>
-      <a
-        href="/biblioteca"
-        class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5"
-        onclick="if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'biblioteca' }); }"
-      >
-        <span class="text-xl font-bold text-v2-texto">Biblioteca</span>
-        <span class="text-sm leading-5 text-v2-cuerpo">Todo el contenido en una lista, con filtro por tema, herramienta y dificultad.</span>
-        <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Ver la biblioteca ›</span>
-      </a>
+      {
+        hayBiblioteca ? (
+          <a
+            href="/biblioteca"
+            class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5"
+            onclick="if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'biblioteca' }); }"
+          >
+            <span class="text-xl font-bold text-v2-texto">Biblioteca</span>
+            <span class="text-sm leading-5 text-v2-cuerpo">Artículos que responden una pregunta concreta sobre IA aplicada.</span>
+            <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Ver la biblioteca ›</span>
+          </a>
+        ) : (
+          <div class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-dashed border-v2-control bg-v2-superficie p-5">
+            <span class="text-xl font-bold text-v2-texto">Biblioteca</span>
+            <span class="text-sm leading-5 text-v2-cuerpo">Artículos que responden una pregunta concreta sobre IA aplicada.</span>
+            <span class="inline-flex w-fit items-center rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
+          </div>
+        )
+      }
     </section>
 
     <SigueEnRedes posicion="recursos" />
