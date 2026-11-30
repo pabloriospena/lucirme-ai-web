@@ -7,12 +7,17 @@ import HeaderV2 from "../components/v2/HeaderV2.astro";
 import FooterV2 from "../components/v2/FooterV2.astro";
 import { leerSesion } from "../lib/cuenta-v2.ts";
 import { RECURSOS } from "../data/recursos.ts";
+import CasillaAplique from "../components/v2/CasillaAplique.astro";
 
 // sesion es opcional. Si no llega, se lee una sola vez de leerSesion (Clerk y Neon) y se pasa a la cabecera.
 const { sesion: sesionProp, ...props } = Astro.props;
 const sesion = sesionProp ?? (await leerSesion(Astro));
 // Si la página es la de un recurso, su slug sirve para guardar el progreso de quien tiene sesión.
-const slugPagina = RECURSOS.find((r) => r.url === Astro.url.pathname)?.slug ?? "";
+const recursoPagina = RECURSOS.find((r) => r.url === Astro.url.pathname);
+const slugPagina = recursoPagina?.slug ?? "";
+// Bloque Tu avance: solo en guías y herramientas abiertas, para quien tiene sesión.
+const mostrarAvance = sesion.conSesion && !!recursoPagina && recursoPagina.acceso !== "de-pago";
+const yaAplicada = sesion.conSesion && sesion.estados?.[slugPagina] === "aplicada";
 ---
 
 <Layout {...props} hideHeader hideFooter>
@@ -28,6 +33,20 @@ const slugPagina = RECURSOS.find((r) => r.url === Astro.url.pathname)?.slug ?? "
   </script>
   <HeaderV2 sesion={sesion} />
   <slot />
+  {
+    mostrarAvance && (
+      <section aria-labelledby="t-avance" class="mx-auto my-10 flex w-full max-w-[720px] flex-col gap-3 px-4">
+        <h2 id="t-avance" class="text-xl font-bold text-v2-texto">Tu avance</h2>
+        <p data-estado-guardado role="status" class="text-sm leading-5 text-v2-cuerpo">
+          Tu avance se guarda en tu cuenta. Cuando lo hayas usado, márcalo.
+        </p>
+        <CasillaAplique id="aplique-pagina" marcada={yaAplicada} />
+        <div>
+          <a href="/v2/mi-cuenta" class="text-sm font-semibold text-v2-accion underline">Ver mi progreso</a>
+        </div>
+      </section>
+    )
+  }
   <FooterV2 />
   {
     sesion.conSesion && (
@@ -38,7 +57,14 @@ const slugPagina = RECURSOS.find((r) => r.url === Astro.url.pathname)?.slug ?? "
           function guardar(slug, estado) {
             if (!slug) return;
             try {
-              fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, estado: estado }), keepalive: true }).catch(function () {});
+              fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, estado: estado }), keepalive: true })
+                .then(function (r) {
+                  var aviso = document.querySelector("[data-estado-guardado]");
+                  if (!aviso || !r.ok) return;
+                  if (estado === "aplicada") aviso.textContent = "Guardado: lo marcaste como aplicado.";
+                  else if (estado === "leida") aviso.textContent = "Guardado: lo leíste. Márcalo como aplicado cuando lo uses.";
+                })
+                .catch(function () {});
             } catch (e) {}
           }
           if (slugPagina) {

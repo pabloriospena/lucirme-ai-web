@@ -30,6 +30,8 @@ export type SesionV2 =
       progreso: ProgresoCaminos;
       // Pasos leídos por camino (leída o aplicada). No mueve la barra, solo se muestra aparte.
       leidos?: ProgresoCaminos;
+      // Estado guardado de cada contenido (slug → estado), para marcar la casilla Ya lo apliqué.
+      estados?: Record<string, string>;
       accesos: Acceso[];
       // Personas que crearon cuenta con la invitación de esta persona.
       invitadasConCuenta: number;
@@ -153,7 +155,8 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
     }
 
     const estado: EstadoMuestra = todosTerminados(progreso) ? "terminado" : hayProgreso(progreso) || accesos.length ? "mitad" : "nueva";
-    return { conSesion: true, estado, progreso, leidos, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0 };
+    const estados = Object.fromEntries(filas.map((f) => [f.contenido_slug as string, f.estado as string]));
+    return { conSesion: true, estado, progreso, leidos, estados, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0 };
   } catch (e) {
     console.warn("No se pudo leer la sesión de Neon", e);
     return vacia;
