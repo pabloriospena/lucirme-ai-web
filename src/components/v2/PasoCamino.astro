@@ -1,0 +1,68 @@
+---
+// Paso de un camino con riel (lienzo Caminos, estados y componentes). Marcador circular de 40 px, 36 en móvil,
+// riel de 2 px y 16 de separación. El marcador dice el estado con forma, no solo con color:
+// sin cuenta o desbloqueada, aro con el número. Abierta, tinte con el número. Leída, tinte con check.
+// Aplicada, relleno con check. De pago, tinte ámbar con candado.
+import type { PasoCamino } from "../../data/caminos.ts";
+import { esPago } from "../../data/caminos.ts";
+import TarjetaPaso, { type EstadoPaso } from "./TarjetaPaso.astro";
+
+interface Props {
+  n: number;
+  paso?: PasoCamino;
+  // Para un grupo de productos de pago, que comparte un solo marcador.
+  grupo?: PasoCamino[];
+  tituloGrupo?: string;
+  estado?: EstadoPaso;
+  ultimo?: boolean;
+  camino: string;
+}
+const { n, paso, grupo, tituloGrupo, estado, ultimo = false, camino } = Astro.props;
+const pago = grupo ? true : paso ? esPago(paso) : false;
+const base = "flex h-9 w-9 flex-none items-center justify-center rounded-full text-base font-bold sm:h-10 sm:w-10";
+const check = "M7 12.5l3.5 3.5L17 9";
+---
+
+<li class="relative flex gap-3 sm:gap-4" data-paso-camino>
+  {!ultimo && <span aria-hidden="true" class="absolute bottom-[-16px] left-[17px] top-9 w-0.5 bg-v2-neutro sm:left-[19px] sm:top-10"></span>}
+  {
+    pago ? (
+      <span aria-hidden="true" class={`${base} border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo text-v2-pago-texto`}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+      </span>
+    ) : estado === "aplicada" ? (
+      <span aria-hidden="true" class={`${base} bg-v2-accion text-v2-accion-texto`}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d={check} /></svg>
+      </span>
+    ) : estado === "leida" ? (
+      <span aria-hidden="true" class={`${base} border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d={check} /></svg>
+      </span>
+    ) : estado === "abierta" ? (
+      <span aria-hidden="true" class={`${base} border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>{n}</span>
+    ) : (
+      <span aria-hidden="true" class={`${base} border-[1.6px] border-v2-control bg-v2-fondo text-v2-texto`}>{n}</span>
+    )
+  }
+  <div class="min-w-0 flex-1 pb-4">
+    <span class="sr-only">Paso {n}</span>
+    {
+      grupo ? (
+        <section aria-label={tituloGrupo ?? "Elige cómo seguir"} class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 sm:p-5">
+          <h2 class="text-xl font-bold text-v2-texto">{tituloGrupo ?? "Elige cómo seguir"}</h2>
+          <div class="flex flex-wrap gap-4">
+            {grupo.map((g) => <div class="flex min-w-[280px] flex-1"><TarjetaPaso paso={g} camino={camino} /></div>)}
+          </div>
+          <p class="text-sm leading-5 text-v2-cuerpo">El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo.</p>
+        </section>
+      ) : (
+        paso && (
+          <>
+            <TarjetaPaso paso={paso} estado={estado} camino={camino} />
+            {pago && <p class="mt-2 text-sm leading-5 text-v2-cuerpo">El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo.</p>}
+          </>
+        )
+      )
+    }
+  </div>
+</li>

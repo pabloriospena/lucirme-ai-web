@@ -41,6 +41,7 @@ export type Acceso = "gratis" | "gratis-correo" | "de-pago" | "o-con-invitacione
 const PIDEN_CORREO = new Set([
   "guia-notebooklm", "guia-deepresearch", "checklistpm-vol1", "prompteador",
   "shapeup-builder", "crear-imagenes-ia", "backlog-detox", "reunion-claridad", "cv-con-ia", "job-prompt-ai",
+  "ideador-producto", "ai-solver",
 ]);
 const HERRAMIENTA: Record<string, string> = {
   NotebookLM: "NotebookLM", Claude: "Claude", Investigación: "Gemini y ChatGPT",
