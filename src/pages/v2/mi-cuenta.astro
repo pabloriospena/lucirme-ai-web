@@ -13,6 +13,7 @@
 //
 // PENDIENTE LEGAL: el texto de Habeas Data (Ley 1581 de 2012) sigue sin validar con un asesor legal.
 // Aquí solo va un marcador. No se publica hasta que se valide.
+import { SignOutButton } from "@clerk/astro/components";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import BarraProgreso from "../../components/v2/BarraProgreso.astro";
 import ContadorInvitaciones from "../../components/v2/ContadorInvitaciones.astro";
@@ -26,14 +27,26 @@ import {
   hayProgreso,
   invitacionesRequeridas,
   leerMuestra,
+  leerSesion,
+  RUTA_ENTRAR,
+  RUTA_MI_CUENTA,
   sesionDeMuestra,
   siguientePaso,
   todosTerminados,
 } from "../../lib/cuenta-v2.ts";
 
-const estado = leerMuestra(Astro.url.searchParams.get("muestra"));
-const sesion = sesionDeMuestra(estado);
-if (!sesion.conSesion) return new Response(null, { status: 404 });
+// Con ?muestra= se ve la vista de ejemplo de diseño. Sin él, la página muestra los datos reales de quien tiene sesión,
+// y quien no la tiene pasa por Entrar.
+const pedidaMuestra = Astro.url.searchParams.has("muestra");
+const sesion = pedidaMuestra ? sesionDeMuestra(leerMuestra(Astro.url.searchParams.get("muestra"))) : await leerSesion(Astro);
+if (!sesion.conSesion) return Astro.redirect(`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(RUTA_MI_CUENTA)}`);
+const estado = sesion.estado;
+// Nombre y correo reales solo en la vista con sesión. Se piden a Clerk aquí y no en la cabecera.
+const usuarioClerk = pedidaMuestra ? undefined : await (Astro.locals as any).currentUser?.();
+const persona = {
+  nombre: [usuarioClerk?.firstName, usuarioClerk?.lastName].filter(Boolean).join(" "),
+  correo: usuarioClerk?.primaryEmailAddress?.emailAddress ?? usuarioClerk?.emailAddresses?.[0]?.emailAddress ?? "",
+};
 
 const { progreso, accesos, invitadasConCuenta } = sesion;
 const sigue = siguientePaso(progreso);
@@ -68,6 +81,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
 ---
 
 <LayoutV2 title="Mi cuenta | LuciRMe AI" noindex sesion={sesion}>
+  {pedidaMuestra && (
   <div class="bg-v2-superficie px-4 py-2 text-center text-xs text-v2-cuerpo">
     <p>Vista de ejemplo para revisar el diseño. Datos de muestra, sin cuenta real.</p>
     <nav aria-label="Estados de muestra" class="mt-1 flex flex-wrap justify-center gap-x-4">
@@ -84,6 +98,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
       }
     </nav>
   </div>
+  )}
 
   <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-2 px-4 pt-12 sm:px-8">
     <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px] md:tracking-[-1px]">Mi cuenta</h1>
@@ -220,6 +235,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
     </div>
 
     <div class="flex min-w-0 max-w-[420px] flex-[1_1_340px] flex-col gap-6">
+      {pedidaMuestra && (
       <section aria-labelledby="t-invitaciones" class={tarjeta}>
         <h2 id="t-invitaciones" class={h2}>Mis invitaciones</h2>
         {
@@ -239,28 +255,36 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
           <button type="button" class={`${secundario} cursor-pointer`}>Copiar mi enlace</button>
         </div>
       </section>
+      )}
 
       <section aria-labelledby="t-datos" class={tarjeta}>
         <h2 id="t-datos" class={h2}>Mis datos</h2>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-col">
             <span class={etiqueta}>Nombre</span>
-            <span class="text-base text-v2-texto">Nombre de muestra</span>
+            <span class="text-base text-v2-texto">{pedidaMuestra ? "Nombre de muestra" : (persona.nombre || "Sin nombre")}</span>
           </div>
-          <button type="button" class={`${secundario} cursor-pointer`}>Editar<span class="sr-only"> el nombre</span></button>
+          {pedidaMuestra && <button type="button" class={`${secundario} cursor-pointer`}>Editar<span class="sr-only"> el nombre</span></button>}
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-col">
             <span class={etiqueta}>Correo</span>
-            <span class="text-base text-v2-texto">correo@ejemplo.com</span>
+            <span class="text-base text-v2-texto">{pedidaMuestra ? "correo@ejemplo.com" : persona.correo}</span>
           </div>
-          <button type="button" class={`${secundario} cursor-pointer`}>Editar<span class="sr-only"> el correo</span></button>
+          {pedidaMuestra && <button type="button" class={`${secundario} cursor-pointer`}>Editar<span class="sr-only"> el correo</span></button>}
         </div>
         <div>
-          <button type="button" class={`${secundario} cursor-pointer`}>Cerrar sesión</button>
+          {pedidaMuestra ? (
+            <button type="button" class={`${secundario} cursor-pointer`}>Cerrar sesión</button>
+          ) : (
+            <SignOutButton redirectUrl="/">
+              <button type="button" class={`${secundario} cursor-pointer`}>Cerrar sesión</button>
+            </SignOutButton>
+          )}
         </div>
       </section>
 
+      {pedidaMuestra && (
       <section aria-labelledby="t-autorizaciones" class={tarjeta}>
         <h2 id="t-autorizaciones" class={h2}>Autorizaciones</h2>
         {
@@ -284,6 +308,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
           Espacio para el texto de Habeas Data. Pendiente de validar con un asesor legal.
         </div>
       </section>
+      )}
     </div>
   </main>
 </LayoutV2>

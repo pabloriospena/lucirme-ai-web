@@ -5,9 +5,14 @@
 import Layout from "./Layout.astro";
 import HeaderV2 from "../components/v2/HeaderV2.astro";
 import FooterV2 from "../components/v2/FooterV2.astro";
+import { leerSesion } from "../lib/cuenta-v2.ts";
+import { RECURSOS } from "../data/recursos.ts";
 
-// sesion es opcional. Si no llega, la cabecera la lee de leerSesion (hoy siempre sin sesión).
-const { sesion, ...props } = Astro.props;
+// sesion es opcional. Si no llega, se lee una sola vez de leerSesion (Clerk y Neon) y se pasa a la cabecera.
+const { sesion: sesionProp, ...props } = Astro.props;
+const sesion = sesionProp ?? (await leerSesion(Astro));
+// Si la página es la de un recurso, su slug sirve para guardar el progreso de quien tiene sesión.
+const slugPagina = RECURSOS.find((r) => r.url === Astro.url.pathname)?.slug ?? "";
 ---
 
 <Layout {...props} hideHeader hideFooter>
@@ -24,4 +29,37 @@ const { sesion, ...props } = Astro.props;
   <HeaderV2 sesion={sesion} />
   <slot />
   <FooterV2 />
+  {
+    sesion.conSesion && (
+      <script is:inline define:vars={{ slugPagina }}>
+        {`
+        // Guarda el progreso de quien tiene sesión. Abierta al entrar, leída al llegar casi al final,
+        // aplicada al marcar Ya lo apliqué. Si falla, no se avisa ni se interrumpe la lectura.
+        (function () {
+          function guardar(slug, estado) {
+            if (!slug) return;
+            try {
+              fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, estado: estado }), keepalive: true }).catch(function () {});
+            } catch (e) {}
+          }
+          if (slugPagina) {
+            guardar(slugPagina, "abierta");
+            var leida = false;
+            window.addEventListener("scroll", function () {
+              if (leida) return;
+              var h = document.documentElement;
+              if ((window.scrollY + window.innerHeight) / h.scrollHeight > 0.9) { leida = true; guardar(slugPagina, "leida"); }
+            }, { passive: true });
+          }
+          document.addEventListener("change", function (e) {
+            var t = e.target;
+            if (!t || !t.matches || !t.matches("[data-aplique]") || !t.checked) return;
+            var tarjeta = t.closest("[data-paso]");
+            guardar(tarjeta ? tarjeta.getAttribute("data-paso") : slugPagina, "aplicada");
+          });
+        })();
+        `}
+      </script>
+    )
+  }
 </Layout>
