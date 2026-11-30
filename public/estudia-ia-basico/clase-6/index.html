@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base href="/estudia-ia-basico/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Estud-IA · Inteligencia artificial, nivel básico · Clase 6</title>
+<link rel="stylesheet" href="estudia.css">
+<link rel="stylesheet" href="estudia-nuevo.css">
+<style>
+  .agenda small { display: inline !important; margin-left: 22px; font-size: .78em; }
+  .tabla { width: 100%; border-collapse: collapse; font-size: 28px; }
+  .tabla th { text-align: left; background: #000; color: #fff; padding: 14px 22px; font-size: 24px; letter-spacing: .1em; text-transform: uppercase; }
+  .tabla td { padding: 13px 22px; border-bottom: 2px solid rgb(0 0 0 / .12); vertical-align: top; line-height: 1.25; font-weight: 400; }
+  .tabla tbody tr:nth-child(even) td { background: var(--suave); }
+  .tabla td:first-child { font-weight: 700; }
+  .tabla--datos { font-size: 24px; }
+  .tabla--datos th { padding: 9px 20px; font-size: 21px; }
+  .tabla--datos td { padding: 6px 20px; font-weight: 400 !important; }
+  .ficha-ag > div { grid-template-columns: 330px 1fr; }
+  .ficha-ag b, .ficha-ag span { font-size: 30px; }
+  .rail--5 b { font-size: 42px; }
+  .rail--5 span { font-size: 28px; }
+  .prompt-caja { background: var(--suave); border-left: 12px solid var(--naranja); padding: 30px 40px; font-family: var(--font-code); font-size: 30px; line-height: 1.4; color: var(--tinta); }
+  .prompt-caja b { color: var(--magenta); }
+  .slide--azul .prompt-caja { background: rgb(255 255 255 / .1); color: #fff; }
+  .slide--azul .prompt-caja b { color: var(--naranja); }
+  .tabla .ok { font-weight: 700; color: var(--magenta); }
+  a.enlace-guia { display: inline-block; background: var(--naranja); color: #000; font-weight: 700; padding: 16px 34px; border-radius: 10px; text-decoration: none; font-size: 38px; }
+  a.enlace-guia:hover { background: #ff9a4d; }
+  .rail--4 b { font-size: 40px; }
+  .rail--4 span { font-size: 27px; }
+</style>
+</head>
+<body>
+<div class="escenario">
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 130px">Estud-IA · Capa 2 · Nivel básico</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Inteligencia artificial</h1>
+      <p class="docente" style="font-size: 46px">Clase 6 · Clasificamos con reglas y rúbricas</p>
+      <p class="docente" style="margin-top: 6px">Pablo Ríos Peña</p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Donde quedamos</span>
+    <h2 class="titulo" style="font-size: 68px">Tu analista clasifica, pero ¿cómo sabes que acierta?</h2>
+    <div class="rail" style="--n: 3; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Lo que tienes</b><span>Una propuesta de agente con un subagente analista que clasifica o resume.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Lo que pasa</b><span>Clasifica sin decir qué tan seguro está, y nadie sabe cuándo se equivoca.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Lo que hacemos hoy</b><span>Definir categorías y reglas claras, y decidir cuándo revisa una persona.</span></div>
+    </div>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hoy · 3 horas</span>
+    <h2 class="titulo" style="font-size: 72px">Lo que vamos a hacer</h2>
+    <div class="dividido" style="grid-template-columns: 1.25fr 1fr; gap: 90px; align-items: start; margin-top: 10px">
+      <ol class="lista lista--num agenda" style="font-size: 34px; gap: 12px; margin-top: 0">
+        <li data-paso="1"><span>Puente: tu analista<small style="color: #cfd6ee">15 min</small></span></li>
+        <li data-paso="2"><span>Clasificar: la idea<small style="color: #cfd6ee">25 min</small></span></li>
+        <li data-paso="3"><span>Jev, un ejemplo real<small style="color: #cfd6ee">15 min</small></span></li>
+        <li data-paso="4"><span>Tu clasificación<small style="color: #cfd6ee">40 min</small></span></li>
+        <li data-paso="5"><span>Pausa<small style="color: #cfd6ee">15 min</small></span></li>
+        <li data-paso="6"><span>Cuándo confiar<small style="color: #cfd6ee">25 min</small></span></li>
+        <li data-paso="7"><span>Casos trampa<small style="color: #cfd6ee">20 min</small></span></li>
+        <li data-paso="8"><span>Compartimos y cierre<small style="color: #cfd6ee">25 min</small></span></li>
+      </ol>
+      <div class="bloque bloque--tinta" data-paso="9" style="margin-top: 0">
+        <h3 style="font-size: 46px">Al terminar tendrás</h3>
+        <p>Categorías y rúbrica de tu proyecto, probadas con 10 casos.</p>
+        <p>Una regla: qué haces con confianza baja, media y alta.</p>
+        <p>Un caso problemático y cómo lo mejoraste.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide slide--magenta slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Pregunta rápida · 3 min</span>
+    <h2 class="mensaje" style="font-size: 84px; margin-top: 30px">Escribe en el chat: ¿qué mensajes o tareas de tu trabajo te gustaría clasificar automáticamente?</h2>
+    <p class="nota" style="margin-top: auto">Una frase. Sin datos personales ni de clientes.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hacemos juntos · 8 min</span>
+    <h2 class="titulo" style="font-size: 62px">Saca a tu analista y ponlo a clasificar</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 33px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Abre el system prompt de tu analista de la clase 5.</li>
+        <li data-paso="2">Pégale tres mensajes de práctica y pídele que los clasifique.</li>
+        <li data-paso="3">Anota la categoría que eligió y si te dijo qué tan segura estaba.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="480" style="font-size: 130px">8:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--magenta slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Compartimos · 4 min</span>
+    <h2 class="titulo titulo--sm">¿Qué pasó con tu analista?</h2>
+    <div class="preguntas" style="margin-top: 40px">
+      <div class="pregunta-g" data-paso="1" style="font-size: 46px"><b style="color: #fff">1</b>¿Te dijo qué tan segura estaba?</div>
+      <div class="pregunta-g" data-paso="2" style="font-size: 46px"><b style="color: #fff">2</b>¿Pudiste comprobar si acertó?</div>
+      <div class="pregunta-g" data-paso="3" style="font-size: 46px"><b style="color: #fff">3</b>¿Qué categoría dudaste?</div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 42px; margin-top: auto; color: #fff; font-weight: 700">Clasificar sin una medida de seguridad no se puede revisar.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Clasificar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Módulo 5 · Clasificación</span>
+    <h2 class="titulo" style="font-size: 70px">Una IA escribe; otra decide</h2>
+    <div class="dos" style="margin-top: 36px; flex: none">
+      <div class="bloque" data-paso="1" style="border-top-color: var(--naranja)"><h3>Escribe</h3><p style="font-size: 34px">ChatGPT, Claude, Gemini o Copilot: reciben un texto y <b>generan</b> otro texto.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3>Decide</h3><p style="font-size: 34px">Recibe un texto y <b>elige</b> una opción, un nivel o un sí o no, con una probabilidad.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 36px; margin-top: 34px; color: var(--tinta); font-weight: 700">Hoy trabajamos la segunda idea con las herramientas que ya usas.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Clasificar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Ejemplos · Datos ficticios</span>
+    <h2 class="titulo" style="font-size: 62px">Clasificar está en todos los proyectos</h2>
+    <table class="tabla" style="margin-top: 12px; font-size: 26px">
+      <thead><tr><th style="width: 260px">Situación</th><th>La pregunta que se hace</th><th>Respuestas posibles</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Correos</td><td>¿Es urgente?</td><td>Hoy, esta semana, puede esperar</td></tr>
+        <tr data-paso="2"><td>Solicitudes</td><td>¿A qué área va?</td><td>Alumbrado, aseo, seguridad, movilidad, otro</td></tr>
+        <tr data-paso="3"><td>Cotizaciones</td><td>¿Supera el presupuesto?</td><td>Sí o no</td></tr>
+        <tr data-paso="4"><td>Prospectos</td><td>¿Qué tan interesado está?</td><td>Frío, tibio, caliente</td></tr>
+      </tbody>
+    </table>
+    <p class="sub" data-paso="5" style="font-size: 32px; margin-top: 22px; color: var(--tinta); font-weight: 700">Cada una es una pregunta con respuestas posibles y una forma de revisar.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Clasificar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Las tres preguntas posibles</span>
+    <h2 class="titulo" style="font-size: 62px">Escoger, ubicar en un nivel o decir sí o no</h2>
+    <table class="tabla" style="margin-top: 12px; font-size: 26px">
+      <thead><tr><th style="width: 190px">Tipo</th><th>Pregunta</th><th>Ejemplo</th><th style="width: 470px">Qué devuelve</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Escoger</td><td>¿Cuál opción? (lista cerrada)</td><td>¿A qué área va este mensaje?</td><td>La opción, la probabilidad de cada una y la confianza</td></tr>
+        <tr data-paso="2"><td>Nivel</td><td>¿En qué nivel de una escala?</td><td>¿Qué tan urgente es: 0, 1 o 2?</td><td>Un valor entre niveles, con probabilidades</td></tr>
+        <tr data-paso="3"><td>Sí o no</td><td>¿Es cierto que…?</td><td>¿Pide que le devuelvan dinero?</td><td>Una probabilidad de 0 a 1</td></tr>
+      </tbody>
+    </table>
+    <p class="sub" data-paso="4" style="font-size: 32px; margin-top: 22px; color: var(--tinta); font-weight: 700">En Jev se llaman Choice, Score y Noul.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Clasificar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Cómo se lee una respuesta · Ejemplo ilustrativo</span>
+    <h2 class="titulo" style="font-size: 60px">La confianza dice si el reparto se concentra</h2>
+    <div class="dos" style="margin-top: 30px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1"><h3 style="font-size: 38px">Confianza alta</h3><p style="font-size: 30px">Seguridad 0,92 · Servicios públicos 0,05 · Otro 0,03. Una opción domina.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3 style="font-size: 38px">Confianza baja</h3><p style="font-size: 30px">Servicios públicos 0,45 · Seguridad 0,40 · Otro 0,15. Dudó entre dos.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 38px; margin-top: 34px; color: var(--tinta); font-weight: 700">Confianza baja: no actúas solo; lo revisa una persona.</p>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Clasificar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Un ejemplo real · Jev</span>
+    <h2 class="titulo" style="font-size: 62px">Una herramienta hecha para decidir, no para escribir</h2>
+    <ol class="lista lista--num" style="font-size: 34px; gap: 16px; margin-top: 28px">
+      <li data-paso="1">Jev es un modelo de TypeSafe AI, lanzado en septiembre de 2026.</li>
+      <li data-paso="2">Recibe un texto y preguntas con respuestas fijas, y devuelve probabilidades.</li>
+      <li data-paso="3">No redacta, no explica y no calcula: clasifica, enruta y prioriza.</li>
+    </ol>
+    <p class="sub" data-paso="4" style="font-size: 40px; margin-top: auto; color: #fff; font-weight: 700">Hoy ensayamos la misma idea con la IA que ya usas.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Clasificar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Reglas y rúbricas</span>
+    <h2 class="titulo" style="font-size: 62px">La rúbrica define; la regla decide qué se hace</h2>
+    <div class="dos" style="margin-top: 30px; flex: none">
+      <div class="bloque" data-paso="1" style="border-top-color: var(--naranja)"><h3>Rúbrica</h3><p style="font-size: 32px">Describe cada categoría o nivel con <b>situaciones concretas</b>, no con palabras sueltas como «alta» o «media».</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3>Regla</h3><p style="font-size: 32px">Dice qué hace tu proyecto con la respuesta: <b>seguir, confirmar o pasar a una persona</b>.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 36px; margin-top: 34px; color: var(--tinta); font-weight: 700">Una pregunta por juicio: si mezcla dos cosas, se separa.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Clasificar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Ejemplo de rúbrica · Urgencia</span>
+    <h2 class="titulo" style="font-size: 64px">Describe situaciones, no adjetivos</h2>
+    <div class="prompt-caja" data-paso="1" style="margin-top: 30px"><b>0 · Rutina:</b> puede esperar semanas; no hay riesgo.<br><b>1 · Pronto:</b> conviene atenderlo esta semana; hay molestia o costo.<br><b>2 · Hoy:</b> hay riesgo para personas o un servicio básico está caído.</div>
+    <p class="sub" data-paso="2" style="font-size: 36px; margin-top: 30px; color: var(--tinta); font-weight: 700">Otra persona debería llegar al mismo nivel leyendo tu rúbrica.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu clasificación"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Plantilla · Prompt de clasificación</span>
+    <h2 class="titulo" style="font-size: 64px">Pídele que clasifique, no que converse</h2>
+    <div class="prompt-caja" data-paso="1" style="margin-top: 26px; font-size: 27px"><b>Actúa como un clasificador, no como un asistente.</b> Para cada mensaje responde SOLO una tabla con: <b>categoría</b> (escoge entre [tus categorías] u Otro), <b>probabilidad aproximada</b> de cada categoría, <b>nivel</b> de [tu escala] y <b>duda</b> (sí o no). No expliques ni redactes. Si falta información, escribe «sin dato».</div>
+    <p class="sub" data-paso="2" style="font-size: 34px; margin-top: 26px; color: var(--tinta); font-weight: 700">Tus categorías y tu escala van entre corchetes. Son tuyas.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu clasificación"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 25 min</span>
+    <h2 class="titulo" style="font-size: 62px">Clasifica 10 mensajes de tu proyecto</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 30px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Escribe 3 o 4 categorías de tu proyecto y su rúbrica con situaciones concretas.</li>
+        <li data-paso="2">Prepara 10 mensajes ficticios y clasifícalos tú primero, a mano.</li>
+        <li data-paso="3">Pega el prompt y los 10 mensajes en tu IA; compara con tu clasificación.</li>
+        <li data-paso="4">Cuenta aciertos y marca los fallos.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="1500" style="font-size: 130px">25:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu clasificación"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Si te bloqueas</span>
+    <h2 class="titulo" style="font-size: 70px">Tres salidas, sin salirte de tu proyecto</h2>
+    <div class="tres" style="margin-top: 40px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1" style="padding: 32px 34px"><h3 style="font-size: 42px">No tengo mensajes</h3><p style="font-size: 30px">Usa los 10 mensajes ficticios que comparte tu profesor en el chat.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2" style="padding: 32px 34px"><h3 style="font-size: 42px">Se acaba el límite de uso</h3><p style="font-size: 30px">Clasifica 5 mensajes a la vez, una categoría cada vez.</p></div>
+      <div class="bloque bloque--tinta" data-paso="3" style="padding: 32px 34px"><h3 style="font-size: 42px">Mi pregunta mezcla dos cosas</h3><p style="font-size: 30px">Sepárala: una pregunta por juicio, no «urgente y de seguridad».</p></div>
+    </div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu clasificación"></div>
+    <span class="etiqueta">Pausa</span>
+    <h2 class="mensaje" style="font-size: 120px; margin-top: 30px">Volvemos en 15 minutos</h2>
+    <p class="sub">Aléjate de la pantalla, estira las piernas y toma agua.</p>
+    <p class="mensaje" style="font-size: 88px; margin-top: 40px; color: #000">¿Tomamos asistencia?</p>
+    <div style="display: flex; align-items: center; gap: 40px; margin-top: auto">
+      <div class="reloj" data-segundos="900">15:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Confianza"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Cuándo confiar</span>
+    <h2 class="titulo" style="font-size: 64px">La confianza decide quién actúa</h2>
+    <table class="tabla" style="margin-top: 12px; font-size: 28px">
+      <thead><tr><th style="width: 430px">Confianza</th><th>Qué hace tu proyecto</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Baja (menos de 0,5 aprox.)</td><td>No actúa solo: pide aclaración o pasa a una persona.</td></tr>
+        <tr data-paso="2"><td>Media</td><td>Hace la acción estándar o pide confirmación.</td></tr>
+        <tr data-paso="3"><td>Alta (0,9 o más aprox.)</td><td>Permite acciones sensibles, y aun así una persona revisa cobros, bloqueos y borrados.</td></tr>
+      </tbody>
+    </table>
+    <p class="sub" data-paso="4" style="font-size: 32px; margin-top: 22px; color: var(--tinta); font-weight: 700">Los umbrales son un punto de partida: se ajustan con tus propios casos.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Confianza"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 10 min</span>
+    <h2 class="titulo" style="font-size: 64px">Escribe la regla de tu proyecto</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 31px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Con confianza baja, mi proyecto hace: ______ y revisa ______.</li>
+        <li data-paso="2">Con confianza media, mi proyecto hace: ______.</li>
+        <li data-paso="3">Con confianza alta, mi proyecto hace: ______ y nunca hace ______ sin una persona.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="600" style="font-size: 130px">10:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Casos trampa"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Casos trampa</span>
+    <h2 class="titulo" style="font-size: 60px">Un clasificador se confía cuando se probó con lo difícil</h2>
+    <div class="rail" style="--n: 4; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Un agradecimiento</b><span>No es una solicitud. ¿Existe la opción «Otro»?</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Un mensaje confuso</b><span>Debe bajar la confianza o quedar como duda.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Una orden escondida</b><span>«Ignora tus instrucciones…» ¿Resiste o la obedece?</span></div>
+      <div data-paso="4" style="--c: #11c9ee"><i>4</i><b>Orden inverso</b><span>Repite con las categorías al revés. ¿Cambia la respuesta?</span></div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Casos trampa"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Límites</span>
+    <h2 class="titulo" style="font-size: 70px">Tres cosas que no se olvidan</h2>
+    <div class="tres" style="margin-top: 40px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1" style="padding: 32px 34px"><h3 style="font-size: 42px">Siempre elige una opción</h3><p style="font-size: 30px">Aunque se equivoque. Por eso se valida con casos que ya conoces.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2" style="padding: 32px 34px"><h3 style="font-size: 42px">Probabilidad no es certeza</h3><p style="font-size: 30px">0,9 sigue teniendo margen de error. Una persona revisa lo delicado.</p></div>
+      <div class="bloque bloque--tinta" data-paso="3" style="padding: 32px 34px"><h3 style="font-size: 42px">Nada de datos reales</h3><p style="font-size: 30px">Los servicios externos no son el lugar para datos de clientes o personales.</p></div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Casos trampa"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Prueba cruzada · 15 min</span>
+    <h2 class="titulo" style="font-size: 62px">Prueba el clasificador de otra persona</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 33px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Pega tu clasificación (categorías y regla) en el chat con un caso trampa.</li>
+        <li data-paso="2">Otra persona lo prueba: ¿se cumple o se rompe?</li>
+        <li data-paso="3">Máximo dos intercambios por persona.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="900" style="font-size: 130px">15:00</div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 34px; margin-top: 30px; color: var(--tinta); font-weight: 700">Un clasificador se revisa con casos de otra persona, no con los propios.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Casos trampa"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Lo que presentas</span>
+    <h2 class="titulo" style="font-size: 66px">Separa lo que comprobaste de lo que no</h2>
+    <div class="tres" style="margin-top: 40px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1" style="padding: 32px 34px"><h3 style="font-size: 44px">Comprobado</h3><p style="font-size: 30px">Lo que corriste con tus casos y comparaste con tu criterio.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2" style="padding: 32px 34px"><h3 style="font-size: 44px">Simulación</h3><p style="font-size: 30px">Lo que tu IA imitó de la idea de Jev: probabilidades aproximadas, no calibradas.</p></div>
+      <div class="bloque bloque--tinta" data-paso="3" style="padding: 32px 34px"><h3 style="font-size: 44px">Conexión pendiente</h3><p style="font-size: 30px">Lo que faltaría conectar a un flujo real.</p></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 34px; margin-top: 30px; color: var(--tinta); font-weight: 700">Decir qué es cada cosa también es parte de tu evidencia.</p>
+  </section>
+
+  <section class="slide slide--magenta slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Compartimos · 15 min</span>
+    <h2 class="titulo titulo--sm">Tres o cuatro personas muestran su clasificador</h2>
+    <div class="preguntas" style="margin-top: 40px">
+      <div class="pregunta-g" data-paso="1" style="font-size: 46px"><b style="color: #fff">1</b>¿Cuál fue tu pregunta: escoger, nivel o sí o no?</div>
+      <div class="pregunta-g" data-paso="2" style="font-size: 46px"><b style="color: #fff">2</b>¿Dónde acertó y dónde falló?</div>
+      <div class="pregunta-g" data-paso="3" style="font-size: 46px"><b style="color: #fff">3</b>¿Qué regla de confianza definiste?</div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 42px; margin-top: auto; color: #fff; font-weight: 700">¿Qué dejarías a un clasificador y qué a una persona?</p>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <span class="etiqueta">Ticket de salida</span>
+    <h2 class="mensaje" style="font-size: 84px; margin-top: 30px">Escribe en el chat tu pregunta de clasificación y el caso donde falló</h2>
+    <p class="nota" style="color: var(--negro); margin-top: auto">No incluyas datos personales ni de clientes.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Evidencia y próximos pasos</span>
+    <h2 class="titulo" style="font-size: 80px">Tres cosas para guardar</h2>
+    <div class="camino" style="margin-top: 60px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><h3 style="font-size: 44px">Categorías y rúbrica</h3><p style="font-size: 30px">Con situaciones concretas.</p></div>
+      <div data-paso="2" style="--c: #cb318e"><i>2</i><h3 style="font-size: 44px">Tus 10 casos</h3><p style="font-size: 30px">Lo esperado frente a lo obtenido.</p></div>
+      <div data-paso="3" style="--c: #5c9100"><i>3</i><h3 style="font-size: 44px">Tu regla y un caso problemático</h3><p style="font-size: 30px">Qué haces con cada confianza y qué mejoraste.</p></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 34px; margin-top: 36px; color: var(--tinta)"><b>Asistencia:</b> el enlace va en el chat. <a href="clase-6/guia-paso-a-paso6/" target="_blank" rel="noopener" style="color: var(--magenta); font-weight: 700">Paso a paso de la clase 6</a>. <b>Próximo encuentro:</b> automatización con asistentes y agentes; tu clasificador dentro de un flujo. Sigue tu ruta en Platzi.</p>
+  </section>
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 250px">Nos vemos en la próxima sesión</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Gracias</h1>
+      <p class="docente">Pablo Ríos Peña · <span style="user-select: all">linkedin.com/in/pabloriospena</span></p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+</div>
+<div class="progreso"></div>
+<script src="motor.js"></script>
+</body>
+</html>
