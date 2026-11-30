@@ -25,6 +25,8 @@ import {
   caminoEmpezado,
   caminoTerminado,
   hayProgreso,
+  hayLeidos,
+  leidosEn,
   invitacionesRequeridas,
   leerMuestra,
   leerSesion,
@@ -49,6 +51,8 @@ const persona = {
 };
 
 const { progreso, accesos, invitadasConCuenta } = sesion;
+const leidos = sesion.leidos;
+const hayAvance = hayProgreso(progreso) || hayLeidos(leidos);
 const sigue = siguientePaso(progreso);
 const terminado = todosTerminados(progreso);
 const n = invitacionesRequeridas();
@@ -111,7 +115,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
         <h2 id="t-progreso" class={h2}>Mi progreso</h2>
 
         {
-          !hayProgreso(progreso) && (
+          !hayAvance && (
             <div class={tarjeta}>
               <p class="text-sm leading-5 text-v2-cuerpo">Aún no empiezas un camino. Elige uno y avanza paso a paso.</p>
               <div>
@@ -149,11 +153,12 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
         }
 
         {
-          hayProgreso(progreso) &&
+          hayAvance &&
             CAMINOS.map((c) => {
               const hechos = aplicadosEn(c, progreso);
               const completo = caminoTerminado(c, progreso);
-              const empezado = caminoEmpezado(c, progreso);
+              const nLeidos = leidosEn(c, leidos);
+              const empezado = caminoEmpezado(c, progreso) || nLeidos > 0;
               return (
                 <div class={tarjeta}>
                   <div class="flex items-center justify-between gap-3">
@@ -169,6 +174,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
                     {!empezado && <span class={`${chip} border-v2-borde bg-v2-chip text-v2-cuerpo`}>Sin empezar</span>}
                   </div>
                   <BarraProgreso aplicados={hechos} total={c.pasos.length} etiqueta={`Pasos aplicados en ${c.titulo}`} />
+                  {nLeidos > 0 && <p class="-mt-2 text-xs text-v2-cuerpo">{nLeidos} de {c.pasos.length} leídos</p>}
                   <div>
                     <a href={`/camino/${c.slug}`} class={secundario} onclick={evento(`camino-${c.slug}`)}>
                       {completo ? "Repasar el camino" : empezado ? "Continuar el camino" : "Empezar el camino"}

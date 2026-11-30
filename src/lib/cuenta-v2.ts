@@ -28,6 +28,8 @@ export type SesionV2 =
       conSesion: true;
       estado: EstadoMuestra;
       progreso: ProgresoCaminos;
+      // Pasos leídos por camino (leída o aplicada). No mueve la barra, solo se muestra aparte.
+      leidos?: ProgresoCaminos;
       accesos: Acceso[];
       // Personas que crearon cuenta con la invitación de esta persona.
       invitadasConCuenta: number;
@@ -43,6 +45,9 @@ const aplicadosDe = (c: Camino, p: ProgresoCaminos) => Math.min(p[c.slug] ?? 0, 
 export const caminoTerminado = (c: Camino, p: ProgresoCaminos) => aplicadosDe(c, p) >= c.pasos.length;
 export const caminoEmpezado = (c: Camino, p: ProgresoCaminos) => aplicadosDe(c, p) > 0;
 export const aplicadosEn = aplicadosDe;
+
+export const leidosEn = (c: Camino, l: ProgresoCaminos | undefined) => Math.min(l?.[c.slug] ?? 0, c.pasos.length);
+export const hayLeidos = (l: ProgresoCaminos | undefined) => CAMINOS.some((c) => leidosEn(c, l) > 0);
 
 export const hayProgreso = (p: ProgresoCaminos) => CAMINOS.some((c) => caminoEmpezado(c, p));
 export const todosTerminados = (p: ProgresoCaminos) => CAMINOS.length > 0 && CAMINOS.every((c) => caminoTerminado(c, p));
@@ -127,6 +132,11 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
       CAMINOS.map((c) => [c.slug, c.pasos.filter((p) => aplicados.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
     );
 
+    const leidosSet = new Set(filas.filter((f) => f.estado === "leida" || f.estado === "aplicada").map((f) => f.contenido_slug as string));
+    const leidos: ProgresoCaminos = Object.fromEntries(
+      CAMINOS.map((c) => [c.slug, c.pasos.filter((p) => leidosSet.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
+    );
+
     const accesos: Acceso[] = [];
     const vistos = new Set<string>();
     for (const d of derechos) {
@@ -143,7 +153,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
     }
 
     const estado: EstadoMuestra = todosTerminados(progreso) ? "terminado" : hayProgreso(progreso) || accesos.length ? "mitad" : "nueva";
-    return { conSesion: true, estado, progreso, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0 };
+    return { conSesion: true, estado, progreso, leidos, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0 };
   } catch (e) {
     console.warn("No se pudo leer la sesión de Neon", e);
     return vacia;
