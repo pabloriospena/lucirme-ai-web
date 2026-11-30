@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base href="/estudia-ia-intermedio/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Estud-IA · IA intermedio · Clase 6 · Guía paso a paso: tus datos, tu primera ejecución y tu repositorio</title>
+<style>
+  :root { --negro:#000; --tinta:#16181d; --gris:#5b6170; --suave:#f2f2f2; --linea:#d9d9d9; --naranja:#ff7c1a; --magenta:#cb318e; --verde:#7fc200; --cian:#11c9ee; --azul:#011a61; --font: Arial, Helvetica, sans-serif; --code: Consolas, 'Courier New', monospace; }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--font); color: var(--tinta); background: #fff; line-height: 1.55; font-size: 18px; -webkit-font-smoothing: antialiased; }
+  header.banda { background: #000; padding: 22px 24px; border-bottom: 8px solid var(--naranja); }
+  header.banda img { display: block; height: 52px; margin: 0 auto; }
+  .tricolor { height: 6px; background: linear-gradient(90deg, var(--naranja) 0 60%, var(--magenta) 60% 80%, var(--verde) 80% 100%); }
+  main { max-width: 900px; margin: 0 auto; padding: 40px 22px 90px; }
+  .etq { font-size: 14px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gris); }
+  .etq::before { content: ''; display: block; width: 56px; height: 7px; background: var(--naranja); margin-bottom: 14px; }
+  h1 { font-size: 40px; line-height: 1.1; letter-spacing: -.01em; margin: 10px 0 14px; }
+  h2 { font-size: 30px; line-height: 1.15; margin: 0 0 12px; }
+  h3 { font-size: 21px; margin: 26px 0 8px; }
+  p { margin: 10px 0; }
+  .lead { font-size: 21px; color: var(--gris); }
+  ul, ol { margin: 10px 0 10px 26px; } li { margin: 6px 0; }
+  code { font-family: var(--code); background: var(--suave); padding: 1px 6px; border-radius: 4px; font-size: .92em; }
+  nav.indice { background: var(--suave); border-left: 8px solid var(--naranja); padding: 20px 26px; margin: 28px 0; }
+  nav.indice ol { margin: 8px 0 0 22px; columns: 2; column-gap: 40px; }
+  nav.indice a { color: var(--tinta); text-decoration: none; } nav.indice a:hover { text-decoration: underline; }
+  section.paso { margin-top: 56px; padding-top: 10px; border-top: 3px solid var(--linea); }
+  .num { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--tinta); color: #fff; font-weight: 700; font-size: 26px; margin-right: 12px; vertical-align: middle; }
+  section.paso h2 { display: flex; align-items: center; }
+  .meta { font-size: 15px; color: var(--gris); margin: 2px 0 10px 64px; }
+  .caja { border-radius: 4px; padding: 16px 20px; margin: 18px 0; background: var(--suave); border-top: 6px solid var(--naranja); }
+  .caja b.t { display: block; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 4px; }
+  .caja.haz { border-top-color: var(--verde); } .caja.cuida { border-top-color: var(--magenta); } .caja.ojo { border-top-color: var(--cian); }
+  .copiable { padding-right: 100px !important; position: relative; background: #0f1218; color: #f2f3f5; border-radius: 6px; padding: 18px 20px 18px; margin: 16px 0; font-family: var(--code); font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; border-left: 8px solid var(--naranja); }
+  .copiable .rot { display: block; font-family: var(--font); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #ffb27a; margin-bottom: 8px; }
+  .copiable button { position: absolute; top: 10px; right: 10px; font: 700 12px var(--font); background: var(--naranja); color: #000; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+  .copiable button:hover { background: #ff9a4d; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 16px; }
+  th { text-align: left; background: #000; color: #fff; padding: 10px 12px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+  tbody tr:nth-child(even) td { background: var(--suave); }
+  td:first-child { font-weight: 700; }
+  .tabla-scroll { overflow-x: auto; }
+  .check li { list-style: none; margin-left: -22px; padding-left: 30px; position: relative; }
+  .check li::before { content: '☐'; position: absolute; left: 0; color: var(--magenta); font-size: 20px; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } @media (max-width: 700px) { .dos { grid-template-columns: 1fr; } nav.indice ol { columns: 1; } h1 { font-size: 32px; } }
+  footer { background: var(--suave); border-top: 6px solid var(--naranja); padding: 24px; text-align: center; color: var(--gris); font-size: 15px; }
+  @media print { header.banda, .tricolor, .copiable button { display: none; } .copiable { background: #fff; color: #000; border: 1px solid #999; } section.paso { break-inside: avoid-page; } }
+  .cuadro { background: var(--suave); border: 2px solid var(--linea); border-radius: 6px; padding: 14px 18px; margin: 14px 0; }
+  .btn-descarga { display: inline-block; background: var(--naranja); color: #000; font-weight: 700; text-decoration: none; padding: 10px 18px; border-radius: 4px; margin: 4px 8px 4px 0; }
+  .btn-descarga:hover { background: #ff9a4d; }
+  .flujo-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; text-align: center; font-size: 15px; }
+  .flujo-mini div { background: #000; color: #fff; padding: 12px 8px; border-bottom: 6px solid var(--naranja); }
+  .flujo-mini div:nth-child(2) { border-bottom-color: var(--magenta); } .flujo-mini div:nth-child(3) { border-bottom-color: var(--verde); }
+</style>
+</head>
+<body>
+<header class="banda"><img src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA"></header>
+<div class="tricolor"></div>
+<main>
+  <span class="etq">Estud-IA · Capa 2 · IA intermedio · Clase 6</span>
+  <h1>Guía paso a paso: tus datos, tu primera ejecución y tu repositorio</h1>
+  <p class="lead">Poca teoría y mucha práctica. Vas a preparar tus datos, probar y ajustar modelos con controles (sin código) y llevar tu modelo a tu propio repositorio con ayuda de una IA generativa. <b>Tú decides, mides y anotas.</b></p>
+  <p><b>Cuánto tarda:</b> 2 a 3 horas. <b>Qué necesitas:</b> una cuenta de Google para Colab, una cuenta de GitHub y acceso a Claude, ChatGPT o Gemini con plan gratuito. No necesitas saber programar.</p>
+
+  <nav class="indice">
+    <b>Contenido</b>
+    <ol>
+      <li><a href="#datos">Paso 1 · Tus datos de adaptación</a></li>
+      <li><a href="#lab">Paso 2 · Laboratorio</a></li>
+      <li><a href="#repo">Paso 3 · Tu repositorio</a></li>
+      <li><a href="#tareas">Contraste y tareas</a></li>
+      <li><a href="#fallas">Si algo sale mal</a></li>
+      <li><a href="#glosario">Glosario</a></li>
+    </ol>
+  </nav>
+
+  <section class="paso" id="datos">
+    <h2><span class="num">1</span>Tus datos de adaptación</h2>
+    <p class="meta">25 minutos · Etiquetas, pauta, particiones y versión</p>
+<p><b>Idea.</b> Un modelo aprende de ejemplos con la respuesta correcta. Tú decides los ejemplos y las respuestas, y eso es lo que hace al modelo tuyo.</p>
+<h3>Qué necesitas tener</h3>
+<ul class="check"><li><b>Un CSV</b> con dos columnas: <code>texto</code> y <code>etiqueta</code>. Entre 150 y 400 filas bastan para practicar.</li><li><b>Una pauta</b> de una página: qué significa cada etiqueta, dos ejemplos por etiqueta y qué hacer en los casos dudosos.</li><li><b>Una versión</b>: nombre del archivo (<code>datos_v1.csv</code>), qué cambió y de dónde salió.</li></ul>
+<h3>Para hacerlo tú con tu IA</h3>
+<p>Pide los datos <b>ficticios</b> y la pauta. Si los datos son reales, anonimízalos primero: sin nombres, cédulas ni datos de clientes.</p><div class="copiable" data-copy><span class="rot">Prompt</span>Genera un CSV con columnas texto,etiqueta de [N] ejemplos FICTICIOS sobre [mi caso].
+Etiquetas: [lista]. Incluye ejemplos difíciles y ambiguos, con redacción variada,
+sin repetir textos. Después dame la pauta de etiquetado: qué significa cada
+etiqueta, 2 ejemplos por etiqueta y reglas para los casos dudosos.
+Voy a revisar a mano una muestra de las etiquetas antes de usarlas.</div>
+<div class="caja cuida"><b class="t">Cuidado</b>Las etiquetas que genera una IA pueden estar mal con mucha seguridad. Revisa a mano una muestra (por ejemplo 30 filas) y anota que las revisaste.</div>
+<h3>Las tres particiones</h3><div class='tabla-scroll'><table><thead><tr><th>Porción</th><th>Para qué</th><th>Cuándo</th></tr></thead><tbody><tr><td>Entrenamiento 60 %</td><td>El modelo aprende de aquí.</td><td>Cada vez que entrenas.</td></tr><tr><td>Validación 20 %</td><td>Comparas versiones y ajustas.</td><td>Muchas veces.</td></tr><tr><td>Prueba reservada 20 %</td><td>Medición final.</td><td>Una sola vez, al final.</td></tr></tbody></table></div>
+<p>El laboratorio y el cuaderno parten con la <b>semilla 1540</b> y quitan textos repetidos antes de partir. Misma semilla, misma partición.</p>
+  </section>
+
+  <section class="paso" id="lab">
+    <h2><span class="num">2</span>Laboratorio: probar, revisar y ajustar</h2>
+    <p class="meta">30 minutos · Sin escribir código</p>
+<p><a class="btn-descarga" href="clase-6/laboratorio/" target="_blank" rel="noopener">Abrir el laboratorio →</a></p>
+<p>Corre en tu navegador: nada se sube a ningún servidor. Trae un ejemplo precargado (303 pliegos de licitación <b>ficticios</b> con un semáforo verde, amarillo y rojo) y acepta tu propio CSV.</p>
+<h3>Los modelos, en palabras simples</h3>
+<ul><li><b>Naive Bayes.</b> Cuenta qué palabras aparecen más en cada etiqueta y suma la evidencia. Es rápido y simple, pero no capta el contexto («sin garantía» no es «garantía»).</li><li><b>Regresión logística con TF-IDF.</b> Da un peso a cada palabra (las raras pesan más) y combina los pesos. Es más fino y permite ver qué palabras empujan cada etiqueta.</li><li><b>Pronóstico.</b> Tres modelos para series en el tiempo: igual que el período pasado, promedio reciente y regresión con tendencia y ciclo.</li></ul>
+<h3>Qué haces, paso a paso</h3>
+<ol><li><b>Probar.</b> Pulsa <b>Probar</b> en Naive Bayes y luego en Regresión logística. Mira el «piso» (decir siempre la clase más común): tu modelo debe superarlo.</li><li><b>Revisar.</b> Lee la exactitud en «k de N», la matriz de confusión (filas: lo real; columnas: lo que dijo el modelo) y los errores. Pregúntate si falló el modelo o la etiqueta.</li><li><b>Ajustar.</b> Cambia <b>un</b> control a la vez (unidad de texto, palabras mínimas, regularización, palabras vacías). El modelo se reentrena solo y la página muestra el resultado de antes.</li><li><b>Probar un texto tuyo.</b> Escribe uno nuevo y mira la confianza y las palabras que pesaron.</li><li><b>Pronóstico.</b> En la otra pestaña, elige una serie de ejemplo y compara los tres modelos. Cambia el horizonte, el ciclo y el k.</li></ol><div class="caja ojo"><b class="t">Qué ves en el ejemplo</b>En los datos ficticios: piso 34 %; Naive Bayes 74 %; regresión logística 84 % con palabras sueltas y 85 % con pares de palabras, en validación. La prueba reservada, abierta una sola vez, dio 80 %. La mejora de agregar pares es pequeña: ¿vale la complejidad? En pronóstico, en la serie «Pico mensual» ganó el modelo más simple: faltaba una variable, no más modelo.</div>
+<p><b>Un solo cambio que se mide:</b> antes de mover un control, anota cuánto debería mejorar para que lo adoptes.</p>
+  </section>
+
+  <section class="paso" id="repo">
+    <h2><span class="num">3</span>Tu repositorio: crear, clonar y trabajar con IA</h2>
+    <p class="meta">60 minutos con tu proyecto</p>
+<p>Un repositorio es la carpeta de tu proyecto en GitHub. Ahí vive tu página, tus datos y tu modelo.</p>
+<h3>1 · Crear el repositorio</h3>
+<p>Abre el repositorio plantilla que te comparta el profesor y pulsa <b>Use this template → Create a new repository</b>. Ponle un nombre (por ejemplo <code>mi-clasificador</code>). Déjalo <b>privado</b> si tus datos no son ficticios.</p>
+<h3>2 · Clonarlo</h3>
+<p>En GitHub pulsa el botón verde <b>Code</b>, copia la URL y en una terminal:</p><div class="copiable" data-copy><span class="rot">Terminal</span>git clone https://github.com/TU-USUARIO/mi-clasificador.git
+cd mi-clasificador</div>
+<p>Sin terminal: usa GitHub Desktop (<i>File → Clone repository</i>) o, en tu repo, <b>Code → Codespaces</b> para trabajar en el navegador.</p>
+<h3>3 · Trabajar con una IA generativa</h3>
+<p>Abre la carpeta en una herramienta que lea tus archivos (Claude Code, Cursor o Copilot en VS Code o Codespaces). Si no tienes una, pega <code>README.md</code> e <code>index.html</code> en el chat de tu IA. Pide cambios pequeños, uno por mensaje:</p><div class="copiable" data-copy><span class="rot">Prompt</span>Lee README.md e index.html. Quiero adaptar este laboratorio a [mi caso: qué texto y qué etiquetas].
+1) Genera un CSV ficticio de 300 filas (texto,etiqueta) con ejemplos difíciles,
+   sin repetir textos, y guárdalo en datos/.
+2) Cambia los títulos y el texto de ejemplo de la página a mi caso.
+No cambies la lógica del modelo ni el formato de modelo.json.</div><div class="caja cuida"><b class="t">Cuidado</b>Revisa lo que cambió la IA antes de aceptarlo. Nunca subas llaves, contraseñas ni datos de clientes; en un repositorio público solo van datos ficticios o anonimizados.</div>
+<h3>4 · Entrenar en Colab y exportar tu modelo</h3>
+<p>Abre <code>notebooks/exportar_modelo.ipynb</code> en <b>colab.research.google.com</b> (Archivo, Subir cuaderno). Sube tu CSV, cambia solo las líneas marcadas <b>CAMBIA</b>, ejecuta todo y descarga <code>modelo.json</code>. También puedes ajustar en el laboratorio y usar <b>Exportar este modelo</b>.</p>
+<p><a class="btn-descarga" href="clase-6/plantilla/notebooks/exportar_modelo.ipynb" download>Descargar exportar_modelo.ipynb</a></p>
+<h3>5 · Cargar tu modelo y publicar</h3>
+<ol><li>Pon <code>modelo.json</code> en la carpeta del repo y ábrelo en la página con <b>Mi modelo (modelo.json)</b>.</li><li>Guarda y publica:</li></ol><div class="copiable" data-copy><span class="rot">Terminal</span>git add .
+git commit -m "Mi modelo v1"
+git push</div>
+<p>En <b>vercel.com</b>: <i>Add New → Project</i>, importa tu repo y pulsa Deploy. Cada <code>git push</code> actualiza tu página. Ese enlace es tu entregable.</p><div class="caja haz"><b class="t">Nota honesta</b>La página corre modelos clásicos (TF-IDF) dentro del navegador. Un modelo pesado de Hugging Face se entrena en Colab y se muestra por sus resultados; llevarlo a la web es un paso siguiente.</div><div class='tabla-scroll'><table><thead><tr><th>La IA hace</th><th>Tú haces</th></tr></thead><tbody><tr><td>Escribe datos ficticios, cambia textos y comenta el código.</td><td>Revisas las etiquetas, decides el cambio, lees el resultado y lo anotas.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="paso" id="tareas">
+    <h2><span class="num">·</span>Contraste, tareas y próxima clase</h2>
+    <p class="meta">25 + 10 minutos</p>
+<h3>Contrasta tu resultado</h3>
+<ul class="check"><li>¿Supera el piso (decir siempre la clase más común)?</li><li>¿La prueba reservada se parece a la validación? Si baja mucho, ajustaste de más.</li><li>¿Los errores son del modelo o de las etiquetas? ¿Qué dato falta?</li></ul>
+<h3>Ticket de salida</h3>
+<p>Escribe en el chat tu modelo, su configuración y tu resultado en «k de N», y el único cambio que probarías después. Sin datos personales ni de clientes.</p>
+<h3>Tareas</h3>
+<ol><li>Cierra tus datos: pauta, partición con semilla y versión.</li><li>Una ejecución anotada: configuración y resultado en «k de N» contra un piso.</li><li>Deja tu repo al día con tu <code>modelo.json</code> y un README corto.</li></ol>
+<p>No hay tarea extensa: es cerrar lo que empezaste hoy. La próxima clase (encuentro 7, adaptación eficiente con LoRA según la programación oficial de EAFIT) parte de este modelo medido.</p>
+  </section>
+
+  <section class="paso" id="fallas">
+    <h2><span class="num">·</span>Si algo sale mal</h2>
+    <p class="meta"></p>
+<ul><li><b>«El CSV necesita columnas texto y etiqueta».</b> Revisa que la primera fila tenga exactamente esos nombres.</li><li><b>El modelo acierta casi igual que el piso.</b> Pocos ejemplos o etiquetas confusas: revisa la pauta y lee los errores.</li><li><b>Acierta 100 % en validación.</b> Sospecha de textos repetidos o casi idénticos entre entrenamiento y validación.</li><li><b>Mi modelo.json no carga.</b> Debe traer los ejemplos de validación; usa el cuaderno de la plantilla sin cambiar el tokenizador.</li><li><b>git push pide usuario y contraseña.</b> Usa GitHub Desktop o Codespaces, que manejan el acceso por ti.</li></ul>
+  </section>
+
+  <section class="paso" id="glosario">
+    <h2><span class="num">·</span>Glosario</h2>
+    <p class="meta"></p>
+<ul><li><b>Etiqueta:</b> la respuesta correcta de un ejemplo.</li><li><b>Piso:</b> lo que acierta algo sin IA, como decir siempre la clase más común.</li><li><b>Validación y prueba:</b> ejemplos que el modelo no vio; la prueba se abre una sola vez.</li><li><b>Matriz de confusión:</b> tabla de lo real contra lo que dijo el modelo.</li><li><b>Precisión y recall:</b> de lo que dijo «X», cuánto era X; de lo que era X, cuánto encontró.</li><li><b>TF-IDF:</b> pesa cada palabra según qué tan rara es en tus textos.</li><li><b>MAE:</b> error promedio de un pronóstico, en las unidades de tu serie.</li><li><b>Repositorio:</b> la carpeta de tu proyecto en GitHub.</li></ul>
+  </section>
+
+</main>
+<footer>Estud-IA · Alcaldía de Medellín · Pablo Ríos Peña · Los ejemplos usan datos ficticios.</footer>
+<script>
+  document.querySelectorAll('.copiable[data-copy]').forEach(function (el) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Copiar';
+    b.addEventListener('click', function () {
+      var rot = el.querySelector('.rot'); var texto = el.innerText.replace(/^Copiar\s*/, '');
+      if (rot) texto = texto.replace(rot.innerText, '').replace(/^\s+/, '');
+      texto = texto.replace(/\s*Copiar\s*$/, '');
+      var listo = function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar'; }, 1500); };
+      try { navigator.clipboard.writeText(texto).then(listo, function () { b.textContent = 'Selecciona y copia'; }); }
+      catch (e) { b.textContent = 'Selecciona y copia'; }
+    });
+    el.appendChild(b);
+  });
+</script>
+</body>
+</html>
