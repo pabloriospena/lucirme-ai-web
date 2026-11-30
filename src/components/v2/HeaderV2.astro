@@ -1,7 +1,9 @@
 ---
 // Cabecera de la web nueva (Web LuciRMe v2), look claro. Referencia: lienzo de diseño, pantallas Main y Componentes.
 // Escritorio: menú en píldora con Contenido (despliega las cinco bandas), Empresas, Sobre Pablo y Empieza gratis.
-// Móvil: botón de 44 px que abre la lista, con Empieza gratis al final.
+// Móvil: botón de 44 px que abre la lista, con Entrar o Mi cuenta (fila de 52 px) y el botón de color al final.
+// Icono de cuenta: botón de solo icono de 44 px, fuera de la píldora y a la izquierda del botón de modo oscuro.
+import { botonColor, iconoCuenta, leerSesion, type SesionV2 } from "../../lib/cuenta-v2.ts";
 const bandas = [
   { href: "/recursos#banda-paso-a-paso", texto: "Paso a paso", clave: "paso-a-paso" },
   { href: "/recursos#banda-guias-herramientas", texto: "Guías y herramientas", clave: "guias-herramientas" },
@@ -13,7 +15,13 @@ const otros = [
   { href: "/empresas", texto: "Empresas", clave: "empresas" },
   { href: "/sobre-pablo", texto: "Sobre Pablo", clave: "sobre-pablo" },
 ];
-const empezarHref = "/empezar";
+// Estado de cuenta. Sin sesión, el icono lleva a Entrar y el botón de color dice Empieza gratis.
+// Con sesión, el icono lleva a Mi cuenta (con tinte teal) y el botón de color cambia según el progreso.
+// Hoy no hay fuente de sesión: leerSesion devuelve sin sesión hasta la Fase 2 (src/lib/cuenta-v2.ts).
+interface Props { sesion?: SesionV2 }
+const sesion = Astro.props.sesion ?? leerSesion(Astro);
+const color = botonColor(sesion);
+const cuenta = iconoCuenta(sesion);
 const path = Astro.url.pathname;
 const enRuta = (href: string) => path === href || path.startsWith(href + "/");
 const contenidoActivo = ["/recursos", "/clases", "/biblioteca", "/empezar"].some(enRuta);
@@ -61,11 +69,12 @@ const enlace =
         ))
       }
       <a
-        href={empezarHref}
+        href={color.href}
         class="inline-flex min-h-11 items-center rounded-full bg-v2-accion px-5 text-sm font-bold text-v2-accion-texto transition-colors duration-150 hover:bg-v2-accion-hover"
-        onclick={evento("empieza-gratis", "cabecera")}
+        onclick={evento(color.clave, "cabecera")}
+        data-boton-color
       >
-        Empieza gratis
+        {color.texto}
       </a>
 
       <div
@@ -91,6 +100,24 @@ const enlace =
         </ul>
       </div>
     </nav>
+    <a
+      href={cuenta.href}
+      class:list={[
+        "hidden md:flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[0.8px]",
+        sesion.conSesion
+          ? "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion"
+          : "border-v2-control bg-v2-fondo text-v2-texto",
+      ]}
+      aria-label={cuenta.nombre}
+      aria-current={path === cuenta.href ? "page" : undefined}
+      onclick={evento(cuenta.clave, "cabecera")}
+      data-cuenta-icono
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="8" r="4"></circle>
+        <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"></path>
+      </svg>
+    </a>
     <button
       type="button"
       class="hidden md:flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto"
@@ -165,11 +192,21 @@ const enlace =
         ))
       }
       <a
-        href={empezarHref}
-        class="mt-2 flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
-        onclick={evento("empieza-gratis", "cabecera-movil")}
+        href={cuenta.href}
+        class="flex min-h-[52px] items-center text-base font-semibold text-v2-texto"
+        aria-current={path === cuenta.href ? "page" : undefined}
+        onclick={evento(cuenta.clave, "cabecera-movil")}
+        data-cuenta-fila
       >
-        Empieza gratis
+        {cuenta.nombre}
+      </a>
+      <a
+        href={color.href}
+        class="mt-2 flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+        onclick={evento(color.clave, "cabecera-movil")}
+        data-boton-color
+      >
+        {color.texto}
       </a>
     </div>
   </nav>
