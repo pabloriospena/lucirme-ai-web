@@ -1,5 +1,94 @@
 ---
-import PresentacionesConIaPage from '../presentaciones-con-ia.astro';
+// Presentaciones con IA en 30 minutos. Guía abierta, sin correo (Web v2).
+// Los cuatro prompts son los de la página anterior, archivada en _presentaciones-con-ia-anterior.astro.
+// Se dejan fuera los dos testimonios de la página anterior, que no se pueden verificar.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import PromptDetalle from "../../components/v2/PromptDetalle.astro";
+import { textoPrecio } from "../../data/precios.ts";
+
+const pasos = [
+  ["5 minutos", "Estructura", "Decides el esqueleto de la presentación antes de escribir una sola palabra. El gancho, los 3 puntos clave y el cierre con una acción."],
+  ["10 minutos", "Contenido", "Desarrollas cada punto con bullets concretos, datos reales y preguntas que mantienen la atención. Cero párrafos largos."],
+  ["10 minutos", "Diseño", "Defines el aspecto visual de cada slide, con pocos elementos, tres colores y mucho espacio en blanco."],
+  ["5 minutos", "Refinamiento", "Pides a la IA que revise todo y te diga qué frases mejorar, qué slide eliminar y cuál es el gancho más fuerte para los primeros 30 segundos."],
+];
+const prompts = [
+  { titulo: "Prompt 1, estructura", texto: "Actúa como consultor senior. Tengo que presentar [TEMA] a [AUDIENCIA] en [DURACIÓN]. Crea una estructura de presentación con:\n1. Gancho inicial (que atrape en 10 segundos)\n2. 3 puntos clave máximo (nada de 7 u 8)\n3. Cierre con CTA claro y memorable\nFormato: bullet points con tiempo estimado por sección." },
+  { titulo: "Prompt 2, contenido", texto: "Desarrolla el punto [NÚMERO] de la estructura que me diste.\nReglas:\n- Máximo 3 bullets por slide\n- Lenguaje directo, sin jerga\n- Un dato o ejemplo concreto por bullet\n- Una pregunta retórica al final para mantener atención\nEvita párrafos largos. Si cabe en 2 líneas, mejor." },
+  { titulo: "Prompt 3, diseño", texto: "Sugiere el diseño visual para cada slide de esta presentación.\nReglas:\n- Una imagen o gráfico por slide máximo\n- Paleta de 3 colores (principal, secundario, acento)\n- Tipografía sans-serif (Inter, Manrope o similar)\n- Mucho espacio en blanco (60% del slide vacío)\nDescribe el layout de cada slide en 1 línea." },
+  { titulo: "Prompt 4, refinamiento", texto: "Revisa toda la presentación que hemos armado y dame:\n1. 3 frases que puedo mejorar para sonar más natural (menos corporativo)\n2. 1 slide que podría eliminar sin perder el mensaje\n3. El gancho más fuerte para los primeros 30 segundos\nSé crítico. Prefiero una verdad incómoda que un halago inútil." },
+];
+const precioCurso = textoPrecio("curso-presentaciones");
+const h2 = "text-[26px] font-bold tracking-[-0.5px] text-v2-texto";
 ---
 
-<PresentacionesConIaPage />
+<LayoutV2
+  title="Presentaciones con IA en 30 minutos | LuciRMe AI"
+  description="Un método de 4 pasos y 4 prompts para armar presentaciones que la gente sí lee, sin abrir PowerPoint en blanco."
+>
+  <main class="mx-auto flex w-full max-w-[760px] flex-col gap-8 px-4 pb-16 pt-2 sm:px-6">
+    <header class="flex flex-col gap-3">
+      <div class="flex flex-wrap gap-2">
+        <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Guía</span>
+        <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Gratis</span>
+        <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Presentaciones</span>
+      </div>
+      <h1 class="text-[34px] font-extrabold leading-[1.14] tracking-[-0.9px] text-v2-texto sm:text-[44px]">Presentaciones con IA en 30 minutos</h1>
+      <p class="text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">El método que uso para armar presentaciones que la gente sí lee, sin abrir PowerPoint en blanco ni copiar bullets genéricos de internet.</p>
+    </header>
+
+    <section class="flex flex-col gap-4">
+      <h2 class={h2}>El problema</h2>
+      <p class="text-v2-cuerpo">Pierdes entre 4 y 6 horas armando una presentación que nadie va a leer completa. Abres PowerPoint en blanco, copias bullets de internet y mueves cuadros de texto durante horas.</p>
+      <p class="font-bold text-v2-texto">El método tradicional falla en tres cosas.</p>
+      <ul class="flex flex-col gap-2 text-v2-cuerpo">
+        <li><b class="text-v2-texto">Empiezas desde cero cada vez.</b> No tienes una estructura reutilizable que te ahorre el trabajo de planificar.</li>
+        <li><b class="text-v2-texto">Usas contenido genérico.</b> Terminas con los mismos bullets predecibles que usa toda tu competencia.</li>
+        <li><b class="text-v2-texto">Optimizas por diseño, no por claridad.</b> Inviertes horas en maquillar diapositivas cargadas pero vacías de mensaje.</li>
+      </ul>
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class={h2}>El método de 4 pasos</h2>
+      <p class="text-v2-cuerpo">Cada paso es un bloque acotado, con su prompt y su tiempo máximo.</p>
+      <ol class="flex flex-col gap-3">
+        {pasos.map(([t, n, d], i) => (
+          <li class="flex items-start gap-4 rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+            <span class="flex h-9 w-9 flex-none items-center justify-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte text-sm font-bold text-v2-marca-texto" aria-hidden="true">{i + 1}</span>
+            <div class="flex flex-col gap-1">
+              <p class="text-base font-bold text-v2-texto">{n} <span class="font-normal text-v2-suave">· {t}</span></p>
+              <p class="text-sm leading-5 text-v2-cuerpo">{d}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class={h2}>Los 4 prompts</h2>
+      <p class="text-v2-cuerpo">Funcionan en ChatGPT, Claude o Gemini. Reemplaza lo que va entre corchetes con tu información.</p>
+      <div class="flex flex-col gap-3">
+        {prompts.map((p) => <PromptDetalle titulo={p.titulo} texto={p.texto} />)}
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-6 sm:p-8">
+      <h2 class={h2}>Si quieres el método completo</h2>
+      <p class="text-v2-cuerpo">Estos prompts son una muestra. El curso enseña a convertir notas desordenadas, audios, datos y PDFs en presentaciones ejecutivas que puedes verificar. Es asíncrono y trabajas sobre tu propio caso.</p>
+      <a href="/recursos/curso-presentaciones" class="inline-flex min-h-[52px] items-center justify-center self-start rounded-full bg-v2-pago-boton px-7 text-base font-bold text-v2-pago-boton-texto">Ver el curso{precioCurso ? `, ${precioCurso}` : ""}</a>
+    </section>
+  </main>
+</LayoutV2>
+
+<script is:inline>
+  document.querySelectorAll("button[data-copiar-texto]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var et = b.querySelector("[data-etiqueta]");
+      var texto = b.getAttribute("data-copiar-texto");
+      var listo = function () { et.textContent = "¡Copiado!"; setTimeout(function () { et.textContent = "Copiar prompt"; }, 2000); };
+      var falla = function () { et.textContent = "Selecciona el texto y cópialo"; setTimeout(function () { et.textContent = "Copiar prompt"; }, 3000); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(texto).then(listo, falla);
+      else falla();
+    });
+  });
+</script>

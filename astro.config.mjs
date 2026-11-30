@@ -13,6 +13,9 @@ export default defineConfig({
     '/propuestas/serna-echeverry': '/propuestas/serna-echeverri',
     '/sasa': '/presentaciones/sasa/aportar',
     '/cm': '/presentaciones/cm/aportar',
+    '/presentaciones-con-ia': '/recursos/presentaciones-con-ia',
+    '/bot-presentaciones': '/recursos/bot-presentaciones',
+    '/curso-presentaciones': '/recursos/curso-presentaciones',
     '/recursos/guia-estudio-notebooklm': '/recursos/guia-notebooklm',
     '/recursos/guia-20prompts-notebooklm': '/recursos/guia-notebooklm',
     '/recursos/career-path-notebooklm': '/recursos/guia-notebooklm'
