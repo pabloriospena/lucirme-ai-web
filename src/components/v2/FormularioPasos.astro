@@ -1,0 +1,111 @@
+---
+// Formulario por pasos para herramientas (Web v2, lienzo Herramienta CV con IA y ShapeUp Builder).
+// Cada paso es un elemento con data-paso y data-titulo. La barra reutiliza los tramos del diagnóstico.
+// Un solo botón de color por paso: Siguiente, y en el último el texto de botonFinal.
+// Al terminar el último paso el elemento lanza el evento pasos-enviar. Atrás conserva lo escrito.
+interface Props {
+  nombre: string;
+  botonFinal?: string;
+}
+const { nombre, botonFinal = "Generar" } = Astro.props;
+---
+
+<div data-pasos data-nombre={nombre} data-boton-final={botonFinal} class="flex w-full max-w-[620px] flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo p-5 sm:p-6">
+  <div data-barra role="progressbar" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" aria-label="Paso 1 de 1" class="flex flex-col gap-2">
+    <span data-barra-texto class="text-sm font-bold text-v2-accion">Paso 1 de 1</span>
+    <div data-barra-tramos class="flex gap-1.5"></div>
+  </div>
+  <form data-pasos-form novalidate class="flex flex-col gap-4">
+    <div data-pasos-aviso role="alert" tabindex="-1" class="hidden items-start gap-2.5 rounded-[14px] border-[0.8px] border-v2-error bg-v2-fondo px-4 py-3 text-sm font-semibold leading-5 text-v2-error"></div>
+    <slot />
+    <div class="flex items-center justify-between gap-3">
+      <button type="button" data-atras class="inline-flex min-h-11 cursor-pointer items-center px-3 text-base font-bold text-v2-accion">‹ Atrás</button>
+      <button type="submit" data-siguiente class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Siguiente</button>
+    </div>
+  </form>
+</div>
+
+<script is:inline>
+  (function () {
+    document.querySelectorAll("[data-pasos]").forEach(function (host) {
+      var form = host.querySelector("[data-pasos-form]");
+      var pasos = Array.prototype.slice.call(form.querySelectorAll("[data-paso]"));
+      var barra = host.querySelector("[data-barra]");
+      var texto = host.querySelector("[data-barra-texto]");
+      var tramos = host.querySelector("[data-barra-tramos]");
+      var aviso = host.querySelector("[data-pasos-aviso]");
+      var atras = host.querySelector("[data-atras]");
+      var sig = host.querySelector("[data-siguiente]");
+      var final = host.getAttribute("data-boton-final");
+      var total = pasos.length, actual = 0;
+      for (var i = 0; i < total; i++) {
+        var s = document.createElement("span");
+        s.className = "h-2 flex-1 rounded-full bg-v2-barra-fondo";
+        tramos.appendChild(s);
+      }
+      barra.setAttribute("aria-valuemax", String(total));
+      function limpiarErrores() {
+        aviso.classList.add("hidden"); aviso.classList.remove("flex"); aviso.textContent = "";
+        form.querySelectorAll("[aria-invalid]").forEach(function (el) { el.removeAttribute("aria-invalid"); });
+        form.querySelectorAll("[data-msg]").forEach(function (el) { el.remove(); });
+      }
+      function mostrar(n, enfocar) {
+        actual = n;
+        pasos.forEach(function (p, i) { p.classList.toggle("hidden", i !== n); });
+        var etiqueta = "Paso " + (n + 1) + " de " + total;
+        texto.textContent = etiqueta;
+        barra.setAttribute("aria-valuenow", String(n + 1));
+        barra.setAttribute("aria-label", etiqueta);
+        Array.prototype.forEach.call(tramos.children, function (t, i) {
+          t.classList.toggle("bg-v2-barra-relleno", i <= n);
+          t.classList.toggle("bg-v2-barra-fondo", i > n);
+        });
+        atras.classList.toggle("invisible", n === 0);
+        sig.textContent = n === total - 1 ? final : "Siguiente";
+        limpiarErrores();
+        if (enfocar) {
+          var t = pasos[n].querySelector("[data-titulo-paso]");
+          if (t) { t.setAttribute("tabindex", "-1"); t.focus(); }
+        }
+      }
+      function validar() {
+        limpiarErrores();
+        var faltan = [];
+        pasos[actual].querySelectorAll("input, textarea, select").forEach(function (el) {
+          var v = (el.value || "").trim();
+          var mal = el.required && !v;
+          var textoMal = "Completa este campo.";
+          if (!mal && v && el.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { mal = true; textoMal = "Escribe un correo válido."; }
+          if (mal) {
+            el.setAttribute("aria-invalid", "true");
+            var m = document.createElement("span");
+            m.setAttribute("data-msg", "");
+            m.className = "text-sm text-v2-error";
+            m.textContent = textoMal;
+            el.insertAdjacentElement("afterend", m);
+            faltan.push(el);
+          }
+        });
+        if (faltan.length) {
+          var et = faltan[0].closest("label");
+          var nombreCampo = et ? et.getAttribute("data-etiqueta") || "" : "";
+          aviso.textContent = nombreCampo ? "Falta " + nombreCampo + ". Complétalo para seguir." : "Hay campos por completar. Revísalos para seguir.";
+          aviso.classList.remove("hidden"); aviso.classList.add("flex");
+          faltan[0].focus();
+          return false;
+        }
+        return true;
+      }
+      atras.addEventListener("click", function () { if (actual > 0) mostrar(actual - 1, true); });
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!validar()) return;
+        if (actual < total - 1) { mostrar(actual + 1, true); return; }
+        host.dispatchEvent(new CustomEvent("pasos-enviar"));
+      });
+      host.irAlPaso = function (n) { mostrar(n, true); };
+      host.revisar = limpiarErrores;
+      mostrar(0, false);
+    });
+  })();
+</script>

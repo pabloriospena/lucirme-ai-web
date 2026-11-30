@@ -1,366 +1,276 @@
 ---
-import Layout from '../../layouts/Layout.astro';
-import Footer from '../../components/Footer.astro';
+// CV con IA en la plantilla de herramienta por pasos (Web v2, lienzo Herramienta CV con IA).
+// Lógica anterior sin cambios: autocompletar con /api/extraer-cv y el prompt se arma en el navegador.
+// La página anterior quedó archivada en _cv-con-ia-anterior.astro. Se quita el botón Agendar Café del resultado,
+// porque cada pantalla lleva un solo botón de color.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import MuroCorreo from "../../components/v2/MuroCorreo.astro";
+import FormularioPasos from "../../components/v2/FormularioPasos.astro";
+
+const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
+const area = "w-full resize-y rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 py-3.5 text-base leading-6 text-v2-texto aria-[invalid=true]:border-v2-error";
+const etq = "flex flex-col gap-1.5 text-sm font-semibold text-v2-texto";
+const secundario = "inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-6 text-sm font-bold text-v2-accion";
+const tarjeta = "flex flex-col gap-3 rounded-2xl border-[0.8px] border-v2-borde bg-v2-superficie p-4";
 ---
 
-<Layout title="Tu CV con IA en 5 minutos | LuciRMe AI">
-  <main class="py-16 px-4 max-w-4xl mx-auto">
-    
-    <!-- HERO -->
-    <section class="text-center mb-16">
-      <h1 class="text-4xl md:text-5xl font-bold text-deep mb-4 leading-tight">
-        Tu CV, listo en 5 minutos.<br>
-        <span class="text-teal">Sin formato, sin estrés.</span>
-      </h1>
-      <p class="text-lg text-gray-600 max-w-2xl mx-auto mb-8">
-        Completa 5 pasos. Obtén un prompt perfecto para Lovable o ChatGPT. 
-        Genera un CV profesional, ATS-friendly, listo para postular.
-      </p>
-      <a href="#formulario" class="bg-teal text-white px-8 py-3 rounded-lg font-bold hover:bg-tealHover transition shadow-md">
-        Crear mi CV con IA →
-      </a>
-      <p class="text-xs text-gray-400 mt-4 uppercase tracking-widest font-medium">Sin registros. Sin teoría. Solo tu información.</p>
-    </section>
+<LayoutV2 title="CV con IA | LuciRMe AI" description="Completa cinco pasos y recibe un prompt para que la IA arme tu CV, listo para filtros ATS.">
+  <div class="w-full bg-v2-fondo">
+    <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-8 px-5 py-10 sm:px-8 sm:py-14">
+      <header class="mx-auto flex w-full max-w-[620px] flex-col gap-3">
+        <a href="/recursos" class="text-sm font-semibold text-v2-accion underline">Volver a recursos</a>
+        <div class="flex flex-wrap gap-2">
+          <span class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Herramienta</span>
+          <span class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Gratis con correo</span>
+        </div>
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.8px] text-v2-texto sm:text-[40px]">CV con IA</h1>
+        <p class="text-base leading-6 text-v2-cuerpo">Completa cinco pasos y recibe un prompt para pegarlo en Lovable o ChatGPT. La IA arma tu CV profesional y listo para pasar filtros ATS.</p>
+      </header>
 
-    <!-- CÓMO FUNCIONA -->
-    <section class="py-12 border-y border-gray-100 mb-16">
-      <h2 class="text-2xl font-bold text-deep text-center mb-10">En 3 pasos, sin complicaciones</h2>
-      <div class="grid md:grid-cols-3 gap-6">
-        <div class="p-6 bg-white border border-gray-200 rounded-xl shadow-sm">
-          <div class="text-teal font-bold text-2xl mb-2">1</div>
-          <h3 class="font-bold text-deep mb-2">Completa tu info</h3>
-          <p class="text-sm text-gray-600">Datos básicos, experiencia, logros. Sin formato, solo contenido.</p>
-        </div>
-        <div class="p-6 bg-white border border-gray-200 rounded-xl shadow-sm">
-          <div class="text-teal font-bold text-2xl mb-2">2</div>
-          <h3 class="font-bold text-deep mb-2">Obtén tu prompt</h3>
-          <p class="text-sm text-gray-600">Un prompt optimizado para Lovable o ChatGPT, listo para copiar.</p>
-        </div>
-        <div class="p-6 bg-white border border-gray-200 rounded-xl shadow-sm">
-          <div class="text-teal font-bold text-2xl mb-2">3</div>
-          <h3 class="font-bold text-deep mb-2">Genera y descarga</h3>
-          <p class="text-sm text-gray-600">Pega el prompt, genera tu CV y guárdalo como PDF. ATS-friendly.</p>
-        </div>
-      </div>
-    </section>
+      <MuroCorreo recurso="CV con IA" titulo="Abre CV con IA" texto="Escribe tu correo y usas la herramienta ahora. Es gratis y sin contraseña." boton="Abrir la herramienta">
+        <div class="mx-auto flex w-full max-w-[620px] flex-col gap-6" id="cv-herramienta">
+          <section class="flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo p-5 sm:p-6" aria-labelledby="cv-auto-titulo">
+            <div class="flex flex-col gap-2">
+              <h2 id="cv-auto-titulo" class="text-base font-bold text-v2-texto">¿Tienes tu CV viejo? Pégalo y autocompletamos</h2>
+              <p class="text-sm leading-5 text-v2-cuerpo">Es opcional. Lo usamos solo para llenar los campos y tú los revisas antes de seguir.</p>
+            </div>
+            <label for="cv-pegado" class={etq}>Texto de tu CV o de tu perfil de LinkedIn
+              <textarea id="cv-pegado" rows="4" placeholder="Pega aquí el texto." class={area}></textarea>
+            </label>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="cv-autocompletar" class={secundario}>Autocompletar mis datos</button>
+              <p id="cv-auto-estado" role="status" class="text-sm font-semibold text-v2-accion"></p>
+            </div>
+            <p id="cv-auto-error" role="alert" class="hidden text-sm font-semibold text-v2-error"></p>
+          </section>
 
-    <!-- FORMULARIO DE 5 PASOS -->
-    <section id="formulario" class="bg-gray-50 rounded-2xl p-6 md:p-10 border border-gray-200">
-      
-      <!-- Bloque de Autocompletado (Bento Style) -->
-      <div class="bg-teal/5 border border-teal/20 rounded-2xl p-6 mb-8">
-        <h3 class="text-sm font-bold text-teal uppercase tracking-widest mb-2">⚡ Autocompletado Veloz (Opcional)</h3>
-        <p class="text-xs text-gray-600 mb-4">¿Tienes un CV antiguo? Pega el texto aquí abajo y nuestra IA rellenará todo el formulario por ti en segundos.</p>
-        <textarea id="fast-paste" rows="2" placeholder="Pega aquí tu CV viejo o tu perfil de LinkedIn copiado..." class="w-full p-3 border border-gray-200 rounded-lg bg-white text-xs outline-none focus:border-teal resize-none"></textarea>
-        <button type="button" id="auto-fill-btn" class="mt-2 text-xs font-bold bg-teal text-white px-4 py-2 rounded-lg hover:bg-tealHover transition">
-          Llenar Formulario con IA
+          <div id="cv-pasos">
+            <FormularioPasos nombre="CV con IA" botonFinal="Generar mi prompt">
+              <section data-paso class="flex flex-col gap-4">
+                <h2 data-titulo-paso class="text-[22px] font-bold text-v2-texto">Tus datos</h2>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <label class={etq} data-etiqueta="tu nombre">Nombre completo<input id="cv-nombre" type="text" required autocomplete="name" placeholder="Ana Pérez" class={campo} /></label>
+                  <label class={etq} data-etiqueta="tu correo">Correo<input id="cv-email" type="email" required autocomplete="email" placeholder="tu@correo.com" class={campo} /></label>
+                  <label class={etq}>Teléfono<input id="cv-telefono" type="tel" autocomplete="tel" placeholder="300 000 0000" class={campo} /></label>
+                  <label class={etq}>Ciudad y país<input id="cv-ubicacion" type="text" placeholder="Medellín, Colombia" class={campo} /></label>
+                  <label class={etq}>LinkedIn, opcional<input id="cv-linkedin" type="text" placeholder="linkedin.com/in/tu-perfil" class={campo} /></label>
+                  <label class={etq}>Portafolio o sitio web, opcional<input id="cv-portafolio" type="text" placeholder="github.com/tu-usuario" class={campo} /></label>
+                </div>
+              </section>
+
+              <section data-paso class="hidden flex-col gap-4">
+                <h2 data-titulo-paso class="text-[22px] font-bold text-v2-texto">Tu experiencia</h2>
+                <div id="cv-experiencias" class="flex flex-col gap-4"></div>
+                <div><button type="button" id="cv-agregar-exp" class={secundario}>Agregar otra experiencia</button></div>
+              </section>
+
+              <section data-paso class="hidden flex-col gap-4">
+                <h2 data-titulo-paso class="text-[22px] font-bold text-v2-texto">Tu educación</h2>
+                <div id="cv-educaciones" class="flex flex-col gap-4"></div>
+                <div><button type="button" id="cv-agregar-edu" class={secundario}>Agregar otra educación</button></div>
+                <label class={etq}>Idiomas<input id="cv-idiomas" type="text" placeholder="Español nativo, inglés C1" class={campo} /></label>
+                <label class={etq}>Certificaciones<input id="cv-certificaciones" type="text" placeholder="Scrum Master, Product Owner" class={campo} /></label>
+              </section>
+
+              <section data-paso class="hidden flex-col gap-4">
+                <h2 data-titulo-paso class="text-[22px] font-bold text-v2-texto">Tu perfil y habilidades</h2>
+                <label class={etq} data-etiqueta="tu perfil">Perfil en tres o cuatro líneas
+                  <textarea id="cv-perfil" rows="4" required placeholder="Product Manager con cinco años de experiencia en SaaS B2B, especializado en automatización de procesos con IA." class={area}></textarea>
+                </label>
+                <label class={etq}>Habilidades separadas con comas
+                  <textarea id="cv-skills" rows="4" placeholder="Product Management, Make, Notion, SQL, Liderazgo" class={area}></textarea>
+                </label>
+              </section>
+
+              <section data-paso class="hidden flex-col gap-4">
+                <h2 data-titulo-paso class="text-[22px] font-bold text-v2-texto">Tu objetivo</h2>
+                <label class={etq} data-etiqueta="tu objetivo">Describe el cargo que quieres
+                  <textarea id="cv-objetivo" rows="5" required placeholder="Busco un rol como Senior PM en una startup B2B." class={area}></textarea>
+                </label>
+              </section>
+            </FormularioPasos>
+          </div>
+
+          <section id="cv-resultado" class="hidden flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo p-5 sm:p-6" aria-labelledby="cv-res-titulo">
+            <div role="status" class="flex items-start gap-3 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4">
+              <span class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-v2-accion text-v2-accion-texto" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+              </span>
+              <span class="flex flex-col"><b id="cv-res-titulo" class="text-base text-v2-texto">¡Listo, este es tu prompt!</b><span class="text-sm leading-5 text-v2-cuerpo">Cópialo y pégalo donde lo vas a usar.</span></span>
+            </div>
+            <pre id="cv-prompt" tabindex="0" class="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-2xl border-[0.8px] border-v2-borde bg-v2-superficie p-4 font-mono text-sm leading-[22px] text-v2-texto"></pre>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="cv-copiar" class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"><span id="cv-copiar-etiqueta">Copiar prompt</span></button>
+              <button type="button" id="cv-editar" class={secundario}>Editar mis datos</button>
+            </div>
+            <p id="cv-copiar-aviso" role="status" class="text-sm text-v2-cuerpo"></p>
+            <ol class="flex list-decimal flex-col gap-2 pl-5 text-sm leading-5 text-v2-cuerpo">
+              <li>Abre <a href="https://lovable.dev" target="_blank" rel="noopener" class="font-semibold text-v2-accion underline">Lovable</a> o ChatGPT.</li>
+              <li>Pega el prompt en el chat y envíalo.</li>
+              <li>La IA arma tu CV sin tablas ni iconos que confundan al software de selección.</li>
+              <li>Para guardarlo, presiona Ctrl y P, o Cmd y P, elige guardar como PDF y ponle tu nombre y el cargo.</li>
+            </ol>
+            <p class="text-sm text-v2-suave">Esta herramienta genera con IA. Revisa el resultado antes de usarlo.</p>
+          </section>
+        </div>
+      </MuroCorreo>
+    </div>
+  </div>
+
+  <template id="cv-tpl-exp">
+    <div data-tarjeta class={tarjeta}>
+      <div class="flex items-center justify-between">
+        <b data-titulo-tarjeta class="text-base text-v2-texto">Experiencia</b>
+        <button type="button" data-quitar class="inline-flex h-11 w-11 cursor-pointer items-center justify-center text-v2-cuerpo" aria-label="Quitar experiencia">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
-
-      <form id="cv-form" class="space-y-8">
-        <!-- Paso 1: Datos Básicos -->
-        <div class="space-y-4">
-          <h3 class="text-lg font-bold text-deep border-b border-gray-200 pb-2">1. Tus datos</h3>
-          <div class="grid md:grid-cols-2 gap-4">
-            <input type="text" id="nombre" placeholder="Nombre completo *" required class="w-full p-3 border border-gray-300 rounded-lg bg-white outline-none focus:border-teal">
-            <input type="email" id="email" placeholder="Email *" required class="w-full p-3 border border-gray-300 rounded-lg bg-white outline-none focus:border-teal">
-            <input type="tel" id="telefono" placeholder="Teléfono" class="w-full p-3 border border-gray-300 rounded-lg bg-white outline-none">
-            <input type="text" id="ubicacion" placeholder="Ciudad, País" class="w-full p-3 border border-gray-300 rounded-lg bg-white outline-none">
-            <input type="text" id="linkedin" placeholder="LinkedIn (opcional)" class="w-full p-3 border border-gray-300 rounded-lg bg-white">
-            <input type="text" id="portafolio" placeholder="Portafolio / Sitio Web (Ej: github.com/tu-usuario)" class="w-full p-3 border border-gray-300 rounded-lg bg-white md:col-span-2">
-          </div>
-        </div>
-
-        <!-- Paso 2: Perfil Profesional -->
-        <div class="space-y-4">
-          <h3 class="text-lg font-bold text-deep border-b border-gray-200 pb-2">2. Tu perfil (3-4 líneas)</h3>
-          <textarea id="perfil" rows="3" placeholder="Ej: Product Manager con 5 años de experiencia en SaaS B2B, especializado en automatización de procesos con IA..." required class="w-full p-4 border border-gray-300 rounded-lg outline-none focus:border-teal bg-white resize-none"></textarea>
-        </div>
-
-        <!-- Paso 3: Experiencia Laboral Dinámica -->
-        <div class="space-y-4">
-          <h3 class="text-lg font-bold text-deep border-b border-gray-200 pb-2">3. Experiencia laboral</h3>
-          <div id="experiencia-container" class="space-y-4">
-            <!-- Primera experiencia (Por defecto) -->
-            <div class="p-5 bg-white border border-gray-200 rounded-xl space-y-3 experience-card">
-              <input type="text" placeholder="Empresa *" required class="w-full p-3 border border-gray-200 rounded-lg exp-empresa bg-white outline-none">
-              <input type="text" placeholder="Cargo *" required class="w-full p-3 border border-gray-200 rounded-lg exp-cargo bg-white outline-none">
-              <input type="text" placeholder="Fecha (Ej: Ene 2022 - Presente) *" required class="w-full p-3 border border-gray-200 rounded-lg exp-fecha bg-white outline-none">
-              <textarea rows="3" placeholder="Logros con verbos de acción (Ej: Lideré la automatización de reportes, ahorrando 10h/semana)" required class="w-full p-3 border border-gray-200 rounded-lg exp-logros bg-white resize-none outline-none"></textarea>
-            </div>
-          </div>
-          <button type="button" id="add-exp-btn" class="text-teal text-sm font-bold hover:underline">+ Añadir otra experiencia</button>
-        </div>
-
-        <!-- Paso 4: Educación & Skills -->
-        <div class="space-y-4">
-          <h3 class="text-lg font-bold text-deep border-b border-gray-200 pb-2">4. Educación, habilidades e info adicional</h3>
-          <div class="grid md:grid-cols-2 gap-6">
-            <div class="space-y-4">
-              <div>
-                <h4 class="font-bold text-deep text-xs uppercase tracking-wider mb-2">Educación</h4>
-                <input type="text" id="titulo" placeholder="Título obtenido" class="w-full p-3 border border-gray-200 rounded-lg bg-white outline-none mb-2">
-                <input type="text" id="institucion" placeholder="Institución" class="w-full p-3 border border-gray-200 rounded-lg bg-white outline-none mb-2">
-                <input type="text" id="fecha_edu" placeholder="Año de graduación" class="w-full p-3 border border-gray-200 rounded-lg bg-white outline-none">
-              </div>
-              
-              <!-- IDIOMAS Y CERTIFICACIONES -->
-              <div class="pt-4 border-t border-gray-200 space-y-3">
-                <h4 class="font-bold text-deep text-xs uppercase tracking-wider">Idiomas</h4>
-                <input type="text" id="idiomas" placeholder="Ej: Español: Nativo, Inglés: C1 Profesional" class="w-full p-3 border border-gray-200 rounded-lg bg-white outline-none">
-              </div>
-              <div class="pt-4 border-t border-gray-200 space-y-3">
-                <h4 class="font-bold text-deep text-xs uppercase tracking-wider">Certificaciones</h4>
-                <input type="text" id="certificaciones" placeholder="Ej: Scrum Master, Product Owner, AWS..." class="w-full p-3 border border-gray-200 rounded-lg bg-white outline-none">
-              </div>
-            </div>
-            
-            <div class="space-y-3">
-              <h4 class="font-bold text-deep text-xs uppercase tracking-wider">Habilidades</h4>
-              <textarea id="skills" rows="12" placeholder="Separa con comas: Product Management, Make, Notion, SQL, Liderazgo..." class="w-full p-3 border border-gray-200 rounded-lg bg-white resize-none outline-none focus:border-teal h-[380px]"></textarea>
-            </div>
-          </div>
-        </div>
-
-        <!-- Paso 5: Objetivo -->
-        <div class="space-y-4">
-          <h3 class="text-lg font-bold text-deep border-b border-gray-200 pb-2">5. Tu objetivo profesional</h3>
-          <textarea id="objetivo" rows="2" placeholder="Ej: Buscar un rol como Senior PM en startup B2B..." required class="w-full p-3 border border-gray-300 rounded-lg bg-white resize-none outline-none focus:border-teal"></textarea>
-          
-          <button type="submit" class="w-full bg-teal text-white font-bold py-4 rounded-xl hover:bg-tealHover transition shadow-lg text-lg">
-            Generar mi prompt para CV →
-          </button>
-        </div>
-
-      </form>
-    </section>
-
-    <!-- RESULTADO (Oculto hasta submit) -->
-    <section id="resultado" class="hidden space-y-8 animate-fade-in">
-      <h2 class="text-2xl font-bold text-deep text-center">Tu prompt está listo</h2>
-      
-      <div class="bg-white border border-gray-200 rounded-2xl p-6 md:p-8 shadow-sm">
-        <h3 class="font-bold text-deep mb-3 text-sm uppercase tracking-widest">Copia este prompt y pégalo en Lovable o ChatGPT:</h3>
-        <pre id="prompt-output" class="bg-gray-50 p-6 rounded-xl border border-gray-200 text-xs font-mono text-deep overflow-x-auto whitespace-pre-wrap min-h-[200px]"></pre>
-        <button id="copy-prompt-btn" class="mt-4 w-full bg-orange text-white py-3 rounded-lg font-bold hover:bg-orange/90 transition shadow-md">
-          Copiar prompt
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class={etq} data-etiqueta="el cargo de una experiencia">Cargo<input data-f="cargo" type="text" required placeholder="Analista" class={campo} /></label>
+        <label class={etq} data-etiqueta="la empresa de una experiencia">Empresa<input data-f="empresa" type="text" required placeholder="Empresa S.A." class={campo} /></label>
+      </div>
+      <label class={etq} data-etiqueta="las fechas de una experiencia">Fechas<input data-f="fecha" type="text" required placeholder="Ene 2022 a la fecha" class={campo} /></label>
+      <label class={etq} data-etiqueta="los logros de una experiencia">Qué lograste, con verbos de acción
+        <textarea data-f="logros" rows="3" required placeholder="Lideré la automatización de reportes y ahorré diez horas por semana." class={area}></textarea>
+      </label>
+    </div>
+  </template>
+  <template id="cv-tpl-edu">
+    <div data-tarjeta class={tarjeta}>
+      <div class="flex items-center justify-between">
+        <b data-titulo-tarjeta class="text-base text-v2-texto">Educación</b>
+        <button type="button" data-quitar class="inline-flex h-11 w-11 cursor-pointer items-center justify-center text-v2-cuerpo" aria-label="Quitar educación">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
-
-      <div class="bg-teal/5 border border-teal/20 rounded-2xl p-8">
-        <h3 class="font-bold text-deep mb-4">Instrucciones para usar tu prompt:</h3>
-        <ul class="text-sm text-gray-700 space-y-3">
-          <li class="flex items-start gap-3"><span class="text-teal font-bold">1.</span> Abre <a href="https://lovable.dev" target="_blank" class="text-teal font-bold hover:underline">Lovable</a> o ChatGPT.</li>
-          <li class="flex items-start gap-3"><span class="text-teal font-bold">2.</span> Pega el prompt copiado en el chat y presiona enter.</li>
-          <li class="flex items-start gap-3"><span class="text-teal font-bold">3.</span> La IA generará tu CV estructurado para pasar filtros ATS (sin tablas, sin iconos que confundan al software).</li>
-          <li class="flex items-start gap-3"><span class="text-teal font-bold">4.</span> Para guardarlo: En tu navegador, presiona **Ctrl+P** (o Cmd+P), selecciona "Guardar como PDF" y nómbralo `TuNombre_CV_Rol.pdf`.</li>
-        </ul>
+      <label class={etq}>Título obtenido<input data-f="titulo" type="text" placeholder="Ingeniería de Sistemas" class={campo} /></label>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class={etq}>Institución<input data-f="institucion" type="text" placeholder="Universidad" class={campo} /></label>
+        <label class={etq}>Año de graduación<input data-f="fecha_edu" type="text" placeholder="2018" class={campo} /></label>
       </div>
-
-      <!-- CTA de conversión -->
-      <div class="bg-deep text-white p-10 rounded-2xl text-center shadow-xl">
-        <p class="text-lg font-medium mb-4">¿Prefieres que un experto lo haga por ti?</p>
-        <a href="https://calendar.app.google/k4iYmA42X9NNBb5t8" target="_blank" class="inline-block bg-orange text-white px-8 py-3.5 rounded-lg font-bold hover:bg-orange/90 transition shadow-lg">
-          Agendar Café Estratégico →
-        </a>
-        <p class="text-xs text-gray-400 mt-3">30 min · Gratis · Sin compromiso</p>
-      </div>
-    </section>
-
-  </main>
-</Layout>
+    </div>
+  </template>
+</LayoutV2>
 
 <script is:inline>
-  // 1. EXPOSICIÓN DE LA FUNCIÓN GLOBAL (Debe ir arriba para que todo el script pueda leerla)
-// 1. EXPOSICIÓN DE LA FUNCIÓN GLOBAL CORREGIDA
-  window.addExperiencia = function() {
-    const container = document.getElementById('experiencia-container');
-    const index = container.querySelectorAll('.experience-card').length + 1;
-    
-    const card = document.createElement('div');
-    card.className = 'p-5 bg-white border border-gray-200 rounded-xl space-y-3 experience-card animate-fade-in relative';
-    card.innerHTML = `
-      <div class="flex justify-between items-center border-b border-gray-100 pb-2 mb-2">
-        <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Experiencia 0${index}</span>
-        <button type="button" class="text-red-400 hover:text-red-500 text-xs font-bold transition" onclick="this.closest('.experience-card').remove()">Eliminar</button>
-      </div>
-      <input type="text" placeholder="Empresa *" required class="w-full p-3 border border-gray-200 rounded-lg exp-empresa bg-white outline-none">
-      <input type="text" placeholder="Cargo *" required class="w-full p-3 border border-gray-200 rounded-lg exp-cargo bg-white outline-none">
-      <input type="text" placeholder="Fecha (Ej: Ene 2022 - Presente) *" required class="w-full p-3 border border-gray-200 rounded-lg exp-fecha bg-white outline-none">
-      <textarea rows="3" placeholder="Logros con verbos de acción" required class="w-full p-3 border border-gray-200 rounded-lg exp-logros bg-white resize-none outline-none"></textarea>
-    `;
-    
-    // CORRECCIÓN CLAVE: Usamos appendChild en lugar de insertBefore. 
-    // Esto es 100% seguro y nunca lanzará el error de "not a child of this node"
-    container.appendChild(card);
-  };
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    if (!$("cv-pasos")) return;
+    var host = document.querySelector('[data-pasos][data-nombre="CV con IA"]');
 
-  // 2. LÓGICA DE AUTOCOMPLETADO INTELIGENTE (Usa window.addExperiencia declarada arriba)
- document.getElementById('auto-fill-btn').addEventListener('click', async () => {
-    const text = document.getElementById('fast-paste').value.trim();
-    if (!text) return alert('Por favor, pega el texto de tu CV antiguo primero.');
-
-    const btn = document.getElementById('auto-fill-btn');
-    const originalText = btn.textContent;
-    btn.textContent = '⏳ Analizando con IA...';
-    btn.disabled = true;
-
-    try {
-      const response = await fetch('/api/extraer-cv', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texto: text })
+    function renumerar(cont, base) {
+      var tarjetas = cont.querySelectorAll("[data-tarjeta]");
+      tarjetas.forEach(function (t, i) {
+        t.querySelector("[data-titulo-tarjeta]").textContent = base + " " + (i + 1);
+        t.querySelector("[data-quitar]").setAttribute("aria-label", "Quitar " + base.toLowerCase() + " " + (i + 1));
+        t.querySelector("[data-quitar]").classList.toggle("invisible", tarjetas.length === 1);
       });
-
-      if (!response.ok) {
-        const errData = await response.json();
-        console.error(">>> ERROR SERVIDOR:", errData);
-        throw new Error(errData.error || 'Error en la llamada');
-      }
-      
-      const data = await response.json();
-      console.log(">>> DATOS RECIBIDOS DE LA IA:", data); // MIRA ESTO EN CONSOLA (F12)
-
-      // Rellenamos datos básicos
-      document.getElementById('nombre').value = data.nombre || '';
-      document.getElementById('email').value = data.email || '';
-      document.getElementById('telefono').value = data.telefono || '';
-      document.getElementById('ubicacion').value = data.ubicacion || '';
-      document.getElementById('linkedin').value = data.linkedin || '';
-      document.getElementById('perfil').value = data.perfil || '';
-      document.getElementById('skills').value = data.skills || '';
-      document.getElementById('titulo').value = data.titulo || '';
-      document.getElementById('institucion').value = data.institucion || '';
-      document.getElementById('fecha_edu').value = data.fecha_edu || '';
-      document.getElementById('portafolio').value = data.portafolio || '';
-      document.getElementById('idiomas').value = data.idiomas || '';
-      document.getElementById('certificaciones').value = data.certificaciones || '';
-
-      // Limpiamos las experiencias anteriores
-      const container = document.getElementById('experiencia-container');
-      const cardsExistentes = container.querySelectorAll('.experience-card');
-      cardsExistentes.forEach(c => c.remove());
-
-      // Creamos y rellenamos las nuevas tarjetas de experiencia
-      if (data.experiencia && data.experiencia.length > 0) {
-        data.experiencia.forEach((exp) => {
-          window.addExperiencia();
-          
-          const cards = container.querySelectorAll('.experience-card');
-          const lastCard = cards[cards.length - 1];
-          
-          if (lastCard) {
-            lastCard.querySelector('.exp-empresa').value = exp.empresa || '';
-            lastCard.querySelector('.exp-cargo').value = exp.cargo || '';
-            lastCard.querySelector('.exp-fecha').value = exp.fecha || '';
-            lastCard.querySelector('.exp-logros').value = exp.logros || '';
-          }
-        });
-      }
-
-      alert('✅ ¡Formulario y experiencias autocompletados! Revisa los campos antes de generar tu prompt.');
-
-    } catch (err) {
-      console.error("Error en autocompletado:", err);
-      alert('No pudimos procesar el texto. Revisa la consola (F12) para ver la razón.');
-    } finally {
-      btn.textContent = originalText;
-      btn.disabled = false;
     }
-  });
-
-  // 3. SUBMIT DEL FORMULARIO (Generación del Prompt de salida)
-  document.getElementById('cv-form').addEventListener('submit', function(e) {
-    e.preventDefault();
-    
-    const experiencias = [];
-    document.querySelectorAll('.experience-card').forEach(card => {
-      experiencias.push({
-        empresa: card.querySelector('.exp-empresa').value,
-        cargo: card.querySelector('.exp-cargo').value,
-        fecha: card.querySelector('.exp-fecha').value,
-        logros: card.querySelector('.exp-logros').value
+    function agregar(tplId, contId, base) {
+      var cont = $(contId);
+      var nodo = $(tplId).content.firstElementChild.cloneNode(true);
+      nodo.querySelector("[data-quitar]").addEventListener("click", function () { nodo.remove(); renumerar(cont, base); });
+      cont.appendChild(nodo);
+      renumerar(cont, base);
+      return nodo;
+    }
+    function limpiar(contId) { $(contId).innerHTML = ""; }
+    function tarjetas(contId) {
+      return Array.prototype.map.call($(contId).querySelectorAll("[data-tarjeta]"), function (t) {
+        var o = {};
+        t.querySelectorAll("[data-f]").forEach(function (el) { o[el.getAttribute("data-f")] = el.value.trim(); });
+        return o;
       });
+    }
+    agregar("cv-tpl-exp", "cv-experiencias", "Experiencia");
+    agregar("cv-tpl-edu", "cv-educaciones", "Educación");
+    $("cv-agregar-exp").addEventListener("click", function () { agregar("cv-tpl-exp", "cv-experiencias", "Experiencia").querySelector("input").focus(); });
+    $("cv-agregar-edu").addEventListener("click", function () { agregar("cv-tpl-edu", "cv-educaciones", "Educación").querySelector("input").focus(); });
+
+    var simples = ["nombre", "email", "telefono", "ubicacion", "linkedin", "portafolio", "perfil", "skills", "objetivo", "idiomas", "certificaciones"];
+    function v(k) { return $("cv-" + k).value.trim(); }
+
+    $("cv-autocompletar").addEventListener("click", function () {
+      var btn = $("cv-autocompletar"), estado = $("cv-auto-estado"), err = $("cv-auto-error");
+      estado.textContent = ""; err.classList.add("hidden");
+      var texto = $("cv-pegado").value.trim();
+      if (!texto) { err.textContent = "Pega primero el texto de tu CV."; err.classList.remove("hidden"); return; }
+      var original = btn.textContent;
+      btn.disabled = true; btn.textContent = "Analizando";
+      fetch("/api/extraer-cv", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: texto }) })
+        .then(function (r) { if (!r.ok) throw new Error("fallo"); return r.json(); })
+        .then(function (d) {
+          var n = 0;
+          simples.forEach(function (k) { var val = d[k]; if (val && $("cv-" + k)) { $("cv-" + k).value = val; n++; } });
+          if (d.experiencia && d.experiencia.length) {
+            limpiar("cv-experiencias");
+            d.experiencia.forEach(function (e) {
+              var t = agregar("cv-tpl-exp", "cv-experiencias", "Experiencia");
+              ["cargo", "empresa", "fecha", "logros"].forEach(function (c) { t.querySelector('[data-f="' + c + '"]').value = e[c] || ""; });
+              n++;
+            });
+          }
+          if (d.titulo || d.institucion || d.fecha_edu) {
+            limpiar("cv-educaciones");
+            var t = agregar("cv-tpl-edu", "cv-educaciones", "Educación");
+            t.querySelector('[data-f="titulo"]').value = d.titulo || "";
+            t.querySelector('[data-f="institucion"]').value = d.institucion || "";
+            t.querySelector('[data-f="fecha_edu"]').value = d.fecha_edu || "";
+            n++;
+          }
+          estado.textContent = "Completamos " + n + " campos. Revísalos.";
+        })
+        .catch(function () { err.textContent = "No pudimos leer ese texto. Revisa que sea tu CV e intenta de nuevo, o llena los pasos a mano."; err.classList.remove("hidden"); })
+        .finally(function () { btn.disabled = false; btn.textContent = original; });
     });
 
-    const data = {
-      nombre: document.getElementById('nombre').value,
-      email: document.getElementById('email').value,
-      telefono: document.getElementById('telefono').value,
-      ubicacion: document.getElementById('ubicacion').value,
-      linkedin: document.getElementById('linkedin').value,
-      portafolio: document.getElementById('portafolio').value,
-      perfil: document.getElementById('perfil').value,
-      objetivo: document.getElementById('objetivo').value,
-      titulo: document.getElementById('titulo').value,
-      institucion: document.getElementById('institucion').value,
-      fecha_edu: document.getElementById('fecha_edu').value,
-      idiomas: document.getElementById('idiomas').value,
-      certificaciones: document.getElementById('certificaciones').value,
-      skills: document.getElementById('skills').value,
-      experiencia: experiencias
-    };
+    function armarPrompt() {
+      var exp = tarjetas("cv-experiencias").filter(function (e) { return e.cargo || e.empresa || e.logros; });
+      var edu = tarjetas("cv-educaciones").filter(function (e) { return e.titulo || e.institucion || e.fecha_edu; });
+      var eduTxt = edu.length ? edu.map(function (e) { return "- " + (e.titulo || "[Título]") + ", " + (e.institucion || "[Institución]") + " (" + (e.fecha_edu || "[Año]") + ")"; }).join("\n") : "- [Título], [Institución] ([Año])";
+      var expTxt = exp.map(function (e) { return "\n- **" + e.cargo + "** en **" + e.empresa + "** (" + e.fecha + ")\n  " + e.logros + "\n"; }).join("");
+      return "Eres un experto en redacción de CVs profesionales ATS-friendly. Tu misión es generar un CV optimizado para pasar filtros automáticos de contratación.\n\n" +
+        "## DATOS DE CONTACTO\n" +
+        "- Nombre: " + v("nombre") + "\n" +
+        "- Email: " + v("email") + "\n" +
+        "- Teléfono: " + (v("telefono") || "No especificado") + "\n" +
+        "- Ubicación: " + (v("ubicacion") || "No especificado") + "\n" +
+        "- LinkedIn: " + (v("linkedin") || "No especificado") + "\n" +
+        "- Portafolio / Web: " + (v("portafolio") || "[PENDIENTE]") + "\n\n" +
+        "## PERFIL PROFESIONAL\n" + v("perfil") + "\n\n" +
+        "## OBJETIVO PROFESIONAL\n" + v("objetivo") + "\n\n" +
+        "## EXPERIENCIA LABORAL\n" + expTxt + "\n" +
+        "## EDUCACIÓN\n" + eduTxt + "\n\n" +
+        "## CERTIFICACIONES\n" + (v("certificaciones") || "[PENDIENTE]") + "\n\n" +
+        "## IDIOMAS\n" + (v("idiomas") || "Español: Nativo, Inglés: [PENDIENTE]") + "\n\n" +
+        "## HABILIDADES CLAVE (ATS-FRIENDLY)\n" + (v("skills") || "Habilidades generales de producto/desarrollo") + "\n\n" +
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+        "⚠️ CRITERIOS DE MAQUETACIÓN ABSOLUTOS\n" +
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n" +
+        "- Diseña el documento en formato Markdown limpio, sin tablas ni columnas (esto confunde a los parsers de ATS).\n" +
+        "- Usa verbos de acción para abrir cada logro: \"Lideré\", \"Autopracticé\", \"Optimicé\", \"Reduje\".\n" +
+        "- No inventes información; si falta un dato, usa marcadores tipo [PENDIENTE] para que el candidato lo rellene.\n" +
+        "- Genera el CV en texto plano listo para copiar. No saludes al inicio ni des explicaciones al final.";
+    }
 
-    const prompt = `Eres un experto en redacción de CVs profesionales ATS-friendly. Tu misión es generar un CV optimizado para pasar filtros automáticos de contratación.
-
-## DATOS DE CONTACTO
-- Nombre: ${data.nombre}
-- Email: ${data.email}
-- Teléfono: ${data.telefono || 'No especificado'}
-- Ubicación: ${data.ubicacion || 'No especificado'}
-- LinkedIn: ${data.linkedin || 'No especificado'}
-- Portafolio / Web: ${data.portafolio || '[PENDIENTE]'}
-
-## PERFIL PROFESIONAL
-${data.perfil}
-
-## OBJETIVO PROFESIONAL
-${data.objetivo}
-
-## EXPERIENCIA LABORAL
-${data.experiencia.map(exp => `
-- **${exp.cargo}** en **${exp.empresa}** (${exp.fecha})
-  ${exp.logros}
-`).join('')}
-
-## EDUCACIÓN
-- ${data.titulo || '[Título]'}, ${data.institucion || '[Institución]'} (${data.fecha_edu || '[Año]'})
-
-## CERTIFICACIONES
-${data.certificaciones ? data.certificaciones : '[PENDIENTE]'}
-
-## IDIOMAS
-${data.idiomas ? data.idiomas : 'Español: Nativo, Inglés: [PENDIENTE]'}
-
-## HABILIDADES CLAVE (ATS-FRIENDLY)
-${data.skills || 'Habilidades generales de producto/desarrollo'}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-⚠️ CRITERIOS DE MAQUETACIÓN ABSOLUTOS
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-- Diseña el documento en formato Markdown limpio, sin tablas ni columnas (esto confunde a los parsers de ATS).
-- Usa verbos de acción para abrir cada logro: "Lideré", "Autopracticé", "Optimicé", "Reduje".
-- No inventes información; si falta un dato, usa marcadores tipo [PENDIENTE] para que el candidato lo rellene.
-- Genera el CV en texto plano listo para copiar. No saludes al inicio ni des explicaciones al final.`;
-
-    document.getElementById('prompt-output').textContent = prompt;
-    document.getElementById('resultado').classList.remove('hidden');
-    document.getElementById('resultado').scrollIntoView({ behavior: 'smooth' });
-  });
-
-  // Copiar al portapapeles
-  document.getElementById('copy-prompt-btn').addEventListener('click', () => {
-    const text = document.getElementById('prompt-output').textContent;
-    navigator.clipboard.writeText(text).then(() => {
-      const btn = document.getElementById('copy-prompt-btn');
-      const original = btn.textContent;
-      btn.textContent = '✅ ¡Copiado con éxito!';
-      setTimeout(() => btn.textContent = original, 2000);
+    var res = $("cv-resultado");
+    host.addEventListener("pasos-enviar", function () {
+      $("cv-prompt").textContent = armarPrompt();
+      $("cv-pasos").classList.add("hidden");
+      res.classList.remove("hidden"); res.classList.add("flex");
+      var t = $("cv-res-titulo"); t.setAttribute("tabindex", "-1"); t.focus();
     });
-  });
+    $("cv-editar").addEventListener("click", function () {
+      res.classList.add("hidden"); res.classList.remove("flex");
+      $("cv-pasos").classList.remove("hidden");
+      host.irAlPaso(0);
+    });
+    $("cv-copiar").addEventListener("click", function () {
+      var et = $("cv-copiar-etiqueta"), aviso = $("cv-copiar-aviso");
+      var texto = $("cv-prompt").textContent;
+      var ok = function () { et.textContent = "¡Copiado!"; aviso.textContent = ""; setTimeout(function () { et.textContent = "Copiar prompt"; }, 2000); };
+      var no = function () { aviso.textContent = "No pudimos copiar solo. Selecciona el texto y cópialo."; };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(texto).then(ok, no); else no();
+    });
+  })();
 </script>
-
-<style>
-  .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-</style>
