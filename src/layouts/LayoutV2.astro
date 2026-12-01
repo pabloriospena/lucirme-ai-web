@@ -47,6 +47,17 @@ const yaAplicada = sesion.conSesion && sesion.estados?.[slugPagina] === "aplicad
       </section>
     )
   }
+  {
+    sesion.conSesion && (
+      <script is:inline>
+        // Si la persona llegó con un enlace de invitación, se registra una sola vez al tener sesión.
+        (function () {
+          if (document.cookie.indexOf("lucirme_ref=") === -1) return;
+          try { fetch("/api/invitacion", { method: "POST", keepalive: true }).catch(function () {}); } catch (e) {}
+        })();
+      </script>
+    )
+  }
   <FooterV2 />
   {
     sesion.conSesion && (
