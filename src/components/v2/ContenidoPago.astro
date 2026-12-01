@@ -1,0 +1,23 @@
+---
+// Lectura del contenido de una guía de pago dentro de la web, para quien tiene el derecho (compra o invitaciones).
+import type { SeccionPago } from "../../data/contenido-pago.ts";
+interface Props { secciones: SeccionPago[] }
+const { secciones } = Astro.props;
+---
+
+<section aria-labelledby="t-contenido-pago" class="flex w-full max-w-[720px] flex-col gap-8 self-center">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 id="t-contenido-pago" class="text-[26px] font-bold text-v2-texto">Tu guía</h2>
+    <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Desbloqueada</span>
+  </div>
+  {
+    secciones.map((s) => (
+      <div class="flex flex-col gap-3">
+        <h3 class="text-[22px] font-bold text-v2-texto">{s.titulo}</h3>
+        {s.parrafos.map((p) => (
+          <p class="text-base leading-7 text-v2-texto">{p}</p>
+        ))}
+      </div>
+    ))
+  }
+</section>
