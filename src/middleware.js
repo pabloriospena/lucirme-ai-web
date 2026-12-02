@@ -40,6 +40,14 @@ const PRIVATE_EXACT = [
   "/bot-presentaciones",
 ];
 
+// Enlace de invitación: ?ref=CODIGO deja una cookie de 30 días. Cuenta cuando la persona crea su cuenta.
+const guardarInvitacion = (context, url) => {
+  const ref = url.searchParams.get("ref");
+  if (ref && /^[A-Za-z0-9]{6,12}$/.test(ref)) {
+    context.cookies.set("lucirme_ref", ref.toLowerCase(), { path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax", secure: url.protocol === "https:" });
+  }
+};
+
 const isPrivate = (pathname) =>
   PRIVATE_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
   PRIVATE_EXACT.includes(pathname);
@@ -62,6 +70,8 @@ export const onRequest = (context, next) => {
     const [ruta, ancla] = destino.split("#");
     return context.redirect(ruta + url.search + (ancla ? "#" + ancla : ""), 301);
   }
+
+  guardarInvitacion(context, url);
 
   const publishableKey = import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
   const secretKey = import.meta.env.CLERK_SECRET_KEY || process.env.CLERK_SECRET_KEY;

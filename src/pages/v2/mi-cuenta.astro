@@ -20,6 +20,8 @@ import ContadorInvitaciones from "../../components/v2/ContadorInvitaciones.astro
 import EstadoAcceso from "../../components/v2/EstadoAcceso.astro";
 import { CAMINOS } from "../../data/caminos.ts";
 import { textoPrecio } from "../../data/precios.ts";
+import { codigoDe, INVITACIONES_REQUERIDAS } from "../../lib/invitaciones.ts";
+import { hayBaseDeDatos } from "../../lib/db.ts";
 import {
   aplicadosEn,
   caminoEmpezado,
@@ -55,7 +57,17 @@ const leidos = sesion.leidos;
 const hayAvance = hayProgreso(progreso) || hayLeidos(leidos);
 const sigue = siguientePaso(progreso);
 const terminado = todosTerminados(progreso);
-const n = invitacionesRequeridas();
+const n = invitacionesRequeridas() ?? INVITACIONES_REQUERIDAS;
+// Enlace de invitación real de quien tiene sesión. En la vista de muestra no se crea nada.
+let enlaceInvitacion = "";
+if (!pedidaMuestra && hayBaseDeDatos()) {
+  try {
+    const u = await Astro.locals.currentUser?.();
+    const email = u?.primaryEmailAddress?.emailAddress ?? u?.emailAddresses?.[0]?.emailAddress;
+    const auth = typeof Astro.locals.auth === "function" ? Astro.locals.auth() : Astro.locals.auth;
+    if (auth?.userId && email) enlaceInvitacion = `${Astro.url.origin}/?ref=${await codigoDe({ clerkUserId: auth.userId, email })}`;
+  } catch {}
+}
 const sinCompras = estado === "sin-acceso";
 
 const evento = (destino: string) =>
@@ -241,7 +253,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
     </div>
 
     <div class="flex min-w-0 max-w-[420px] flex-[1_1_340px] flex-col gap-6">
-      {pedidaMuestra && (
+      {(pedidaMuestra || enlaceInvitacion) && (
       <section aria-labelledby="t-invitaciones" class={tarjeta}>
         <h2 id="t-invitaciones" class={h2}>Mis invitaciones</h2>
         {
@@ -258,7 +270,8 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
           )
         }
         <div>
-          <button type="button" class={`${secundario} cursor-pointer`}>Copiar mi enlace</button>
+          <button type="button" data-copiar-enlace data-enlace={enlaceInvitacion} class={`${secundario} cursor-pointer`}>Copiar mi enlace</button>
+          <p data-copiado role="status" class="mt-2 text-xs text-v2-cuerpo"></p>
         </div>
       </section>
       )}
@@ -317,4 +330,16 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
       )}
     </div>
   </main>
+  <script is:inline>
+    document.querySelectorAll("[data-copiar-enlace]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var t = b.getAttribute("data-enlace");
+        var aviso = document.querySelector("[data-copiado]");
+        if (!t) return;
+        function listo() { if (aviso) aviso.textContent = "Enlace copiado. Compártelo con quien quieras invitar."; }
+        if (navigator.clipboard) navigator.clipboard.writeText(t).then(listo, function () { if (aviso) aviso.textContent = t; });
+        else if (aviso) aviso.textContent = t;
+      });
+    });
+  </script>
 </LayoutV2>
