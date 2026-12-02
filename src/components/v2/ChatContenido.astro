@@ -34,6 +34,7 @@
   .chat-c__mensajes { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.45; }
   .chat-c__mensajes p { margin: 0; padding: 9px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; }
   .chat-c__bot { background: var(--color-v2-chip, #f1f5f9); align-self: flex-start; }
+  .chat-c__bot a { color: var(--color-v2-accion, #00786f); text-decoration: underline; font-weight: 600; }
   .chat-c__yo { background: var(--color-v2-marca-tinte, #f0fdfa); border: 1px solid var(--color-v2-marca-borde, #96f7e4); align-self: flex-end; }
   .chat-c__error { background: #fff1f2; color: var(--color-v2-error, #c70036); align-self: flex-start; }
   .chat-c__fuentes { font-size: 12px; color: var(--color-v2-suave, #62748e); align-self: flex-start; }
@@ -94,7 +95,18 @@
           espera.className = "chat-c__error";
           espera.textContent = d.error || "No pude responder ahora. Intenta de nuevo.";
         } else {
-          espera.textContent = d.respuesta;
+          // Convierte [texto](/ruta) en enlaces; solo rutas internas, sin innerHTML.
+          espera.textContent = "";
+          const re = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
+          let ult = 0, m;
+          while ((m = re.exec(d.respuesta))) {
+            espera.appendChild(document.createTextNode(d.respuesta.slice(ult, m.index)));
+            const a = document.createElement("a");
+            a.href = m[2]; a.textContent = m[1];
+            espera.appendChild(a);
+            ult = m.index + m[0].length;
+          }
+          espera.appendChild(document.createTextNode(d.respuesta.slice(ult)));
           historial.push({ rol: "usuario", texto: mensaje }, { rol: "asistente", texto: d.respuesta });
           if (Array.isArray(d.fuentes) && d.fuentes.length) {
             const f = document.createElement("div");

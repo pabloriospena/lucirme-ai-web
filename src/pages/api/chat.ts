@@ -19,7 +19,7 @@ Reglas:
 4. No des precios ni fechas. Los precios están solo en Hotmart. Si un recurso es de pago o se abre con correo, dilo y envía a su página.
 5. Responde en español neutro, tuteando, claro y corto, en máximo 150 palabras. Usa solo puntos, comas, signos de admiración e interrogación. Sin comillas, sin dos puntos, sin paréntesis y sin guiones. Si hay pasos, escríbelos como frases numeradas con "Primero", "Después" y "Por último".
 6. Cuando un prompt del contenido sirva, puedes copiarlo completo tal como está.
-7. Termina diciendo en qué página está lo que explicaste, usando el nombre de la página.`;
+7. Cada vez que uses algo de un bloque de CONTENIDO, nombra la página y pon justo después el número del bloque entre dobles corchetes, por ejemplo Ruta Claude [[1]]. Usa solo números de bloques que existan. Termina diciendo en qué página está lo que explicaste.`;
 
 const mem = (globalThis as any).__chatLimite ??= new Map<string, { n: number; hasta: number }>();
 
@@ -100,8 +100,15 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     });
     if (!r.ok) throw new Error(`Groq ${r.status} ${(await r.text()).slice(0, 200)} modelo=${MODELO()}`);
     const d = await r.json();
-    const respuesta = String(d?.choices?.[0]?.message?.content ?? "").trim();
-    if (!respuesta) throw new Error("Respuesta vacía");
+    const cruda = String(d?.choices?.[0]?.message?.content ?? "").trim();
+    if (!cruda) throw new Error("Respuesta vacía");
+    // [[n]] -> enlace [ver página](/ruta) solo si n es un bloque real; si no, se quita.
+    const respuesta = cruda
+      .replace(/\[\[(\d{1,2})\]\]|\[(\d{1,2})\]/g, (_m, a, b) => {
+        const e = encontrados[Number(a ?? b) - 1];
+        return e ? `[ver página](${e.t.url})` : "";
+      })
+      .replace(/ +([.,!?])/g, "$1");
     const vistas = new Set<string>();
     const fuentes = encontrados.filter((e) => !vistas.has(e.t.url) && vistas.add(e.t.url)).slice(0, 3).map((e) => ({ titulo: e.t.titulo.replace(/^Prompt: /, ""), url: e.t.url }));
     return json({ respuesta, fuentes });
