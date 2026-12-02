@@ -8,7 +8,7 @@ const MAX_PREGUNTA = 500;
 const MAX_HISTORIAL = 4;
 const LIMITE_MINUTO = 8;
 const LIMITE_DIA = 60;
-const MODELO = () => (process.env.CHAT_GROQ_MODELO || "llama-3.3-70b-versatile").trim();
+const MODELO = () => (process.env.CHAT_GROQ_MODELO || "openai/gpt-oss-120b").trim();
 
 const SISTEMA = `Eres el asistente de contenido de LuciRMe AI. Respondes preguntas sobre los paso a paso, los prompts, las guías, los cursos y los artículos de lucirme.com.
 
@@ -88,7 +88,9 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       body: JSON.stringify({
         model: MODELO(),
         temperature: 0.2,
-        max_tokens: 450,
+        // gpt-oss razona antes de responder: le damos espacio y poco razonamiento para que no gaste la respuesta.
+        max_tokens: 1200,
+        ...(MODELO().includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
         messages: [
           { role: "system", content: SISTEMA },
           ...historial,
@@ -96,7 +98,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         ],
       }),
     });
-    if (!r.ok) throw new Error(`Groq ${r.status}`);
+    if (!r.ok) throw new Error(`Groq ${r.status} ${(await r.text()).slice(0, 200)} modelo=${MODELO()}`);
     const d = await r.json();
     const respuesta = String(d?.choices?.[0]?.message?.content ?? "").trim();
     if (!respuesta) throw new Error("Respuesta vacía");
