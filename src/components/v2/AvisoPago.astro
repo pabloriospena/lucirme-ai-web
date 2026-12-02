@@ -8,8 +8,15 @@ interface Props {
   hrefPago: string;
   invitaciones: number;
   invitados: number;
+  // Con datos reales (guías de pago con contenido en la web). Sin estos props se ve como en la vista de ejemplo.
+  real?: boolean;
+  slug?: string;
+  enlace?: string;
+  creditos?: number;
+  entrarHref?: string;
 }
-const { titulo, precio, hrefPago, invitaciones, invitados } = Astro.props;
+const { titulo, precio, hrefPago, invitaciones, invitados, real = false, slug, enlace, creditos = 0, entrarHref } = Astro.props;
+const botonSegunda = "mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-xl border-[1.5px] border-v2-accion text-base font-bold text-v2-accion hover:bg-v2-marca-tinte";
 ---
 
 <div class="flex flex-col">
@@ -37,15 +44,48 @@ const { titulo, precio, hrefPago, invitaciones, invitados } = Astro.props;
       Se desbloquea cuando {invitaciones} personas creen su cuenta con tu enlace.
     </p>
     <ContadorInvitaciones actual={invitados} total={invitaciones} />
-    <button
-      type="button"
-      data-copiar-enlace
-      class="mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-xl border-[1.5px] border-v2-accion text-base font-bold text-v2-accion hover:bg-v2-marca-tinte"
-    >
-      Copiar mi enlace
-    </button>
+    {
+      !real ? (
+        <button type="button" data-copiar-enlace class={`${botonSegunda}`}>Copiar mi enlace</button>
+      ) : creditos > 0 ? (
+        <button type="button" data-desbloquear={slug} class={`${botonSegunda} cursor-pointer`}>Desbloquear con mis invitaciones</button>
+      ) : enlace ? (
+        <button type="button" data-copiar-invitacion data-enlace={enlace} class={`${botonSegunda} cursor-pointer`}>Copiar mi enlace</button>
+      ) : (
+        <a href={entrarHref} class={botonSegunda}>Crear mi cuenta para invitar</a>
+      )
+    }
+    {real && <p data-aviso-invitacion role="status" class="mt-2 text-xs text-v2-cuerpo"></p>}
   </div>
   <p class="mt-3.5 text-sm leading-6 text-v2-suave">
     Una cuenta por correo verificado. No cuentan los correos desechables ni invitarte a ti mismo.
   </p>
 </div>
+
+{
+  real && (
+    <script is:inline>
+      (function () {
+        var aviso = document.querySelector("[data-aviso-invitacion]");
+        function decir(t) { if (aviso) aviso.textContent = t; }
+        var c = document.querySelector("[data-copiar-invitacion]");
+        if (c) c.addEventListener("click", function () {
+          var t = c.getAttribute("data-enlace");
+          if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { decir("Enlace copiado. Compártelo con quien quieras invitar."); }, function () { decir(t); });
+          else decir(t);
+        });
+        var d = document.querySelector("[data-desbloquear]");
+        if (d) d.addEventListener("click", function () {
+          d.disabled = true;
+          fetch("/api/desbloquear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: d.getAttribute("data-desbloquear") }) })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              if (j.resultado === "desbloqueado" || j.resultado === "ya-tenia") location.reload();
+              else { d.disabled = false; decir("Todavía no tienes las invitaciones necesarias."); }
+            })
+            .catch(function () { d.disabled = false; decir("No pudimos desbloquearlo. Inténtalo de nuevo."); });
+        });
+      })();
+    </script>
+  )
+}

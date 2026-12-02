@@ -3,6 +3,7 @@
 import { RECURSOS } from "../data/recursos.ts";
 import { CAMINOS } from "../data/caminos.ts";
 import { sql } from "./db.ts";
+import { asegurarUsuario } from "./usuarios.ts";
 
 export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const;
 export type EstadoProgreso = (typeof ESTADOS)[number];
@@ -26,14 +27,7 @@ export interface DatosPersona {
   email: string;
 }
 
-const usuarioId = async (p: DatosPersona): Promise<string> => {
-  const db = sql();
-  const filas = await db`
-    insert into usuarios (clerk_user_id, email) values (${p.clerkUserId}, ${p.email})
-    on conflict (clerk_user_id) do update set email = excluded.email
-    returning id`;
-  return filas[0].id as string;
-};
+const usuarioId = (p: DatosPersona) => asegurarUsuario(p);
 
 export const leerProgreso = async (p: DatosPersona): Promise<Record<string, EstadoProgreso>> => {
   const db = sql();

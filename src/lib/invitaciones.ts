@@ -1,6 +1,7 @@
 // Invitaciones (Web LuciRMe v2, Fase 3). Decisión de Pablo, 1 dic 2026: 5 invitaciones desbloquean un recurso de pago
 // y una invitación cuenta cuando la persona invitada crea su cuenta con el enlace.
 import { sql } from "./db.ts";
+import { asegurarUsuario, type Persona } from "./usuarios.ts";
 
 export const INVITACIONES_REQUERIDAS = 5;
 export const COOKIE_REF = "lucirme_ref";
@@ -17,21 +18,7 @@ export const codigoValido = (c: unknown): c is string => typeof c === "string" &
 
 const nuevoCodigo = () => crypto.randomUUID().replace(/-/g, "").slice(0, 8).toLowerCase();
 
-interface Persona {
-  clerkUserId: string;
-  email: string;
-  // Fecha de creación de la cuenta en Clerk, en milisegundos.
-  cuentaCreadaEn?: number;
-}
-
-const usuarioId = async (p: Persona): Promise<string> => {
-  const db = sql();
-  const f = await db`
-    insert into usuarios (clerk_user_id, email) values (${p.clerkUserId}, ${p.email})
-    on conflict (clerk_user_id) do update set email = excluded.email
-    returning id`;
-  return f[0].id as string;
-};
+const usuarioId = (p: Persona) => asegurarUsuario(p);
 
 export const codigoDe = async (p: Persona): Promise<string> => {
   const db = sql();
