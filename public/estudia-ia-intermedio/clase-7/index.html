@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base href="/estudia-ia-intermedio/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Estud-IA · Inteligencia artificial, nivel intermedio · Clase 7</title>
+<link rel="stylesheet" href="estudia.css">
+<style>
+  .tabla td.c,.tabla th.c{text-align:center}
+  .agenda small { display: inline !important; margin-left: 22px; font-size: .78em; }
+  .ruta-tag { display: inline-block; font-size: 30px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 6px 22px; border-radius: 8px; color: #fff; }
+  .ruta-tag--gen { background: var(--naranja); color: #000; }
+  .ruta-tag--ml { background: var(--magenta); }
+  .tabla { width: 100%; border-collapse: collapse; font-size: 30px; }
+  .tabla th { text-align: left; background: #000; color: #fff; padding: 14px 22px; font-size: 24px; letter-spacing: .1em; text-transform: uppercase; }
+  .tabla td { padding: 13px 22px; border-bottom: 2px solid rgb(0 0 0 / .12); vertical-align: top; line-height: 1.25; }
+  .tabla tbody tr:nth-child(even) td { background: var(--suave); }
+  .tabla td:first-child { font-weight: 700; }
+  .tabla .ok { color: #3d7a00; font-weight: 700; }
+  .tabla .mal { color: var(--magenta); font-weight: 700; }
+  .matriz { display: grid; grid-template-columns: repeat(5, 82px); gap: 6px; }
+  .matriz span { height: 82px; display: grid; place-items: center; font: 700 30px var(--font-code); }
+  .matriz .n { background: #000; color: #fff; }
+  .matriz .b { background: #fff; color: #000; outline: 3px solid #000; outline-offset: -3px; }
+  .codigo { margin: 0; padding: 24px 32px; background: var(--tinta); color: #e6e7ea; font: 24px/1.36 var(--font-code); border-top: 12px solid var(--naranja); white-space: pre; }
+  .codigo b { color: var(--naranja); font-weight: 400; }
+  .rail--c { margin-top: 20px !important; }
+  .rail--c b { font-size: 38px; margin-top: 16px; }
+  .rail--c span { font-size: 27px; margin-top: 6px; }
+  .tabla--c td { padding: 9px 18px; }
+  .tabla--c th { padding: 11px 18px; }
+  .cierre-linea { font-size: 38px; font-weight: 700; color: var(--tinta); margin-top: 26px; line-height: 1.25; }
+  a.enlace-guia { display: inline-block; background: var(--naranja); color: #000; font-weight: 700; padding: 16px 34px; border-radius: 10px; text-decoration: none; font-size: 38px; }
+  a.enlace-guia:hover { background: #ff9a4d; }
+</style>
+</head>
+<body>
+<div class="escenario">
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 130px">Estud-IA · Capa 2 · Nivel intermedio</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Inteligencia artificial</h1>
+      <p class="docente" style="font-size: 46px">Clase 7 · Adaptación eficiente (LoRA) y minihackatón</p>
+      <p class="docente" style="margin-top: 6px">Pablo Ríos Peña</p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hoy</span>
+    <h2 class="titulo" style="font-size: 76px">Objetivos de esta sesión</h2>
+    <div class="rail rail--c" style="--n: 3; margin-top: 60px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Entender</b><span>Qué cambia LoRA respecto a ajustar todo el modelo y cuántos números entrena.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Medir</b><span>Entrenar un adaptador y compararlo contra el piso y lo que ya tenías, con varias semillas.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Construir</b><span>Llevar todo a tu propio proyecto, con tus datos, en un minihackatón y con una ficha de entrega.</span></div>
+    </div>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hoy · 3 horas</span>
+    <h2 class="titulo" style="font-size: 72px">Lo que vamos a hacer</h2>
+    <div class="dividido" style="grid-template-columns: 1.4fr 1fr; gap: 70px; align-items: start; margin-top: 6px">
+      <ol class="lista lista--num agenda" style="font-size: 30px; gap: 8px; margin-top: 0"><li data-paso="1"><span>Retomamos y fijamos tu proyecto<small style="color: #cfd6ee">10 min</small></span></li><li data-paso="2"><span>A · LoRA: qué cambia y cuánto cuesta<small style="color: #cfd6ee">30 min</small></span></li><li data-paso="3"><span>B · Cuaderno guiado: referencias, LoRA y comparación<small style="color: #cfd6ee">50 min</small></span></li><li data-paso="4"><span>Receso<small style="color: #cfd6ee">15 min</small></span></li><li data-paso="5"><span>C · Minihackatón con tu proyecto<small style="color: #cfd6ee">65 min</small></span></li><li data-paso="6"><span>Ficha, cierre y próxima clase<small style="color: #cfd6ee">10 min</small></span></li></ol>
+      <div class="bloque bloque--tinta" data-paso="7" style="margin-top: 0">
+        <h3 style="font-size: 46px">Al terminar tendremos</h3>
+        <p>Un adaptador LoRA entrenado y medido contra el piso.</p>
+        <p>Tu proyecto avanzado, con tus datos y tu ficha de 4 preguntas.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Retoma"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Retomamos la clase 6</span>
+    <h2 class="titulo" style="font-size: 66px">Qué traemos de la clase 6</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 40px">Datos con pauta</h3><p style="font-size: 29px">Etiquetas, particiones con semilla y una versión de tus datos.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 40px">Una primera ejecución</h3><p style="font-size: 29px">Un modelo medido en «k de N» contra el piso.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 40px">Tu propio repositorio</h3><p style="font-size: 29px">Con tu modelo.json, aunque sea una primera versión.</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">Hoy la pregunta es otra: ¿vale la pena adaptar un modelo grande a tu caso, y a qué costo?</p>
+    
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Retoma"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu punto de partida</span>
+    <h2 class="titulo" style="font-size: 66px">Tres cosas que debes poder decir hoy</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 40px">Tu tarea</h3><p style="font-size: 29px">Qué hace tu modelo o tu sistema, en una frase. Es la primera pregunta de la ficha.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 40px">Tus datos</h3><p style="font-size: 29px">Un archivo liviano, tuyo, con textos y etiquetas (o números), ficticio o con permiso.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 40px">Tu piso</h3><p style="font-size: 29px">Cuánto acierta algo sin IA, como decir siempre la clase más común.</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">Si aún no tienes alguna, empieza por ahí: hoy trabajamos sobre tu proyecto, no sobre uno de ejemplo.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#inicio" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Tu punto de partida →</a></div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · LoRA"></div>
+    <div class="seccion-num" style="color: var(--negro)">A</div>
+    <div class="seccion-info">
+      <h2 class="titulo" style="font-size: 100px">LoRA</h2>
+      <p class="sub" style="font-size: 40px">Adaptar un modelo grande entrenando muy poco.</p>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · LoRA"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · Los caminos para adaptar un modelo</span>
+    <h2 class="titulo" style="font-size: 62px">Qué se entrena y qué se guarda</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 27px"><thead><tr><th style="width: 360px">Camino</th><th>Qué se entrena</th><th>Qué guardas</th></tr></thead><tbody><tr><td>B · Solo la salida</td><td style="font-weight: 400">Una capa pequeña encima del modelo congelado.</td><td style="font-weight: 400">La capa pequeña.</td></tr><tr><td>C1 · Últimas capas</td><td style="font-weight: 400">Las dos últimas capas y la salida.</td><td style="font-weight: 400">Esas capas.</td></tr><tr><td>LoRA · Adaptador</td><td style="font-weight: 400">Dos matrices pequeñas por cada matriz elegida, y la salida.</td><td style="font-weight: 400">El adaptador: unos pocos MB.</td></tr><tr><td>C2 · Todo el modelo</td><td style="font-weight: 400">Todos los parámetros.</td><td style="font-weight: 400">Una copia del modelo entero.</td></tr><tr><td>Desde cero</td><td style="font-weight: 400">Todo, con tus propios datos y mucho cómputo.</td><td style="font-weight: 400">Un modelo nuevo.</td></tr></tbody></table>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#lora" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Qué es LoRA →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · LoRA"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · La idea</span>
+    <h2 class="titulo" style="font-size: 62px">Congelar el modelo y sumar un cambio pequeño</h2>
+    <pre class="codigo" data-paso="1" style="margin-top: 26px; font-size: 27px; white-space: pre-wrap">salida = <b>W</b>·x  +  (α / r) · <b>B</b>·<b>A</b>·x
+
+W : la matriz original del modelo (congelada)
+A, B : dos matrices pequeñas que sí se entrenan (r es el rango)
+B empieza en ceros: al comienzo el modelo es idéntico al original</pre>
+    <p class="nota" data-paso="2" style="font-size: 30px; margin-top: 20px; font-weight: 400">Un <b>r</b> pequeño es un adaptador pequeño y barato. Un <b>r</b> grande permite cambiar más, pero también memorizar más.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#lora" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Qué es LoRA →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · LoRA"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · Las cuentas</span>
+    <h2 class="titulo" style="font-size: 62px">Cuántos números se entrenan, de verdad</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 26px"><thead><tr><th style="width: 650px">Opción</th><th>Números que se entrenan</th><th>% del modelo</th></tr></thead><tbody><tr><td>Solo la salida (3 clases)</td><td style="font-weight: 400">1.155</td><td style="font-weight: 400">0,001 %</td></tr><tr><td>C1 · últimas 2 capas + salida</td><td style="font-weight: 400">3.550.083</td><td style="font-weight: 400">3,02 %</td></tr><tr><td>LoRA r = 2 (query y value) + salida</td><td style="font-weight: 400">38.019</td><td style="font-weight: 400">0,03 %</td></tr><tr><td>LoRA r = 8 (query y value) + salida</td><td style="font-weight: 400">148.611</td><td style="font-weight: 400">0,13 %</td></tr><tr><td>LoRA r = 16 (query y value) + salida</td><td style="font-weight: 400">296.067</td><td style="font-weight: 400">0,25 %</td></tr><tr><td>C2 · todo el modelo + salida</td><td style="font-weight: 400">117.654.915</td><td style="font-weight: 400">100 %</td></tr></tbody></table>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#cuaderno" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Cuaderno · Parte 3 (lo calcula) →</a></div>
+  <p class="nota" data-paso="2" style="font-size: 26px; margin-top: 10px; font-weight: 400">Modelo de 12 capas y 384 números por frase, unos 118 millones en total. El cuaderno calcula estas cifras; no se suponen.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · LoRA"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · ¿Cuándo adaptar?</span>
+    <h2 class="titulo" style="font-size: 62px">Primero lo más barato, y se mide</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 25px"><thead><tr><th style="width: 480px">Si lo que necesitas es…</th><th style="width: 560px">Prueba primero</th><th>Pasa a ajustar cuando…</th></tr></thead><tbody><tr><td>Que responda con tus documentos</td><td style="font-weight: 400">Prompt y RAG: darle tu contexto</td><td style="font-weight: 400">El contexto no alcanza o el formato nunca sale igual.</td></tr><tr><td>Que consulte o ejecute algo</td><td style="font-weight: 400">Herramientas (MCP, APIs)</td><td style="font-weight: 400">La decisión depende de un patrón que solo está en tus datos.</td></tr><tr><td>Clasificar tus textos a tu manera</td><td style="font-weight: 400">Palabras (TF-IDF) y representaciones congeladas</td><td style="font-weight: 400">Un adaptador supera ambos por más que su rango entre semillas.</td></tr><tr><td>Un modelo propio y distinto</td><td style="font-weight: 400">Casi nunca: desde cero exige datos y cómputo</td><td style="font-weight: 400">Hay una razón de datos, privacidad o costo que lo justifique.</td></tr></tbody></table>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#lora" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Cuándo adaptar →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · LoRA"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · Privacidad y gobernanza de datos</span>
+    <h2 class="titulo" style="font-size: 58px">Dónde corre el modelo decide qué datos puedes usar</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 40px">API externa</h3><p style="font-size: 29px">Tus textos salen de tu red. Útil para datos que ya son públicos o ficticios.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 40px">Nube propia</h3><p style="font-size: 29px">El modelo corre en una cuenta que controlas. Más trabajo de operación.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 40px">Modelo local</h3><p style="font-size: 29px">Los datos no salen del equipo. Un adaptador pequeño lo hace más viable.</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">La pregunta de la empresa es la misma: qué pasa si mis datos terminan donde no deben. Hoy solo usamos datos ficticios o con permiso.</p>
+    
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div>
+    <div class="seccion-num" style="color: var(--negro)">B</div>
+    <div class="seccion-info">
+      <h2 class="titulo" style="font-size: 100px">Cuaderno guiado</h2>
+      <p class="sub" style="font-size: 40px">Referencias, LoRA y comparación, en tu Colab.</p>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">B · El modelo de hoy</span>
+    <h2 class="titulo" style="font-size: 62px">Qué modelo usamos y qué no hace</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 26px"><thead><tr><th style="width: 360px">Pregunta</th><th>Respuesta</th></tr></thead><tbody><tr><td>Nombre</td><td style="font-weight: 400">paraphrase-multilingual-MiniLM-L12-v2 (sentence-transformers)</td></tr><tr><td>Qué es</td><td style="font-weight: 400">Un encoder tipo BERT de 12 capas. Devuelve 384 números por frase.</td></tr><tr><td>Idiomas</td><td style="font-weight: 400">50 idiomas, entre ellos español.</td></tr><tr><td>Para qué se entrenó</td><td style="font-weight: 400">Para que frases con el mismo significado queden cerca.</td></tr><tr><td>Qué no tiene</td><td style="font-weight: 400">Ninguna salida de clases: no sabe qué es «envío» ni «facturación».</td></tr><tr><td>Licencia y tamaño</td><td style="font-weight: 400">Apache 2.0, unos 470 MB. Lee hasta 128 tokens.</td></tr></tbody></table>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#cuaderno" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Cuaderno →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">B · Qué hace el cuaderno</span>
+    <h2 class="titulo" style="font-size: 66px">Cinco pasos antes de abrir la prueba</h2>
+    <div class="camino" style="margin-top: 34px"><div data-paso="1" style="--c: #ff7c1a"><i>1</i><h3 style="font-size: 32px">Referencias</h3><p style="font-size: 24px">Piso, palabras y representaciones congeladas.</p></div><div data-paso="2" style="--c: #cb318e"><i>2</i><h3 style="font-size: 32px">Entrenar</h3><p style="font-size: 24px">LoRA con r = 8, sobre tu partición.</p></div><div data-paso="3" style="--c: #5c9100"><i>3</i><h3 style="font-size: 32px">Comparar</h3><p style="font-size: 24px">Tres semillas y el rango contra el piso.</p></div><div data-paso="4" style="--c: #ff7c1a"><i>4</i><h3 style="font-size: 32px">Un cambio</h3><p style="font-size: 24px">Solo el rango r: 2, 8 y 16.</p></div><div data-paso="5" style="--c: #cb318e"><i>5</i><h3 style="font-size: 32px">Abrir la prueba</h3><p style="font-size: 24px">Una sola vez, con la razón escrita antes.</p></div></div>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/notebook/Clase7_Intermedio_EstudIA.ipynb" download target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Descargar el cuaderno →</a><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#cuaderno" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Cuaderno →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">B · Entrenar y mirar las curvas</span>
+    <h2 class="titulo" style="font-size: 66px">Quédate con la mejor época, no con la última</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 40px">Pérdida de entrenamiento</h3><p style="font-size: 29px">El error que el entrenamiento intenta bajar. Casi siempre baja.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 40px">Pérdida de validación</h3><p style="font-size: 29px">El error en ejemplos que no vio. Si sube mientras la anterior baja, memoriza.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 40px">La mejor época</h3><p style="font-size: 29px">La de menor pérdida en validación. El cuaderno vuelve a ese punto.</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">Antes de seguir, escribe: ¿en qué época empieza a separarse una curva de la otra?</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#cuaderno" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Cuaderno →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">B · Comparar con honestidad</span>
+    <h2 class="titulo" style="font-size: 64px">Un entrenamiento es una sola tirada</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 26px"><thead><tr><th style="width: 470px">Pregunta</th><th>Cómo se responde</th></tr></thead><tbody><tr><td>¿Supera al piso?</td><td style="font-weight: 400">Compara «k de N» con decir siempre la clase más común.</td></tr><tr><td>¿Supera lo que ya tenías?</td><td style="font-weight: 400">Contra palabras (TF-IDF) y contra representaciones congeladas.</td></tr><tr><td>¿Es azar?</td><td style="font-weight: 400">Tres semillas y el rango. Si el rango de LoRA se cruza con el de otra opción, no hay mejora que sostenga una decisión.</td></tr><tr><td>¿Qué errores cambian?</td><td style="font-weight: 400">Cuántos arregló, cuántos dañó y cuántos persisten (etiqueta o alcance).</td></tr></tbody></table>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#cuaderno" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Cuaderno →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">B · Un cambio a la vez</span>
+    <h2 class="titulo" style="font-size: 66px">Cambia solo el rango r y predice antes</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 40px">Antes de ejecutar</h3><p style="font-size: 29px">Escribe si r = 2 y r = 16 empeorarán, mejorarán o darán igual.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 40px">Qué se queda igual</h3><p style="font-size: 29px">Partición, semilla, α = 16, tasa de aprendizaje, épocas y lotes.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 40px">Qué te hace adoptar el cambio</h3><p style="font-size: 29px">Cuántos aciertos de diferencia, y en cuántas semillas.</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">Con 66 mensajes de validación, dos o tres aciertos pueden ser azar.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#cuaderno" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Cuaderno →</a></div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Hackatón"></div>
+    <div class="seccion-num" style="color: var(--negro)">C</div>
+    <div class="seccion-info">
+      <h2 class="titulo" style="font-size: 100px">Minihackatón</h2>
+      <p class="sub" style="font-size: 40px">Tu proyecto, tus datos, una hora de trabajo.</p>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Hackatón"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">C · Cada quien con lo suyo</span>
+    <h2 class="titulo" style="font-size: 64px">Elige el camino según tu proyecto</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 26px"><thead><tr><th style="width: 520px">Tu proyecto…</th><th>Qué haces hoy</th><th style="width: 380px">Dónde</th></tr></thead><tbody><tr><td>Clasifica textos</td><td style="font-weight: 400">Tu CSV en el cuaderno: referencias, LoRA y comparación.</td><td style="font-weight: 400">Cuaderno de la clase 7</td></tr><tr><td>Trabaja con números o series</td><td style="font-weight: 400">Tu CSV en el laboratorio: piso y modelo, un cambio a la vez.</td><td style="font-weight: 400">Laboratorio de la clase 6</td></tr><tr><td>Es un asistente sobre tu catálogo o tus clientes</td><td style="font-weight: 400">El asistente lo armas con IA generativa y tus datos; la pieza que clasifica se adapta en el cuaderno.</td><td style="font-weight: 400">Tu IA generativa + cuaderno</td></tr></tbody></table>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#hackaton" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Minihackatón →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Hackatón"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">C · Tus datos livianos</span>
+    <h2 class="titulo" style="font-size: 62px">Un CSV pequeño, tuyo y sin datos personales</h2>
+    <pre class="codigo" data-paso="1" style="margin-top: 22px; font-size: 24px; white-space: pre-wrap">Quiero una muestra <b>ficticia</b> de [N] filas (CSV con columnas texto,etiqueta)
+para mi caso: <b>[qué texto y qué etiquetas]</b>. Mínimo 50 ejemplos por etiqueta,
+con casos difíciles y ambiguos, sin repetir textos y sin datos personales.
+Después dame una pauta: qué significa cada etiqueta y qué hacer en dudas.
+Voy a revisar a mano 30 filas antes de entrenar.</pre>
+    <p class="nota" data-paso="2" style="font-size: 28px; margin-top: 16px; font-weight: 400">Si traes datos reales, anonimízalos primero y confirma que tienes permiso. Sin nombres, cédulas ni datos de clientes.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#hackaton" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Minihackatón →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Hackatón"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">C · El reloj de la hora</span>
+    <h2 class="titulo" style="font-size: 66px">Cinco hitos, 65 minutos</h2>
+    <div class="camino" style="margin-top: 34px"><div data-paso="1" style="--c: #ff7c1a"><i>1</i><h3 style="font-size: 30px">Min 0 a 10</h3><p style="font-size: 24px">Tu CSV y tu pauta listos.</p></div><div data-paso="2" style="--c: #cb318e"><i>2</i><h3 style="font-size: 30px">Min 10 a 25</h3><p style="font-size: 24px">Piso y referencias con tus datos.</p></div><div data-paso="3" style="--c: #5c9100"><i>3</i><h3 style="font-size: 30px">Min 25 a 45</h3><p style="font-size: 24px">Tu adaptador LoRA y sus curvas.</p></div><div data-paso="4" style="--c: #ff7c1a"><i>4</i><h3 style="font-size: 30px">Min 45 a 55</h3><p style="font-size: 24px">Un cambio, medido en varias semillas.</p></div><div data-paso="5" style="--c: #cb318e"><i>5</i><h3 style="font-size: 30px">Min 55 a 65</h3><p style="font-size: 24px">Tu ficha de 4 preguntas.</p></div></div>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#hackaton" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Minihackatón →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Hackatón"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">C · Tu ficha del proyecto</span>
+    <h2 class="titulo" style="font-size: 62px">Cuatro preguntas que ya van hacia tu entrega</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 26px"><thead><tr><th style="width: 880px">Pregunta de la ficha</th><th>En el formulario de entrega</th></tr></thead><tbody><tr><td>1 · ¿Qué tarea hace tu modelo o tu sistema?</td><td style="font-weight: 400">¿Qué problema resuelve?</td></tr><tr><td>2 · ¿Qué datos usaste y de dónde salen?</td><td style="font-weight: 400">¿Qué datos usaste y de dónde salen?</td></tr><tr><td>3 · ¿Qué lograste y cómo lo comprobaste (k de N contra el piso)?</td><td style="font-weight: 400">¿Qué lograste y cómo lo comprobaste?</td></tr><tr><td>4 · ¿Qué no funcionó o no pudiste comprobar?</td><td style="font-weight: 400">¿Qué no funcionó o no pudiste comprobar?</td></tr></tbody></table>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#ficha" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Tu ficha →</a><a class="enlace-guia" href="entrega-proyecto/" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Formulario de entrega →</a></div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Cierre"></div>
+    <span class="etiqueta">Ticket de salida</span>
+    <h2 class="mensaje" style="font-size: 78px; margin-top: 30px">Escribe en el chat tu tarea, tu resultado en «k de N» y tu piso</h2>
+    <p class="sub">Y lo que no pudiste comprobar.</p>
+    <p class="nota" style="color: var(--negro); font-size: 34px; margin-top: 18px">Ejemplo: «Clasifico mensajes de soporte en 3 tipos. LoRA acertó entre 55 y 58 de 66 en validación, piso 28 de 66. No comprobé con mensajes de otro canal.»</p>
+    <p class="nota" style="color: var(--negro); margin-top: auto">No incluyas datos personales ni de clientes.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Cierre"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tareas para la próxima clase</span>
+    <h2 class="titulo" style="font-size: 70px">Tres tareas, con tu propio proyecto</h2>
+    <div class="camino" style="margin-top: 34px"><div data-paso="1" style="--c: #ff7c1a"><i>1</i><h3 style="font-size: 38px">Termina tu ficha</h3><p style="font-size: 27px">Las 4 preguntas, con tus números reales.</p></div><div data-paso="2" style="--c: #cb318e"><i>2</i><h3 style="font-size: 38px">Guarda tu ejecución</h3><p style="font-size: 27px">ejecucion.json y registro_experimentos.csv en tu repo.</p></div><div data-paso="3" style="--c: #5c9100"><i>3</i><h3 style="font-size: 38px">Ordena tu repo</h3><p style="font-size: 27px">Datos, adaptador (si lo hay) y un README corto.</p></div></div><p class="sub" data-paso="4" style="font-size: 32px; margin-top: 28px; color: var(--tinta)"><b>Sin tarea extensa:</b> es cerrar lo que empezaste hoy.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-7/guia-paso-a-paso-7/#tareas" target="_blank" rel="noopener" style="font-size: 26px; padding: 10px 24px">Guía · Ficha y tareas →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Cierre"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Próxima clase</span>
+    <h2 class="titulo" style="font-size: 70px">Lo que sigue</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 38px">Encuentro 8</h3><p style="font-size: 28px">Evaluación de modelos, según la programación oficial de EAFIT. El 8 de diciembre es festivo.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 38px">Qué traer</h3><p style="font-size: 28px">Tu ficha, tu ejecución y tu repositorio.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 38px">Para después</h3><p style="font-size: 28px">Versionado y despliegue de lo que hoy entrenaste.</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">Mismo hilo: primero medir bien, después cambiar.</p>
+    
+  </section>
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 250px">Nos vemos en la próxima sesión</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Gracias</h1>
+      <p class="docente">Pablo Ríos Peña · <span style="user-select: all">linkedin.com/in/pabloriospena</span></p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+</div>
+<div class="progreso"></div>
+<script src="motor.js"></script>
+</body>
+</html>
