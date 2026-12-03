@@ -2,17 +2,13 @@
 // Escritos por Web v2 para esta banda. Pablo los revisa antes de salir a producción.
 // Reglas de redacción de la web: español neutro, tuteando, solo puntos, comas y signos de admiración e interrogación.
 // Cada prompt termina pidiendo el material, que la persona pega justo después de copiarlo.
-// Los temas son provisionales hasta la Sesión 3, los mismos de la lista de espera de /clases.
+// Los temas son los seis de src/data/temas.ts (Sesión 3), los mismos de la lista de espera de /clases.
 
-export const TEMAS_PROMPTS = [
-  "Presentar y comunicar",
-  "Estudiar e investigar",
-  "Imágenes y contenido visual",
-  "Carrera y empleo",
-  "Producto y decisiones",
-] as const;
+import { TEMAS, type Tema } from "./temas";
 
-export type TemaPrompt = (typeof TEMAS_PROMPTS)[number];
+export const TEMAS_PROMPTS = TEMAS;
+
+export type TemaPrompt = Tema;
 
 export interface PromptItem {
   slug: string;
@@ -51,7 +47,7 @@ export const PROMPTS: PromptItem[] = [
     slug: "explicame-un-tema-desde-cero",
     titulo: "Explícame un tema desde cero",
     descripcion: "Aprende un tema nuevo con una analogía, una explicación y preguntas de práctica.",
-    tema: "Estudiar e investigar",
+    tema: "Estudiar e investigar con tus documentos",
     texto:
       "Quiero entender un tema desde cero. Explícamelo en tres niveles, primero con una analogía de la vida diaria, luego con una explicación sencilla y al final con el detalle técnico. Después hazme cinco preguntas para comprobar si lo entendí y corrige mis respuestas. El tema es el siguiente.",
   },
@@ -59,7 +55,7 @@ export const PROMPTS: PromptItem[] = [
     slug: "sintetiza-un-documento-largo",
     titulo: "Sintetiza un documento largo",
     descripcion: "Saca lo esencial de un documento denso, con cada idea ubicada en el texto.",
-    tema: "Estudiar e investigar",
+    tema: "Estudiar e investigar con tus documentos",
     texto:
       "Te voy a compartir un documento largo. Haz una síntesis con las cinco ideas principales, los datos clave y las preguntas que el documento deja sin responder. Indica en qué parte del documento está cada idea para que pueda verificarla. Si algo no está en el texto, dilo y no lo supongas. El documento es el siguiente.",
   },
@@ -67,7 +63,7 @@ export const PROMPTS: PromptItem[] = [
     slug: "plan-de-estudio-de-dos-semanas",
     titulo: "Plan de estudio de dos semanas",
     descripcion: "Organiza lo que quieres aprender en bloques cortos de cada día.",
-    tema: "Estudiar e investigar",
+    tema: "Estudiar e investigar con tus documentos",
     texto:
       "Quiero aprender un tema en dos semanas, con 30 minutos al día. Empieza preguntándome mi nivel actual y para qué quiero aprenderlo. Con mis respuestas, diseña un plan por días con un objetivo pequeño, una actividad práctica y una forma de comprobar que avancé. El tema es el siguiente.",
   },
@@ -107,7 +103,7 @@ export const PROMPTS: PromptItem[] = [
     slug: "prioriza-un-backlog",
     titulo: "Prioriza un backlog",
     descripcion: "Ordena una lista larga de tareas con criterios claros.",
-    tema: "Producto y decisiones",
+    tema: "Producto y decisiones con evidencia",
     texto:
       "Te voy a pasar una lista de ideas y tareas de producto. Clasifícalas en lo que conviene hacer ya, lo que hay que validar primero y lo que se puede archivar. Explica tu criterio en una frase por cada elemento y dime qué información te faltó para decidir mejor. La lista es la siguiente.",
   },
@@ -115,7 +111,7 @@ export const PROMPTS: PromptItem[] = [
     slug: "convierte-entrevistas-en-una-decision",
     titulo: "Convierte entrevistas en una decisión",
     descripcion: "Encuentra los problemas que más se repiten, cada uno con su cita.",
-    tema: "Producto y decisiones",
+    tema: "Producto y decisiones con evidencia",
     texto:
       "Te voy a compartir las transcripciones de varias entrevistas con usuarios. Identifica los tres problemas que más se repiten. Para cada problema, cita textualmente al menos dos frases de entrevistados distintos y dime en cuántas entrevistas aparece. Si una afirmación no tiene una cita que la respalde, no la incluyas. Cierra con la decisión de producto que esto sugiere y el riesgo que tiene. Las transcripciones son las siguientes.",
   },

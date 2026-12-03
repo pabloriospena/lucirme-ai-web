@@ -7,7 +7,9 @@
 // Solo puntos, comas, signos de admiración e interrogación. Sin comillas, dos puntos, paréntesis ni guiones.
 // Sin precios ni fechas. Los precios viven solo en Hotmart y en Reglas sección 3.
 //
-// Los temas son marcadores de posición hasta que se haga la Sesión 3 (mapa de temas y guías).
+// Los temas son los seis de src/data/temas.ts (Sesión 3, aprobados por Pablo el 2 dic 2026).
+
+import type { Tema } from "./temas";
 
 export type BandaId = "paso-a-paso" | "guias-herramientas" | "clases" | "prompts" | "biblioteca";
 export type Formato = "Ruta" | "Guía" | "Herramienta" | "Clase" | "Prompts";
@@ -19,10 +21,13 @@ export interface Recurso {
   descripcion: string;
   banda: BandaId;
   formato: Formato;
-  tema: string;
+  // Tema principal, el que se mide. Uno solo por recurso.
+  tema: Tema;
+  // Temas secundarios, solo etiqueta. No cuentan en la medición.
+  temasSecundarios?: Tema[];
   // Enlace discreto, sin tarjeta. Se usa para la Ruta Product, que sigue congelada.
   secundaria?: boolean;
-  // Etiquetas de herramienta, dificultad y área. Marcadores de posición hasta la Sesión 3.
+  // Etiquetas de herramienta, dificultad y área.
   herramienta?: string;
   dificultad?: Dificultad;
   area?: string;
@@ -44,11 +49,20 @@ const PIDEN_CORREO = new Set([
   "ideador-producto", "ai-solver",
 ]);
 const HERRAMIENTA: Record<string, string> = {
-  NotebookLM: "NotebookLM", Claude: "Claude", Investigación: "Gemini y ChatGPT",
+  "guia-notebooklm": "NotebookLM", "ruta-claude": "Claude", "guia-deepresearch": "Gemini y ChatGPT",
 };
 const AREA: Record<string, string> = {
-  Producto: "Product Management", Imágenes: "Multimedia", Presentaciones: "Multimedia",
-  Empleo: "Carrera", Reuniones: "Carrera", Prompts: "Todas", NotebookLM: "Todas", Claude: "Todas", Investigación: "Todas",
+  "ruta-evidencia": "Product Management", "ruta-product": "Product Management", "checklistpm-vol1": "Product Management",
+  "ebook-pm": "Product Management", "ideador-producto": "Product Management", "backlog-detox": "Product Management",
+  "shapeup-builder": "Product Management", "ai-solver": "Product Management",
+  "atajos-visuales": "Multimedia", "crear-imagenes-ia": "Multimedia", "presentaciones-con-ia": "Multimedia",
+  "curso-presentaciones": "Multimedia", "bot-presentaciones": "Multimedia",
+  "cv-con-ia": "Carrera", "job-prompt-ai": "Carrera", "reunion-claridad": "Carrera",
+};
+const SECUNDARIOS: Record<string, Tema[]> = {
+  "guia-notebooklm": ["Carrera y empleo"],
+  "reunion-claridad": ["Producto y decisiones con evidencia"],
+  "checklistpm-vol1": ["Prompts para el día a día"],
 };
 const AVANZADO = new Set(["guia-deepresearch", "shapeup-builder", "ai-solver", "ideador-producto", "ruta-evidencia"]);
 
@@ -89,7 +103,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Cinco pasos para usar Claude en tu trabajo real, con ejemplos para emprendedores y empleados.",
     banda: "paso-a-paso",
     formato: "Ruta",
-    tema: "Claude",
+    tema: "Estudiar e investigar con tus documentos",
   },
   {
     slug: "ruta-evidencia",
@@ -98,7 +112,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Cinco pasos para convertir entrevistas en una decisión de producto, con cada afirmación atada a una cita.",
     banda: "paso-a-paso",
     formato: "Ruta",
-    tema: "Producto",
+    tema: "Producto y decisiones con evidencia",
   },
   {
     slug: "ruta-product",
@@ -107,7 +121,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Ruta para Product Managers.",
     banda: "paso-a-paso",
     formato: "Ruta",
-    tema: "Producto",
+    tema: "Producto y decisiones con evidencia",
     secundaria: true,
   },
 
@@ -119,7 +133,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Todo en una guía. Prepara tus fuentes, copia prompts para resumir, evaluarte y estudiar, y arma tu plan de carrera.",
     banda: "guias-herramientas",
     formato: "Guía",
-    tema: "NotebookLM",
+    tema: "Estudiar e investigar con tus documentos",
   },
   {
     slug: "guia-deepresearch",
@@ -128,7 +142,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Cómo investigar un tema a fondo con Gemini y ChatGPT.",
     banda: "guias-herramientas",
     formato: "Guía",
-    tema: "Investigación",
+    tema: "Estudiar e investigar con tus documentos",
   },
   {
     slug: "checklistpm-vol1",
@@ -137,7 +151,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Una fórmula para pedir mejor y cuatro prompts para historias de usuario, roadmap y priorización.",
     banda: "guias-herramientas",
     formato: "Guía",
-    tema: "Producto",
+    tema: "Producto y decisiones con evidencia",
   },
   {
     slug: "ebook-pm",
@@ -146,7 +160,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Un manual de Product Management directo, para aplicar IA con criterio.",
     banda: "guias-herramientas",
     formato: "Guía",
-    tema: "Producto",
+    tema: "Producto y decisiones con evidencia",
     acceso: "de-pago",
     precio: "ebook-pm",
   },
@@ -157,7 +171,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Dieciocho prompts prácticos para copiar, pegar y adaptar.",
     banda: "guias-herramientas",
     formato: "Guía",
-    tema: "Prompts",
+    tema: "Prompts para el día a día",
     acceso: "de-pago",
     precio: "atajos-ia",
   },
@@ -168,7 +182,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Comandos para crear imágenes y video con IA, organizados por casos reales.",
     banda: "guias-herramientas",
     formato: "Guía",
-    tema: "Imágenes",
+    tema: "Imágenes y contenido visual",
     acceso: "de-pago",
     precio: "atajos-visuales",
   },
@@ -179,7 +193,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Un método corto y prompts de copia rápida para armar tu presentación.",
     banda: "guias-herramientas",
     formato: "Guía",
-    tema: "Presentaciones",
+    tema: "Presentar y comunicar",
   },
 
   {
@@ -189,7 +203,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Un método de 5 pasos para convertir información dispersa en una presentación ejecutiva verificable.",
     banda: "guias-herramientas",
     formato: "Guía",
-    tema: "Presentaciones",
+    tema: "Presentar y comunicar",
     acceso: "de-pago",
     precio: "curso-presentaciones",
   },
@@ -202,7 +216,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Mejora tus prompts con una fórmula simple para obtener mejores respuestas.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Prompts",
+    tema: "Prompts para el día a día",
   },
   {
     slug: "bot-presentaciones",
@@ -211,7 +225,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Ordena tus ideas dispersas en un discurso claro y estructurado, sin perder tu voz.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Presentaciones",
+    tema: "Presentar y comunicar",
     acceso: "de-pago",
     precio: "bot-presentaciones",
   },
@@ -222,7 +236,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Abre una herramienta, adjunta una foto y prueba comandos sin saber de prompts. Termina en Atajos visuales.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Imágenes",
+    tema: "Imágenes y contenido visual",
   },
   {
     slug: "reunion-claridad",
@@ -231,7 +245,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Convierte una conversación larga en decisiones, responsables y próximos pasos con NotebookLM.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Reuniones",
+    tema: "Estudiar e investigar con tus documentos",
   },
   {
     slug: "cv-con-ia",
@@ -240,7 +254,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Pega tu texto actual y obtén un CV pensado para los filtros de selección.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Empleo",
+    tema: "Carrera y empleo",
   },
   {
     slug: "job-prompt-ai",
@@ -249,7 +263,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Genera prompts de búsqueda avanzada para encontrar vacantes y pégalos en Perplexity.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Empleo",
+    tema: "Carrera y empleo",
   },
   {
     slug: "ideador-producto",
@@ -258,7 +272,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Mapea, valida y pule tu idea de producto en cuatro fases.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Producto",
+    tema: "Producto y decisiones con evidencia",
   },
   {
     slug: "backlog-detox",
@@ -267,7 +281,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Pega tu backlog y clasifica qué hacer ya, qué validar primero y qué archivar.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Producto",
+    tema: "Producto y decisiones con evidencia",
   },
   {
     slug: "shapeup-builder",
@@ -276,7 +290,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Crea un pitch de producto con ShapeUp y reduce riesgos antes de desarrollar.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Producto",
+    tema: "Producto y decisiones con evidencia",
   },
   {
     slug: "ai-solver",
@@ -285,7 +299,7 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Resuelve problemas de producto con una lógica de priorización clara.",
     banda: "guias-herramientas",
     formato: "Herramienta",
-    tema: "Producto",
+    tema: "Producto y decisiones con evidencia",
   },
 ];
 
@@ -304,10 +318,11 @@ export const temasEnUso = () => {
   return [...temas].sort((a, b) => a.localeCompare(b, "es"));
 };
 
-// Completa etiquetas y acceso sin repetirlos en cada entrada. Son marcadores de posición hasta la Sesión 3.
+// Completa etiquetas y acceso sin repetirlos en cada entrada.
 for (const r of RECURSOS) {
-  r.herramienta ??= HERRAMIENTA[r.tema];
-  r.area ??= AREA[r.tema] ?? "Todas";
+  r.herramienta ??= HERRAMIENTA[r.slug];
+  r.area ??= AREA[r.slug] ?? "Todas";
+  if (SECUNDARIOS[r.slug]) r.temasSecundarios ??= SECUNDARIOS[r.slug];
   r.dificultad ??= AVANZADO.has(r.slug) ? "Para avanzar" : "Para empezar";
   r.acceso ??= PIDEN_CORREO.has(r.slug) ? "gratis-correo" : "gratis";
 }
