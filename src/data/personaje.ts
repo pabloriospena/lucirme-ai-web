@@ -3,7 +3,8 @@
 //
 // Diseño entrega los PNG recortados (tarea en Notion). Cuando estén en public/personaje/, se escribe aquí su ruta.
 // Mientras una pose no tenga ruta, el hero se ve completo sin imagen.
-export const POSES: { saludando?: string; presentando?: string } = {
+export const POSES: { saludando?: string; presentando?: string; invitando?: string } = {
   saludando: "/personaje/saludando.png",
   presentando: "/personaje/presentando.png",
+  // Pose invitando para /clases (pose-invitando.png). Diseño la entrega. Mientras no esté en public/personaje/, /clases usa presentando.
 };

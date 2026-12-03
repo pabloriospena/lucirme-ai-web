@@ -1,0 +1,36 @@
+---
+// Casilla de autorización de un formulario (Design System, Web v2: /clases lista de espera).
+// Casilla de 24 px dentro de una fila de 44 px o más. El texto sale de src/data/autorizacion.ts y se cambia allí.
+// No lleva data-aplique: esa marca es solo de la casilla Ya lo apliqué y guarda progreso.
+import { AUTORIZACION, type ClaveAutorizacion } from "../../data/autorizacion.ts";
+interface Props { id: string; clave: ClaveAutorizacion }
+const { id, clave } = Astro.props;
+const texto = AUTORIZACION[clave];
+---
+
+<div class="flex flex-col gap-1.5">
+  <label
+    for={id}
+    class="flex min-h-[56px] cursor-pointer items-start gap-3 rounded-2xl border-[0.8px] border-v2-control bg-v2-superficie p-3.5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-v2-foco"
+  >
+    <span class="relative mt-0.5 inline-flex h-6 w-6 shrink-0">
+      <input
+        id={id}
+        name="autorizo"
+        type="checkbox"
+        required
+        aria-describedby={`${id}-error`}
+        class="peer h-6 w-6 shrink-0 cursor-pointer appearance-none rounded-lg border-[1.6px] border-v2-control bg-v2-fondo checked:border-v2-accion checked:bg-v2-accion aria-[invalid=true]:border-v2-error"
+      />
+      <svg class="pointer-events-none absolute inset-0 hidden h-6 w-6 text-v2-accion-texto peer-checked:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 12.5l3.5 3.5 7.5-8" /></svg>
+    </span>
+    <span class="text-sm leading-5 text-v2-texto">
+      {texto}
+      <a href="/privacidad" class="font-semibold text-v2-accion underline underline-offset-2">Política de privacidad</a>.
+    </span>
+  </label>
+  <p id={`${id}-error`} class="hidden items-center gap-1.5 text-sm text-v2-error" data-error-autorizacion>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.01" /></svg>
+    Marca la casilla para que podamos escribirte.
+  </p>
+</div>
