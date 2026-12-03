@@ -77,11 +77,11 @@ export interface BotonColor {
 }
 
 export const botonColor = (s: SesionV2): BotonColor => {
-  if (!s.conSesion) return { texto: "Empieza gratis", href: "/empezar", clave: "empieza-gratis" };
+  if (!s.conSesion) return { texto: "Empieza gratis", href: "/#caminos", clave: "empieza-gratis" };
   if (todosTerminados(s.progreso)) return { texto: "Ver recursos nuevos", href: "/recursos", clave: "ver-recursos-nuevos" };
   const sigue = siguientePaso(s.progreso);
   if (!hayProgreso(s.progreso) || !sigue) {
-    return { texto: "Empezar mi camino", href: "/recursos#banda-paso-a-paso", clave: "empezar-camino" };
+    return { texto: "Empezar mi camino", href: "/#caminos", clave: "empezar-camino" };
   }
   return { texto: "Continuar mi camino", href: sigue.paso.url, clave: "continuar-camino" };
 };

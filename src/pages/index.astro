@@ -1,86 +1,157 @@
 ---
-// Inicio de la web nueva (Web LuciRMe v2), look claro. Referencia: lienzo de diseño, pantalla Main.
-// Un solo trabajo: llevar a Empieza gratis. La portada anterior quedó en src/pages/_inicio-anterior.astro (Astro no la publica).
+// Inicio de la web nueva (Web v2). Un solo trabajo: que la persona elija su camino.
+// Visitante: hero con un botón de color, los cinco caminos, Lucki que recomienda, Pablo y un bloque Próximamente.
+// Con cuenta: Continúa donde ibas arriba, Tus caminos con progreso y columna fija con Tu avance. En móvil, barra inferior.
+// La portada anterior sigue en el historial de git y en src/pages/_inicio-anterior.astro (Astro no la publica).
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
-import FilaBanda from "../components/v2/FilaBanda.astro";
 import PersonajeFondo from "../components/v2/PersonajeFondo.astro";
+import TarjetaCamino from "../components/v2/TarjetaCamino.astro";
+import ContinuaCamino from "../components/v2/ContinuaCamino.astro";
+import TuAvance from "../components/v2/TuAvance.astro";
+import BarraContinuar from "../components/v2/BarraContinuar.astro";
 import { BANDAS } from "../data/recursos.ts";
+import { CAMINOS } from "../data/caminos.ts";
+import { aplicadosEn, hayProgreso, leerSesion, siguientePaso, todosTerminados } from "../lib/cuenta-v2.ts";
 
-// Las cinco bandas, en el orden del menú. Clases en vivo se muestra como Próximamente porque aún no hay una clase abierta.
-const destino: Record<string, string | undefined> = {
-  "paso-a-paso": "/recursos#banda-paso-a-paso",
-  "guias-herramientas": "/recursos#banda-guias-herramientas",
-  clases: "/clases",
-  biblioteca: "/biblioteca",
-  prompts: "/recursos/prompts",
-};
-const evento = (b: string) =>
-  `if (window.posthog) { window.posthog.capture('inicio_banda_click', { banda: '${b}' }); }`;
+const sesion = await leerSesion(Astro);
+const conCuenta = sesion.conSesion;
+const progreso = sesion.conSesion ? sesion.progreso : {};
+const sigue = conCuenta ? siguientePaso(progreso) : undefined;
+const hayContinuar = Boolean(sigue);
+const terminados = conCuenta && todosTerminados(progreso);
+// Hero solo si no hay un paso al que continuar. Así la página tiene un único botón de color arriba.
+const mostrarHero = !hayContinuar;
+const totalPasos = CAMINOS.reduce((n, c) => n + c.pasos.length, 0);
+const totalAplicados = CAMINOS.reduce((n, c) => n + aplicadosEn(c, progreso), 0);
+const meta = sesion.conSesion ? sesion.meta : undefined;
+const proximas = BANDAS.filter((b) => b.id === "clases" || b.id === "biblioteca");
 ---
 
 <LayoutV2
   title="LuciRMe AI | Aprende a usar IA en tu trabajo"
-  description="Guías, rutas y prompts para aplicar la inteligencia artificial a lo que haces cada día, con Pablo Ríos."
+  description="Elige tu camino para aplicar la inteligencia artificial a lo que haces cada día, con Pablo Ríos."
+  sesion={sesion}
 >
-  <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-4 pt-2 sm:px-6">
-    <section
-      class="relative min-h-[300px] overflow-hidden rounded-[32px] border-[0.8px] border-v2-marca-borde"
-      style="background: linear-gradient(135deg, var(--v2-hero-desde) 0%, var(--v2-hero-medio) 55%, var(--v2-hero-hasta) 100%)"
-    >
-      <PersonajeFondo pose="saludando" />
-      <div class="relative flex max-w-[620px] flex-col gap-3 px-6 pb-8 pt-9 sm:px-12">
-        <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.6px] text-v2-accion">
-          IA aplicada a procesos reales
-        </span>
-        <h1 class="text-[34px] font-extrabold leading-[1.14] tracking-[-1.1px] text-v2-texto sm:text-[44px]">
-          Aprende a usar IA en tu trabajo, paso a paso.
-        </h1>
-        <p class="max-w-[520px] text-lg leading-7 text-v2-cuerpo">Guías, rutas y prompts para aplicar IA a lo que haces cada día.</p>
-        <div class="mt-2 flex flex-wrap gap-3">
-          <a
-            href="/empezar"
-            class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto transition-colors duration-150 hover:bg-v2-accion-hover"
-            onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'empieza-gratis', pagina: 'inicio' }); }"
-          >
-            Empieza gratis
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <section aria-labelledby="que-encuentras" class="flex flex-col gap-2">
-      <h2 id="que-encuentras" class="mb-1 text-2xl font-bold text-v2-texto">Qué encuentras</h2>
-      {
-        BANDAS.map((b) => (
-          <FilaBanda
-            titulo={b.nombre}
-            texto={b.descripcion}
-            icono={b.id}
-            href={destino[b.id]}
-            proximamente={b.id === "clases"}
-            evento={evento(b.id)}
+  <main class:list={["px-4 pt-2 sm:px-6", hayContinuar ? "pb-28 lg:pb-14" : "pb-14"]}>
+    <div class:list={["mx-auto flex w-full max-w-[1200px] flex-col gap-8", conCuenta && hayProgreso(progreso) && "lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"]}>
+      <div class="flex min-w-0 flex-col gap-8">
+        {hayContinuar && sigue && (
+          <ContinuaCamino
+            numero={sigue.numero}
+            total={sigue.camino.pasos.length}
+            titulo={sigue.paso.titulo}
+            href={sigue.paso.url}
+            apoyo={sigue.paso.descripcion}
+            camino={sigue.camino.slug}
           />
-        ))
-      }
-    </section>
+        )}
 
-    <section aria-labelledby="sobre-pablo" class="flex flex-wrap items-center gap-6 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo px-5 py-5 sm:px-7">
-      <div class="flex flex-col gap-2">
-        <h2 id="sobre-pablo" class="text-2xl font-bold text-v2-texto">Detrás de LuciRMe estoy yo</h2>
-        <p class="max-w-[640px] text-base leading-6 text-v2-cuerpo">
-          Soy Pablo, ingeniero de sistemas, y llevo más de 13 años entre producto, tecnología e IA.
-        </p>
-        <a
-          href="/sobre-pablo"
-          class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion"
-          onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'conoce-mi-historia', pagina: 'inicio' }); }"
-        >
-          Conoce mi historia ›
-        </a>
+        {mostrarHero && (
+          <section
+            class="relative min-h-[300px] overflow-hidden rounded-[32px] border-[0.8px] border-v2-marca-borde"
+            style="background: linear-gradient(135deg, var(--v2-hero-desde) 0%, var(--v2-hero-medio) 55%, var(--v2-hero-hasta) 100%)"
+          >
+            <PersonajeFondo pose="presentando" />
+            <div class="relative flex max-w-[620px] flex-col gap-3 px-6 pb-8 pt-9 sm:px-12">
+              <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.6px] text-v2-accion">
+                IA aplicada a procesos reales
+              </span>
+              <h1 class="text-[34px] font-extrabold leading-[1.14] tracking-[-1.1px] text-v2-texto sm:text-[44px]">
+                {terminados ? "Terminaste tus caminos." : "¿Qué quieres lograr con IA en tu trabajo?"}
+              </h1>
+              <p class="max-w-[520px] text-lg leading-7 text-v2-cuerpo">
+                {terminados ? "Mira los recursos nuevos o repasa cualquier camino cuando quieras." : "Elige un camino y avanza paso a paso, con guías y prompts para aplicar IA a lo que haces cada día."}
+              </p>
+              <div class="mt-2 flex flex-wrap gap-3">
+                <a
+                  href={terminados ? "/recursos" : "#caminos"}
+                  class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto transition-colors duration-150 hover:bg-v2-accion-hover"
+                  onclick={`if (window.posthog) { window.posthog.capture('cta_click', { boton: '${terminados ? "ver-recursos-nuevos" : "elegir-mi-camino"}', pagina: 'inicio' }); }`}
+                >
+                  {terminados ? "Ver recursos nuevos" : "Elegir mi camino"}
+                </a>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section id="caminos" aria-labelledby="t-caminos" class="flex scroll-mt-6 flex-col gap-4">
+          <h2 id="t-caminos" class="text-2xl font-bold text-v2-texto">{conCuenta ? "Tus caminos" : "Elige tu camino"}</h2>
+          {!conCuenta && <p class="text-base leading-6 text-v2-cuerpo">Cada camino es una serie de pasos para aplicar IA a un trabajo concreto. Empieza por el que más se parece a ti.</p>}
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {CAMINOS.map((c) => <TarjetaCamino camino={c} aplicados={conCuenta ? aplicadosEn(c, progreso) : undefined} />)}
+          </div>
+        </section>
+
+        <section aria-labelledby="t-lucki" class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-5 py-5 sm:px-7">
+          <div class="flex max-w-[640px] flex-col gap-1">
+            <h2 id="t-lucki" class="text-xl font-bold text-v2-texto">¿No sabes cuál elegir?</h2>
+            <p class="text-base leading-6 text-v2-cuerpo">Cuéntale a Lucki qué haces en tu trabajo y te sugiere un camino.</p>
+          </div>
+          <button
+            type="button"
+            data-abrir-lucki
+            class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-6 text-base font-bold text-v2-accion hover:bg-v2-marca-tinte"
+          >
+            Preguntarle a Lucki
+          </button>
+        </section>
+
+        <section aria-labelledby="sobre-pablo" class="flex flex-wrap items-center gap-6 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo px-5 py-5 sm:px-7">
+          <div class="flex flex-col gap-2">
+            <h2 id="sobre-pablo" class="text-2xl font-bold text-v2-texto">Detrás de LuciRMe estoy yo</h2>
+            <p class="max-w-[640px] text-base leading-6 text-v2-cuerpo">
+              Soy Pablo, ingeniero de sistemas, y llevo más de 13 años entre producto, tecnología e IA.
+            </p>
+            <a
+              href="/sobre-pablo"
+              class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion"
+              onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'conoce-mi-historia', pagina: 'inicio' }); }"
+            >
+              Conoce mi historia ›
+            </a>
+          </div>
+        </section>
+
+        <section aria-labelledby="t-proximamente" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-dashed border-v2-control bg-v2-superficie px-5 py-5 sm:px-7">
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 id="t-proximamente" class="text-xl font-bold text-v2-texto">Lo que viene</h2>
+            <span class="rounded-full border-[0.8px] border-v2-neutro bg-v2-chip px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
+          </div>
+          <ul class="flex flex-col gap-2">
+            {proximas.map((b) => (
+              <li class="text-base leading-6 text-v2-cuerpo"><b class="text-v2-texto">{b.nombre}.</b> {b.descripcion}</li>
+            ))}
+          </ul>
+        </section>
+
+        <SigueEnRedes posicion="inicio" />
       </div>
-    </section>
 
-    <SigueEnRedes posicion="inicio" />
-  </div>
+      {conCuenta && hayProgreso(progreso) && (
+        <aside aria-label="Tu avance" class="flex flex-col gap-4 lg:sticky lg:top-6">
+          <TuAvance aplicados={totalAplicados} total={totalPasos} titulo="todos tus caminos" meta={meta} />
+        </aside>
+      )}
+    </div>
+  </main>
+
+  {hayContinuar && sigue && <BarraContinuar numero={sigue.numero} titulo={sigue.paso.titulo} href={sigue.paso.url} />}
+
+  <script is:inline>
+    (function () {
+      var lucki = document.querySelector("[data-abrir-lucki]");
+      if (lucki) lucki.addEventListener("click", function () {
+        if (window.posthog) window.posthog.capture("cta_click", { boton: "preguntar-a-lucki", pagina: "inicio" });
+        var abrir = document.querySelector(".chat-c__abrir");
+        if (abrir) abrir.click();
+      });
+      var tarjeta = document.querySelector("[data-continua]");
+      var barra = document.querySelector("[data-barra-continuar]");
+      if (tarjeta && barra && "IntersectionObserver" in window) {
+        new IntersectionObserver(function (e) { barra.hidden = e[0].isIntersecting; }).observe(tarjeta);
+      }
+    })();
+  </script>
 </LayoutV2>
