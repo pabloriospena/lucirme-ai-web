@@ -24,6 +24,7 @@ const PRIVATE_PREFIXES = [
   "/estudia-ia-intermedio/",
   "/forms/",
   "/api/",
+  "/portal/",
   // Planes y páginas comerciales anteriores. Se conservan, pero sin indexar (decisión de Pablo, 27 nov 2026).
   "/empresas/",
   "/soluciones/",
@@ -33,6 +34,7 @@ const PRIVATE_PREFIXES = [
 
 const PRIVATE_EXACT = [
   "/propuesta",
+  "/portal",
   "/educacion",
   "/pagina-comercial",
   "/curso-presentaciones",

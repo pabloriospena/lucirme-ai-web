@@ -1,0 +1,30 @@
+---
+import LayoutPortal from "../../layouts/LayoutPortal.astro";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { esAdmin, proyectosDe } from "../../lib/portal.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect("/v2/entrar?redirect_url=/portal");
+if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
+const db = sql();
+const [proyectos, admin] = await Promise.all([proyectosDe(db, persona), esAdmin(db, persona)]);
+---
+
+<LayoutPortal titulo="Tus proyectos">
+  <h1 class="text-[32px] font-extrabold tracking-[-0.9px]">Tus proyectos</h1>
+  {proyectos.length === 0 && (
+    <p class="text-v2-cuerpo">El correo {persona.email} todavía no tiene proyectos. Pide a Pablo que te dé acceso.</p>
+  )}
+  <ul class="flex flex-col gap-3">
+    {proyectos.map((p) => (
+      <li>
+        <a href={`/portal/${p.id}`} class="flex min-h-[60px] flex-col justify-center rounded-[20px] border border-v2-borde p-5">
+          <span class="text-sm text-v2-suave">{p.cliente}</span>
+          <span class="text-lg font-bold">{p.nombre}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+  {admin && <a href="/portal/admin" class="font-semibold text-v2-accion underline">Administrar clientes</a>}
+</LayoutPortal>

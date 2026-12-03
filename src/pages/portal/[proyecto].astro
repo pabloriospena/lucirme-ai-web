@@ -1,0 +1,162 @@
+---
+import LayoutPortal from "../../layouts/LayoutPortal.astro";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { acceso, actuar, ESTADOS_ENTREGABLE, leerProyecto } from "../../lib/portal.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+
+const id = Astro.params.proyecto ?? "";
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent(`/portal/${id}`)}`);
+if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
+const db = sql();
+const a = await acceso(db, persona, id);
+if (!a) return new Response("No encontrado", { status: 404 });
+
+if (Astro.request.method === "POST") {
+  const ok = await actuar(db, persona, a.id, await Astro.request.formData());
+  return Astro.redirect(`/portal/${a.id}${ok ? "" : "?error=1"}`, 303);
+}
+
+const { entregables, decisiones, pendientes } = await leerProyecto(db, a.id);
+const fases = [...new Set(entregables.map((e) => e.fase as string))];
+const fecha = (v: string | Date) =>
+  new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeZone: "America/Bogota" }).format(new Date(v));
+// Las fechas sin hora se leen a mediodía para que no se corran un día.
+const dia = (v: string) => fecha(`${v}T12:00:00-05:00`);
+const estados = Object.entries(ESTADOS_ENTREGABLE);
+const tarjeta = "rounded-[20px] border border-v2-borde p-5";
+const campo = "min-h-11 w-full rounded-[14px] border border-v2-control bg-v2-fondo px-3 py-2";
+const boton = "min-h-11 rounded-full border border-v2-control px-4 text-sm font-semibold";
+---
+
+<LayoutPortal titulo={a.nombre}>
+  <div>
+    <p class="text-sm text-v2-suave">{a.cliente}</p>
+    <h1 class="text-[32px] font-extrabold tracking-[-0.9px]">{a.nombre}</h1>
+    <nav aria-label="Secciones" class="mt-3 flex flex-wrap gap-4 font-semibold text-v2-accion">
+      <a href="#plan">Plan</a><a href="#decisiones">Decisiones</a><a href="#avances">Avances</a><a href="#pendientes">Pendientes</a>
+    </nav>
+  </div>
+  {Astro.url.searchParams.has("error") && <p role="alert" class="text-v2-error">No se pudo guardar. Revisa los datos.</p>}
+
+  <section id="plan" class="flex flex-col gap-3">
+    <h2 class="text-[22px] font-bold">Plan por fases</h2>
+    {fases.length === 0 && <p class="text-v2-cuerpo">Todavía no hay fases.</p>}
+    {fases.map((f) => (
+      <div class={tarjeta}>
+        <h3 class="font-bold">{f}</h3>
+        <ul class="mt-2 list-disc pl-5 text-v2-cuerpo">
+          {entregables.filter((e) => e.fase === f).map((e) => <li>{e.nombre}</li>)}
+        </ul>
+      </div>
+    ))}
+    {a.admin && (
+      <form method="post" class={`${tarjeta} flex flex-col gap-2`}>
+        <input type="hidden" name="accion" value="entregable-nuevo" />
+        <label>Fase<input name="fase" required class={campo} /></label>
+        <label>Entregable<input name="nombre" required class={campo} /></label>
+        <button class={boton}>Agregar entregable</button>
+      </form>
+    )}
+  </section>
+
+  <section id="decisiones" class="flex flex-col gap-3">
+    <h2 class="text-[22px] font-bold">Decisiones</h2>
+    {decisiones.length === 0 && <p class="text-v2-cuerpo">Todavía no hay decisiones.</p>}
+    {decisiones.map((d: any) => (
+      <div class={`${tarjeta} flex flex-col gap-3`}>
+        <h3 class="font-bold">{d.titulo}</h3>
+        {d.historial[0] ? (
+          <p>Elegido <strong>{d.historial[0].opcion}</strong>. Aprobó {d.historial[0].nombre}, {fecha(d.historial[0].aprobado_at)}.</p>
+        ) : (
+          <p class="text-v2-suave">Sin decidir</p>
+        )}
+        {a.aprueba ? (
+          <form method="post" class="flex flex-col gap-2">
+            <input type="hidden" name="accion" value="aprobar" />
+            <input type="hidden" name="id" value={d.id} />
+            {d.opciones.map((o: string) => (
+              <label class="flex min-h-11 items-center gap-3"><input type="radio" name="opcion" value={o} required />{o}</label>
+            ))}
+            <button class={boton}>{d.historial[0] ? "Cambiar decisión" : "Aprobar opción"}</button>
+          </form>
+        ) : (
+          <ul class="list-disc pl-5 text-v2-cuerpo">{d.opciones.map((o: string) => <li>{o}</li>)}</ul>
+        )}
+        {d.historial.length > 1 && (
+          <details>
+            <summary class="cursor-pointer text-sm text-v2-suave">Decisiones anteriores</summary>
+            <ul class="mt-2 text-sm text-v2-cuerpo">
+              {d.historial.slice(1).map((h: any) => <li>{h.opcion}. {h.nombre}, {fecha(h.aprobado_at)}</li>)}
+            </ul>
+          </details>
+        )}
+      </div>
+    ))}
+    {a.admin && (
+      <form method="post" class={`${tarjeta} flex flex-col gap-2`}>
+        <input type="hidden" name="accion" value="decision-nueva" />
+        <label>Qué se decide<input name="nombre" required class={campo} /></label>
+        <label>Opciones, una por línea<textarea name="opciones" rows="3" required class={campo}></textarea></label>
+        <button class={boton}>Agregar decisión</button>
+      </form>
+    )}
+  </section>
+
+  <section id="avances" class="flex flex-col gap-3">
+    <h2 class="text-[22px] font-bold">Avances</h2>
+    {entregables.map((e) => (
+      <div class={`${tarjeta} flex flex-col gap-2`}>
+        <p class="font-semibold">{e.nombre}</p>
+        <p class="text-sm text-v2-cuerpo">
+          {ESTADOS_ENTREGABLE[e.estado as keyof typeof ESTADOS_ENTREGABLE]}
+          {e.proxima_fecha && `. Próxima fecha ${dia(e.proxima_fecha)}`}
+        </p>
+        {a.admin && (
+          <form method="post" class="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="accion" value="entregable-estado" />
+            <input type="hidden" name="id" value={e.id} />
+            <select name="estado" aria-label="Estado" class="min-h-11 rounded-[14px] border border-v2-control bg-v2-fondo px-3">
+              {estados.map(([v, t]) => <option value={v} selected={v === e.estado}>{t}</option>)}
+            </select>
+            <input type="date" name="fecha" aria-label="Próxima fecha" value={e.proxima_fecha ?? ""} class="min-h-11 rounded-[14px] border border-v2-control bg-v2-fondo px-3" />
+            <button class={boton}>Guardar</button>
+          </form>
+        )}
+      </div>
+    ))}
+  </section>
+
+  <section id="pendientes" class="flex flex-col gap-3">
+    <h2 class="text-[22px] font-bold">Pendientes de tu lado</h2>
+    {pendientes.length === 0 && <p class="text-v2-cuerpo">No hay pendientes.</p>}
+    {pendientes.map((p) => (
+      <div class={`${tarjeta} flex flex-col gap-2`}>
+        <p class="font-semibold">{p.texto}</p>
+        <p class="text-sm text-v2-cuerpo">
+          {p.recibido_at ? `Recibido ${fecha(p.recibido_at)}` : p.entregado_at ? `Entregado por ${p.entregado_por}, ${fecha(p.entregado_at)}` : "Pendiente"}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          {a.miembro && !p.entregado_at && (
+            <form method="post"><input type="hidden" name="accion" value="entregar" /><input type="hidden" name="id" value={p.id} /><button class={boton}>Ya lo entregué</button></form>
+          )}
+          {a.admin && !p.recibido_at && (
+            <form method="post"><input type="hidden" name="accion" value="pendiente-recibido" /><input type="hidden" name="id" value={p.id} /><button class={boton}>Dar por recibido</button></form>
+          )}
+          {a.admin && p.entregado_at && (
+            <form method="post"><input type="hidden" name="accion" value="pendiente-devolver" /><input type="hidden" name="id" value={p.id} /><button class={boton}>Volver a pedir</button></form>
+          )}
+        </div>
+      </div>
+    ))}
+    {a.admin && (
+      <form method="post" class={`${tarjeta} flex flex-col gap-2`}>
+        <input type="hidden" name="accion" value="pendiente-nuevo" />
+        <label>Qué necesitas del cliente<input name="nombre" required class={campo} /></label>
+        <button class={boton}>Agregar pendiente</button>
+      </form>
+    )}
+  </section>
+
+  <p class="text-sm text-v2-suave">Guardamos tu nombre, tu correo y lo que apruebas o entregas para hacer seguimiento al proyecto. No escribas datos de pacientes.</p>
+</LayoutPortal>
