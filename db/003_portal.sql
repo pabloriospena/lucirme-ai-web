@@ -1,5 +1,5 @@
 -- Portal de seguimiento de clientes. Cambio aditivo, no toca las tablas de cuentas.
--- PENDIENTE de aplicar en Neon (ramas preview y main).
+-- Aplicada el 3 dic 2026 en Neon main (base lucirme), con aprobación de Pablo. PENDIENTE en la rama preview.
 -- Sin datos de pacientes. Los datos de cada cliente no se guardan en el repositorio.
 create table if not exists portal_admins (
   email text primary key check (email = lower(email))
