@@ -1,12 +1,9 @@
 ---
-// Una sola CTA primaria: el registro. WhatsApp queda como enlace secundario.
-const ruta = Astro.url.pathname.replace(/\/+$/, "");
-const destinos: Record<string, string> = {
-  "/ruta-claude": "#registro-hero",
-  "/ruta-claude/paso-0": "#registro-paso-0",
-  "/ruta-claude/paso-1": "#registro-paso-1",
-};
-const destino = destinos[ruta] ?? "/ruta-claude#registro-hero";
+// Una sola acción de color: guardar el avance con una cuenta. Quien ya tiene sesión ve Mi cuenta.
+interface Props { conSesion?: boolean }
+const { conSesion = false } = Astro.props;
+const ruta = Astro.url.pathname.replace(/\/+$/, "") || "/ruta-claude";
+const destino = `/v2/entrar?redirect_url=${encodeURIComponent(ruta)}`;
 ---
 <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
   <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
@@ -30,15 +27,18 @@ const destino = destinos[ruta] ?? "/ruta-claude#registro-hero";
       >
         Hablar con Pablo
       </a>
-      <!-- En móvil el registro lo lleva la barra fija de abajo. Se oculta mientras el formulario está a la vista. -->
-      <a
-        id="header-cta-registro"
-        href={destino}
-        data-ubicacion="header"
-        class="hidden sm:inline-flex items-center justify-center font-semibold bg-[#00685F] hover:bg-[#005049] text-white rounded-xl py-2.5 px-5 transition text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-600"
-      >
-        Empezar Paso 0 gratis
-      </a>
+      {conSesion ? (
+        <a href="/v2/mi-cuenta" class="hidden sm:inline-flex text-sm font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-900">Mi cuenta</a>
+      ) : (
+        <a
+          id="header-cta-registro"
+          href={destino}
+          data-ubicacion="header"
+          class="hidden sm:inline-flex items-center justify-center font-semibold bg-[#00685F] hover:bg-[#005049] text-white rounded-xl py-2.5 px-5 transition text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-600"
+        >
+          Guardar mi avance
+        </a>
+      )}
     </div>
   </div>
 </header>

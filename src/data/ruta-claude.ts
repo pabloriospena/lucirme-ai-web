@@ -1,14 +1,20 @@
-export type EstadoPasoClaude = "disponible" | "en-construccion" | "proximamente";
+// Ruta Claude, ocho pasos (Pasos 0 a 7). Fuente: Notion, página Plan. Ruta Claude mejorada, sección 2.
+// Hasta el Paso 4 es gratis con registro. Desde el Paso 5 es de pago o se desbloquea invitando.
+// Aquí no hay precios ni fechas. Los precios se leen de Reglas sección 3 o de Hotmart.
+// Pablo no ha aprobado los borradores de los Pasos 1, 3, 5, 6 y 7. Por eso esos pasos solo llevan título y van como Próximamente.
+export type EstadoPasoClaude = "disponible" | "proximamente";
 export type AccesoPasoClaude = "gratis" | "pago";
 
 export interface PasoClaude {
-  numero: string;
+  numero: number;
+  slug: string;
   titulo: string;
-  subtituloCategoria: string;
-  descripcion: string;
+  etiqueta: string;
+  /** Solo los pasos disponibles llevan descripción. Los demás no muestran contenido sin aprobar. */
+  descripcion?: string;
   acceso: AccesoPasoClaude;
   estado: EstadoPasoClaude;
-  href?: string;
+  href: string;
 }
 
 /** Herramientas. "probado" solo se marca cuando se probó de punta a punta. */
@@ -17,61 +23,93 @@ export const HERRAMIENTAS_CLAUDE = {
   mismaLogicaSinProbar: ["OneDrive", "Microsoft 365"],
 };
 
-/** Landing de venta del kit. Los pasos de pago muestran el botón hacia ella. */
-export const LANDING_KIT_URL = "/ruta-claude/kit";
+/** Primer paso que pide plan de pago de Claude y bloquea. */
+export const PRIMER_PASO_DE_PAGO = 5;
 
-/** Enlace de checkout del kit en Hotmart. Mientras esté vacío, la landing pide el correo en vez de vender. */
-export const HOTMART_KIT_URL = "";
+/** Guía que enlaza el Paso 4 y el hub. Es el antiguo Paso 1, que se conserva sin repetirlo. */
+export const GUIA_PROMPT = { slug: "ruta-claude-prompt", href: "/ruta-claude/prompt", titulo: "El prompt es el contexto" };
+
+const slugPaso = (n: number) => `ruta-claude-paso-${n}`;
 
 export const RUTA_CLAUDE_DATA: PasoClaude[] = [
   {
-    numero: "00",
-    titulo: "Paso 0. Tu primera conversación con Claude",
-    subtituloCategoria: "Empezar bien",
-    descripcion:
-      "Dejás Claude listo, hacés una primera tarea con un texto tuyo y sabés qué datos no pegar.",
+    numero: 0,
+    slug: slugPaso(0),
+    titulo: "Tu primera conversación con Claude",
+    etiqueta: "Empezar bien",
+    descripcion: "Dejas Claude listo, haces una primera tarea con un texto tuyo y sabes qué datos no pegar.",
     acceso: "gratis",
     estado: "disponible",
     href: "/ruta-claude/paso-0",
   },
   {
-    numero: "01",
-    titulo: "Paso 1. El prompt es el contexto",
-    subtituloCategoria: "Pedir bien",
-    descripcion:
-      "Aprendés a pedirle a Claude con situación, material, formato y límites, y a darle una sola fuente para que no invente.",
+    numero: 1,
+    slug: slugPaso(1),
+    titulo: "Claude de escritorio, ventajas y desventajas",
+    etiqueta: "Claude de escritorio",
     acceso: "gratis",
-    estado: "disponible",
+    estado: "proximamente",
     href: "/ruta-claude/paso-1",
   },
   {
-    numero: "02",
-    titulo: "Paso 2. Dale tus documentos a Claude",
-    subtituloCategoria: "Contexto estable",
-    descripcion:
-      "Armás un proyecto con tus documentos y sus instrucciones, para no empezar de cero en cada conversación.",
-    acceso: "pago",
-    estado: "proximamente",
+    numero: 2,
+    slug: slugPaso(2),
+    titulo: "Qué es un proyecto",
+    etiqueta: "Un lugar para tu trabajo",
+    descripcion: "Entiendes qué es un proyecto, creas uno vacío y lo usas con una primera tarea.",
+    acceso: "gratis",
+    estado: "disponible",
     href: "/ruta-claude/paso-2",
   },
   {
-    numero: "03",
-    titulo: "Paso 3. Comprobá lo que dice Claude",
-    subtituloCategoria: "Verificación",
-    descripcion:
-      "Pedís la cita de cada respuesta, la comparás con tu fuente y sabés cuándo no confiar.",
-    acceso: "pago",
+    numero: 3,
+    slug: slugPaso(3),
+    titulo: "Skills y plugins, qué son",
+    etiqueta: "Skills y plugins",
+    acceso: "gratis",
     estado: "proximamente",
     href: "/ruta-claude/paso-3",
   },
   {
-    numero: "04",
-    titulo: "Paso 4. Convertilo en rutina",
-    subtituloCategoria: "Tareas que se repiten",
+    numero: 4,
+    slug: slugPaso(4),
+    titulo: "Prompt, instrucciones y contexto",
+    etiqueta: "Que Claude te conozca",
     descripcion:
-      "Elegís tres tareas que repetís cada semana y las dejás escritas para que Claude las haga igual cada vez.",
-    acceso: "pago",
-    estado: "proximamente",
+      "Separas lo que pides hoy, lo que Claude debe seguir siempre y lo que Claude debe leer, y dejas un proyecto con instrucciones escritas por el propio Claude.",
+    acceso: "gratis",
+    estado: "disponible",
     href: "/ruta-claude/paso-4",
   },
+  {
+    numero: 5,
+    slug: slugPaso(5),
+    titulo: "Contexto con conectores",
+    etiqueta: "Claude actúa",
+    acceso: "pago",
+    estado: "proximamente",
+    href: "/ruta-claude/paso-5",
+  },
+  {
+    numero: 6,
+    slug: slugPaso(6),
+    titulo: "Artefactos",
+    etiqueta: "Claude actúa",
+    acceso: "pago",
+    estado: "proximamente",
+    href: "/ruta-claude/paso-6",
+  },
+  {
+    numero: 7,
+    slug: slugPaso(7),
+    titulo: "Tareas programadas",
+    etiqueta: "Claude actúa",
+    acceso: "pago",
+    estado: "proximamente",
+    href: "/ruta-claude/paso-7",
+  },
 ];
+
+export const pasoClaude = (n: number) => RUTA_CLAUDE_DATA.find((p) => p.numero === n)!;
+/** Slugs válidos para guardar progreso de esta ruta. */
+export const SLUGS_RUTA_CLAUDE = [...RUTA_CLAUDE_DATA.map((p) => p.slug), GUIA_PROMPT.slug];

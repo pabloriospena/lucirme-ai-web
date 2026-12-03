@@ -7,50 +7,37 @@ interface Props {
 
 const { paso } = Astro.props;
 const esPago = paso.acceso === "pago";
-const estiloEstado: Record<string, string> = {
-  disponible: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  "en-construccion": "bg-amber-50 text-amber-800 border-amber-200",
-  proximamente: "bg-slate-100 text-slate-600 border-slate-200/80",
-};
-const textoEstado: Record<string, string> = {
-  disponible: "Disponible",
-  "en-construccion": "En construcción",
-  proximamente: "Próximamente",
-};
+const disponible = paso.estado === "disponible";
 ---
 
 <div class="rounded-3xl border bg-white border-slate-200/90 p-6 sm:p-8 space-y-4 shadow-sm">
   <div class="flex items-center justify-between gap-2">
-    <span class="font-mono text-xs font-bold text-slate-500 uppercase tracking-wider">
-      Paso {Number(paso.numero)} de 4
-    </span>
+    <span class="font-mono text-xs font-bold text-slate-500 uppercase tracking-wider">Paso {paso.numero}</span>
     <div class="flex items-center gap-2">
       <span class={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${esPago ? "bg-slate-900 text-white border-slate-900" : "bg-emerald-50 text-emerald-700 border-emerald-200"}`}>
-        {esPago ? "En el kit" : "Gratis"}
+        {esPago ? "De pago" : "Gratis con registro"}
       </span>
-      <span class={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${estiloEstado[paso.estado]}`}>
-        {textoEstado[paso.estado]}
+      <span class={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${disponible ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-600 border-slate-200/80"}`}>
+        {disponible ? "Disponible" : "Próximamente"}
       </span>
     </div>
   </div>
 
   <div class="space-y-1.5">
     <h3 class="text-2xl font-bold text-slate-900 tracking-tight">{paso.titulo}</h3>
-    <p class="text-xs font-mono text-teal-800 uppercase tracking-wide font-semibold">
-      {paso.subtituloCategoria}
-    </p>
+    <p class="text-xs font-mono text-teal-800 uppercase tracking-wide font-semibold">{paso.etiqueta}</p>
   </div>
 
-  <p class="text-sm sm:text-base text-slate-600 leading-relaxed">{paso.descripcion}</p>
+  {paso.descripcion && <p class="text-sm sm:text-base text-slate-600 leading-relaxed">{paso.descripcion}</p>}
 
-  {paso.href && (
+  {disponible && (
     <div class="pt-3 flex items-center justify-end">
       <a
         href={paso.href}
-        onclick={`if (window.posthog) { window.posthog.capture('ruta_claude_step_click', { paso: '${Number(paso.numero)}' }); }`}
+        onclick={`if (window.posthog) { window.posthog.capture('ruta_claude_step_click', { paso: '${paso.numero}' }); }`}
         class="inline-flex items-center justify-center gap-2 font-semibold bg-white border border-slate-300 hover:border-teal-600 text-slate-800 rounded-xl py-3 px-6 transition text-sm"
       >
-        <span>{esPago ? "Ver qué incluye" : "Entrar"}</span>
+        <span>Entrar</span>
         <span class="text-base leading-none">→</span>
       </a>
     </div>

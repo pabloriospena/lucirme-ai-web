@@ -2,13 +2,17 @@
 import RutaClaudeLayout from "../../layouts/RutaClaudeLayout.astro";
 import PasoCard from "../../components/ruta-claude/PasoCard.astro";
 import EmailCTA from "../../components/ruta-claude/EmailCTA.astro";
-import { RUTA_CLAUDE_DATA, HERRAMIENTAS_CLAUDE } from "../../data/ruta-claude";
+import AvisoPlanClaude from "../../components/ruta-claude/AvisoPlanClaude.astro";
+import { RUTA_CLAUDE_DATA, HERRAMIENTAS_CLAUDE, GUIA_PROMPT, PRIMER_PASO_DE_PAGO } from "../../data/ruta-claude";
+
+const gratis = RUTA_CLAUDE_DATA.filter((p) => p.numero < PRIMER_PASO_DE_PAGO);
+const deP = RUTA_CLAUDE_DATA.filter((p) => p.numero >= PRIMER_PASO_DE_PAGO);
 import { EJEMPLOS_CLAUDE } from "../../data/ruta-claude-ejemplos";
 ---
 
 <RutaClaudeLayout
   title="Ruta Claude desde cero"
-  description="Aprendé a trabajar con Claude desde cero, sobre tus propios documentos y con respuestas que podés comprobar. Dos pasos gratis y un kit."
+  description="Aprende a trabajar con Claude desde cero, sobre tus propios documentos y con respuestas que puedes comprobar. Ocho pasos, con los primeros gratis con registro."
 >
   <div class="space-y-12 pb-16">
     <section class="space-y-5 pt-6 bg-white rounded-3xl border border-slate-200/80 p-8 shadow-sm relative overflow-hidden">
@@ -24,23 +28,21 @@ import { EJEMPLOS_CLAUDE } from "../../data/ruta-claude-ejemplos";
       </h1>
 
       <p class="text-base sm:text-lg text-slate-600 max-w-2xl leading-relaxed">
-        Pasás de preguntarle cosas a una IA a trabajar con Claude sobre lo que ya tenés, con respuestas que podés comprobar. Sin saber programar y sin vueltas teóricas.
+        Pasas de preguntarle cosas a una IA a trabajar con Claude sobre lo que ya tienes, con respuestas que puedes comprobar. Sin saber programar y sin vueltas teóricas.
       </p>
 
       <EmailCTA
         variante="hero"
         ubicacion="hero"
-        boton="Empezar Paso 0 gratis"
+        boton="Crear mi cuenta con Google"
         siguienteHref="/ruta-claude/paso-0"
-        siguienteTexto="Seguir con el Paso 0"
       />
-      <p data-solo-sin-registro class="text-sm text-slate-600">
-        ¿Preferís ir directo?
+      <p class="text-sm text-slate-600">
         <a
           href="/ruta-claude/paso-0"
           onclick="if (window.posthog) { window.posthog.capture('ruta_claude_landing_click', { ubicacion: 'hero_directo' }); }"
           class="text-teal-700 font-semibold underline underline-offset-2 hover:text-teal-800"
-        >Entrá al Paso 0 sin dejar el correo</a>.
+        >Entrar al Paso 0 sin cuenta</a>. Tu avance solo se guarda si creas tu cuenta.
       </p>
 
       <div class="pt-2 space-y-2 text-xs text-slate-500 font-mono">
@@ -62,14 +64,33 @@ import { EJEMPLOS_CLAUDE } from "../../data/ruta-claude-ejemplos";
     <section class="space-y-6">
       <div class="flex items-center justify-between px-2">
         <h2 class="text-xl font-bold text-slate-900 tracking-tight">Los pasos</h2>
-        <span class="text-xs font-mono text-slate-500 bg-white px-3 py-1 rounded-full border border-slate-200/80">Dos gratis y tres en el kit</span>
+        <span class="text-xs font-mono text-slate-500 bg-white px-3 py-1 rounded-full border border-slate-200/80">Ocho pasos, del 0 al 7</span>
       </div>
 
       <div class="space-y-4">
-        {RUTA_CLAUDE_DATA.map((paso) => (
+        {gratis.map((paso) => (
           <PasoCard paso={paso} />
         ))}
       </div>
+
+      <div class="space-y-4 rounded-3xl border border-slate-200/90 bg-slate-50 p-4 sm:p-6">
+        <AvisoPlanClaude variante="corto" />
+        {deP.map((paso) => (
+          <PasoCard paso={paso} />
+        ))}
+      </div>
+    </section>
+
+    <section class="space-y-3 px-2">
+      <h2 class="text-xl font-bold text-slate-900 tracking-tight">Una guía para pedir mejor</h2>
+      <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">
+        Cómo pedirle a Claude con situación, tarea, material, formato y límites, y cómo darle una sola fuente para que no invente.
+      </p>
+      <a
+        href={GUIA_PROMPT.href}
+        onclick="if (window.posthog) { window.posthog.capture('ruta_claude_landing_click', { ubicacion: 'hub_guia_prompt' }); }"
+        class="inline-flex text-sm font-semibold text-teal-700 underline hover:text-teal-800"
+      >{GUIA_PROMPT.titulo}</a>
     </section>
 
     <section class="space-y-6">
@@ -78,7 +99,7 @@ import { EJEMPLOS_CLAUDE } from "../../data/ruta-claude-ejemplos";
         <a href="/ruta-claude/ejemplos" class="text-xs font-semibold text-teal-700 underline hover:text-teal-800">Ver todos</a>
       </div>
       <p class="text-sm text-slate-600 px-2 leading-relaxed max-w-2xl">
-        Tres casos inventados con su prompt para copiar. Elegí el que se parezca a tu trabajo.
+        Tres casos inventados con su prompt para copiar. Elige el que se parezca a tu trabajo.
       </p>
       <div class="grid gap-4 sm:grid-cols-3">
         {EJEMPLOS_CLAUDE.map((e) => (
@@ -97,17 +118,6 @@ import { EJEMPLOS_CLAUDE } from "../../data/ruta-claude-ejemplos";
         También te cuento qué son los <a href="/ruta-claude/conectores" class="text-teal-700 underline hover:text-teal-800">conectores, el MCP y los artefactos</a>, y cuáles uso yo.
       </p>
     </section>
-
-    <div class="px-2">
-      <a
-        href="/ruta-claude/kit"
-        onclick="if (window.posthog) { window.posthog.capture('ruta_claude_landing_click', { ubicacion: 'hub_kit' }); }"
-        class="inline-flex items-center justify-center gap-2 font-semibold bg-white border border-slate-300 hover:border-teal-600 text-slate-800 rounded-xl py-3.5 px-6 transition text-sm"
-      >
-        <span>Ver el kit completo</span>
-        <span class="text-base leading-none">→</span>
-      </a>
-    </div>
 
   </div>
 </RutaClaudeLayout>

@@ -9,6 +9,7 @@ const PAGINAS = import.meta.glob(
     "../pages/ruta-*/**/*.astro",
     "!../pages/recursos/_*.astro",
     "!../pages/ruta-*/kit.astro",
+    "!../pages/ruta-*/**/_*.astro",
   ],
   { query: "?raw", import: "default", eager: true }
 ) as Record<string, string>;
