@@ -9,7 +9,7 @@ export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const
 export type EstadoProgreso = (typeof ESTADOS)[number];
 export const esEstado = (x: unknown): x is EstadoProgreso => (ESTADOS as readonly string[]).includes(x as string);
 
-const TIPOS: Record<string, string> = { Ruta: "ruta", Guía: "guia", Herramienta: "herramienta", Clase: "clase", Prompts: "guia" };
+const TIPOS: Record<string, string> = { Camino: "ruta", Guía: "guia", Herramienta: "herramienta", Clase: "clase", Prompts: "guia" };
 
 // Solo se guarda progreso de contenidos que existen en recursos.ts o en los pasos de los caminos.
 export const contenidoValido = (slug: string) => {

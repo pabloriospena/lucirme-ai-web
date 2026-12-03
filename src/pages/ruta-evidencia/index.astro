@@ -1,71 +1,26 @@
 ---
-import RutaEvidenciaLayout from "../../layouts/RutaEvidenciaLayout.astro";
-import PasoCard from "../../components/ruta-evidencia/PasoCard.astro";
+// Camino Evidencia. Misma vista que los demás caminos. Debajo se conserva lo que tenía la página.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import VistaCamino from "../../components/v2/VistaCamino.astro";
+import { leerSesion } from "../../lib/cuenta-v2.ts";
 import EmailCTA from "../../components/ruta-evidencia/EmailCTA.astro";
-import { RUTA_EVIDENCIA_DATA, FUENTES_EVIDENCIA } from "../../data/ruta-evidencia";
+import { FUENTES_EVIDENCIA } from "../../data/ruta-evidencia";
+import { CAMINO_EVIDENCIA } from "../../data/caminos-con-ejemplos.ts";
+
+const muestra = Astro.url.searchParams.get("muestra");
+const sesion = await leerSesion(Astro);
 ---
 
-<RutaEvidenciaLayout
-  title="Ruta Evidencia"
-  description="Claude conectado a tus transcripciones y a tu Notion, Drive u OneDrive. Cada hallazgo con su cita, su ubicación y quién la dijo."
->
-  <div class="space-y-12 pb-16">
-    <section class="space-y-5 pt-6 bg-white rounded-3xl border border-slate-200/80 p-8 shadow-sm relative overflow-hidden">
-      <div class="absolute top-0 right-0 w-64 h-64 bg-teal-50 rounded-full blur-3xl -z-10 translate-x-20 -translate-y-20"></div>
-
-      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-teal-50 border border-teal-200/80 rounded-full font-mono text-xs text-teal-800 shadow-2xs">
-        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-        Ruta de aprendizaje para Product. En construcción
-      </div>
-
-      <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
-        De tus entrevistas a una decisión, con cada afirmación atada a una cita
-      </h1>
-
-      <p class="text-base sm:text-lg text-slate-600 max-w-2xl leading-relaxed">
-        Claude trae tus transcripciones, las organiza donde ya trabajas y te dice qué hallazgo tiene cita y cuál es solo hipótesis. Para product leads, PMs y POs.
-      </p>
-
-      <div class="pt-2 space-y-2 text-xs text-slate-500 font-mono">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <span class="font-semibold text-slate-700">Probado con</span>
-          {FUENTES_EVIDENCIA.probado.map((f) => (
-            <span class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg shadow-2xs text-slate-700 font-medium">{f}</span>
-          ))}
-        </div>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <span class="font-semibold text-slate-700">Misma lógica, sin probar con</span>
-          {FUENTES_EVIDENCIA.mismaLogicaSinProbar.map((f) => (
-            <span class="px-3 py-1 bg-white border border-dashed border-slate-300 rounded-lg text-slate-600 font-medium">{f}</span>
-          ))}
-        </div>
-      </div>
+<LayoutV2 title="Camino Evidencia | LuciRMe AI" description={CAMINO_EVIDENCIA.enfoque} noindex={Boolean(muestra)} sesion={sesion} sinAvance>
+  <VistaCamino camino={CAMINO_EVIDENCIA} sesion={sesion} muestra={muestra}>
+    <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+      <h2 class="text-[22px] font-bold text-v2-texto">Con qué se probó</h2>
+      <p class="text-base leading-6 text-v2-cuerpo"><b class="text-v2-texto">Probado con</b> {FUENTES_EVIDENCIA.probado.join(", ")}. <b class="text-v2-texto">Misma lógica, sin probar con</b> {FUENTES_EVIDENCIA.mismaLogicaSinProbar.join(", ")}.</p>
+      <a href="/ruta-evidencia/kit" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion" onclick="if (window.posthog) { window.posthog.capture('ruta_evidencia_landing_click', { origen: 'hub' }); }">Ver el kit completo</a>
     </section>
-
-    <section class="space-y-6">
-      <div class="flex items-center justify-between px-2">
-        <h2 class="text-xl font-bold text-slate-900 tracking-tight">Los pasos</h2>
-        <span class="text-xs font-mono text-slate-500 bg-white px-3 py-1 rounded-full border border-slate-200/80">Dos gratis y tres en el kit</span>
-      </div>
-
-      <div class="space-y-4">
-        {RUTA_EVIDENCIA_DATA.map((paso) => (
-          <PasoCard paso={paso} />
-        ))}
-      </div>
-    </section>
-
-    <div class="px-2">
-      <a
-        href="/ruta-evidencia/kit"
-        onclick="if (window.posthog) { window.posthog.capture('ruta_evidencia_landing_click', { origen: 'hub' }); }"
-        class="inline-flex items-center justify-center gap-2 font-semibold bg-white border border-slate-300 hover:border-teal-600 text-slate-800 rounded-xl py-3.5 px-6 transition text-sm"
-      >
-        <span>Ver el kit completo</span>
-        <span class="text-base leading-none">→</span>
-      </a>
-    </div>
-
-    <EmailCTA ubicacion="hub" />
-  </div>
-</RutaEvidenciaLayout>
+    <EmailCTA ubicacion="hub" titulo="Recibe los avisos de este camino" texto="Deja tu correo y te escribo cuando estén los pasos gratis. Después te cuento cuándo abre el kit." boton="Quiero los avisos" secundario />
+  </VistaCamino>
+  <script is:inline>
+    window.addEventListener('load', function () { if (window.posthog) window.posthog.capture('ruta_evidencia_pagina_vista', { pagina: 'hub', referido: new URLSearchParams(location.search).has('ref') }); });
+  </script>
+</LayoutV2>

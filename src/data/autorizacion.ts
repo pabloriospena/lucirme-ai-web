@@ -9,7 +9,7 @@
 
 export const AUTORIZACION = {
   clases: "Autorizo a LuciRMe AI a usar mi correo para avisarme de las próximas clases.",
-  rutaWeb: "Autorizo a LuciRMe AI a usar mi correo para avisarme cuando abra la Ruta Web.",
+  rutaWeb: "Autorizo a LuciRMe AI a usar mi correo para avisarme cuando abra el Camino Web.",
 } as const;
 
 export type ClaveAutorizacion = keyof typeof AUTORIZACION;

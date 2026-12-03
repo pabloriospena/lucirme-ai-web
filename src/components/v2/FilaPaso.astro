@@ -7,11 +7,13 @@ interface Props {
   tipo: string;
   titulo: string;
   url?: string;
-  variante: "hecho" | "bloqueado";
+  variante: "hecho" | "bloqueado" | "disponible" | "proximamente";
   // Para la fila bloqueada: número del paso que la abre.
   seAbreCon?: number;
+  // Para la fila Próximamente de un paso que será de pago.
+  dePago?: boolean;
 }
-const { n, tipo, titulo, url, variante, seAbreCon } = Astro.props;
+const { n, tipo, titulo, url, variante, seAbreCon, dePago } = Astro.props;
 ---
 
 <li class:list={["flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-5 py-4", variante === "bloqueado" && "opacity-90"]}>
@@ -22,7 +24,7 @@ const { n, tipo, titulo, url, variante, seAbreCon } = Astro.props;
   ) : (
     <span aria-hidden="true" class="flex h-9 w-9 flex-none items-center justify-center rounded-full border-[0.8px] border-v2-borde bg-v2-superficie text-base font-bold text-v2-suave">{n}</span>
   )}
-  <div class="min-w-0 flex-1">
+  <div class="min-w-[200px] flex-1">
     <p class="text-sm font-bold uppercase tracking-[0.5px] text-v2-suave">Paso {n} · {tipo}</p>
     <p class="text-lg font-bold leading-7 text-v2-texto">{titulo}</p>
   </div>
@@ -30,6 +32,14 @@ const { n, tipo, titulo, url, variante, seAbreCon } = Astro.props;
     <>
       <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 text-sm font-bold text-v2-accion">Aplicado</span>
       {url && <a href={url} class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">Abrir de nuevo<span class="sr-only">&nbsp;{titulo}</span></a>}
+    </>
+  ) : variante === "disponible" ? (
+    <a href={url} class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">Abrir<span class="sr-only">&nbsp;{titulo}</span></a>
+  ) : variante === "proximamente" ? (
+    <>
+      {dePago && <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 text-sm font-bold text-v2-pago-texto">De pago</span>}
+      <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-borde bg-v2-chip px-3 text-sm font-bold text-v2-cuerpo">Próximamente</span>
+      {url && <a href={url} class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">Ver adelanto<span class="sr-only">&nbsp;{titulo}</span></a>}
     </>
   ) : (
     <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-borde bg-v2-chip px-3 text-sm font-bold text-v2-cuerpo">
