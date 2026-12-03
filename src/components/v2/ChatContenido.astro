@@ -1,0 +1,598 @@
+---
+// Asistente de contenido de lucirme.com (Web v2). Responde con los paso a paso, prompts, guías y artículos.
+// Llama a /api/chat. No guarda la conversación en el servidor.
+// Solo presentación: tokens vigentes del Design System (Web v2 claro, oscuro y look nuevo), sin valores nuevos.
+// Tarea de Notion: Web v2 · Nuevo look and feel del chatbot de contenido.
+import { RECURSOS } from "../../data/recursos.ts";
+
+// Tipo y estado de acceso de cada página, para las filas de contenido relacionado. Sin precios.
+const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "gratis" }));
+---
+
+<div id="chat-contenido" class="chat-c" data-recursos={JSON.stringify(recursos)}>
+  <button type="button" class="chat-c__abrir" aria-expanded="false" aria-controls="chat-c-panel">
+    <svg class="chat-c__ico" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z" />
+    </svg>
+    <span class="chat-c__abrir-txt">Pregunta a Lucki</span>
+  </button>
+
+  <section id="chat-c-panel" class="chat-c__panel" role="dialog" aria-modal="false" aria-labelledby="chat-c-titulo" hidden>
+    <header class="chat-c__cab">
+      <span class="chat-c__marca" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" />
+          <path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16Z" />
+        </svg>
+      </span>
+      <div class="chat-c__tit">
+        <p id="chat-c-titulo" class="chat-c__nombre">Lucki</p>
+        <p class="chat-c__sub">Asistente con IA de LuciRMe. Responde solo con el contenido de la web.</p>
+      </div>
+      <button type="button" class="chat-c__icono chat-c__reiniciar" aria-label="Reiniciar la conversación">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" />
+        </svg>
+      </button>
+      <button type="button" class="chat-c__icono chat-c__cerrar" aria-label="Cerrar a Lucki">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </header>
+
+    <div class="chat-c__mensajes" role="log" aria-live="polite">
+      <div class="chat-c__bienvenida">
+        <p class="chat-c__msg chat-c__bot">Hola, soy Lucki, una IA que responde con los paso a paso, los prompts y las guías de la web. Escribe tu pregunta o elige una de estas.</p>
+        <div class="chat-c__chips" role="group" aria-label="Preguntas sugeridas">
+          <button type="button" class="chat-c__chip" data-pregunta="¿Cómo empiezo con Claude?">¿Cómo empiezo con Claude?</button>
+          <button type="button" class="chat-c__chip" data-pregunta="Dame un prompt para reescribir un correo difícil">Prompt para un correo difícil</button>
+          <button type="button" class="chat-c__chip" data-pregunta="¿Tienen una guía de NotebookLM?">Guía de NotebookLM</button>
+        </div>
+      </div>
+    </div>
+
+    <form class="chat-c__form" autocomplete="off">
+      <label for="chat-c-entrada" class="chat-c__sr">Tu pregunta</label>
+      <textarea id="chat-c-entrada" class="chat-c__campo" rows="1" maxlength="500" placeholder="Escribe tu pregunta" enterkeyhint="send"></textarea>
+      <button type="submit" class="chat-c__enviar" aria-label="Enviar la pregunta" aria-disabled="true" disabled>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 19V5M5 12l7-7 7 7" />
+        </svg>
+      </button>
+    </form>
+    <p class="chat-c__sr" role="status" id="chat-c-aviso"></p>
+  </section>
+</div>
+
+<style is:global>
+  /* Global a propósito: los mensajes se crean con JavaScript y los estilos con alcance de Astro no los alcanzan. Todas las clases llevan el prefijo chat-c. */
+  /* Posición. --chat-sube lo calcula el script para que el botón quede encima del pie y no tape sus enlaces. */
+  .chat-c {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--chat-sube, 0px));
+    z-index: 60;
+    font-family: inherit;
+  }
+
+  /* Botón flotante: píldora de 52 px, sin relleno de color para que la página conserve su único botón de color. */
+  .chat-c__abrir {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 0 20px;
+    border-radius: 9999px;
+    border: 0.8px solid var(--color-v2-control);
+    background: var(--color-v2-superficie);
+    color: var(--color-v2-accion);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .chat-c__abrir:hover { background: var(--color-v2-chip); border-color: var(--color-v2-accion); }
+  .chat-c__ico { flex: none; }
+
+  /* Ventana: el único elemento flotante, por eso lleva sombra. */
+  .chat-c__panel {
+    position: absolute;
+    right: 0;
+    bottom: 60px;
+    display: flex;
+    flex-direction: column;
+    width: min(380px, calc(100vw - 32px));
+    height: min(600px, 80dvh, calc(100dvh - 96px - var(--chat-sube, 0px)));
+    background: var(--color-v2-fondo);
+    color: var(--color-v2-texto);
+    border: 0.8px solid var(--color-v2-borde);
+    border-radius: 24px;
+    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 200ms cubic-bezier(0.4, 0, 0.2, 1), transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .chat-c__panel[hidden] { display: none; }
+  .chat-c__panel[data-abierto="true"] { opacity: 1; transform: none; }
+
+  .chat-c__cab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 8px 12px 16px;
+    border-bottom: 0.8px solid var(--color-v2-borde);
+  }
+  .chat-c__marca {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9999px;
+    background: var(--color-v2-marca-tinte);
+    border: 0.8px solid var(--color-v2-marca-borde);
+    color: var(--color-v2-accion);
+  }
+  .chat-c__tit { flex: 1; min-width: 0; }
+  .chat-c__nombre { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; color: var(--color-v2-texto); }
+  .chat-c__sub { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-v2-suave); }
+  .chat-c__icono {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--color-v2-cuerpo);
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .chat-c__icono:hover { background: var(--color-v2-chip); }
+
+  /* Historial: hace scroll dentro de la ventana. */
+  .chat-c__mensajes {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .chat-c__bienvenida { display: flex; flex-direction: column; gap: 12px; }
+  .chat-c__msg {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 20px;
+    max-width: 85%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .chat-c__bot { align-self: flex-start; background: var(--color-v2-superficie); border: 0.8px solid var(--color-v2-borde); color: var(--color-v2-texto); }
+  .chat-c__yo { align-self: flex-end; background: var(--color-v2-accion); color: var(--color-v2-accion-texto); }
+
+  /* Enlaces dentro de la respuesta: color de acción y subrayado siempre. */
+  .chat-c__bot a { color: var(--color-v2-accion); text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
+
+  /* Sugerencias: chips de filtro inactivos, solo en la bienvenida. */
+  .chat-c__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chat-c__chip {
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 9999px;
+    border: 0.8px solid var(--color-v2-control);
+    background: var(--color-v2-chip);
+    color: var(--color-v2-texto);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .chat-c__chip:hover { border-color: var(--color-v2-accion); }
+  .chat-c__chip:disabled { opacity: 0.6; cursor: default; }
+
+  /* Cargando: tres puntos con la animación pulse del sistema. */
+  .chat-c__espera { display: flex; align-items: center; gap: 10px; color: var(--color-v2-cuerpo); font-size: 14px; line-height: 20px; }
+  .chat-c__puntos { display: inline-flex; gap: 4px; }
+  .chat-c__puntos i { width: 8px; height: 8px; border-radius: 9999px; background: var(--color-v2-accion); display: block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .chat-c__puntos i { animation: chat-c-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    .chat-c__puntos i:nth-child(2) { animation-delay: 0.2s; }
+    .chat-c__puntos i:nth-child(3) { animation-delay: 0.4s; }
+  }
+  @keyframes chat-c-pulse { 50% { opacity: 0.4; } }
+
+  /* Error: texto y borde en el rosa de error, con mensaje escrito y reintento. */
+  .chat-c__error { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; background: var(--color-v2-fondo); border: 0.8px solid var(--color-v2-error); color: var(--color-v2-error); }
+  .chat-c__reintentar {
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 9999px;
+    border: 0.8px solid var(--color-v2-control);
+    background: var(--color-v2-secundario);
+    color: var(--color-v2-texto);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chat-c__reintentar:hover { background: var(--color-v2-chip); }
+
+  /* Contenido relacionado: filas de 56 px como en el resto de la web. */
+  .chat-c__rel { align-self: stretch; margin: 0; padding: 0; }
+  .chat-c__rel-t { margin: 0 0 4px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--color-v2-suave); }
+  .chat-c__rel ul { list-style: none; margin: 0; padding: 0; }
+  .chat-c__rel li { border-top: 0.8px solid var(--color-v2-borde); }
+  .chat-c__rel a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; text-decoration: none; }
+  .chat-c__rel-titulo { display: block; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-v2-accion); text-decoration: underline; text-underline-offset: 2px; }
+  .chat-c__rel-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; line-height: 16px; color: var(--color-v2-suave); }
+  .chat-c__rel-flecha { flex: none; color: var(--color-v2-suave); }
+  .chat-c__acc { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; border: 0.8px solid var(--color-v2-marca-borde); background: var(--color-v2-marca-tinte); color: var(--color-v2-accion); font-weight: 700; }
+  .chat-c__acc[data-pago="true"] { border-color: var(--color-v2-pago-borde); background: var(--color-v2-pago-fondo); color: var(--color-v2-pago-texto); }
+
+  /* Campo y envío. */
+  .chat-c__form { display: flex; align-items: flex-end; gap: 8px; padding: 12px 16px; border-top: 0.8px solid var(--color-v2-borde); }
+  .chat-c__campo {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 52px;
+    min-height: 52px;
+    max-height: 120px;
+    padding: 13px 14px;
+    border: 0.8px solid var(--color-v2-control);
+    border-radius: 14px;
+    background: var(--color-v2-fondo);
+    color: var(--color-v2-texto);
+    font: inherit;
+    font-size: 16px;
+    line-height: 24px;
+    resize: none;
+  }
+  .chat-c__campo::placeholder { color: var(--color-v2-suave); opacity: 1; }
+  .chat-c__enviar {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 4px;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--color-v2-accion);
+    color: var(--color-v2-accion-texto);
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .chat-c__enviar:hover:not(:disabled) { background: var(--color-v2-accion-hover); }
+  .chat-c__enviar:disabled { background: var(--color-v2-neutro); color: var(--color-v2-cuerpo); cursor: default; }
+
+  .chat-c__sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  /* Móvil: solo ícono en el botón y ventana a pantalla completa con alto dinámico. */
+  @media (max-width: 639px) {
+    .chat-c__abrir { padding: 0; width: 52px; justify-content: center; }
+    .chat-c__abrir-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .chat-c[data-abierto="true"] .chat-c__abrir { display: none; }
+    .chat-c__panel {
+      position: fixed;
+      inset: 0;
+      bottom: auto;
+      width: 100%;
+      height: var(--chat-vh, 100dvh);
+      border: 0;
+      border-radius: 0;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .chat-c__msg { max-width: 90%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chat-c__panel, .chat-c__abrir, .chat-c__icono, .chat-c__chip, .chat-c__enviar { transition: none; }
+  }
+</style>
+
+<script>
+  type Rol = "usuario" | "asistente";
+  type Fuente = { titulo: string; url: string };
+
+  const raiz = document.getElementById("chat-contenido");
+  if (raiz) {
+    const abrir = raiz.querySelector<HTMLButtonElement>(".chat-c__abrir")!;
+    const cerrar = raiz.querySelector<HTMLButtonElement>(".chat-c__cerrar")!;
+    const reiniciar = raiz.querySelector<HTMLButtonElement>(".chat-c__reiniciar")!;
+    const panel = raiz.querySelector<HTMLElement>(".chat-c__panel")!;
+    const log = raiz.querySelector<HTMLElement>(".chat-c__mensajes")!;
+    const form = raiz.querySelector<HTMLFormElement>(".chat-c__form")!;
+    const campo = raiz.querySelector<HTMLTextAreaElement>(".chat-c__campo")!;
+    const enviar = raiz.querySelector<HTMLButtonElement>(".chat-c__enviar")!;
+    const bienvenida = raiz.querySelector<HTMLElement>(".chat-c__bienvenida")!;
+    const chips = raiz.querySelector<HTMLElement>(".chat-c__chips")!;
+    const aviso = raiz.querySelector<HTMLElement>("#chat-c-aviso")!;
+    const historial: { rol: Rol; texto: string }[] = [];
+    let respondiendo = false;
+    let tanda = 0; // sube al reiniciar, para ignorar respuestas de la conversación anterior
+
+    type Reg = { u: string; f: string; a: string };
+    let catalogo: Reg[] = [];
+    try { catalogo = JSON.parse(raiz.dataset.recursos || "[]"); } catch { /* sin catálogo, las filas salen sin estado */ }
+
+    const medir = (evento: string, props: Record<string, unknown> = {}) => {
+      try { (window as any).posthog?.capture(evento, props); } catch { /* la medición nunca rompe el chat */ }
+    };
+    const movil = window.matchMedia("(max-width: 639px)");
+    const sinMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    /* ---- Posición: el botón queda encima del pie y la ventana respeta el teclado en móvil ---- */
+    const pie = document.querySelector("footer");
+    let pendiente = 0;
+    const acomodar = () => {
+      pendiente = 0;
+      const sube = pie ? Math.max(0, window.innerHeight - pie.getBoundingClientRect().top) : 0;
+      raiz.style.setProperty("--chat-sube", `${Math.round(sube)}px`);
+      const vv = window.visualViewport;
+      raiz.style.setProperty("--chat-vh", vv ? `${Math.round(vv.height)}px` : "100dvh");
+    };
+    const pedirAcomodo = () => { if (!pendiente) pendiente = requestAnimationFrame(acomodar); };
+    window.addEventListener("scroll", pedirAcomodo, { passive: true });
+    window.addEventListener("resize", pedirAcomodo);
+    window.visualViewport?.addEventListener("resize", pedirAcomodo);
+    acomodar();
+
+    /* ---- Abrir y cerrar ---- */
+    const abierto = () => !panel.hidden && panel.dataset.abierto === "true";
+    let cierre = 0;
+    const mostrar = (valor: boolean) => {
+      clearTimeout(cierre);
+      raiz.dataset.abierto = String(valor);
+      abrir.setAttribute("aria-expanded", String(valor));
+      document.documentElement.style.overflow = valor && movil.matches ? "hidden" : "";
+      if (valor) {
+        panel.hidden = false;
+        acomodar();
+        if (sinMovimiento.matches) panel.dataset.abierto = "true";
+        else requestAnimationFrame(() => requestAnimationFrame(() => { panel.dataset.abierto = "true"; }));
+        medir("chat_abrir");
+        campo.focus({ preventScroll: true });
+      } else {
+        panel.dataset.abierto = "false";
+        if (sinMovimiento.matches) panel.hidden = true;
+        else cierre = window.setTimeout(() => { panel.hidden = true; }, 200);
+        abrir.focus();
+      }
+    };
+    abrir.addEventListener("click", () => mostrar(!abierto()));
+    cerrar.addEventListener("click", () => mostrar(false));
+    raiz.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Escape" && abierto()) mostrar(false); });
+
+    /* ---- Mensajes ---- */
+    const cercaDelFinal = () => log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+    const poner = (el: HTMLElement, forzar = false) => {
+      const abajo = forzar || cercaDelFinal();
+      log.appendChild(el);
+      if (abajo) log.scrollTop = log.scrollHeight;
+    };
+    const burbuja = (clase: string, texto: string) => {
+      const p = document.createElement("p");
+      p.className = `chat-c__msg ${clase}`;
+      p.textContent = texto;
+      return p;
+    };
+
+    // Convierte [texto](/ruta) en enlaces. Solo rutas internas y sin innerHTML.
+    const buscarReg = (ruta: string) => {
+      let mejor: Reg | undefined;
+      for (const r of catalogo) if ((ruta === r.u || ruta.startsWith(r.u + "/")) && (!mejor || r.u.length > mejor.u.length)) mejor = r;
+      return mejor;
+    };
+    const ruta = (url: string) => { try { return new URL(url, location.origin).pathname; } catch { return url; } };
+    const enlace = (href: string, texto: string, titulo?: string) => {
+      const a = document.createElement("a");
+      a.href = href;
+      a.textContent = texto;
+      if (titulo) a.setAttribute("aria-label", `Ver página ${titulo}`);
+      if (/^https?:/i.test(href) && new URL(href).origin !== location.origin) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+      return a;
+    };
+    const pintarRespuesta = (el: HTMLElement, texto: string, fuentes: Fuente[]) => {
+      const titulos = new Map(fuentes.map((f) => [ruta(f.url), f.titulo]));
+      el.textContent = "";
+      const re = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
+      let ult = 0, m: RegExpExecArray | null;
+      while ((m = re.exec(texto))) {
+        el.appendChild(document.createTextNode(texto.slice(ult, m.index)));
+        const a = enlace(m[2], m[1], titulos.get(ruta(m[2])));
+        a.dataset.tipo = "en-linea";
+        el.appendChild(a);
+        ult = m.index + m[0].length;
+      }
+      el.appendChild(document.createTextNode(texto.slice(ult)));
+    };
+
+    const ICONO_PAGO = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    const ICONO_VISTO = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+    const ACCESO: Record<string, string> = { gratis: "Gratis", "gratis-correo": "Gratis con correo", "de-pago": "De pago", "o-con-invitaciones": "De pago o con invitaciones" };
+    const filaRelacionada = (f: Fuente) => {
+      const reg = buscarReg(ruta(f.url));
+      const li = document.createElement("li");
+      const a = enlace(f.url, "");
+      a.dataset.tipo = "fila";
+      const izq = document.createElement("span");
+      const t = document.createElement("span");
+      t.className = "chat-c__rel-titulo";
+      t.textContent = f.titulo;
+      const meta = document.createElement("span");
+      meta.className = "chat-c__rel-meta";
+      const tipo = document.createElement("span");
+      tipo.textContent = reg ? reg.f : "Artículo";
+      meta.appendChild(tipo);
+      if (reg && ACCESO[reg.a]) {
+        const pago = reg.a === "de-pago" || reg.a === "o-con-invitaciones";
+        const acc = document.createElement("span");
+        acc.className = "chat-c__acc";
+        if (pago) acc.dataset.pago = "true";
+        acc.innerHTML = (pago ? ICONO_PAGO : ICONO_VISTO); // íconos fijos de este archivo, sin datos de la persona
+        acc.appendChild(document.createTextNode(ACCESO[reg.a]));
+        meta.appendChild(acc);
+      }
+      izq.append(t, meta);
+      const flecha = document.createElement("span");
+      flecha.className = "chat-c__rel-flecha";
+      flecha.setAttribute("aria-hidden", "true");
+      flecha.textContent = "›";
+      a.append(izq, flecha);
+      li.appendChild(a);
+      return li;
+    };
+    const bloqueRelacionado = (fuentes: Fuente[]) => {
+      const s = document.createElement("section");
+      s.className = "chat-c__rel";
+      const h = document.createElement("p");
+      h.className = "chat-c__rel-t";
+      h.textContent = "Contenido relacionado";
+      const ul = document.createElement("ul");
+      for (const f of fuentes) ul.appendChild(filaRelacionada(f));
+      s.append(h, ul);
+      return s;
+    };
+
+    log.addEventListener("click", (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a");
+      if (a) medir("chat_enlace_click", { destino: ruta(a.href), tipo: a.dataset.tipo || "en-linea" });
+    });
+
+    /* ---- Estados ---- */
+    const cargando = () => {
+      const p = document.createElement("p");
+      p.className = "chat-c__msg chat-c__bot chat-c__espera";
+      p.setAttribute("role", "status");
+      p.innerHTML = '<span class="chat-c__puntos" aria-hidden="true"><i></i><i></i><i></i></span>';
+      p.appendChild(document.createTextNode("Escribiendo la respuesta"));
+      return p;
+    };
+    const textoError = (estado: number | "red", d: any) => {
+      if (estado === 429) return "Hiciste muchas preguntas seguidas. Espera un momento y vuelve a intentarlo.";
+      if (estado === 503) return "Lucki no está disponible ahora. Intenta más tarde o mira la sección Recursos.";
+      if (estado === 400 && d?.error) return String(d.error);
+      if (estado === "red") return "No pude conectarme. Revisa tu internet e intenta de nuevo.";
+      return "No pude responder esta vez. Intenta de nuevo en un momento.";
+    };
+    const mostrarError = (mensaje: string, estado: number | "red", d: any) => {
+      medir("chat_error", { estado });
+      const caja = document.createElement("div");
+      caja.className = "chat-c__msg chat-c__error";
+      const t = document.createElement("span");
+      t.textContent = textoError(estado, d);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chat-c__reintentar";
+      b.textContent = "Intentar de nuevo";
+      b.addEventListener("click", () => { caja.remove(); responder(mensaje); });
+      caja.append(t, b);
+      poner(caja);
+      b.focus({ preventScroll: true });
+    };
+
+    const bloquear = (valor: boolean) => {
+      respondiendo = valor;
+      chips.querySelectorAll("button").forEach((c) => { c.disabled = valor; });
+      actualizarEnvio();
+    };
+    function actualizarEnvio() {
+      // La API pide al menos 3 caracteres.
+      const vacio = campo.value.trim().length < 3 || respondiendo;
+      enviar.disabled = vacio;
+      enviar.setAttribute("aria-disabled", String(vacio));
+    }
+
+    async function responder(mensaje: string) {
+      const mia = tanda;
+      const espera = cargando();
+      poner(espera, true);
+      bloquear(true);
+      try {
+        const r = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mensaje, historial: historial.slice(-4) }),
+        });
+        const d = await r.json().catch(() => ({}));
+        espera.remove();
+        if (mia !== tanda) return;
+        if (!r.ok || !d.respuesta) {
+          mostrarError(mensaje, r.status, d);
+        } else {
+          const fuentes: Fuente[] = Array.isArray(d.fuentes) ? d.fuentes : [];
+          const p = burbuja("chat-c__bot", "");
+          pintarRespuesta(p, d.respuesta, fuentes);
+          poner(p);
+          if (fuentes.length) poner(bloqueRelacionado(fuentes));
+          historial.push({ rol: "usuario", texto: mensaje }, { rol: "asistente", texto: d.respuesta });
+        }
+      } catch {
+        espera.remove();
+        if (mia === tanda) mostrarError(mensaje, "red", null);
+      } finally {
+        if (mia !== tanda) return;
+        bloquear(false);
+        if (!log.querySelector(".chat-c__reintentar")) campo.focus({ preventScroll: true });
+      }
+    }
+
+    function preguntar(mensaje: string, origen: "campo" | "sugerencia") {
+      if (respondiendo) return;
+      chips.hidden = true;
+      poner(burbuja("chat-c__yo", mensaje), true);
+      medir("chat_enviar", { origen });
+      responder(mensaje);
+    }
+
+    /* ---- Entrada ---- */
+    const ajustarAlto = () => {
+      campo.style.height = "52px";
+      campo.style.height = `${Math.min(Math.max(campo.scrollHeight, 52), 120)}px`;
+    };
+    campo.addEventListener("input", () => { ajustarAlto(); actualizarEnvio(); });
+    campo.addEventListener("keydown", (e) => {
+      // Enter envía, Shift más Enter baja de línea.
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const mensaje = campo.value.trim();
+      if (mensaje.length < 3 || respondiendo) return;
+      campo.value = "";
+      ajustarAlto();
+      actualizarEnvio();
+      preguntar(mensaje, "campo");
+    });
+    chips.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-pregunta]");
+      if (!b || respondiendo) return;
+      medir("chat_sugerencia_click", { sugerencia: b.dataset.pregunta });
+      preguntar(b.dataset.pregunta!, "sugerencia");
+    });
+
+    reiniciar.addEventListener("click", () => {
+      tanda++;
+      historial.length = 0;
+      log.replaceChildren(bienvenida);
+      chips.hidden = false;
+      bloquear(false);
+      aviso.textContent = "";
+      requestAnimationFrame(() => { aviso.textContent = "Conversación reiniciada."; });
+      campo.focus({ preventScroll: true });
+    });
+  }
+</script>
