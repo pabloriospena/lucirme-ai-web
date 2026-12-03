@@ -9,6 +9,7 @@
 import { CAMINOS, type Camino, type PasoCamino } from "../data/caminos.ts";
 import { RECURSOS, type Recurso } from "../data/recursos.ts";
 import { hayBaseDeDatos, sql } from "./db.ts";
+import { calcularMeta, type MetaSemanal } from "./meta-semanal.ts";
 
 export type EstadoMuestra = "nueva" | "mitad" | "terminado" | "sin-acceso";
 export const ESTADOS_MUESTRA: EstadoMuestra[] = ["nueva", "mitad", "terminado", "sin-acceso"];
@@ -35,6 +36,8 @@ export type SesionV2 =
       accesos: Acceso[];
       // Personas que crearon cuenta con la invitación de esta persona.
       invitadasConCuenta: number;
+      // Meta semanal y racha suave, calculadas con las fechas reales de lo aplicado.
+      meta?: MetaSemanal;
     };
 
 export const SIN_SESION: SesionV2 = { conSesion: false };
@@ -122,7 +125,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
   try {
     const db = sql();
     const [filas, derechos, invitadas] = await Promise.all([
-      db`select p.contenido_slug, p.estado from progreso p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkId}`,
+      db`select p.contenido_slug, p.estado, p.actualizado_at from progreso p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkId}`,
       db`select d.contenido_slug, d.origen from derechos d join usuarios u on u.id = d.usuario_id
          where u.clerk_user_id = ${clerkId} and (d.hasta is null or d.hasta > now())`,
       db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id where u.clerk_user_id = ${clerkId}`,
@@ -133,6 +136,8 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
     const progreso: ProgresoCaminos = Object.fromEntries(
       CAMINOS.map((c) => [c.slug, c.pasos.filter((p) => aplicados.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
     );
+
+    const meta = calcularMeta(filas.filter((f) => f.estado === "aplicada").map((f) => f.actualizado_at as string | Date));
 
     const leidosSet = new Set(filas.filter((f) => f.estado === "leida" || f.estado === "aplicada").map((f) => f.contenido_slug as string));
     const leidos: ProgresoCaminos = Object.fromEntries(
@@ -156,7 +161,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
 
     const estado: EstadoMuestra = todosTerminados(progreso) ? "terminado" : hayProgreso(progreso) || accesos.length ? "mitad" : "nueva";
     const estados = Object.fromEntries(filas.map((f) => [f.contenido_slug as string, f.estado as string]));
-    return { conSesion: true, estado, progreso, leidos, estados, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0 };
+    return { conSesion: true, estado, progreso, leidos, estados, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0, meta };
   } catch (e) {
     console.warn("No se pudo leer la sesión de Neon", e);
     return vacia;

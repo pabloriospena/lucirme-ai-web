@@ -1,5 +1,6 @@
 ---
 // Casilla Ya lo apliqué. Es la señal fuerte de aprendizaje. Casilla de 24 px dentro de una fila de 44 px o más.
+// Al marcarla, el visto se dibuja en 150 ms (cambio de estado). Con prefers-reduced-motion activo aparece sin animar.
 interface Props { id?: string; marcada?: boolean }
 const { id = "ya-lo-aplique", marcada = false } = Astro.props;
 ---
@@ -8,7 +9,10 @@ const { id = "ya-lo-aplique", marcada = false } = Astro.props;
   for={id}
   class="flex min-h-[56px] cursor-pointer items-start gap-3 rounded-2xl border-[0.8px] border-v2-control bg-v2-superficie p-3.5"
 >
-  <input id={id} type="checkbox" checked={marcada} class="mt-0.5 h-6 w-6 shrink-0 cursor-pointer accent-v2-accion" data-aplique />
+  <span class="v2-aplique-caja relative mt-0.5 inline-flex h-6 w-6 shrink-0">
+    <input id={id} type="checkbox" checked={marcada} class="peer h-6 w-6 shrink-0 cursor-pointer appearance-none rounded-lg border-[1.6px] border-v2-control bg-v2-fondo checked:border-v2-accion checked:bg-v2-accion" data-aplique />
+    <svg class="v2-visto pointer-events-none absolute inset-0 hidden h-6 w-6 text-v2-accion-texto peer-checked:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 12.5l3.5 3.5 7.5-8" /></svg>
+  </span>
   <span>
     <span class="block text-base font-bold text-v2-texto">Ya lo apliqué</span>
     <span class="block text-sm leading-5 text-v2-cuerpo">Márcalo cuando lo hayas usado en tu trabajo.</span>

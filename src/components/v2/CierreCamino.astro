@@ -1,16 +1,18 @@
 ---
-// Cierre del camino (lienzo Caminos, estados y componentes). Aviso con tinte teal, check de 40 px y la barra llena.
-// Sin botón de color: se ofrecen otros caminos con enlace. Solo aparece cuando hay cuenta y todos los pasos están aplicados.
+// Cierre del camino (Design System, Web v2: vista interna del camino, propuesta A). Aviso con tinte teal,
+// check que se dibuja en 300 ms (excepción de movimiento aprobada por Pablo, 2 dic 2026; sin animar con
+// prefers-reduced-motion), título Terminaste con el nombre del camino y la barra completa.
+// Sin botón de color en el aviso: el único botón de color es el del siguiente camino, que va en la página.
 import BarraProgreso from "./BarraProgreso.astro";
-interface Props { total: number; titulo: string }
-const { total, titulo } = Astro.props;
+interface Props { total: number; titulo: string; metaCumplida?: boolean }
+const { total, titulo, metaCumplida = false } = Astro.props;
 ---
 
-<section aria-label="Camino terminado" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6">
-  <span aria-hidden="true" class="flex h-10 w-10 items-center justify-center rounded-full bg-v2-accion text-v2-accion-texto">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.5l3.5 3.5L17 9" /></svg>
+<section aria-labelledby="t-cierre" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6">
+  <span aria-hidden="true" class="flex h-12 w-12 items-center justify-center rounded-full bg-v2-accion text-v2-accion-texto">
+    <svg class="v2-visto v2-visto-cierre" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9" /></svg>
   </span>
-  <h2 class="text-2xl font-bold text-v2-texto">¡Terminaste el camino!</h2>
-  <p class="text-base leading-6 text-v2-cuerpo">Aplicaste todos los pasos de {titulo}.</p>
+  <h2 id="t-cierre" class="text-2xl font-bold text-v2-texto">¡Terminaste {titulo}!</h2>
+  <p class="text-lg leading-7 text-v2-cuerpo">Aplicaste los {total} pasos del camino.{metaCumplida ? " Además, cumpliste la meta de esta semana." : ""}</p>
   <BarraProgreso aplicados={total} total={total} etiqueta={`Progreso de ${titulo}`} />
 </section>

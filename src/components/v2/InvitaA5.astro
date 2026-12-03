@@ -1,0 +1,27 @@
+---
+// Invita a N personas y desbloquea sin pagar (Design System, Web v2: vista interna del camino, propuesta A).
+// N sale de la regla vigente (src/lib/invitaciones.ts). El enlace lo arma la página con el código de la persona.
+import ContadorInvitaciones from "./ContadorInvitaciones.astro";
+interface Props { total: number; actual: number; enlace?: string; paso?: number }
+const { total, actual, enlace, paso } = Astro.props;
+---
+
+<aside aria-labelledby="t-invita" class="flex gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-4">
+  <span aria-hidden="true" class="mt-0.5 flex-none text-v2-accion">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M17 5a3.5 3.5 0 010 7M18 14.5c2.5.5 3.5 2.5 3.5 5" /></svg>
+  </span>
+  <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+    <p class="text-sm font-bold uppercase tracking-[0.6px] text-v2-suave">Sin pagar</p>
+    <h2 id="t-invita" class="text-lg font-bold leading-[26px] text-v2-texto">Invita a {total} personas</h2>
+    <p class="text-base leading-6 text-v2-cuerpo">
+      Cuando {total} creen su cuenta con tu enlace, desbloqueas {paso ? `el paso ${paso}` : "el recurso de pago"} sin pagar. Llevas {actual} de {total}.
+    </p>
+    <ContadorInvitaciones actual={actual} total={total} />
+    {enlace && (
+      <div class="mt-1">
+        <button type="button" data-copiar-enlace data-enlace={enlace} class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control px-5 text-base font-bold text-v2-accion">Copiar mi enlace</button>
+        <p class="mt-1 min-h-5 text-sm text-v2-cuerpo" role="status" data-copiado></p>
+      </div>
+    )}
+  </div>
+</aside>
