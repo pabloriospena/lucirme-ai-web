@@ -20,6 +20,8 @@ export interface PasoCamino {
   hrefPago?: string;
   // En un grupo de pago con dos productos, el que lleva el botón de color. El otro lleva botón secundario.
   principal?: boolean;
+  // Paso que todavía no se publica. Se ve como Próximamente y no cuenta como pendiente.
+  proximamente?: boolean;
 }
 
 export interface Camino {
@@ -28,6 +30,8 @@ export interface Camino {
   trayecto: string;
   enfoque: string;
   pasos: PasoCamino[];
+  // Número del primer paso. Claude y Evidencia empiezan en 0, como sus páginas.
+  base?: number;
 }
 
 const recurso = (slug: string) => {

@@ -12,6 +12,7 @@ import TuAvance from "../components/v2/TuAvance.astro";
 import BarraContinuar from "../components/v2/BarraContinuar.astro";
 import { BANDAS } from "../data/recursos.ts";
 import { CAMINOS } from "../data/caminos.ts";
+import { POSES } from "../data/personaje.ts";
 import { aplicadosEn, hayProgreso, leerSesion, siguientePaso, todosTerminados } from "../lib/cuenta-v2.ts";
 
 const sesion = await leerSesion(Astro);
@@ -25,6 +26,8 @@ const mostrarHero = !hayContinuar;
 const totalPasos = CAMINOS.reduce((n, c) => n + c.pasos.length, 0);
 const totalAplicados = CAMINOS.reduce((n, c) => n + aplicadosEn(c, progreso), 0);
 const meta = sesion.conSesion ? sesion.meta : undefined;
+// Perfiles que Lucki recibe como primera pregunta (lienzo de diseño, home H1).
+const perfiles = ["Soy emprendedor", "Trabajo en una empresa", "Trabajo en producto"];
 const proximas = BANDAS.filter((b) => b.id === "clases" || b.id === "biblioteca");
 ---
 
@@ -84,18 +87,30 @@ const proximas = BANDAS.filter((b) => b.id === "clases" || b.id === "biblioteca"
           </div>
         </section>
 
-        <section aria-labelledby="t-lucki" class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-5 py-5 sm:px-7">
-          <div class="flex max-w-[640px] flex-col gap-1">
-            <h2 id="t-lucki" class="text-xl font-bold text-v2-texto">¿No sabes cuál elegir?</h2>
-            <p class="text-base leading-6 text-v2-cuerpo">Cuéntale a Lucki qué haces en tu trabajo y te sugiere un camino.</p>
+        <section aria-labelledby="t-lucki" class="flex items-end gap-5 overflow-hidden rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-5 pt-5 sm:px-7">
+          {POSES.pensando && (
+            <div aria-hidden="true" class="hidden h-[190px] w-[130px] flex-none self-end overflow-hidden sm:block">
+              <img src={POSES.pensando} alt="" width="130" class="w-[130px] max-w-none" />
+            </div>
+          )}
+          <div class="flex min-w-0 flex-1 flex-col gap-3 self-center pb-5">
+            <div class="flex flex-col gap-1">
+              <h2 id="t-lucki" class="text-xl font-bold text-v2-texto">¿No sabes cuál elegir?</h2>
+              <p class="text-base leading-6 text-v2-cuerpo">Cuéntale a Lucki qué haces en tu trabajo y te sugiere un camino.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              {perfiles.map((p) => (
+                <button type="button" data-abrir-lucki data-perfil={p} class="inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-semibold text-v2-texto hover:border-v2-accion">
+                  {p}
+                </button>
+              ))}
+            </div>
+            <div>
+              <button type="button" data-abrir-lucki class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-6 text-base font-bold text-v2-accion hover:bg-v2-marca-tinte">
+                Preguntarle a Lucki
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            data-abrir-lucki
-            class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-6 text-base font-bold text-v2-accion hover:bg-v2-marca-tinte"
-          >
-            Preguntarle a Lucki
-          </button>
         </section>
 
         <section aria-labelledby="sobre-pablo" class="flex flex-wrap items-center gap-6 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo px-5 py-5 sm:px-7">
@@ -124,6 +139,15 @@ const proximas = BANDAS.filter((b) => b.id === "clases" || b.id === "biblioteca"
               <li class="text-base leading-6 text-v2-cuerpo"><b class="text-v2-texto">{b.nombre}.</b> {b.descripcion}</li>
             ))}
           </ul>
+          <div>
+            <a
+              href="/clases"
+              class="inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion"
+              onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'avisarme', pagina: 'inicio' }); }"
+            >
+              Avisarme<span class="sr-only">&nbsp;de la próxima clase</span>
+            </a>
+          </div>
         </section>
 
         <SigueEnRedes posicion="inicio" />
@@ -141,11 +165,20 @@ const proximas = BANDAS.filter((b) => b.id === "clases" || b.id === "biblioteca"
 
   <script is:inline>
     (function () {
-      var lucki = document.querySelector("[data-abrir-lucki]");
-      if (lucki) lucki.addEventListener("click", function () {
-        if (window.posthog) window.posthog.capture("cta_click", { boton: "preguntar-a-lucki", pagina: "inicio" });
-        var abrir = document.querySelector(".chat-c__abrir");
-        if (abrir) abrir.click();
+      document.querySelectorAll("[data-abrir-lucki]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var perfil = b.getAttribute("data-perfil");
+          if (window.posthog) window.posthog.capture("cta_click", { boton: "preguntar-a-lucki", pagina: "inicio", perfil: perfil || undefined });
+          var abrir = document.querySelector(".chat-c__abrir");
+          if (!abrir) return;
+          if (abrir.getAttribute("aria-expanded") !== "true") abrir.click();
+          if (!perfil) return;
+          var campo = document.getElementById("chat-c-entrada");
+          if (!campo || !campo.form) return;
+          campo.value = perfil + ". ¿Qué camino me recomiendas?";
+          campo.dispatchEvent(new Event("input", { bubbles: true }));
+          campo.form.requestSubmit();
+        });
       });
       var tarjeta = document.querySelector("[data-continua]");
       var barra = document.querySelector("[data-barra-continuar]");

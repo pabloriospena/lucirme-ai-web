@@ -2,8 +2,8 @@
 // Invita a N personas y desbloquea sin pagar (Design System, Web v2: vista interna del camino, propuesta A).
 // N sale de la regla vigente (src/lib/invitaciones.ts). El enlace lo arma la página con el código de la persona.
 import ContadorInvitaciones from "./ContadorInvitaciones.astro";
-interface Props { total: number; actual: number; enlace?: string; paso?: number }
-const { total, actual, enlace, paso } = Astro.props;
+interface Props { total: number; actual: number; enlace?: string; paso?: number; que?: string }
+const { total, actual, enlace, paso, que } = Astro.props;
 ---
 
 <aside aria-labelledby="t-invita" class="flex gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-4">
@@ -14,7 +14,7 @@ const { total, actual, enlace, paso } = Astro.props;
     <p class="text-sm font-bold uppercase tracking-[0.6px] text-v2-suave">Sin pagar</p>
     <h2 id="t-invita" class="text-lg font-bold leading-[26px] text-v2-texto">Invita a {total} personas</h2>
     <p class="text-base leading-6 text-v2-cuerpo">
-      Cuando {total} creen su cuenta con tu enlace, desbloqueas {paso ? `el paso ${paso}` : "el recurso de pago"} sin pagar. Llevas {actual} de {total}.
+      Cuando {total} creen su cuenta con tu enlace, desbloqueas {que ?? (paso !== undefined ? `el paso ${paso}` : "el recurso de pago")} sin pagar. Llevas {actual} de {total}.
     </p>
     <ContadorInvitaciones actual={actual} total={total} />
     {enlace && (

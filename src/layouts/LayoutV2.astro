@@ -11,13 +11,13 @@ import CasillaAplique from "../components/v2/CasillaAplique.astro";
 import ChatContenido from "../components/v2/ChatContenido.astro";
 
 // sesion es opcional. Si no llega, se lee una sola vez de leerSesion (Clerk y Neon) y se pasa a la cabecera.
-const { sesion: sesionProp, ...props } = Astro.props;
+const { sesion: sesionProp, sinAvance = false, ...props } = Astro.props;
 const sesion = sesionProp ?? (await leerSesion(Astro));
 // Si la página es la de un recurso, su slug sirve para guardar el progreso de quien tiene sesión.
 const recursoPagina = RECURSOS.find((r) => r.url === Astro.url.pathname);
 const slugPagina = recursoPagina?.slug ?? "";
 // Bloque Tu avance: solo en guías y herramientas abiertas, para quien tiene sesión.
-const mostrarAvance = sesion.conSesion && !!recursoPagina && recursoPagina.acceso !== "de-pago";
+const mostrarAvance = !sinAvance && sesion.conSesion && !!recursoPagina && recursoPagina.acceso !== "de-pago";
 const yaAplicada = sesion.conSesion && sesion.estados?.[slugPagina] === "aplicada";
 ---
 

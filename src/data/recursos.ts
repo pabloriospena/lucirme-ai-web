@@ -12,7 +12,7 @@
 import type { Tema } from "./temas";
 
 export type BandaId = "paso-a-paso" | "guias-herramientas" | "clases" | "prompts" | "biblioteca";
-export type Formato = "Ruta" | "Guía" | "Herramienta" | "Clase" | "Prompts";
+export type Formato = "Camino" | "Guía" | "Herramienta" | "Clase" | "Prompts";
 
 export interface Recurso {
   slug: string;
@@ -70,7 +70,7 @@ export const BANDAS: { id: BandaId; nombre: string; descripcion: string }[] = [
   {
     id: "paso-a-paso",
     nombre: "Paso a paso",
-    descripcion: "Rutas para avanzar con IA de a un paso, con ejemplos.",
+    descripcion: "Caminos para avanzar con IA de a un paso, con ejemplos.",
   },
   {
     id: "guias-herramientas",
@@ -99,19 +99,19 @@ export const RECURSOS: Recurso[] = [
   {
     slug: "ruta-claude",
     url: "/ruta-claude",
-    titulo: "Ruta Claude",
+    titulo: "Camino Claude",
     descripcion: "Ocho pasos para usar Claude en tu trabajo real, con ejemplos para emprendedores y empleados.",
     banda: "paso-a-paso",
-    formato: "Ruta",
+    formato: "Camino",
     tema: "Estudiar e investigar con tus documentos",
   },
   {
     slug: "ruta-evidencia",
     url: "/ruta-evidencia",
-    titulo: "Ruta Evidencia",
+    titulo: "Camino Evidencia",
     descripcion: "Cinco pasos para convertir entrevistas en una decisión de producto, con cada afirmación atada a una cita.",
     banda: "paso-a-paso",
-    formato: "Ruta",
+    formato: "Camino",
     tema: "Producto y decisiones con evidencia",
   },
   {
@@ -120,7 +120,7 @@ export const RECURSOS: Recurso[] = [
     titulo: "Ruta Product Management con IA",
     descripcion: "Ruta para Product Managers.",
     banda: "paso-a-paso",
-    formato: "Ruta",
+    formato: "Camino",
     tema: "Producto y decisiones con evidencia",
     secundaria: true,
   },
