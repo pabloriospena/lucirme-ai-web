@@ -1,0 +1,29 @@
+---
+// Plantilla del portal. Es privada: sin analítica, sin chat, sin indexar y fuera del menú.
+import { SignOutButton } from "@clerk/astro/components";
+import "../styles/global.css";
+const { titulo } = Astro.props;
+Astro.response.headers.set("Cache-Control", "private, no-store");
+const Salir = SignOutButton as any;
+---
+
+<!doctype html>
+<html lang="es" data-v2>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{titulo} | LuciRMe AI</title>
+  </head>
+  <body class="bg-v2-fondo text-v2-texto">
+    <header class="mx-auto flex w-full max-w-[896px] items-center justify-between gap-4 px-4 py-4">
+      <a href="/portal" class="text-base font-bold text-v2-marca-texto">LuciRMe AI</a>
+      <Salir redirectUrl="/">
+        <button type="button" class="min-h-11 rounded-full border border-v2-control px-4 text-sm font-semibold">Salir</button>
+      </Salir>
+    </header>
+    <main class="mx-auto flex w-full max-w-[896px] flex-col gap-10 px-4 pb-16">
+      <slot />
+    </main>
+  </body>
+</html>

@@ -1,0 +1,58 @@
+---
+import LayoutPortal from "../../../layouts/LayoutPortal.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { administrar, listarClientes } from "../../../lib/portal.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect("/v2/entrar?redirect_url=/portal/admin");
+if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
+const db = sql();
+const clientes = await listarClientes(db, persona);
+if (!clientes) return new Response("No encontrado", { status: 404 });
+
+if (Astro.request.method === "POST") {
+  const ok = await administrar(db, persona, await Astro.request.formData());
+  return Astro.redirect(`/portal/admin${ok ? "" : "?error=1"}`, 303);
+}
+const campo = "min-h-11 w-full rounded-[14px] border border-v2-control bg-v2-fondo px-3";
+const boton = "min-h-11 rounded-full border border-v2-control px-4 text-sm font-semibold";
+---
+
+<LayoutPortal titulo="Clientes">
+  <h1 class="text-[32px] font-extrabold tracking-[-0.9px]">Clientes</h1>
+  {Astro.url.searchParams.has("error") && <p role="alert" class="text-v2-error">No se pudo guardar. Revisa los datos.</p>}
+  <form method="post" class="flex flex-col gap-2">
+    <input type="hidden" name="accion" value="cliente-nuevo" />
+    <label>Cliente nuevo<input name="nombre" required class={campo} /></label>
+    <button class={boton}>Crear cliente</button>
+  </form>
+  {clientes.map((c: any) => (
+    <section class="flex flex-col gap-3 rounded-[20px] border border-v2-borde p-5">
+      <h2 class="text-[22px] font-bold">{c.nombre}</h2>
+      <ul class="flex flex-col gap-2">
+        {c.miembros.map((m: any) => (
+          <li class="flex flex-wrap items-center justify-between gap-2">
+            <span>{m.nombre}, {m.email}. {m.aprueba ? "Aprueba" : "Solo mira"}</span>
+            <form method="post">
+              <input type="hidden" name="accion" value="miembro-quitar" /><input type="hidden" name="cliente" value={c.id} />
+              <input type="hidden" name="email" value={m.email} /><button class={boton}>Quitar acceso</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+      <form method="post" class="flex flex-col gap-2">
+        <input type="hidden" name="accion" value="miembro-nuevo" /><input type="hidden" name="cliente" value={c.id} />
+        <label>Nombre<input name="nombre" required class={campo} /></label>
+        <label>Correo de Google<input type="email" name="email" required class={campo} /></label>
+        <label class="flex min-h-11 items-center gap-3"><input type="checkbox" name="aprueba" value="si" />Es quien aprueba</label>
+        <button class={boton}>Dar acceso</button>
+      </form>
+      <form method="post" class="flex flex-col gap-2">
+        <input type="hidden" name="accion" value="proyecto-nuevo" /><input type="hidden" name="cliente" value={c.id} />
+        <label>Proyecto nuevo<input name="nombre" required class={campo} /></label>
+        <button class={boton}>Crear proyecto</button>
+      </form>
+    </section>
+  ))}
+</LayoutPortal>
