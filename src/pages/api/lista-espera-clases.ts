@@ -14,10 +14,17 @@ export const POST: APIRoute = async ({ request }) => {
   try {
     const body = await request.json().catch(() => ({}));
     const email = typeof body.email === 'string' ? body.email.trim() : '';
-    const tema = typeof body.tema === 'string' ? body.tema.trim() : '';
+    // Acepta la lista de temas del formulario nuevo y, por compatibilidad, un solo tema.
+    const crudos: unknown[] = Array.isArray(body.temas) ? body.temas : typeof body.tema === 'string' ? [body.tema] : [];
+    const temas = [...new Set(crudos.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter((t) => TEMAS.includes(t)))];
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ ok: false, campo: 'email', error: 'Escribe un correo válido.' }, 400);
+    }
+
+    // La persona debe autorizar el uso de su correo. El texto de la casilla se configura en src/data/autorizacion.ts.
+    if (body.autorizo !== true) {
+      return json({ ok: false, campo: 'autorizo', error: 'Marca la casilla para que podamos escribirte.' }, 400);
     }
 
     const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || '').trim();
@@ -28,7 +35,7 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     const cuerpo: Record<string, unknown> = { email, groups: [groupId] };
-    if (TEMAS.includes(tema)) cuerpo.fields = { tema_clase: tema };
+    if (temas.length) cuerpo.fields = { tema_clase: temas.join(', ') };
 
     const enviar = (c: Record<string, unknown>) =>
       fetch('https://connect.mailerlite.com/api/subscribers', {

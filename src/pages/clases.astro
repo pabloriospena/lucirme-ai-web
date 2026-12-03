@@ -5,9 +5,15 @@
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import PersonajeFondo from "../components/v2/PersonajeFondo.astro";
 import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
+import CasillaAutorizacion from "../components/v2/CasillaAutorizacion.astro";
 import { TEMAS } from "../data/temas";
+import { POSES } from "../data/personaje.ts";
 
 const temas = [...TEMAS];
+// Pose invitando según el diseño. Mientras Diseño no entregue su PNG, se queda la pose presentando.
+const pose = POSES.invitando ? "invitando" : "presentando";
+const chip =
+  "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-semibold text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-accion aria-pressed:text-v2-accion-texto";
 const puntos = ["Clases con Pablo, en vivo.", "La grabación queda disponible.", "Eliges el tema que quieres aprender."];
 const campo =
   "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
@@ -22,9 +28,9 @@ const campo =
       class="relative min-h-[300px] overflow-hidden rounded-[32px] border-[0.8px] border-v2-marca-borde"
       style="background: linear-gradient(135deg, var(--v2-hero-desde) 0%, var(--v2-hero-medio) 55%, var(--v2-hero-hasta) 100%)"
     >
-      <PersonajeFondo pose="presentando" />
+      <PersonajeFondo pose={pose} />
       <div class="relative flex max-w-[620px] flex-col gap-3 px-6 py-8 sm:px-12 sm:pb-8 sm:pt-9">
-        <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.6px] text-v2-accion">Clases en vivo</span>
+        <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.6px] text-v2-accion">Próximamente</span>
         <h1 class="text-[34px] font-extrabold leading-[1.14] tracking-[-0.9px] text-v2-texto sm:text-[44px] sm:tracking-[-1.1px]">Aprende en vivo con Pablo.</h1>
         <p class="max-w-[520px] text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">
           Clases cortas para aplicar IA a tu trabajo. Quedan grabadas, para que las veas cuando puedas.
@@ -64,13 +70,13 @@ const campo =
             <input id="clases-correo" name="email" type="email" autocomplete="email" placeholder="tu@correo.com" aria-describedby="clases-error" class={campo} />
             <p id="clases-error" class="hidden text-sm text-v2-error">Escribe un correo válido.</p>
           </div>
-          <div class="flex flex-col gap-1.5">
-            <label for="clases-tema" class="text-sm font-semibold text-v2-texto">Tema que te interesa</label>
-            <select id="clases-tema" name="tema" class={campo}>
-              <option value="">Elige un tema</option>
-              {temas.map((t) => <option value={t}>{t}</option>)}
-            </select>
-          </div>
+          <fieldset class="flex flex-col gap-2">
+            <legend class="mb-2 text-sm font-semibold text-v2-texto">Temas que te interesan, si quieres elegir</legend>
+            <div role="group" aria-label="Temas" class="flex flex-wrap gap-2">
+              {temas.map((t) => <button type="button" data-tema-chip={t} aria-pressed="false" class={chip}>{t}</button>)}
+            </div>
+          </fieldset>
+          <CasillaAutorizacion id="clases-autorizo" clave="clases" />
           <button
             type="submit"
             class="min-h-[52px] cursor-pointer rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-wait disabled:opacity-70"
@@ -78,10 +84,6 @@ const campo =
             Avisarme de la próxima clase
           </button>
           <p id="clases-fallo" class="hidden text-sm text-v2-error"></p>
-          <p class="text-xs leading-4 text-v2-cuerpo">
-            Usamos tu correo solo para avisarte de las clases. Puedes salir cuando quieras. Revisa la
-            <a href="/privacidad" class="font-semibold text-v2-accion underline underline-offset-2">política de privacidad</a>.
-          </p>
         </form>
 
         <div id="clases-listo" role="status" class="hidden items-start gap-3 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4">
@@ -89,8 +91,15 @@ const campo =
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
           </span>
           <span>
-            <b class="block text-base text-v2-texto">¡Listo, quedaste en la lista!</b>
-            <span class="text-sm leading-5 text-v2-cuerpo">Te avisamos cuando abramos la próxima clase.</span>
+            <b class="block text-base text-v2-texto">¡Listo, te avisamos!</b>
+            <span class="text-sm leading-5 text-v2-cuerpo">Cuando abramos la próxima clase, te escribimos.</span>
+            <a
+              href="/recursos#banda-paso-a-paso"
+              class="mt-3 inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion hover:bg-v2-marca-tinte"
+              onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'mientras-tanto-elegir-camino', pagina: 'clases' }); }"
+            >
+              Mientras tanto, elegir un camino
+            </a>
           </span>
         </div>
       </div>
@@ -103,37 +112,60 @@ const campo =
     (function () {
       var form = document.getElementById("form-clases");
       var correo = document.getElementById("clases-correo");
-      var tema = document.getElementById("clases-tema");
+      var autorizo = document.getElementById("clases-autorizo");
+      var errorAut = document.getElementById("clases-autorizo-error");
       var errorCorreo = document.getElementById("clases-error");
       var fallo = document.getElementById("clases-fallo");
       var listo = document.getElementById("clases-listo");
       var boton = form.querySelector("button[type=submit]");
+      var chips = form.querySelectorAll("[data-tema-chip]");
       function marcarError(on) {
         correo.setAttribute("aria-invalid", on ? "true" : "false");
         errorCorreo.classList.toggle("hidden", !on);
       }
+      function marcarAutorizo(on) {
+        autorizo.setAttribute("aria-invalid", on ? "true" : "false");
+        errorAut.classList.toggle("hidden", !on);
+        errorAut.classList.toggle("flex", on);
+      }
+      function temasElegidos() {
+        var t = [];
+        chips.forEach(function (c) { if (c.getAttribute("aria-pressed") === "true") t.push(c.getAttribute("data-tema-chip")); });
+        return t;
+      }
+      chips.forEach(function (c) {
+        c.addEventListener("click", function () {
+          c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") === "true" ? "false" : "true");
+        });
+      });
       correo.addEventListener("input", function () { marcarError(false); });
+      autorizo.addEventListener("change", function () { marcarAutorizo(false); });
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         fallo.classList.add("hidden");
         var valor = correo.value.trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)) { marcarError(true); correo.focus(); return; }
         marcarError(false);
+        if (!autorizo.checked) { marcarAutorizo(true); autorizo.focus(); return; }
+        marcarAutorizo(false);
+        var temas = temasElegidos();
         boton.disabled = true;
         fetch("/api/lista-espera-clases", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: valor, tema: tema.value }),
+          body: JSON.stringify({ email: valor, temas: temas, autorizo: true }),
         })
           .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
           .then(function (d) {
             if (d.ok) {
-              if (window.posthog) window.posthog.capture("avisarme_clase", { tema: tema.value || "sin_tema" });
+              if (window.posthog) window.posthog.capture("avisarme_clase", { temas: temas.length ? temas.join(" | ") : "sin_tema" });
               form.classList.add("hidden");
               listo.classList.remove("hidden");
               listo.classList.add("flex");
             } else if (d.campo === "email") {
               marcarError(true); correo.focus();
+            } else if (d.campo === "autorizo") {
+              marcarAutorizo(true); autorizo.focus();
             } else {
               fallo.textContent = d.error || "No pudimos registrar tu correo. Intenta de nuevo.";
               fallo.classList.remove("hidden");
