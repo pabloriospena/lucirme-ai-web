@@ -1,0 +1,152 @@
+---
+import LayoutPortal from "../../../layouts/LayoutPortal.astro";
+import Deshacer from "../../../components/portal/Deshacer.astro";
+import Guardado from "../../../components/portal/Guardado.astro";
+import Pastilla from "../../../components/portal/Pastilla.astro";
+import Progreso from "../../../components/portal/Progreso.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { acceso, actuar, administrar, ESTADOS_ENTREGABLE, estadoFase, estadoPendiente, leerProyecto, resumen, TIPOS } from "../../../lib/portal.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { campo, dia, enlace, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+
+const id = Astro.params.proyecto ?? "";
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent(`/portal/admin/${id}`)}`);
+if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
+const db = sql();
+const a = await acceso(db, persona, id);
+if (!a || !a.admin) return new Response("No encontrado", { status: 404 });
+const ruta = `/portal/admin/${a.id}`;
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const accion = String(f.get("accion"));
+  if (accion === "proyecto-renombrar") f.set("proyecto", a.id);
+  const ok = accion === "proyecto-renombrar" ? await administrar(db, persona, f) : await actuar(db, persona, a.id, f);
+  const q = ok && accion === "tarea-archivar" ? `archivado=${f.get("tipo")}:${f.get("id")}:${a.id}` : ok ? "ok=1" : "error=1";
+  return Astro.redirect(`${ruta}?${q}`, 303);
+}
+
+const datos = await leerProyecto(db, a.id);
+const r = resumen(datos);
+const fila = "flex flex-col gap-1 border-b border-v2-borde pb-3";
+---
+
+<LayoutPortal titulo={`Edición, ${a.nombre}`}>
+  <div class="flex flex-col gap-1">
+    <a href="/portal/admin" class={enlace}>Panel</a>
+    <p class="text-sm text-v2-suave">{a.cliente}. Edición</p>
+    <h1 class={titulo}>{a.nombre}</h1>
+    <div class="flex flex-wrap items-start gap-4">
+      <a href={`/portal/${a.id}`} class={enlace}>Ver como cliente</a>
+      <details>
+        <summary class={enlace}>Renombrar</summary>
+        <form method="post" class="flex flex-wrap gap-2">
+          <input type="hidden" name="accion" value="proyecto-renombrar" />
+          <input name="nombre" required aria-label="Nombre del proyecto" value={a.nombre} class={`${campo} flex-1`} />
+          <button class={secundario}>Guardar</button>
+        </form>
+      </details>
+    </div>
+  </div>
+  <Progreso {...r} etiqueta={`Progreso del proyecto, ${r.hechos} de ${r.total} entregables`} />
+  <Guardado />
+
+  {datos.fases.map((f) => (
+    <section class={seccion}>
+      <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-[22px] font-bold">{f.nombre}</h2><Pastilla estado={estadoFase(f.entregables)} /></div>
+
+      {f.entregables.map((e) => (
+        <div class={fila}>
+          <p class="text-[15px] font-semibold">{e.nombre}</p>
+          <p class="text-[13px] text-v2-suave">Entregable. {ESTADOS_ENTREGABLE[e.estado as keyof typeof ESTADOS_ENTREGABLE]}. {e.proxima_fecha ? `Próxima fecha ${dia(e.proxima_fecha)}` : "Sin fecha"}</p>
+          <form method="post" class="flex flex-wrap gap-2" aria-label={`Estado de ${e.nombre}`}>
+            <input type="hidden" name="accion" value="entregable-estado" /><input type="hidden" name="id" value={e.id} />
+            {Object.entries(ESTADOS_ENTREGABLE).map(([v, t]) => (
+              <button name="estado" value={v} aria-pressed={v === e.estado ? "true" : "false"} class={v === e.estado ? "min-h-11 rounded-full border border-v2-texto bg-v2-texto px-[18px] text-sm font-semibold text-v2-fondo" : secundario}>{t}</button>
+            ))}
+          </form>
+          <div class="flex flex-wrap items-start gap-4">
+            <details>
+              <summary class={enlace}>Editar</summary>
+              <form method="post" class="flex flex-col gap-2">
+                <input type="hidden" name="accion" value="entregable-editar" /><input type="hidden" name="id" value={e.id} />
+                <label>Nombre<input name="nombre" required value={e.nombre} class={campo} /></label>
+                <label>Lo trabaja<input name="responsable" value={e.responsable} class={campo} /></label>
+                <label>Próxima fecha<input type="date" name="fecha" value={e.proxima_fecha ?? ""} class={campo} /></label>
+                <button class={`${secundario} self-start`}>Guardar</button>
+              </form>
+            </details>
+            <form method="post"><input type="hidden" name="accion" value="tarea-archivar" /><input type="hidden" name="tipo" value="entregable" /><input type="hidden" name="id" value={e.id} /><button class={enlace}>Archivar</button></form>
+          </div>
+        </div>
+      ))}
+
+      {f.decisiones.map((d: any) => (
+        <div class={fila}>
+          <p class="text-[15px] font-semibold">{d.titulo}</p>
+          <p class="text-[13px] text-v2-suave">Decisión. {d.historial.length ? "Aprobada. Opciones fijas por el historial" : d.opciones.length ? `Por decidir. ${d.opciones.length} opciones` : "Faltan las opciones. El cliente todavía no la ve"}</p>
+          <div class="flex flex-wrap items-start gap-4">
+            {d.historial.length === 0 && (
+              <details open={d.opciones.length === 0}>
+                <summary class={enlace}>Editar</summary>
+                <form method="post" class="flex flex-col gap-2">
+                  <input type="hidden" name="accion" value="decision-editar" /><input type="hidden" name="id" value={d.id} />
+                  <label>Qué se decide<input name="nombre" required value={d.titulo} class={campo} /></label>
+                  <label>Opciones, una por línea (mínimo dos)<textarea name="opciones" rows="3" required class={campo}>{d.opciones.join("\n")}</textarea></label>
+                  <button class={`${secundario} self-start`}>Guardar</button>
+                </form>
+              </details>
+            )}
+            <form method="post"><input type="hidden" name="accion" value="tarea-archivar" /><input type="hidden" name="tipo" value="decision" /><input type="hidden" name="id" value={d.id} /><button class={enlace}>Archivar</button></form>
+          </div>
+        </div>
+      ))}
+
+      {f.pendientes.map((p) => (
+        <div class={fila}>
+          <p class="text-[15px] font-semibold">{p.texto}</p>
+          <p class="text-[13px] text-v2-suave">Pendiente. {estadoPendiente(p)}</p>
+          <div class="flex flex-wrap items-start gap-4">
+            {estadoPendiente(p) === "En revisión" && (
+              <form method="post"><input type="hidden" name="accion" value="pendiente-recibido" /><input type="hidden" name="id" value={p.id} /><button class={secundario}>Dar por recibido</button></form>
+            )}
+            {estadoPendiente(p) !== "Sin entregar" && (
+              <form method="post"><input type="hidden" name="accion" value="pendiente-devolver" /><input type="hidden" name="id" value={p.id} /><button class={enlace}>Volver a pedir</button></form>
+            )}
+            <details>
+              <summary class={enlace}>Editar</summary>
+              <form method="post" class="flex flex-col gap-2">
+                <input type="hidden" name="accion" value="pendiente-editar" /><input type="hidden" name="id" value={p.id} />
+                <label>Qué necesitas<input name="nombre" required value={p.texto} class={campo} /></label>
+                <label>Detalle<textarea name="detalle" rows="2" class={campo}>{p.detalle ?? ""}</textarea></label>
+                <label>Para cuándo<input type="date" name="fecha" value={p.fecha ?? ""} class={campo} /></label>
+                <button class={`${secundario} self-start`}>Guardar</button>
+              </form>
+            </details>
+            <form method="post"><input type="hidden" name="accion" value="tarea-archivar" /><input type="hidden" name="tipo" value="pendiente" /><input type="hidden" name="id" value={p.id} /><button class={enlace}>Archivar</button></form>
+          </div>
+        </div>
+      ))}
+
+      <form method="post" class="flex flex-wrap items-center gap-3 rounded-[14px] bg-v2-superficie p-3">
+        <input type="hidden" name="accion" value="tarea-nueva" /><input type="hidden" name="fase" value={f.id} />
+        <select name="tipo" aria-label="Tipo de tarea" class="min-h-[52px] rounded-[14px] border border-v2-control bg-v2-fondo px-3">
+          {Object.entries(TIPOS).map(([v, t]) => <option value={v}>{t}</option>)}
+        </select>
+        <input name="nombre" required aria-label="Nombre de la tarea nueva" placeholder="Escribe la tarea nueva" class={`${campo} flex-1 basis-[200px]`} />
+        <button class={secundario}>Agregar</button>
+      </form>
+    </section>
+  ))}
+
+  <details open={datos.fases.length === 0}>
+    <summary class={`${secundario} cursor-pointer list-none`}>Agregar fase</summary>
+    <form method="post" class="mt-3 flex flex-wrap gap-3">
+      <input type="hidden" name="accion" value="fase-nueva" />
+      <input name="nombre" required aria-label="Nombre de la fase" placeholder="Nombre de la fase" class={`${campo} flex-1`} />
+      <button class={secundario}>Guardar</button>
+    </form>
+  </details>
+  <Deshacer />
+</LayoutPortal>

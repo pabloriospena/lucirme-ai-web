@@ -1,0 +1,18 @@
+---
+// Aviso con Deshacer después de archivar. El formulario repite la comprobación de permisos en el servidor.
+import { secundario } from "../../lib/portal-vista.ts";
+const [tipo, id, proyecto] = (Astro.url.searchParams.get("archivado") ?? "").split(":");
+const accion = tipo === "cliente" ? "cliente-restaurar" : tipo === "proyecto" ? "proyecto-restaurar" : "tarea-restaurar";
+---
+{id && (
+  <div role="status" class="sticky bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-v2-texto px-4 py-2 text-sm font-semibold text-v2-fondo">
+    <span>Archivado. El historial se conserva.</span>
+    <form method="post">
+      <input type="hidden" name="accion" value={accion} />
+      <input type="hidden" name="tipo" value={tipo} /><input type="hidden" name="id" value={id} />
+      {tipo === "cliente" && <input type="hidden" name="cliente" value={id} />}
+      <input type="hidden" name="proyecto" value={tipo === "proyecto" ? id : (proyecto ?? "")} />
+      <button class={`${secundario} text-v2-texto`}>Deshacer</button>
+    </form>
+  </div>
+)}

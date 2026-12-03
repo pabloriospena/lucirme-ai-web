@@ -1,30 +1,52 @@
 ---
 import LayoutPortal from "../../layouts/LayoutPortal.astro";
+import Pastilla from "../../components/portal/Pastilla.astro";
+import Progreso from "../../components/portal/Progreso.astro";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
-import { esAdmin, proyectosDe } from "../../lib/portal.ts";
+import { esAdmin, leerProyecto, proximaFecha, proyectosDe, resumen } from "../../lib/portal.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
+import { dia, enlace, plural, secundario, titulo } from "../../lib/portal-vista.ts";
 
 const persona = await personaPortal(Astro.locals);
 if (!persona) return Astro.redirect("/v2/entrar?redirect_url=/portal");
 if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
 const db = sql();
-const [proyectos, admin] = await Promise.all([proyectosDe(db, persona), esAdmin(db, persona)]);
+const [lista, admin] = await Promise.all([proyectosDe(db, persona), esAdmin(db, persona)]);
+const proyectos = await Promise.all(lista.map(async (p) => {
+  const r = resumen(await leerProyecto(db, p.id));
+  const decide = p.aprueba ? r.decisiones.length : 0;
+  const entrega = p.miembro ? r.sinEntregar.length : 0;
+  const toca = [decide && plural(decide, "decisión", "decisiones"), entrega && plural(entrega, "pendiente", "pendientes")].filter(Boolean).join(" y ");
+  return { ...p, r, toca };
+}));
+const nombre = lista.find((p) => p.miembro)?.miembro as string | undefined;
+const clientes = [...new Set(lista.map((p) => p.cliente as string))];
 ---
 
 <LayoutPortal titulo="Tus proyectos">
-  <h1 class="text-[32px] font-extrabold tracking-[-0.9px]">Tus proyectos</h1>
+  <div class="flex flex-col gap-1">
+    <h1 class={titulo}>{nombre ? `Hola, ${nombre}` : "Tus proyectos"}</h1>
+    {clientes.length === 1 && <p class="text-v2-cuerpo">{clientes[0]}. Estos son tus proyectos.</p>}
+    {admin && <a href="/portal/admin" class={enlace}>Panel</a>}
+  </div>
   {proyectos.length === 0 && (
     <p class="text-v2-cuerpo">El correo {persona.email} todavía no tiene proyectos. Pide a Pablo que te dé acceso.</p>
   )}
-  <ul class="flex flex-col gap-3">
+  <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3">
     {proyectos.map((p) => (
-      <li>
-        <a href={`/portal/${p.id}`} class="flex min-h-[60px] flex-col justify-center rounded-[20px] border border-v2-borde p-5">
-          <span class="text-sm text-v2-suave">{p.cliente}</span>
-          <span class="text-lg font-bold">{p.nombre}</span>
-        </a>
+      <li class={`flex flex-col gap-3 rounded-[20px] p-5 ${p.toca ? "border-[1.5px] border-v2-accion" : "border border-v2-borde"}`}>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-[22px] font-bold">{p.nombre}</h2>
+          <Pastilla estado={p.toca ? "Te toca" : "Al día"} />
+        </div>
+        {clientes.length > 1 && <p class="text-sm text-v2-suave">{p.cliente}</p>}
+        <Progreso {...p.r} />
+        {p.r.actual && (
+          <p class="text-sm text-v2-cuerpo">Ahora en <strong>{p.r.actual.nombre}</strong>. Próxima fecha {proximaFecha(p.r.actual.entregables) ? dia(proximaFecha(p.r.actual.entregables)!) : "sin definir"}.</p>
+        )}
+        <p class="text-sm font-semibold">{p.toca || "No tienes nada pendiente"}</p>
+        <a href={`/portal/${p.id}`} class={`${secundario} mt-auto self-start`}>Abrir proyecto</a>
       </li>
     ))}
   </ul>
-  {admin && <a href="/portal/admin" class="font-semibold text-v2-accion underline">Administrar clientes</a>}
 </LayoutPortal>

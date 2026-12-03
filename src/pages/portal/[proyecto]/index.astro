@@ -1,0 +1,125 @@
+---
+import LayoutPortal from "../../../layouts/LayoutPortal.astro";
+import Pastilla from "../../../components/portal/Pastilla.astro";
+import Progreso from "../../../components/portal/Progreso.astro";
+import Tarjeta from "../../../components/portal/Tarjeta.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import {
+  acceso, ESTADOS_ENTREGABLE, estadoFase, estadoPendiente, leerProyecto, porDecidir, progreso, proximaFecha, resumen,
+} from "../../../lib/portal.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { dia, enlace, fecha, plural, principal, titulo } from "../../../lib/portal-vista.ts";
+
+const id = Astro.params.proyecto ?? "";
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent(`/portal/${id}`)}`);
+if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
+const db = sql();
+const a = await acceso(db, persona, id);
+if (!a) return new Response("No encontrado", { status: 404 });
+
+const datos = await leerProyecto(db, a.id);
+const r = resumen(datos);
+const soloMio = Astro.url.searchParams.get("filtro") === "mio";
+const base = `/portal/${a.id}`;
+
+const siguienteDecision = a.aprueba ? r.decisiones[0] : undefined;
+const misPendientes = a.miembro ? r.sinEntregar : [];
+
+// Las tarjetas de cada fase: primero lo abierto, y lo terminado aparte.
+const fases = datos.fases.map((f) => {
+  const decisiones = f.decisiones.filter((d) => d.opciones.length >= 2).map((d) => {
+    const vigente = d.historial[0];
+    return {
+      href: `${base}/decision/${d.id}`, tipo: "Decisión", nombre: d.titulo, terminada: Boolean(vigente),
+      estado: vigente ? "Aprobada" : "Por decidir",
+      mio: porDecidir(d) && a.aprueba, abierta: porDecidir(d) && a.aprueba,
+      nota: vigente ? `${vigente.opcion}. ${vigente.nombre}` : a.aprueba ? "Apruebas tú" : a.aprobador ? `Aprueba ${a.aprobador}` : "Sin aprobador",
+      accion: !vigente && a.aprueba ? "Decidir" : "Ver", orden: 0,
+    };
+  });
+  const pendientes = f.pendientes.map((p) => {
+    const estado = estadoPendiente(p);
+    const mio = estado === "Sin entregar" && Boolean(a.miembro);
+    return {
+      href: `${base}/pendiente/${p.id}`, tipo: "Pendiente", nombre: p.texto, estado, terminada: estado === "Recibido",
+      mio, abierta: mio,
+      nota: p.recibido_at ? fecha(p.recibido_at) : p.entregado_at ? `Entregado ${fecha(p.entregado_at)}`
+        : p.devuelto_at ? "Pablo lo volvió a pedir" : p.fecha ? `Para el ${dia(p.fecha)}` : "",
+      accion: mio ? "Entregar" : "Ver", orden: estado === "En revisión" ? 3 : 1,
+    };
+  });
+  const entregables = f.entregables.map((e) => ({
+    href: `${base}/entregable/${e.id}`, tipo: "Entregable", nombre: e.nombre, terminada: e.estado === "hecho",
+    estado: ESTADOS_ENTREGABLE[e.estado as keyof typeof ESTADOS_ENTREGABLE], mio: false, abierta: false,
+    nota: e.proxima_fecha ? (e.estado === "hecho" ? dia(e.proxima_fecha) : `Próxima fecha ${dia(e.proxima_fecha)}`) : "Sin fecha",
+    accion: "Ver", orden: 2,
+  }));
+  const todas = [...decisiones, ...pendientes, ...entregables].filter((t) => !soloMio || t.mio).sort((x, y) => x.orden - y.orden);
+  return {
+    ...f, estado: estadoFase(f.entregables), avance: progreso(f.entregables), proxima: proximaFecha(f.entregables),
+    abiertas: todas.filter((t) => !t.terminada), terminadas: todas.filter((t) => t.terminada),
+  };
+}).filter((f) => !soloMio || f.abiertas.length);
+
+const rejilla = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-3";
+const filtro = (activo: boolean) =>
+  `inline-flex min-h-11 items-center rounded-full border px-[18px] text-sm font-semibold ${activo ? "border-v2-texto bg-v2-texto text-v2-fondo" : "border-v2-control"}`;
+---
+
+<LayoutPortal titulo={a.nombre}>
+  <div class="flex flex-col gap-1">
+    <a href="/portal" class={enlace}>Tus proyectos</a>
+    <p class="text-sm text-v2-suave">{a.cliente}</p>
+    <h1 class={titulo}>{a.nombre}</h1>
+    {a.admin && <a href={`/portal/admin/${a.id}`} class={enlace}>Editar proyecto</a>}
+  </div>
+  <Progreso {...r} etiqueta={`Progreso del proyecto, ${r.hechos} de ${r.total} entregables`} />
+
+  {(siguienteDecision || misPendientes.length > 0) && (
+    <section class="flex flex-col gap-3 rounded-[20px] border border-v2-marca-borde bg-v2-marca-tinte p-5">
+      <p class="text-[13px] font-bold text-v2-accion">Tu siguiente paso</p>
+      <h2 class="text-[22px] font-bold">{siguienteDecision ? `Decide ${siguienteDecision.titulo}` : `Entrega ${misPendientes[0].texto}`}</h2>
+      {siguienteDecision ? (
+        <p>El equipo la espera para seguir.{misPendientes.length > 0 && ` Después te ${misPendientes.length === 1 ? "queda" : "quedan"} ${plural(misPendientes.length, "pendiente", "pendientes")} por entregar.`}</p>
+      ) : misPendientes.length > 1 && <p>Después te {misPendientes.length === 2 ? "queda" : "quedan"} {plural(misPendientes.length - 1, "pendiente", "pendientes")} más.</p>}
+      <div><a href={siguienteDecision ? `${base}/decision/${siguienteDecision.id}` : `${base}/pendiente/${misPendientes[0].id}`} class={principal}>{siguienteDecision ? "Decidir ahora" : "Entregar ahora"}</a></div>
+    </section>
+  )}
+
+  {datos.fases.length === 0 && <p class="text-v2-cuerpo">Todavía no hay fases.</p>}
+  {datos.fases.length > 0 && (
+    <>
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-3">
+        {datos.fases.map((f) => (
+          <a href={`#fase-${f.id}`} class={`flex flex-col gap-1.5 rounded-[14px] px-3.5 py-3 ${f.id === r.actual?.id ? "border-[1.5px] border-v2-accion" : "border border-v2-borde"}`}>
+            <div class="flex flex-wrap items-center justify-between gap-3"><p class="text-[15px] font-bold">{f.nombre}</p><Pastilla estado={estadoFase(f.entregables)} /></div>
+            <p class="text-[13px] text-v2-suave">{progreso(f.entregables).hechos} de {f.entregables.length} entregables</p>
+          </a>
+        ))}
+      </div>
+      <nav aria-label="Filtro de tareas" class="flex gap-2">
+        <a href={base} class={filtro(!soloMio)} aria-current={!soloMio ? "true" : undefined}>Todo</a>
+        <a href={`${base}?filtro=mio`} class={filtro(soloMio)} aria-current={soloMio ? "true" : undefined}>Me toca</a>
+      </nav>
+    </>
+  )}
+  {soloMio && datos.fases.length > 0 && fases.length === 0 && <p class="text-v2-cuerpo">No tienes nada pendiente.</p>}
+
+  {fases.map((f) => (
+    <section id={`fase-${f.id}`} aria-label={f.nombre} class="flex flex-col gap-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3"><h2 class="text-[22px] font-bold">{f.nombre}</h2><Pastilla estado={f.estado} /></div>
+        <p class="text-sm text-v2-suave">{f.proxima ? `Próxima fecha ${dia(f.proxima)}` : "Sin fecha"}</p>
+      </div>
+      <Progreso {...f.avance} />
+      {f.abiertas.length > 0 && <div class={rejilla}>{f.abiertas.map((t) => <Tarjeta {...t} />)}</div>}
+      {f.terminadas.length > 0 && (
+        <details class="flex flex-col">
+          <summary class={enlace}>Ver {plural(f.terminadas.length, "tarea terminada", "tareas terminadas")}</summary>
+          <div class={`${rejilla} mt-2`}>{f.terminadas.map((t) => <Tarjeta {...t} />)}</div>
+        </details>
+      )}
+    </section>
+  ))}
+</LayoutPortal>
