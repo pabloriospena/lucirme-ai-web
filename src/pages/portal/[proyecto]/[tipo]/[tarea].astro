@@ -1,0 +1,130 @@
+---
+import LayoutPortal from "../../../../layouts/LayoutPortal.astro";
+import Guardado from "../../../../components/portal/Guardado.astro";
+import Pastilla from "../../../../components/portal/Pastilla.astro";
+import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
+import { acceso, actuar, ESTADOS_ENTREGABLE, estadoPendiente, leerProyecto, TIPOS, type Tipo } from "../../../../lib/portal.ts";
+import { personaPortal } from "../../../../lib/portal-sesion.ts";
+import { dia, enlace, fecha, hora, principal, seccion, secundario, titulo } from "../../../../lib/portal-vista.ts";
+
+const { proyecto = "", tipo = "", tarea = "" } = Astro.params;
+const ruta = `/portal/${proyecto}/${tipo}/${tarea}`;
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent(ruta)}`);
+if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
+const db = sql();
+const a = await acceso(db, persona, proyecto);
+if (!a || !Object.hasOwn(TIPOS, tipo)) return new Response("No encontrado", { status: 404 });
+
+const lista = { entregable: "entregables", decision: "decisiones", pendiente: "pendientes" }[tipo as Tipo] as "entregables" | "decisiones" | "pendientes";
+const datos = await leerProyecto(db, a.id);
+const fase = datos.fases.find((f) => f[lista].some((x: any) => x.id === tarea));
+const t: any = fase?.[lista].find((x: any) => x.id === tarea);
+if (!fase || !t || (tipo === "decision" && t.opciones.length < 2)) return new Response("No encontrado", { status: 404 });
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  // La tarea es la de la dirección, no la que venga en el formulario.
+  f.set("id", tarea);
+  const accion = String(f.get("accion"));
+  const ok = (accion === "aprobar" || accion === "entregar") && (await actuar(db, persona, a.id, f));
+  return Astro.redirect(`${ruta}?${ok ? "ok" : "error"}=1`, 303);
+}
+
+const q = Astro.url.searchParams;
+const vigente = tipo === "decision" ? t.historial[0] : undefined;
+const confirmar = tipo === "decision" && a.aprueba && t.opciones.includes(q.get("opcion")) ? q.get("opcion")! : undefined;
+const eligiendo = tipo === "decision" && a.aprueba && !confirmar && (!vigente || q.has("cambiar"));
+const estado = tipo === "decision" ? (vigente ? "Aprobada" : "Por decidir")
+  : tipo === "pendiente" ? estadoPendiente(t)
+  : ESTADOS_ENTREGABLE[t.estado as keyof typeof ESTADOS_ENTREGABLE];
+const nombre = tipo === "decision" ? t.titulo : tipo === "pendiente" ? t.texto : t.nombre;
+const volver = `/portal/${a.id}`;
+---
+
+<LayoutPortal titulo={nombre}>
+  <div class="flex flex-col gap-1.5">
+    <a href={volver} class={enlace}>Volver a las fases</a>
+    <p class="text-sm text-v2-suave">{a.nombre}. {fase.nombre}</p>
+    <div class="flex flex-wrap items-center gap-3"><h1 class={titulo}>{nombre}</h1><Pastilla estado={estado} /></div>
+  </div>
+  <Guardado />
+
+  {tipo === "decision" && (
+    <section class={seccion}>
+      {confirmar ? (
+        <div class="flex flex-col gap-3">
+          <h2 class="text-base font-bold">¿Confirmas {confirmar}?</h2>
+          <p>Se guarda con tu nombre, tu correo y la fecha. Si la cambias, la anterior queda en el historial.</p>
+          <form method="post" class="flex flex-wrap items-center gap-3">
+            <input type="hidden" name="accion" value="aprobar" /><input type="hidden" name="opcion" value={confirmar} />
+            <button class={principal}>Sí, aprobar</button>
+            <a href={vigente ? `${ruta}?cambiar=1` : ruta} class={secundario}>Volver</a>
+          </form>
+        </div>
+      ) : eligiendo ? (
+        <form method="get" class="flex flex-col gap-3">
+          <p>Tú apruebas por {a.cliente}.</p>
+          <fieldset class="flex flex-col gap-2">
+            <legend class="pb-2 text-sm font-semibold">Elige una opción</legend>
+            {t.opciones.map((o: string) => (
+              <label class="flex min-h-16 cursor-pointer items-center gap-3 rounded-[14px] border border-v2-control px-4 text-base font-semibold">
+                <input type="radio" name="opcion" value={o} required class="h-5 w-5 accent-[var(--color-v2-accion)]" />{o}
+              </label>
+            ))}
+          </fieldset>
+          <div><button class={principal}>Continuar</button></div>
+        </form>
+      ) : vigente ? (
+        <div class="flex flex-col gap-3">
+          <p class="text-lg">{a.aprueba ? "Elegiste" : "Se eligió"} <strong>{vigente.opcion}</strong></p>
+          <p class="text-sm text-v2-cuerpo">{vigente.nombre}, {fecha(vigente.aprobado_at)} a las {hora(vigente.aprobado_at)}</p>
+          <div class="flex flex-wrap items-center gap-3">
+            {a.aprueba && <a href={`${ruta}?cambiar=1`} class={secundario}>Cambiar decisión</a>}
+            <a href={volver} class={enlace}>Volver a las fases</a>
+          </div>
+        </div>
+      ) : (
+        <div class="flex flex-col gap-3">
+          <p>{a.aprobador ? `Aprueba ${a.aprobador}.` : "Todavía no hay quien apruebe."}</p>
+          <ul class="list-disc pl-5 text-v2-cuerpo">{t.opciones.map((o: string) => <li>{o}</li>)}</ul>
+        </div>
+      )}
+      {t.historial.length > 0 && (
+        <div class="border-t border-v2-borde pt-3">
+          <h2 class="text-base font-bold">Historial</h2>
+          <ul class="text-sm text-v2-cuerpo">
+            {t.historial.map((h: any, i: number) => <li>{h.opcion}. {h.nombre}, {fecha(h.aprobado_at)}{i === 0 && ". Vigente"}</li>)}
+          </ul>
+        </div>
+      )}
+    </section>
+  )}
+
+  {tipo === "pendiente" && (
+    <section class={seccion}>
+      {t.detalle && <p>{t.detalle}</p>}
+      {t.fecha && <p class="text-sm text-v2-cuerpo">Para el {dia(t.fecha)}</p>}
+      {t.devuelto_at && !t.entregado_at && <p class="text-sm font-semibold">Pablo lo volvió a pedir.</p>}
+      {t.recibido_at ? (
+        <p class="text-sm text-v2-cuerpo">Recibido {fecha(t.recibido_at)}</p>
+      ) : t.entregado_at ? (
+        <p class="text-sm text-v2-cuerpo">Entregado por {t.entregado_por}, {fecha(t.entregado_at)}. Falta que Pablo lo reciba.</p>
+      ) : a.miembro ? (
+        <form method="post"><input type="hidden" name="accion" value="entregar" /><button class={principal}>Marcar como entregado</button></form>
+      ) : (
+        <p class="text-sm text-v2-cuerpo">Sin entregar</p>
+      )}
+    </section>
+  )}
+
+  {tipo === "entregable" && (
+    <section class={seccion}>
+      <dl class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] gap-3">
+        <div><dt class="text-sm text-v2-suave">Lo trabaja</dt><dd class="font-semibold">{t.responsable}</dd></div>
+        <div><dt class="text-sm text-v2-suave">Próxima fecha</dt><dd class="font-semibold">{t.proxima_fecha ? dia(t.proxima_fecha) : "Sin definir"}</dd></div>
+        <div><dt class="text-sm text-v2-suave">Estado</dt><dd class="font-semibold">{estado}</dd></div>
+      </dl>
+    </section>
+  )}
+</LayoutPortal>

@@ -1,58 +1,174 @@
 ---
 import LayoutPortal from "../../../layouts/LayoutPortal.astro";
+import Deshacer from "../../../components/portal/Deshacer.astro";
+import Guardado from "../../../components/portal/Guardado.astro";
+import Pastilla from "../../../components/portal/Pastilla.astro";
+import Progreso from "../../../components/portal/Progreso.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
-import { administrar, listarClientes } from "../../../lib/portal.ts";
+import { actuar, administrar, leerPanel, TIPOS, type Tipo } from "../../../lib/portal.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { campo, enlace, fecha, plural, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
 const persona = await personaPortal(Astro.locals);
 if (!persona) return Astro.redirect("/v2/entrar?redirect_url=/portal/admin");
 if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
 const db = sql();
-const clientes = await listarClientes(db, persona);
-if (!clientes) return new Response("No encontrado", { status: 404 });
+const panel = await leerPanel(db, persona);
+if (!panel) return new Response("No encontrado", { status: 404 });
 
 if (Astro.request.method === "POST") {
-  const ok = await administrar(db, persona, await Astro.request.formData());
-  return Astro.redirect(`/portal/admin${ok ? "" : "?error=1"}`, 303);
+  const f = await Astro.request.formData();
+  const accion = String(f.get("accion"));
+  const deTarea = accion.startsWith("tarea-") || accion.startsWith("pendiente-");
+  const ok = deTarea ? await actuar(db, persona, String(f.get("proyecto")), f) : await administrar(db, persona, f);
+  const archivado = ok && accion === "cliente-archivar" ? `archivado=cliente:${f.get("cliente")}`
+    : ok && accion === "proyecto-archivar" ? `archivado=proyecto:${f.get("proyecto")}` : "";
+  return Astro.redirect(`/portal/admin?${archivado || (ok ? "ok=1" : "error=1")}`, 303);
 }
-const campo = "min-h-11 w-full rounded-[14px] border border-v2-control bg-v2-fondo px-3";
-const boton = "min-h-11 rounded-full border border-v2-control px-4 text-sm font-semibold";
+
+const proyectos = panel.clientes.flatMap((c: any) => c.proyectos.map((p: any) => ({ ...p, cliente: c.nombre })));
+const porRevisar = proyectos.flatMap((p) => p.porRevisar.map((x: any) => ({ ...x, proyecto: p })));
+const esperando = proyectos.reduce((n, p) => n + p.decisiones.length, 0);
+const cifra = (activa: boolean) => `rounded-[20px] p-4 ${activa ? "border-[1.5px] border-v2-accion" : "border border-v2-borde"}`;
+const plegado = "flex flex-col gap-2";
 ---
 
-<LayoutPortal titulo="Clientes">
-  <h1 class="text-[32px] font-extrabold tracking-[-0.9px]">Clientes</h1>
-  {Astro.url.searchParams.has("error") && <p role="alert" class="text-v2-error">No se pudo guardar. Revisa los datos.</p>}
-  <form method="post" class="flex flex-col gap-2">
-    <input type="hidden" name="accion" value="cliente-nuevo" />
-    <label>Cliente nuevo<input name="nombre" required class={campo} /></label>
-    <button class={boton}>Crear cliente</button>
-  </form>
-  {clientes.map((c: any) => (
-    <section class="flex flex-col gap-3 rounded-[20px] border border-v2-borde p-5">
+<LayoutPortal titulo="Panel">
+  <div class="flex flex-col gap-1">
+    <a href="/portal" class={enlace}>Tus proyectos</a>
+    <h1 class={titulo}>Panel</h1>
+    <p class="text-v2-cuerpo">Lo que necesita tu atención hoy.</p>
+  </div>
+  <Guardado />
+  <details open={panel.clientes.length === 0}>
+    <summary class={`${principal} cursor-pointer list-none`}>Crear cliente</summary>
+    <form method="post" class="mt-3 flex flex-wrap gap-3">
+      <input type="hidden" name="accion" value="cliente-nuevo" />
+      <input name="nombre" required aria-label="Nombre del cliente" placeholder="Nombre del cliente" class={`${campo} flex-1`} />
+      <button class={secundario}>Guardar</button>
+    </form>
+  </details>
+
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-3">
+    <div class={cifra(porRevisar.length > 0)}><p class="text-[32px] font-extrabold text-v2-accion">{porRevisar.length}</p><p class="text-sm text-v2-cuerpo">Entregas por revisar</p></div>
+    <div class={cifra(false)}><p class="text-[32px] font-extrabold">{esperando}</p><p class="text-sm text-v2-cuerpo">Decisiones esperando al cliente</p></div>
+  </div>
+
+  <section class={seccion}>
+    <h2 class="text-[22px] font-bold">Por revisar</h2>
+    {porRevisar.length === 0 && <p class="text-v2-cuerpo">No hay nada por revisar.</p>}
+    {porRevisar.map((x) => (
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0 flex-1 basis-[180px]">
+          <p class="text-[15px] font-semibold">{x.texto}</p>
+          <p class="text-[13px] text-v2-suave">{x.proyecto.cliente}. {x.entregado_por}, {fecha(x.entregado_at)}</p>
+        </div>
+        {[["pendiente-recibido", "Dar por recibido", secundario], ["pendiente-devolver", "Volver a pedir", enlace]].map(([accion, t, clase]) => (
+          <form method="post">
+            <input type="hidden" name="accion" value={accion} /><input type="hidden" name="proyecto" value={x.proyecto.id} />
+            <input type="hidden" name="id" value={x.id} /><button class={clase}>{t}</button>
+          </form>
+        ))}
+      </div>
+    ))}
+  </section>
+
+  {panel.clientes.map((c: any) => (
+    <section class={seccion}>
       <h2 class="text-[22px] font-bold">{c.nombre}</h2>
-      <ul class="flex flex-col gap-2">
-        {c.miembros.map((m: any) => (
-          <li class="flex flex-wrap items-center justify-between gap-2">
-            <span>{m.nombre}, {m.email}. {m.aprueba ? "Aprueba" : "Solo mira"}</span>
+      <div class="flex flex-wrap items-start gap-4">
+        <details class={plegado}>
+          <summary class={enlace}>Nuevo proyecto</summary>
+          <form method="post" class="flex flex-wrap gap-2">
+            <input type="hidden" name="accion" value="proyecto-nuevo" /><input type="hidden" name="cliente" value={c.id} />
+            <input name="nombre" required aria-label="Nombre del proyecto" placeholder="Nombre del proyecto" class={`${campo} flex-1`} />
+            <button class={secundario}>Crear</button>
+          </form>
+        </details>
+        <details class={plegado}>
+          <summary class={enlace}>Renombrar</summary>
+          <form method="post" class="flex flex-wrap gap-2">
+            <input type="hidden" name="accion" value="cliente-renombrar" /><input type="hidden" name="cliente" value={c.id} />
+            <input name="nombre" required aria-label="Nombre del cliente" value={c.nombre} class={`${campo} flex-1`} />
+            <button class={secundario}>Guardar</button>
+          </form>
+        </details>
+        <form method="post">
+          <input type="hidden" name="accion" value="cliente-archivar" /><input type="hidden" name="cliente" value={c.id} />
+          <button class={enlace}>Archivar cliente</button>
+        </form>
+      </div>
+
+      {c.proyectos.map((p: any) => (
+        <div class="flex flex-col gap-2 rounded-[14px] border border-v2-borde p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-base font-bold">{p.nombre}</p>
+            <Pastilla estado={p.porRevisar.length ? "Por revisar" : "Al día"} />
+          </div>
+          <Progreso {...p} />
+          <p class="text-[13px] text-v2-suave">{p.porRevisar.length ? plural(p.porRevisar.length, "entrega por revisar", "entregas por revisar") : p.fases === 0 ? "Vacío. Falta cargar el plan" : ""}</p>
+          <div class="flex flex-wrap gap-3">
+            <a href={`/portal/admin/${p.id}`} class={secundario}>Abrir</a>
+            <form method="post">
+              <input type="hidden" name="accion" value="proyecto-archivar" /><input type="hidden" name="proyecto" value={p.id} />
+              <button class={enlace}>Archivar</button>
+            </form>
+          </div>
+        </div>
+      ))}
+
+      <h3 class="text-base font-bold">Personas con acceso</h3>
+      {c.miembros.map((m: any) => (
+        <div class="flex flex-col gap-1">
+          <p class="text-[15px] font-semibold">{m.nombre}</p>
+          <p class="text-[13px] text-v2-suave">{m.email}. {m.aprueba ? "Aprueba" : "Participa"}</p>
+          <details class={plegado}>
+            <summary class={enlace}>Editar</summary>
+            <form method="post" class="flex flex-col gap-2">
+              <input type="hidden" name="accion" value="miembro-nuevo" /><input type="hidden" name="cliente" value={c.id} />
+              <input type="hidden" name="email" value={m.email} />
+              <input name="nombre" required aria-label="Nombre" value={m.nombre} class={campo} />
+              <label class="flex min-h-11 items-center gap-3"><input type="checkbox" name="aprueba" value="si" checked={m.aprueba} />Es quien aprueba</label>
+              <button class={`${secundario} self-start`}>Guardar</button>
+            </form>
             <form method="post">
               <input type="hidden" name="accion" value="miembro-quitar" /><input type="hidden" name="cliente" value={c.id} />
-              <input type="hidden" name="email" value={m.email} /><button class={boton}>Quitar acceso</button>
+              <input type="hidden" name="email" value={m.email} /><button class={enlace}>Quitar acceso</button>
             </form>
-          </li>
-        ))}
-      </ul>
-      <form method="post" class="flex flex-col gap-2">
-        <input type="hidden" name="accion" value="miembro-nuevo" /><input type="hidden" name="cliente" value={c.id} />
-        <label>Nombre<input name="nombre" required class={campo} /></label>
-        <label>Correo de Google<input type="email" name="email" required class={campo} /></label>
-        <label class="flex min-h-11 items-center gap-3"><input type="checkbox" name="aprueba" value="si" />Es quien aprueba</label>
-        <button class={boton}>Dar acceso</button>
-      </form>
-      <form method="post" class="flex flex-col gap-2">
-        <input type="hidden" name="accion" value="proyecto-nuevo" /><input type="hidden" name="cliente" value={c.id} />
-        <label>Proyecto nuevo<input name="nombre" required class={campo} /></label>
-        <button class={boton}>Crear proyecto</button>
-      </form>
+          </details>
+        </div>
+      ))}
+      <details class={plegado}>
+        <summary class={enlace}>Dar acceso</summary>
+        <form method="post" class="flex flex-col gap-2">
+          <input type="hidden" name="accion" value="miembro-nuevo" /><input type="hidden" name="cliente" value={c.id} />
+          <label>Nombre<input name="nombre" required class={campo} /></label>
+          <label>Correo de Google<input type="email" name="email" required class={campo} /></label>
+          <label class="flex min-h-11 items-center gap-3"><input type="checkbox" name="aprueba" value="si" />Es quien aprueba</label>
+          <button class={`${secundario} self-start`}>Dar acceso</button>
+        </form>
+      </details>
     </section>
   ))}
+
+  <section class={seccion}>
+    <h2 class="text-[22px] font-bold">Archivados</h2>
+    {panel.archivados.length === 0 && <p class="text-v2-cuerpo">No hay nada archivado.</p>}
+    {panel.archivados.map((x: any) => (
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0 flex-1 basis-[180px]">
+          <p class="text-[15px] font-semibold">{x.nombre}</p>
+          <p class="text-[13px] text-v2-suave">{x.tipo === "cliente" ? "Cliente" : x.tipo === "proyecto" ? "Proyecto" : TIPOS[x.tipo as Tipo]}. Archivado {fecha(x.archivado_at)}. Conserva su historial</p>
+        </div>
+        <form method="post">
+          <input type="hidden" name="accion" value={x.tipo === "cliente" ? "cliente-restaurar" : x.tipo === "proyecto" ? "proyecto-restaurar" : "tarea-restaurar"} />
+          <input type="hidden" name="tipo" value={x.tipo} /><input type="hidden" name="id" value={x.id} />
+          <input type="hidden" name="cliente" value={x.tipo === "cliente" ? x.id : ""} />
+          <input type="hidden" name="proyecto" value={x.tipo === "proyecto" ? x.id : (x.proyecto_id ?? "")} />
+          <button class={secundario}>Restaurar</button>
+        </form>
+      </div>
+    ))}
+  </section>
+  <Deshacer />
 </LayoutPortal>
