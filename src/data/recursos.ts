@@ -100,7 +100,7 @@ export const RECURSOS: Recurso[] = [
     slug: "ruta-claude",
     url: "/ruta-claude",
     titulo: "Ruta Claude",
-    descripcion: "Cinco pasos para usar Claude en tu trabajo real, con ejemplos para emprendedores y empleados.",
+    descripcion: "Ocho pasos para usar Claude en tu trabajo real, con ejemplos para emprendedores y empleados.",
     banda: "paso-a-paso",
     formato: "Ruta",
     tema: "Estudiar e investigar con tus documentos",

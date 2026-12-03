@@ -1,0 +1,98 @@
+---
+// Bloqueo desde el Paso 5, con dos salidas: pagar en Hotmart o invitar a N personas que creen su cuenta.
+// Sin precio, fecha, garantía ni preventa. El botón de pago queda inactivo hasta que exista el enlace de Hotmart.
+import { HOTMART_TRAMO_URL, DESBLOQUEO_ACTIVO, type EstadoTramo } from "../../lib/tramo-pago.ts";
+
+interface Props {
+  conSesion: boolean;
+  estado: EstadoTramo;
+  enlace: string;
+  /** Página a la que vuelve la persona después de crear su cuenta. */
+  volver: string;
+}
+const { conSesion, estado, enlace, volver } = Astro.props;
+const llevan = Math.min(estado.invitadosDisponibles, estado.requeridas);
+const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
+---
+
+<section aria-labelledby="t-bloqueo" class="space-y-5 rounded-3xl border border-slate-200/90 bg-white p-8 shadow-sm">
+  <h2 id="t-bloqueo" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Este paso es de pago</h2>
+
+  {!conSesion ? (
+    <>
+      <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+        Crea tu cuenta con Google y verás las dos formas de abrirlo. Los pasos 0 a 4 son gratis.
+      </p>
+      <a
+        href={destino}
+        onclick="if (window.posthog) { window.posthog.capture('ruta_claude_bloqueo_registro_click', { ubicacion: 'bloqueo' }); }"
+        class="inline-flex items-center justify-center gap-2 font-semibold bg-[#00685F] hover:bg-[#005049] text-white rounded-xl py-3.5 px-6 transition text-sm shadow-md"
+      >
+        <span>Crear mi cuenta con Google</span>
+        <span class="text-base leading-none">→</span>
+      </a>
+    </>
+  ) : estado.desbloqueado ? (
+    <p class="text-sm sm:text-base font-semibold text-emerald-700">Tienes acceso a este tramo.</p>
+  ) : (
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+        <p class="text-xs font-mono font-bold uppercase tracking-widest text-slate-500">Primera salida</p>
+        <h3 class="text-lg font-bold text-slate-900">Pagar en Hotmart</h3>
+        <p class="text-sm text-slate-600 leading-relaxed">El pago se hace en Hotmart y abre el tramo en tu cuenta.</p>
+        {HOTMART_TRAMO_URL && DESBLOQUEO_ACTIVO ? (
+          <a
+            href={HOTMART_TRAMO_URL}
+            onclick="if (window.posthog) { window.posthog.capture('ruta_claude_bloqueo_pagar_click', { ubicacion: 'bloqueo' }); }"
+            class="flex min-h-[48px] items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800"
+          >Pagar en Hotmart</a>
+        ) : (
+          <>
+            <button type="button" disabled aria-disabled="true" class="flex min-h-[48px] w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-200 px-4 text-sm font-bold text-slate-500">Pagar en Hotmart</button>
+            <p class="text-xs text-slate-500">Todavía no se puede pagar.</p>
+          </>
+        )}
+      </div>
+
+      <div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+        <p class="text-xs font-mono font-bold uppercase tracking-widest text-slate-500">Segunda salida</p>
+        <h3 class="text-lg font-bold text-slate-900">Invitar a {estado.requeridas} personas</h3>
+        <p class="text-sm text-slate-600 leading-relaxed">
+          Cuando {estado.requeridas} personas creen su cuenta con tu enlace, se abre el tramo sin pagar. Cuenta cada persona que crea su cuenta.
+        </p>
+        <div class="flex gap-1.5" role="img" aria-label={`${llevan} de ${estado.requeridas} personas con cuenta`}>
+          {Array.from({ length: estado.requeridas }).map((_, i) => (
+            <span class:list={["h-2.5 flex-1 rounded-full", i < llevan ? "bg-[#00685F]" : "bg-slate-200"]}></span>
+          ))}
+        </div>
+        <p class="text-xs text-slate-600">{llevan} de {estado.requeridas} personas con cuenta</p>
+        {enlace ? (
+          <>
+            <button
+              type="button"
+              data-copiar-enlace
+              data-enlace={enlace}
+              onclick="if (window.posthog) { window.posthog.capture('ruta_claude_bloqueo_invitar_click', { ubicacion: 'bloqueo' }); }"
+              class="flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-xl border-[1.5px] border-[#00685F] text-sm font-bold text-[#00685F] hover:bg-teal-50"
+            >Copiar mi enlace</button>
+            <p role="status" data-copiado class="min-h-4 text-xs text-slate-600"></p>
+          </>
+        ) : (
+          <p class="text-xs text-slate-500">Tu enlace no está disponible ahora. Vuelve a intentarlo en unos minutos.</p>
+        )}
+      </div>
+    </div>
+  )}
+</section>
+
+<script is:inline>
+  document.querySelectorAll("[data-copiar-enlace]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var t = b.getAttribute("data-enlace") || "";
+      var aviso = b.parentElement && b.parentElement.querySelector("[data-copiado]");
+      var listo = function () { if (aviso) aviso.textContent = "Enlace copiado."; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(listo).catch(function () { window.prompt("Copia este enlace", t); });
+      else window.prompt("Copia este enlace", t);
+    });
+  });
+</script>

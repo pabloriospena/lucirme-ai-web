@@ -2,6 +2,7 @@
 // qué contenidos tiene la persona y en qué estado. Los estados solo avanzan, nunca retroceden.
 import { RECURSOS } from "../data/recursos.ts";
 import { CAMINOS } from "../data/caminos.ts";
+import { SLUGS_RUTA_CLAUDE } from "../data/ruta-claude.ts";
 import { sql } from "./db.ts";
 
 export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const;
@@ -14,6 +15,8 @@ const TIPOS: Record<string, string> = { Ruta: "ruta", Guía: "guia", Herramienta
 export const contenidoValido = (slug: string) => {
   const r = RECURSOS.find((x) => x.slug === slug);
   if (r) return { slug, tipo: TIPOS[r.formato] ?? "guia", tema: r.tema ?? null };
+  // Pasos de la Ruta Claude, que tiene su propia página y no vive en recursos.ts.
+  if (SLUGS_RUTA_CLAUDE.includes(slug)) return { slug, tipo: "ruta", tema: null };
   for (const c of CAMINOS) {
     const p = c.pasos.find((x) => x.slug === slug);
     if (p) return { slug, tipo: TIPOS[p.tipo] ?? "guia", tema: null };
