@@ -148,3 +148,13 @@ html[data-v2][data-tema="oscuro"] .v2-logo-oscuro { display: block; }
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease !important;
   }
 }
+
+/* Camino interno (Web v2). Dos movimientos, solo si la persona no pidió menos movimiento:
+   el visto de Ya lo apliqué se dibuja en 150 ms (cambio de estado) y el del cierre del camino en 300 ms
+   (excepción aprobada por Pablo, 2 dic 2026). Con prefers-reduced-motion activo el visto aparece sin animar. */
+.v2-visto path { stroke-dasharray: 24; stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .v2-aplique-caja:has(input:checked) .v2-visto path { animation: v2-dibuja 150ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+  .v2-visto-cierre path { animation: v2-dibuja 300ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+}
+@keyframes v2-dibuja { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
