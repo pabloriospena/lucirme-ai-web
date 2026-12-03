@@ -1,0 +1,166 @@
+---
+// Ruta Web (nombre provisional). Lista de espera, la señal de demanda que pidió Productos y funnel el 2 dic 2026.
+// Un solo trabajo y un solo botón: Avísame cuando abra. Sin precio, sin fecha y sin decir que ya existen guías o kits.
+// Sin indexar y fuera del menú hasta que Pablo apruebe el lugar en el mapa y el texto final (no se promociona sin señal de demanda).
+// Los pasos son el orden provisional del método de Pablo, sin descripción hasta que apruebe el contenido.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import CasillaAutorizacion from "../../components/v2/CasillaAutorizacion.astro";
+import { PASOS_RUTA_WEB, SEGMENTOS_RUTA_WEB } from "../../data/ruta-web.ts";
+
+const campo =
+  "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
+---
+
+<LayoutV2
+  title="Ruta Web | LuciRMe AI"
+  description="Una ruta para crear tu propia página web con IA. Deja tu correo y te avisamos cuando abra."
+  noindex
+>
+  <div class="mx-auto flex w-full max-w-[860px] flex-col gap-6 px-4 pb-4 pt-2 sm:px-6">
+    <section
+      class="flex flex-col gap-3 rounded-[32px] border-[0.8px] border-v2-marca-borde px-6 py-8 sm:px-12 sm:py-10"
+      style="background: linear-gradient(135deg, var(--v2-hero-desde) 0%, var(--v2-hero-medio) 55%, var(--v2-hero-hasta) 100%)"
+    >
+      <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.6px] text-v2-accion">Próximamente</span>
+      <h1 class="text-[34px] font-extrabold leading-[1.14] tracking-[-0.9px] text-v2-texto sm:text-[44px] sm:tracking-[-1.1px]">Crea tu propia página web con IA.</h1>
+      <p class="max-w-[600px] text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">
+        Una ruta para pasar de una idea a una página publicada, con Google AI Studio, GitHub y Vercel. Pensada para emprendedores, para quien quiere su portafolio web y para PMs.
+      </p>
+    </section>
+
+    <section class="flex flex-col gap-4" aria-labelledby="t-espera">
+      <h2 id="t-espera" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Avísame cuando abra</h2>
+      <p class="text-base leading-6 text-v2-cuerpo">Todavía no está abierta. Deja tu correo y te escribimos cuando abra.</p>
+
+      <form id="form-ruta-web" novalidate aria-label="Lista de espera de la Ruta Web" class="flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo p-6">
+        <div class="flex flex-col gap-1.5">
+          <label for="rw-correo" class="text-sm font-semibold text-v2-texto">Correo</label>
+          <input id="rw-correo" name="email" type="email" autocomplete="email" placeholder="tu@correo.com" aria-describedby="rw-error-correo" class={campo} />
+          <p id="rw-error-correo" class="hidden text-sm text-v2-error">Escribe un correo válido.</p>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="rw-segmento" class="text-sm font-semibold text-v2-texto">¿Cuál se parece más a ti?</label>
+          <select id="rw-segmento" name="segmento" aria-describedby="rw-error-segmento" class={campo}>
+            <option value="">Elige una opción</option>
+            {SEGMENTOS_RUTA_WEB.map((s) => <option value={s}>{s}</option>)}
+          </select>
+          <p id="rw-error-segmento" class="hidden text-sm text-v2-error">Elige la opción que más se parece a ti.</p>
+        </div>
+        <CasillaAutorizacion id="rw-autorizo" clave="rutaWeb" />
+        <button
+          type="submit"
+          class="min-h-[52px] cursor-pointer rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-wait disabled:opacity-70"
+        >
+          Avísame cuando abra
+        </button>
+        <p id="rw-fallo" class="hidden text-sm text-v2-error"></p>
+      </form>
+
+      <div id="rw-listo" role="status" class="hidden items-start gap-3 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4">
+        <span class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-v2-accion text-v2-accion-texto" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+        </span>
+        <span>
+          <b class="block text-base text-v2-texto">¡Listo, te avisamos!</b>
+          <span class="text-sm leading-5 text-v2-cuerpo">Cuando la Ruta Web abra, te escribimos.</span>
+          <a
+            href="/empezar"
+            class="mt-3 inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion hover:bg-v2-marca-tinte"
+            onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'mientras-tanto-elegir-camino', pagina: 'ruta-web' }); }"
+          >
+            Mientras tanto, elegir un camino
+          </a>
+        </span>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3" aria-labelledby="t-pasos">
+      <h2 id="t-pasos" class="text-2xl font-bold text-v2-texto">Lo que viene</h2>
+      <p class="text-base leading-6 text-v2-cuerpo">Este es el orden provisional de los pasos. Puede cambiar antes de abrir.</p>
+      <ol class="flex flex-col gap-2">
+        {
+          PASOS_RUTA_WEB.map((p) => (
+            <li class="box-border flex min-h-[60px] items-center gap-4 rounded-[20px] border-[0.8px] border-dashed border-v2-control bg-v2-superficie px-5 py-3.5">
+              <span class="flex h-11 w-11 flex-none items-center justify-center rounded-[14px] border-[0.8px] border-v2-neutro bg-v2-chip text-base font-bold text-v2-cuerpo" aria-hidden="true">{p.numero}</span>
+              <span class="min-w-0 flex-1 text-[17px] font-bold text-v2-texto"><span class="sr-only">Paso {p.numero}. </span>{p.titulo}</span>
+              <span class="flex-none rounded-full border-[0.8px] border-v2-neutro bg-v2-chip px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var form = document.getElementById("form-ruta-web");
+      var correo = document.getElementById("rw-correo");
+      var segmento = document.getElementById("rw-segmento");
+      var autorizo = document.getElementById("rw-autorizo");
+      var errorCorreo = document.getElementById("rw-error-correo");
+      var errorSegmento = document.getElementById("rw-error-segmento");
+      var errorAut = document.getElementById("rw-autorizo-error");
+      var fallo = document.getElementById("rw-fallo");
+      var listo = document.getElementById("rw-listo");
+      var boton = form.querySelector("button[type=submit]");
+
+      // Canal de origen por UTM. Solo se envía el origen y el evento de visita lleva la campaña. Sin datos personales.
+      var params = new URLSearchParams(window.location.search);
+      var utmSource = (params.get("utm_source") || "").toLowerCase();
+      var utmCampaign = (params.get("utm_campaign") || "").toLowerCase();
+      if (window.posthog) window.posthog.capture("ruta_web_visita", { utm_source: utmSource || "directo", utm_campaign: utmCampaign || "sin_campana" });
+
+      function marcar(campo, errorEl, on) {
+        campo.setAttribute("aria-invalid", on ? "true" : "false");
+        errorEl.classList.toggle("hidden", !on);
+      }
+      function marcarAutorizo(on) {
+        autorizo.setAttribute("aria-invalid", on ? "true" : "false");
+        errorAut.classList.toggle("hidden", !on);
+        errorAut.classList.toggle("flex", on);
+      }
+      correo.addEventListener("input", function () { marcar(correo, errorCorreo, false); });
+      segmento.addEventListener("change", function () { marcar(segmento, errorSegmento, false); });
+      autorizo.addEventListener("change", function () { marcarAutorizo(false); });
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        fallo.classList.add("hidden");
+        var valor = correo.value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)) { marcar(correo, errorCorreo, true); correo.focus(); return; }
+        marcar(correo, errorCorreo, false);
+        if (!segmento.value) { marcar(segmento, errorSegmento, true); segmento.focus(); return; }
+        marcar(segmento, errorSegmento, false);
+        if (!autorizo.checked) { marcarAutorizo(true); autorizo.focus(); return; }
+        marcarAutorizo(false);
+        boton.disabled = true;
+        fetch("/api/lista-espera-ruta-web", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: valor, segmento: segmento.value, autorizo: true, utm: { source: utmSource } }),
+        })
+          .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+          .then(function (d) {
+            if (d.ok) {
+              // El evento no lleva el correo.
+              if (window.posthog) window.posthog.capture("ruta_web_anotado", { segmento: segmento.value, utm_source: utmSource || "directo", utm_campaign: utmCampaign || "sin_campana" });
+              form.classList.add("hidden");
+              listo.classList.remove("hidden");
+              listo.classList.add("flex");
+            } else if (d.campo === "email") { marcar(correo, errorCorreo, true); correo.focus(); }
+            else if (d.campo === "segmento") { marcar(segmento, errorSegmento, true); segmento.focus(); }
+            else if (d.campo === "autorizo") { marcarAutorizo(true); autorizo.focus(); }
+            else {
+              fallo.textContent = d.error || "No pudimos registrar tu correo. Intenta de nuevo.";
+              fallo.classList.remove("hidden");
+            }
+          })
+          .catch(function () {
+            fallo.textContent = "No pudimos registrar tu correo. Intenta de nuevo.";
+            fallo.classList.remove("hidden");
+          })
+          .then(function () { boton.disabled = false; });
+      });
+    })();
+  </script>
+</LayoutV2>
