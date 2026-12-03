@@ -28,7 +28,7 @@ interface Props {
 const { camino, sesion, muestra = null, invitarCuenta = true } = Astro.props;
 const conCuenta = sesion.conSesion || muestra === "estados" || muestra === "fin";
 // Lo que todavía no funciona de verdad se ve solo fuera de producción.
-const vistaPrevia = process.env.VERCEL_ENV !== "production";
+const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
 
 const secuencia: EstadoPaso[] = ["aplicada", "leida", "abierta", "desbloqueada"];
 const pasos = camino.pasos;
