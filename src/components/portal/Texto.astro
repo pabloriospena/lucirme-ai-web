@@ -1,0 +1,10 @@
+---
+import { bloques } from "../../lib/portal-propuesta.ts";
+const { texto } = Astro.props as { texto: string };
+---
+
+{bloques(texto).map((b) =>
+  b.tipo === "titulo" ? <h2 class="mt-3 text-[22px] font-bold">{b.texto}</h2>
+    : b.tipo === "lista" ? <ul class="flex list-disc flex-col gap-1.5 pl-5">{b.puntos.map((p) => <li>{p}</li>)}</ul>
+    : <p>{b.texto}</p>
+)}
