@@ -1,5 +1,5 @@
 -- Portal: propuesta de cada proyecto, con versiones y aprobación. Cambio aditivo, no toca tablas existentes.
--- PENDIENTE: no aplicada en ninguna rama. Se aplica solo con aprobación de Pablo.
+-- Aplicada el 4 dic 2026 en Neon main (base lucirme), con aprobación de Pablo. PENDIENTE en la rama preview.
 -- El texto y los valores viven en la base, nunca en el repositorio.
 -- Cada guardado es una versión nueva. El cliente ve la última publicada.
 create table if not exists portal_propuestas (
