@@ -7,6 +7,7 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import {
   acceso, ESTADOS_ENTREGABLE, estadoFase, estadoPendiente, leerProyecto, porDecidir, progreso, proximaFecha, resumen,
 } from "../../../lib/portal.ts";
+import { leerPropuesta } from "../../../lib/portal-propuesta.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { dia, enlace, fecha, plural, principal, titulo } from "../../../lib/portal-vista.ts";
 
@@ -19,6 +20,7 @@ const a = await acceso(db, persona, id);
 if (!a) return new Response("No encontrado", { status: 404 });
 
 const datos = await leerProyecto(db, a.id);
+const hayPropuesta = Boolean((await leerPropuesta(db, persona, a.id))?.publicada);
 const r = resumen(datos);
 const soloMio = Astro.url.searchParams.get("filtro") === "mio";
 const base = `/portal/${a.id}`;
@@ -72,6 +74,7 @@ const filtro = (activo: boolean) =>
     <a href="/portal" class={enlace}>Tus proyectos</a>
     <p class="text-sm text-v2-suave">{a.cliente}</p>
     <h1 class={titulo}>{a.nombre}</h1>
+    {(a.admin || hayPropuesta) && <a href={`${base}/propuesta`} class={enlace}>Ver propuesta</a>}
     {a.admin && <a href={`/portal/admin/${a.id}`} class={enlace}>Editar proyecto</a>}
   </div>
   <Progreso {...r} etiqueta={`Progreso del proyecto, ${r.hechos} de ${r.total} entregables`} />

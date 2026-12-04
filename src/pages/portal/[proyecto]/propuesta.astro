@@ -1,0 +1,98 @@
+---
+import LayoutPortal from "../../../layouts/LayoutPortal.astro";
+import Guardado from "../../../components/portal/Guardado.astro";
+import Pastilla from "../../../components/portal/Pastilla.astro";
+import Texto from "../../../components/portal/Texto.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { actuarPropuesta, leerPropuesta } from "../../../lib/portal-propuesta.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { campo, enlace, fecha, hora, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+
+const id = Astro.params.proyecto ?? "";
+const ruta = `/portal/${id}/propuesta`;
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent(ruta)}`);
+if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
+const db = sql();
+
+if (Astro.request.method === "POST") {
+  const ok = await actuarPropuesta(db, persona, id, await Astro.request.formData());
+  return Astro.redirect(`${ruta}?${ok ? "ok" : "error"}=1`, 303);
+}
+
+const datos = await leerPropuesta(db, persona, id);
+if (!datos) return new Response("No encontrado", { status: 404 });
+const { a, publicada, borrador } = datos;
+if (!a.admin && !publicada) return new Response("No encontrado", { status: 404 });
+
+const ajustar = a.admin && Astro.url.searchParams.has("ajustar");
+const confirmar = Astro.url.searchParams.has("confirmar");
+const puedeAprobar = a.aprueba && publicada && publicada.valores && !publicada.aprobadaPor;
+const estado = publicada?.aprobadaPor ? "Aprobada" : puedeAprobar ? "Por decidir" : publicada ? "Publicada" : "Sin publicar";
+---
+
+<LayoutPortal titulo="Propuesta">
+  <div class="flex flex-col gap-1">
+    <a href={`/portal/${a.id}`} class={enlace}>Volver al proyecto</a>
+    <p class="text-sm text-v2-suave">{a.cliente}. {a.nombre}</p>
+    <div class="flex flex-wrap items-center gap-3"><h1 class={titulo}>Propuesta</h1><Pastilla estado={estado} /></div>
+  </div>
+  <Guardado />
+
+  {ajustar ? (
+    <form method="post" action={ruta} class="flex flex-col gap-4">
+      <label class="flex flex-col gap-1.5 text-sm font-semibold">Texto
+        <textarea name="cuerpo" rows="18" required maxlength="20000" class={campo}>{borrador?.cuerpo}</textarea>
+      </label>
+      <p class="text-[13px] text-v2-suave">Empieza una línea con ## para un subtítulo y con - para un punto de lista.</p>
+      <label class="flex flex-col gap-1.5 text-sm font-semibold">Valores y forma de pago
+        <textarea name="valores" rows="8" maxlength="4000" class={campo}>{borrador?.valores}</textarea>
+      </label>
+      <label class="flex min-h-11 items-center gap-3 text-base">
+        <input type="checkbox" name="visibles" value="si" checked={borrador?.valoresVisibles} class="h-5 w-5" />
+        Mostrar los valores al cliente
+      </label>
+      <p class="text-[13px] text-v2-suave">El cliente no ve nada de lo que cambies hasta que publiques. Al publicar una versión nueva hay que aprobarla otra vez.</p>
+      <div class="flex flex-wrap gap-3">
+        <button name="accion" value="publicar" class={principal}>Publicar</button>
+        <button name="accion" value="guardar" class={secundario}>Guardar borrador</button>
+        <a href={ruta} class={enlace}>Cancelar</a>
+      </div>
+    </form>
+  ) : (
+    <>
+      {a.admin && (
+        <div class="flex flex-wrap items-center gap-3">
+          <a href={`${ruta}?ajustar=1`} class={secundario}>Ajustar</a>
+          {borrador && !borrador.publicada && <p class="text-sm text-v2-suave">Tienes un borrador sin publicar.</p>}
+          {publicada && !publicada.valores && <p class="text-sm text-v2-suave">El cliente no ve los valores.</p>}
+        </div>
+      )}
+      {!publicada ? <p class="text-v2-cuerpo">Todavía no has publicado la propuesta.</p> : (
+        <>
+          <article class="flex flex-col gap-3"><Texto texto={publicada.cuerpo} /></article>
+          {publicada.valores && (
+            <section class={seccion}>
+              <h2 class="text-[22px] font-bold">Valores y forma de pago</h2>
+              <Texto texto={publicada.valores} />
+            </section>
+          )}
+          {publicada.aprobadaPor && (
+            <p class="font-semibold">Aprobada por {publicada.aprobadaPor} el {fecha(publicada.aprobadaEl!)} a las {hora(publicada.aprobadaEl!)}</p>
+          )}
+          {puedeAprobar && !confirmar && <div><a href={`${ruta}?confirmar=1`} class={principal}>Aprobar</a></div>}
+          {puedeAprobar && confirmar && (
+            <form method="post" action={ruta} class={seccion}>
+              <p>Vas a aprobar esta propuesta con tu nombre y la fecha de hoy.</p>
+              <input type="hidden" name="version" value={publicada.id} />
+              <div class="flex flex-wrap gap-3">
+                <button name="accion" value="aprobar" class={principal}>Sí, aprobar</button>
+                <a href={ruta} class={enlace}>Cancelar</a>
+              </div>
+            </form>
+          )}
+        </>
+      )}
+    </>
+  )}
+</LayoutPortal>
