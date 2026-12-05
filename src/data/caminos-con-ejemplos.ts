@@ -4,6 +4,7 @@
 import type { Camino, PasoCamino } from "./caminos.ts";
 import { RUTA_CLAUDE_DATA } from "./ruta-claude.ts";
 import { RUTA_EVIDENCIA_DATA } from "./ruta-evidencia";
+import { RUTA_PRODUCTO_DATA } from "./ruta-product";
 import { PASOS_RUTA_WEB } from "./ruta-web.ts";
 
 const pendiente = (acceso: "gratis" | "pago") => (acceso === "pago" ? "Será de pago." : "Estamos preparando este paso.");
@@ -39,6 +40,23 @@ export const CAMINO_EVIDENCIA: Camino = {
     url: p.href ?? "",
     acceso: p.acceso === "pago" ? "de-pago" : "gratis",
     proximamente: p.estado !== "disponible",
+  })),
+};
+
+export const CAMINO_PRODUCT: Camino = {
+  slug: "product",
+  titulo: "Product Management",
+  trayecto: "Conecta tus herramientas de producto con IA, paso a paso",
+  enfoque: "Un camino por el ciclo de vida de producto, sobre tus procesos reales y no sobre un temario.",
+  base: 0,
+  pasos: RUTA_PRODUCTO_DATA.map((p): PasoCamino => ({
+    slug: `ruta-product-paso-${Number(p.numero)}`,
+    tipo: p.subtituloCategoria,
+    titulo: p.titulo.replace(/^Paso \d+ · /, ""),
+    descripcion: p.descripcion,
+    url: `/ruta-product/paso-${Number(p.numero)}`,
+    acceso: "gratis",
+    proximamente: p.estado !== "disponible" && !p.entrable,
   })),
 };
 
