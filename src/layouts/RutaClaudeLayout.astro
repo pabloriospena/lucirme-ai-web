@@ -1,8 +1,6 @@
 ---
-import Header from "../components/ruta-claude/Header.astro";
-import Footer from "../components/ruta-claude/Footer.astro";
-import PostHog from "../components/PostHog.astro";
-import "../styles/global.css";
+// Plantilla de las páginas internas del Camino Claude, con el mismo look de la vista de camino (LayoutV2).
+import LayoutV2 from "./LayoutV2.astro";
 import { leerSesion } from "../lib/cuenta-v2.ts";
 import { SLUGS_RUTA_CLAUDE } from "../data/ruta-claude";
 
@@ -32,73 +30,36 @@ const mostrarBarra = !conSesion && ["/ruta-claude", "/ruta-claude/paso-0", "/rut
 const destinoRegistro = `/v2/entrar?redirect_url=${encodeURIComponent(ruta || "/ruta-claude")}`;
 // Slug de la página para guardar el progreso: ruta-claude-paso-N o ruta-claude-prompt.
 const slugPagina = SLUGS_RUTA_CLAUDE.find((s) => s === `ruta-claude-${ruta.split("/").pop()}`) ?? "";
-const canonicalUrl = canonical || new URL(Astro.url.pathname, "https://lucirme.com").href;
 ---
 
-<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{fullTitle}</title>
-    <meta name="description" content={description} />
-    <meta name="author" content="Pablo Ríos - LuciRMe AI" />
-    <link rel="canonical" href={canonicalUrl} />
-    <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="LuciRMe AI" />
-    <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:image" content={image} />
-    <meta property="og:locale" content="es_CO" />
-
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={fullTitle} />
-    <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={image} />
-
-    <PostHog />
-
-    <style is:global>
-      :root {
-        /* reemplazar con manual de marca */
-        --color-primary: #00685F;
-        --color-primary-hover: #005049;
-        --color-bg: #F8FAFC;
-        --color-surface: #FFFFFF;
-        --color-text: #0B1C30;
-        --color-muted: #64748B;
-        --color-border: #E2E8F0;
-        --color-accent: #059669;
-      }
-      [data-oculto="1"] { display: none !important; }
-      [data-ruta-claude-registrado="1"] [data-solo-sin-registro] { display: none; }
-      body {
-        background-color: var(--color-bg);
-        color: var(--color-text);
-      }
-    </style>
-  </head>
-  <body class="min-h-screen flex flex-col antialiased selection:bg-teal-100 selection:text-teal-900">
-    <Header conSesion={conSesion} />
-    <main class={`flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-8 ${mostrarBarra ? "pb-28 sm:pb-8" : ""}`}>
-      <slot />
-    </main>
-    <Footer />
+<LayoutV2
+  title={fullTitle}
+  description={description}
+  image={image}
+  canonical={canonical}
+  sesion={sesion}
+  sinAvance
+>
+  <style is:global>
+    [data-oculto="1"] { display: none !important; }
+    [data-ruta-claude-registrado="1"] [data-solo-sin-registro] { display: none; }
+    /* Con la barra de registro visible en móvil, el botón de Lucki sube para no taparla. */
+    @media (max-width: 639px) {
+      body:has(#barra-registro:not([data-oculto])) .chat-c { --chat-sube: 76px !important; }
+    }
+  </style>
+  <div class={`mx-auto w-full max-w-[760px] px-4 py-6 sm:px-6 ${mostrarBarra ? "pb-28 sm:pb-8" : ""}`}>
+    <slot />
+  </div>
     {mostrarBarra && (
       <div
         id="barra-registro"
-        class="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur shadow-[0_-4px_16px_rgba(15,23,42,0.08)] px-4 py-3"
+        class="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t-[0.8px] border-v2-borde bg-v2-fondo px-4 py-3"
       >
         <a
           id="barra-registro-cta"
           href={destinoRegistro}
-          class="flex w-full items-center justify-center gap-2 font-semibold bg-[#00685F] hover:bg-[#005049] text-white rounded-xl py-3.5 px-5 transition text-base shadow-md focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-600"
+          class="flex w-full items-center justify-center gap-2 min-h-[52px] rounded-full bg-v2-accion px-5 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
         >
           <span>Guardar mi avance</span>
           <span class="text-base leading-none">→</span>
@@ -122,15 +83,6 @@ const canonicalUrl = canonical || new URL(Astro.url.pathname, "https://lucirme.c
             var h = document.documentElement;
             if ((window.scrollY + window.innerHeight) / h.scrollHeight > 0.9) { leida = true; guardar("leida"); }
           }, { passive: true });
-        })();
-      </script>
-    )}
-    {conSesion && (
-      <script is:inline>
-        // Si la persona llegó con un enlace de invitación, se registra una sola vez al tener sesión.
-        (function () {
-          if (document.cookie.indexOf("lucirme_ref=") === -1) return;
-          try { fetch("/api/invitacion", { method: "POST", keepalive: true }).catch(function () {}); } catch (e) {}
         })();
       </script>
     )}
@@ -159,7 +111,7 @@ const canonicalUrl = canonical || new URL(Astro.url.pathname, "https://lucirme.c
         // Barra fija y botón del encabezado: un solo botón de registro por pantalla.
         var barraCta = document.getElementById('barra-registro-cta');
         var barra = document.getElementById('barra-registro');
-        var headerCta = document.getElementById('header-cta-registro');
+        var headerCta = null;
         var formularios = document.querySelectorAll('[data-registro]');
         var registro = null;
         try { registro = window.localStorage.getItem('ruta_claude_registrado') === '1'; } catch (e) {}
@@ -191,5 +143,4 @@ const canonicalUrl = canonical || new URL(Astro.url.pathname, "https://lucirme.c
         });
       })();
     </script>
-  </body>
-</html>
+</LayoutV2>
