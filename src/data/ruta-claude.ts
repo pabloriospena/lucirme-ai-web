@@ -1,7 +1,7 @@
 // Ruta Claude, ocho pasos (Pasos 0 a 7). Fuente: Notion, página Plan. Ruta Claude mejorada, sección 2.
 // Hasta el Paso 4 es gratis con registro. Desde el Paso 5 es de pago o se desbloquea invitando.
 // Aquí no hay precios ni fechas. Los precios se leen de Reglas sección 3 o de Hotmart.
-// Pablo no ha aprobado los borradores de los Pasos 1, 3, 5, 6 y 7. Por eso esos pasos solo llevan título y van como Próximamente.
+// Pablo aprobó los Pasos 1 y 3 el 5 dic 2026. Los Pasos 5, 6 y 7 solo llevan título y van como Próximamente.
 export type EstadoPasoClaude = "disponible" | "proximamente";
 export type AccesoPasoClaude = "gratis" | "pago";
 
@@ -47,8 +47,9 @@ export const RUTA_CLAUDE_DATA: PasoClaude[] = [
     slug: slugPaso(1),
     titulo: "Claude de escritorio, ventajas y desventajas",
     etiqueta: "Claude de escritorio",
+    descripcion: "Decides si te conviene usar Claude desde la app de escritorio o desde el navegador, con sus ventajas y desventajas a la vista.",
     acceso: "gratis",
-    estado: "proximamente",
+    estado: "disponible",
     href: "/ruta-claude/paso-1",
   },
   {
@@ -66,8 +67,9 @@ export const RUTA_CLAUDE_DATA: PasoClaude[] = [
     slug: slugPaso(3),
     titulo: "Skills y plugins, qué son",
     etiqueta: "Skills y plugins",
+    descripcion: "Entiendes qué es un skill y qué es un plugin, en qué se diferencian de un proyecto y dónde los encuentras.",
     acceso: "gratis",
-    estado: "proximamente",
+    estado: "disponible",
     href: "/ruta-claude/paso-3",
   },
   {
