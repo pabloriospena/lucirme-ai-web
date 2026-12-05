@@ -1,6 +1,8 @@
 ---
 // Plantilla de las páginas internas del Camino Product, con el mismo look de la vista de camino (LayoutV2).
 import LayoutV2 from "./LayoutV2.astro";
+import CasillaAplique from "../components/v2/CasillaAplique.astro";
+import { leerSesion } from "../lib/cuenta-v2.ts";
 
 interface Props {
   title: string;
@@ -11,10 +13,37 @@ interface Props {
 
 const { title, description, image = "https://lucirme.com/logo-lucirme.png", canonical } = Astro.props;
 const fullTitle = `${title} | LuciRMe AI`;
+const sesion = await leerSesion(Astro);
+// Las cinco páginas de paso guardan el avance: abierta, leída y aplicada.
+const paso = Astro.url.pathname.match(/^\/ruta-product\/(paso-[0-4])\/?$/)?.[1];
+const slugPaso = sesion.conSesion && paso ? `ruta-product-${paso}` : "";
 ---
 
-<LayoutV2 title={fullTitle} description={description} image={image} canonical={canonical} sinAvance>
+<LayoutV2 title={fullTitle} description={description} image={image} canonical={canonical} sesion={sesion} sinAvance>
   <div class="mx-auto w-full max-w-[760px] px-4 py-6 sm:px-6">
     <slot />
+    {slugPaso && (
+      <section data-paso={slugPaso} aria-labelledby="t-avance" class="mt-10 flex flex-col gap-3">
+        <h2 id="t-avance" class="text-xl font-bold text-v2-texto">Tu avance</h2>
+        <p data-estado-guardado role="status" class="text-sm leading-5 text-v2-cuerpo">Tu avance se guarda en tu cuenta. Cuando lo hayas usado, márcalo.</p>
+        <CasillaAplique id="aplique-pagina" marcada={sesion.conSesion && sesion.estados?.[slugPaso] === "aplicada"} />
+      </section>
+    )}
   </div>
+  {slugPaso && (
+    <script is:inline define:vars={{ slugPaso }}>
+      (function () {
+        function guardar(estado) {
+          fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slugPaso, estado: estado }), keepalive: true }).catch(function () {});
+        }
+        guardar("abierta");
+        var leida = false;
+        window.addEventListener("scroll", function () {
+          if (leida) return;
+          var h = document.documentElement;
+          if ((window.scrollY + window.innerHeight) / h.scrollHeight > 0.9) { leida = true; guardar("leida"); }
+        }, { passive: true });
+      })();
+    </script>
+  )}
 </LayoutV2>

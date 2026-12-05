@@ -8,6 +8,7 @@ import { leerSesion } from "../../lib/cuenta-v2.ts";
 
 const camino = caminoPorSlug(Astro.params.slug);
 if (!camino) return new Response(null, { status: 404 });
+if (camino.url) return Astro.redirect(camino.url + Astro.url.search, 301);
 
 const muestra = Astro.url.searchParams.get("muestra");
 const sesion = await leerSesion(Astro);

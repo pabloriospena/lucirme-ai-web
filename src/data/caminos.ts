@@ -2,6 +2,7 @@
 // y cierra con el producto de pago. Los títulos, descripciones, accesos y precios salen de recursos.ts y precios.ts.
 // Aquí solo va el orden, el tipo que se muestra, el enlace de pago y los textos propios de cada camino.
 // Textos en voz de la web: español neutro, tuteando. Sin precios ni fechas escritos a mano.
+import { RUTA_PRODUCTO_DATA } from "./ruta-product.ts";
 import { RECURSOS, type Acceso } from "./recursos.ts";
 import { textoPrecio } from "./precios.ts";
 import { LINKS } from "../lib/constants.js";
@@ -32,7 +33,13 @@ export interface Camino {
   pasos: PasoCamino[];
   // Número del primer paso. Claude y Evidencia empiezan en 0, como sus páginas.
   base?: number;
+  // Dirección propia, cuando el camino no vive en /camino/[slug].
+  url?: string;
+  // true cuando sus pasos están abiertos desde el principio y ninguno espera a otro.
+  sinBloqueo?: boolean;
 }
+
+export const urlCamino = (c: Camino) => c.url ?? `/camino/${c.slug}`;
 
 const recurso = (slug: string) => {
   const r = RECURSOS.find((x) => x.slug === slug);
@@ -89,14 +96,25 @@ export const CAMINOS: Camino[] = [
     ],
   },
   {
+    // Un solo camino de Product (decisión de Pablo, 4 dic 2026): los cinco pasos de /ruta-product más el ebook.
+    // El slug se conserva para el inicio, el índice y Mi cuenta. /camino/product-management redirige.
     slug: "product-management",
     titulo: "Product Management",
-    trayecto: "De una idea de producto a un pitch listo",
-    enfoque: "Mapea tu idea, depura tu backlog y escribe tu pitch, con un ebook para ir más a fondo.",
+    url: "/ruta-product",
+    base: 0,
+    sinBloqueo: true,
+    trayecto: "Conecta tus herramientas de producto con IA, paso a paso",
+    enfoque: "Un camino por el ciclo de vida de producto, sobre tus procesos reales, con un ebook para ir más a fondo.",
     pasos: [
-      paso("ideador-producto"),
-      paso("backlog-detox"),
-      paso("shapeup-builder"),
+      ...RUTA_PRODUCTO_DATA.map((p): PasoCamino => ({
+        slug: `ruta-product-paso-${Number(p.numero)}`,
+        tipo: p.subtituloCategoria,
+        titulo: p.titulo.replace(/^Paso \d+ · /, ""),
+        descripcion: p.descripcion,
+        url: `/ruta-product/paso-${Number(p.numero)}`,
+        acceso: "gratis",
+        proximamente: p.estado !== "disponible" && !p.entrable,
+      })),
       paso("ebook-pm", { tipo: "Ebook", titulo: "Ebook Product Management sin bullshit", hrefPago: LINKS.ebook }),
     ],
   },

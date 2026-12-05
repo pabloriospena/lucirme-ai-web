@@ -13,7 +13,7 @@
 // Los patrones de páginas permitidas están en chat-paginas.ts. scripts/verificar-chat.mjs falla el build si algo B2B se cuela.
 import { RECURSOS } from "../data/recursos.ts";
 import { PROMPTS } from "../data/prompts.ts";
-import { CAMINOS } from "../data/caminos.ts";
+import { CAMINOS, urlCamino } from "../data/caminos.ts";
 import { publicados, ARTICULOS } from "../data/biblioteca.js";
 import { textoDeAstro, trocear } from "./chat-buscar.js";
 
@@ -67,7 +67,7 @@ export function construirTrozos(PAGINAS: Record<string, string>): Trozo[] {
   for (const c of CAMINOS) {
     const pasos = c.pasos.map((p, i) => `Paso ${i + 1}. ${p.titulo}. ${p.tipo}, ${ETIQUETA_ACCESO[p.acceso] ?? "ver acceso en el paso"}. ${p.descripcion}`).join("\n");
     trocear(`${c.titulo}, camino paso a paso. ${c.trayecto}. ${c.enfoque}\n${pasos}`).forEach((texto, i) =>
-      trozos.push({ id: `camino:${c.slug}:${i}`, titulo: `Camino: ${c.titulo}`, url: `/camino/${c.slug}`, tipo: "Camino", texto })
+      trozos.push({ id: `camino:${c.slug}:${i}`, titulo: `Camino: ${c.titulo}`, url: urlCamino(c), tipo: "Camino", texto })
     );
   }
 
