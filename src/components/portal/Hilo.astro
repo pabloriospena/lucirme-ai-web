@@ -1,0 +1,60 @@
+---
+// Archivos y avances de una tarea. Los permisos se vuelven a comprobar en el servidor al guardar.
+import { campo, enlace, fecha, hora, seccion, secundario } from "../../lib/portal-vista.ts";
+const { proyecto, archivos, avances, email, admin, puedeEscribir, puedeSubir } = Astro.props;
+const peso = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+const accept = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt";
+---
+
+<section class={seccion} aria-labelledby="t-archivos">
+  <h2 id="t-archivos" class="text-base font-bold">Archivos</h2>
+  {archivos.length === 0 && <p class="text-sm text-v2-cuerpo">Todavía no hay archivos.</p>}
+  <ul class="flex flex-col gap-2">
+    {archivos.map((x: any) => (
+      <li class="flex flex-wrap items-center justify-between gap-3 border-b border-v2-borde pb-2">
+        <div class="min-w-0 flex-1 basis-[180px]">
+          <a href={`/portal/${proyecto}/archivo/${x.id}`} class={`${enlace} break-all`}>{x.nombre}</a>
+          <p class="text-[13px] text-v2-suave">{peso(x.bytes)}. {x.subido_por}, {fecha(x.subido_at)}</p>
+        </div>
+        {puedeEscribir && (admin || x.email === email) && (
+          <form method="post">
+            <input type="hidden" name="accion" value="archivo-archivar" /><input type="hidden" name="archivo" value={x.id} />
+            <button class={enlace}>Archivar<span class="sr-only">&nbsp;{x.nombre}</span></button>
+          </form>
+        )}
+      </li>
+    ))}
+  </ul>
+  {puedeEscribir && puedeSubir && (
+    <form method="post" enctype="multipart/form-data" class="flex flex-col gap-2 rounded-[14px] border border-dashed border-v2-control p-3.5">
+      <input type="hidden" name="accion" value="archivo-subir" />
+      <label class="flex flex-col gap-1.5 text-sm font-semibold">Sube un archivo
+        <input type="file" name="archivo" required accept={accept} class="w-full min-w-0 text-sm font-normal" />
+      </label>
+      <p class="text-[13px] text-v2-suave">PDF, imágenes, Office, CSV o TXT, hasta 4 MB.</p>
+      <button class={`${secundario} self-start`}>Subir</button>
+    </form>
+  )}
+</section>
+
+<section class={seccion} aria-labelledby="t-avances">
+  <h2 id="t-avances" class="text-base font-bold">Avances</h2>
+  {avances.length === 0 && <p class="text-sm text-v2-cuerpo">Todavía no hay avances.</p>}
+  <ul class="flex flex-col gap-3">
+    {avances.map((v: any) => (
+      <li class="border-b border-v2-borde pb-2">
+        <p class="text-[13px] text-v2-suave">{v.nombre}, {fecha(v.creado_at)} a las {hora(v.creado_at)}</p>
+        <p class="whitespace-pre-wrap break-words">{v.texto}</p>
+      </li>
+    ))}
+  </ul>
+  {puedeEscribir && (
+    <form method="post" class="flex flex-col gap-2">
+      <input type="hidden" name="accion" value="avance" />
+      <label class="flex flex-col gap-1.5 text-sm font-semibold">Escribe un avance
+        <textarea name="texto" required maxlength="2000" rows="3" class={`${campo} font-normal`}></textarea>
+      </label>
+      <button class={`${secundario} self-start`}>Publicar</button>
+    </form>
+  )}
+</section>
