@@ -54,6 +54,19 @@ const plegado = "flex flex-col gap-2";
     <div class={cifra(false)}><p class="text-[32px] font-extrabold">{esperando}</p><p class="text-sm text-v2-cuerpo">Decisiones esperando al cliente</p></div>
   </div>
 
+  {panel.sinLeer.length > 0 && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Avances sin leer</h2>
+      {panel.sinLeer.map((v: any) => (
+        <div class="flex flex-col">
+          <p class="text-[13px] text-v2-suave">{v.proyecto}. {v.nombre}, {fecha(v.creado_at)}</p>
+          <p class="line-clamp-2 break-words">{v.texto}</p>
+          <a href={`/portal/${v.proyecto_id}/${v.tipo}/${v.tarea_id}`} class={enlace}>Abrir</a>
+        </div>
+      ))}
+    </section>
+  )}
+
   <section class={seccion}>
     <h2 class="text-[22px] font-bold">Por revisar</h2>
     {porRevisar.length === 0 && <p class="text-v2-cuerpo">No hay nada por revisar.</p>}
@@ -158,10 +171,10 @@ const plegado = "flex flex-col gap-2";
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0 flex-1 basis-[180px]">
           <p class="text-[15px] font-semibold">{x.nombre}</p>
-          <p class="text-[13px] text-v2-suave">{x.tipo === "cliente" ? "Cliente" : x.tipo === "proyecto" ? "Proyecto" : TIPOS[x.tipo as Tipo]}. Archivado {fecha(x.archivado_at)}. Conserva su historial</p>
+          <p class="text-[13px] text-v2-suave">{x.tipo === "cliente" ? "Cliente" : x.tipo === "proyecto" ? "Proyecto" : x.tipo === "archivo" ? "Archivo" : TIPOS[x.tipo as Tipo]}. Archivado {fecha(x.archivado_at)}. Conserva su historial</p>
         </div>
         <form method="post">
-          <input type="hidden" name="accion" value={x.tipo === "cliente" ? "cliente-restaurar" : x.tipo === "proyecto" ? "proyecto-restaurar" : "tarea-restaurar"} />
+          <input type="hidden" name="accion" value={x.tipo === "cliente" ? "cliente-restaurar" : x.tipo === "proyecto" ? "proyecto-restaurar" : x.tipo === "archivo" ? "archivo-restaurar" : "tarea-restaurar"} />
           <input type="hidden" name="tipo" value={x.tipo} /><input type="hidden" name="id" value={x.id} />
           <input type="hidden" name="cliente" value={x.tipo === "cliente" ? x.id : ""} />
           <input type="hidden" name="proyecto" value={x.tipo === "proyecto" ? x.id : (x.proyecto_id ?? "")} />

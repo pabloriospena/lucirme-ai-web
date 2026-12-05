@@ -99,6 +99,105 @@ export const resumen = ({ fases }: Proyecto) => {
   };
 };
 
+// Avances y archivos de una tarea. Los límites los aprobó Pablo el 3 dic 2026.
+export const MAX_ARCHIVO = 4 * 1024 * 1024;
+export const MAX_PROYECTO = 200 * 1024 * 1024;
+// La extensión decide el tipo. Nunca se confía en el que manda el navegador.
+export const FORMATOS: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
+  doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  csv: "text/csv", txt: "text/plain",
+};
+// Dónde se guardan los bytes. Se recibe como parámetro para poder probar sin Vercel Blob.
+export interface Almacen { guardar: (ruta: string, datos: File, tipo: string) => Promise<void> }
+
+// La columna sale de una lista fija. La tarea tiene que ser de este proyecto y estar sin archivar.
+const tareaViva = async (db: Db, tipo: string, id: string, proyectoId: string) => {
+  if (!ID.test(id)) return false;
+  const filas = tipo === "entregable"
+    ? await db`select 1 from portal_entregables where id = ${id} and proyecto_id = ${proyectoId} and archivado_at is null`
+    : tipo === "decision"
+    ? await db`select 1 from portal_decisiones where id = ${id} and proyecto_id = ${proyectoId} and archivado_at is null`
+    : tipo === "pendiente"
+    ? await db`select 1 from portal_pendientes where id = ${id} and proyecto_id = ${proyectoId} and archivado_at is null`
+    : [];
+  return filas.length > 0;
+};
+const columnas = (tipo: Tipo, id: string) => ({
+  entregable: tipo === "entregable" ? id : null,
+  decision: tipo === "decision" ? id : null,
+  pendiente: tipo === "pendiente" ? id : null,
+});
+
+export const leerHilo = async (db: Db, proyectoId: string, tareaId: string) => {
+  const [avances, archivos] = await Promise.all([
+    db`select id, nombre, texto, creado_at from portal_avances
+       where proyecto_id = ${proyectoId} and coalesce(entregable_id, decision_id, pendiente_id) = ${tareaId} order by id`,
+    db`select id, nombre, bytes, subido_por, email, subido_at from portal_archivos
+       where proyecto_id = ${proyectoId} and coalesce(entregable_id, decision_id, pendiente_id) = ${tareaId}
+         and archivado_at is null order by subido_at`,
+  ]);
+  return { avances, archivos };
+};
+
+export const comentar = async (db: Db, p: Persona, proyectoId: string, tipo: Tipo, tareaId: string, contenido: string) => {
+  const a = await acceso(db, p, proyectoId);
+  const limpio = contenido.trim().slice(0, 2000);
+  if (!a || a.archivado || !limpio || !(await tareaViva(db, tipo, tareaId, a.id))) return false;
+  const c = columnas(tipo, tareaId);
+  // Lo que escribe el administrador nace leído: la marca es para lo que le llega.
+  await db`insert into portal_avances (proyecto_id, entregable_id, decision_id, pendiente_id, nombre, email, texto, leido_admin_at)
+    values (${a.id}, ${c.entregable}, ${c.decision}, ${c.pendiente}, ${a.miembro ?? "Pablo"}, ${p.email}, ${limpio},
+            case when ${a.admin}::boolean then now() end)`;
+  return true;
+};
+
+export type ResultadoSubida = "ok" | "permiso" | "formato" | "peso" | "cupo";
+export const subirArchivo = async (db: Db, almacen: Almacen, p: Persona, proyectoId: string, tipo: Tipo, tareaId: string, archivo: File): Promise<ResultadoSubida> => {
+  const a = await acceso(db, p, proyectoId);
+  if (!a || a.archivado || !(await tareaViva(db, tipo, tareaId, a.id))) return "permiso";
+  const nombre = (archivo.name.split(/[\\/]/).pop() ?? "").replace(/[\u0000-\u001f"]/g, "").trim().slice(-150);
+  const ext = nombre.includes(".") ? nombre.split(".").pop()!.toLowerCase() : "";
+  if (!Object.hasOwn(FORMATOS, ext)) return "formato";
+  if (!archivo.size || archivo.size > MAX_ARCHIVO) return "peso";
+  // Lo archivado sigue ocupando espacio, así que también cuenta.
+  const [{ usado }] = await db`select coalesce(sum(bytes), 0)::bigint as usado from portal_archivos where proyecto_id = ${a.id}`;
+  if (Number(usado) + archivo.size > MAX_PROYECTO) return "cupo";
+  const ruta = `portal/${a.id}/${crypto.randomUUID()}.${ext}`;
+  await almacen.guardar(ruta, archivo, FORMATOS[ext]);
+  const c = columnas(tipo, tareaId);
+  await db`insert into portal_archivos (proyecto_id, entregable_id, decision_id, pendiente_id, nombre, tipo, bytes, ruta, subido_por, email)
+    values (${a.id}, ${c.entregable}, ${c.decision}, ${c.pendiente}, ${nombre}, ${FORMATOS[ext]}, ${archivo.size}, ${ruta}, ${a.miembro ?? "Pablo"}, ${p.email})`;
+  return "ok";
+};
+
+// Cada persona archiva lo suyo. El administrador, cualquiera. Los bytes no se borran.
+export const archivarArchivo = async (db: Db, p: Persona, proyectoId: string, archivoId: string, si: boolean) => {
+  const a = await acceso(db, p, proyectoId);
+  if (!a || a.archivado || !ID.test(archivoId)) return false;
+  const filas = await db`update portal_archivos set archivado_at = case when ${si}::boolean then now() end
+    where id = ${archivoId} and proyecto_id = ${a.id} and (${a.admin}::boolean or email = ${p.email}) returning id`;
+  return filas.length > 0;
+};
+
+// Solo entrega la ruta privada si la persona puede ver el proyecto del archivo.
+export const archivoPara = async (db: Db, p: Persona, proyectoId: string, archivoId: string) => {
+  const a = await acceso(db, p, proyectoId);
+  if (!a || !ID.test(archivoId)) return undefined;
+  const [f] = await db`select nombre, tipo, ruta from portal_archivos
+    where id = ${archivoId} and proyecto_id = ${a.id} and (${a.admin}::boolean or archivado_at is null)`;
+  return f as { nombre: string; tipo: string; ruta: string } | undefined;
+};
+
+export const marcarLeidos = async (db: Db, p: Persona, proyectoId: string, tareaId: string) => {
+  if (!(await esAdmin(db, p))) return;
+  await db`update portal_avances set leido_admin_at = now()
+    where proyecto_id = ${proyectoId} and coalesce(entregable_id, decision_id, pendiente_id) = ${tareaId} and leido_admin_at is null`;
+};
+
 const texto = (f: FormData, clave: string, max = 200) => String(f.get(clave) ?? "").trim().slice(0, max);
 
 const archivar = async (db: Db, tipo: string, id: string, proyectoId: string, archivar: boolean) => {
@@ -216,6 +315,7 @@ export const administrar = async (db: Db, p: Persona, f: FormData): Promise<bool
     return true;
   }
   const proyectoId = texto(f, "proyecto");
+  if (accion === "archivo-restaurar") return archivarArchivo(db, p, proyectoId, texto(f, "id"), false);
   if (accion === "proyecto-renombrar" || accion === "proyecto-archivar" || accion === "proyecto-restaurar") {
     if (!ID.test(proyectoId)) return false;
     if (accion === "proyecto-renombrar") {
@@ -260,7 +360,7 @@ export const administrar = async (db: Db, p: Persona, f: FormData): Promise<bool
 
 export const leerPanel = async (db: Db, p: Persona) => {
   if (!(await esAdmin(db, p))) return undefined;
-  const [clientes, miembros, proyectos, archivados] = await Promise.all([
+  const [clientes, miembros, proyectos, archivados, sinLeer] = await Promise.all([
     db`select id, nombre from portal_clientes where archivado_at is null order by nombre`,
     db`select cliente_id, email, nombre, aprueba from portal_miembros order by nombre`,
     db`select id, cliente_id, nombre from portal_proyectos where archivado_at is null order by created_at`,
@@ -269,7 +369,13 @@ export const leerPanel = async (db: Db, p: Persona) => {
        union all select 'entregable', id, proyecto_id, nombre, archivado_at from portal_entregables where archivado_at is not null
        union all select 'decision', id, proyecto_id, titulo, archivado_at from portal_decisiones where archivado_at is not null
        union all select 'pendiente', id, proyecto_id, texto, archivado_at from portal_pendientes where archivado_at is not null
+       union all select 'archivo', id, proyecto_id, nombre, archivado_at from portal_archivos where archivado_at is not null
        order by archivado_at desc`,
+    db`select v.proyecto_id, pr.nombre as proyecto, v.nombre, v.texto, v.creado_at,
+              case when v.entregable_id is not null then 'entregable' when v.decision_id is not null then 'decision' else 'pendiente' end as tipo,
+              coalesce(v.entregable_id, v.decision_id, v.pendiente_id) as tarea_id
+       from portal_avances v join portal_proyectos pr on pr.id = v.proyecto_id
+       where v.leido_admin_at is null and pr.archivado_at is null order by v.id desc limit 20`,
   ]);
   const vivos = new Set(clientes.map((c) => c.id));
   const conResumen = await Promise.all(
@@ -285,5 +391,6 @@ export const leerPanel = async (db: Db, p: Persona) => {
       proyectos: conResumen.filter((x: any) => x.cliente_id === c.id) as any[],
     })),
     archivados,
+    sinLeer,
   };
 };

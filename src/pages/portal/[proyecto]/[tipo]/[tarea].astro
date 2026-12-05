@@ -2,8 +2,12 @@
 import LayoutPortal from "../../../../layouts/LayoutPortal.astro";
 import Guardado from "../../../../components/portal/Guardado.astro";
 import Pastilla from "../../../../components/portal/Pastilla.astro";
+import Hilo from "../../../../components/portal/Hilo.astro";
 import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
-import { acceso, actuar, ESTADOS_ENTREGABLE, estadoPendiente, leerProyecto, TIPOS, type Tipo } from "../../../../lib/portal.ts";
+import {
+  acceso, actuar, archivarArchivo, comentar, ESTADOS_ENTREGABLE, estadoPendiente, leerHilo, leerProyecto, marcarLeidos, subirArchivo, TIPOS, type Tipo,
+} from "../../../../lib/portal.ts";
+import { almacen, hayAlmacen } from "../../../../lib/portal-archivos.ts";
 import { personaPortal } from "../../../../lib/portal-sesion.ts";
 import { dia, enlace, fecha, hora, principal, seccion, secundario, titulo } from "../../../../lib/portal-vista.ts";
 
@@ -27,10 +31,28 @@ if (Astro.request.method === "POST") {
   // La tarea es la de la dirección, no la que venga en el formulario.
   f.set("id", tarea);
   const accion = String(f.get("accion"));
-  const ok = (accion === "aprobar" || accion === "entregar") && (await actuar(db, persona, a.id, f));
-  return Astro.redirect(`${ruta}?${ok ? "ok" : "error"}=1`, 303);
+  let ok = false;
+  let motivo = "1";
+  if (accion === "aprobar" || accion === "entregar") ok = await actuar(db, persona, a.id, f);
+  else if (accion === "avance") ok = await comentar(db, persona, a.id, tipo as Tipo, tarea, String(f.get("texto") ?? ""));
+  else if (accion === "archivo-archivar") ok = await archivarArchivo(db, persona, a.id, String(f.get("archivo") ?? ""), true);
+  else if (accion === "archivo-subir") {
+    const archivo = f.get("archivo");
+    if (archivo instanceof File && hayAlmacen()) {
+      try {
+        const r = await subirArchivo(db, almacen, persona, a.id, tipo as Tipo, tarea, archivo);
+        ok = r === "ok";
+        motivo = r;
+      } catch (e) {
+        console.error("No se pudo subir el archivo del portal", e);
+      }
+    }
+  }
+  return Astro.redirect(`${ruta}?${ok ? "ok=1" : `error=${motivo}`}`, 303);
 }
 
+const hilo = await leerHilo(db, a.id, tarea);
+await marcarLeidos(db, persona, a.id, tarea);
 const q = Astro.url.searchParams;
 const vigente = tipo === "decision" ? t.historial[0] : undefined;
 const confirmar = tipo === "decision" && a.aprueba && t.opciones.includes(q.get("opcion")) ? q.get("opcion")! : undefined;
@@ -40,6 +62,11 @@ const estado = tipo === "decision" ? (vigente ? "Aprobada" : "Por decidir")
   : ESTADOS_ENTREGABLE[t.estado as keyof typeof ESTADOS_ENTREGABLE];
 const nombre = tipo === "decision" ? t.titulo : tipo === "pendiente" ? t.texto : t.nombre;
 const volver = `/portal/${a.id}`;
+const errorArchivo = ({
+  formato: "Ese formato no se admite.",
+  peso: "El archivo supera los 4 MB o está vacío.",
+  cupo: "El proyecto llegó a sus 200 MB de archivos.",
+} as Record<string, string>)[q.get("error") ?? ""];
 ---
 
 <LayoutPortal titulo={nombre}>
@@ -49,6 +76,7 @@ const volver = `/portal/${a.id}`;
     <div class="flex flex-wrap items-center gap-3"><h1 class={titulo}>{nombre}</h1><Pastilla estado={estado} /></div>
   </div>
   <Guardado />
+  {errorArchivo && <p class="text-sm text-v2-error">{errorArchivo}</p>}
 
   {tipo === "decision" && (
     <section class={seccion}>
@@ -127,4 +155,6 @@ const volver = `/portal/${a.id}`;
       </dl>
     </section>
   )}
+
+  <Hilo proyecto={a.id} {...hilo} email={persona.email} admin={a.admin} puedeEscribir={!a.archivado} puedeSubir={hayAlmacen()} />
 </LayoutPortal>
