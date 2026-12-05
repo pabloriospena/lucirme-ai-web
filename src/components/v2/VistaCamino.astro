@@ -11,7 +11,7 @@ import TuAvance from "./TuAvance.astro";
 import DatoConFuente from "./DatoConFuente.astro";
 import InvitaA5 from "./InvitaA5.astro";
 import BarraContinuar from "./BarraContinuar.astro";
-import { CAMINOS, esPago, resumenPasos, type Camino, type PasoCamino } from "../../data/caminos.ts";
+import { CAMINOS, esPago, resumenPasos, urlCamino, type Camino, type PasoCamino } from "../../data/caminos.ts";
 import { codigoDe, INVITACIONES_REQUERIDAS } from "../../lib/invitaciones.ts";
 import { hayBaseDeDatos } from "../../lib/db.ts";
 import { aplicadosEn, invitacionesRequeridas, RUTA_ENTRAR, type SesionV2 } from "../../lib/cuenta-v2.ts";
@@ -24,8 +24,10 @@ interface Props {
   muestra?: string | null;
   // false cuando la página ya tiene otro botón de color para quien no tiene cuenta (lista de espera).
   invitarCuenta?: boolean;
+  // true cuando el camino todavía no guarda el avance: ningún paso se bloquea y no se habla de avance.
+  libre?: boolean;
 }
-const { camino, sesion, muestra = null, invitarCuenta = true } = Astro.props;
+const { camino, sesion, muestra = null, invitarCuenta = true, libre = false } = Astro.props;
 const conCuenta = sesion.conSesion || muestra === "estados" || muestra === "fin";
 // Lo que todavía no funciona de verdad se ve solo fuera de producción.
 const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
@@ -39,7 +41,7 @@ const abiertos = pasos.filter((p) => !p.proximamente);
 const hayPendientes = abiertos.length < pasos.length;
 const resumen = hayPendientes
   ? `${pasos.length} pasos, ${abiertos.length} disponibles y ${pasos.length - abiertos.length} próximamente`.replace(`${pasos.length} pasos, 0 disponibles y ${pasos.length} próximamente`, `${pasos.length} pasos, todos próximamente`)
-  : resumenPasos(camino);
+  : libre ? `${pasos.length} pasos` : resumenPasos(camino);
 const sinEstado = (p: PasoCamino) => esPago(p) || p.acceso === "cierre-por-definir" || Boolean(p.proximamente);
 let estados: (EstadoPaso | undefined)[] = pasos.map(() => undefined);
 if (muestra === "estados") {
@@ -78,8 +80,8 @@ const pasoActual = actual >= 0 ? pasos[actual] : undefined;
 const tituloActual = tocaGrupo ? "Elige cómo seguir" : (pasoActual?.titulo ?? "");
 const hrefActual = tocaGrupo ? "#paso-actual" : (pasoActual?.url ?? "#paso-actual");
 const apoyoActual = tocaGrupo ? "Ya aplicaste lo gratis. Elige cómo seguir con el producto que más te sirva." : (pasoActual?.descripcion ?? "");
-const hayContinuar = conCuenta && !terminado && (tocaGrupo || Boolean(pasoActual));
-const alDia = conCuenta && !terminado && !hayContinuar && hayPendientes && abiertos.length > 0;
+const hayContinuar = !libre && conCuenta && !terminado && (tocaGrupo || Boolean(pasoActual));
+const alDia = !libre && conCuenta && !terminado && !hayContinuar && hayPendientes && abiertos.length > 0;
 
 const indice = CAMINOS.findIndex((c) => c.slug === camino.slug);
 const otros = [CAMINOS[(indice + 1) % CAMINOS.length], CAMINOS[(indice + 2) % CAMINOS.length]];
@@ -130,7 +132,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                 <h2 id="t-siguiente" class="text-2xl font-bold leading-8 text-v2-texto">Sigue con {otros[0].titulo}</h2>
                 <p class="text-lg leading-7 text-v2-cuerpo">{otros[0].enfoque}</p>
                 <div>
-                  <a href={`/camino/${otros[0].slug}`} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover">
+                  <a href={urlCamino(otros[0])} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover">
                     Empezar este camino<span class="sr-only">&nbsp;{otros[0].titulo}</span>
                   </a>
                 </div>
@@ -146,7 +148,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
 
           <slot name="accion" />
 
-          {!conCuenta && invitarCuenta && (
+          {!conCuenta && invitarCuenta && !libre && (
             <section aria-labelledby="t-cuenta" class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-fondo p-5 sm:p-6">
               <h2 id="t-cuenta" class="text-2xl font-bold leading-8 text-v2-texto">Crea tu cuenta y guarda tu avance</h2>
               <p class="text-lg leading-7 text-v2-cuerpo">Es gratis y entras con Google. Ves en qué paso vas y qué sigue.</p>
@@ -173,7 +175,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                   </li>
                 ) : !conCuenta && esPago(p) ? (
                   <li><TarjetaPaso paso={ajustar(p)} camino={camino.slug} invitaciones={invitacionesDe(p)} /></li>
-                ) : !conCuenta ? (
+                ) : !conCuenta || libre || camino.sinBloqueo ? (
                   <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="disponible" />
                 ) : (
                   <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} variante="bloqueado" seAbreCon={i > 0 ? numeroDe(i - 1) : undefined} />
@@ -210,7 +212,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
 
         <aside aria-label="Para ti" class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
           <h2 class="text-[22px] font-bold text-v2-texto lg:sr-only">Para ti</h2>
-          {conCuenta ? (
+          {libre ? null : conCuenta ? (
             <TuAvance aplicados={aplicados} total={pasos.length} titulo={camino.titulo} meta={meta} />
           ) : (
             <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">

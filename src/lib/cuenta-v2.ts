@@ -61,8 +61,9 @@ export const todosTerminados = (p: ProgresoCaminos) => CAMINOS.length > 0 && CAM
 export const siguientePaso = (p: ProgresoCaminos): { camino: Camino; paso: PasoCamino; numero: number } | undefined => {
   const camino = CAMINOS.find((c) => caminoEmpezado(c, p) && !caminoTerminado(c, p));
   if (!camino) return undefined;
-  const numero = aplicadosDe(camino, p) + 1;
-  return { camino, paso: camino.pasos[numero - 1], numero };
+  const i = aplicadosDe(camino, p);
+  // El número que se muestra respeta el primer paso del camino (Product empieza en 0).
+  return { camino, paso: camino.pasos[i], numero: i + (camino.base ?? 1) };
 };
 
 // ---------------------------------------------------------------------------------------------
