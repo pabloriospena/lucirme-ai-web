@@ -1,13 +1,14 @@
 ---
 import LayoutPortal from "../../../layouts/LayoutPortal.astro";
 import Deshacer from "../../../components/portal/Deshacer.astro";
+import Dinamico from "../../../components/portal/Dinamico.astro";
 import Guardado from "../../../components/portal/Guardado.astro";
 import Pastilla from "../../../components/portal/Pastilla.astro";
 import Progreso from "../../../components/portal/Progreso.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { actuar, administrar, leerPanel, TIPOS, type Tipo } from "../../../lib/portal.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
-import { campo, enlace, fecha, plural, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+import { campo, dia, enlace, fecha, plural, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
 const persona = await personaPortal(Astro.locals);
 if (!persona) return Astro.redirect("/v2/entrar?redirect_url=/portal/admin");
@@ -53,6 +54,27 @@ const plegado = "flex flex-col gap-2";
     <div class={cifra(porRevisar.length > 0)}><p class="text-[32px] font-extrabold text-v2-accion">{porRevisar.length}</p><p class="text-sm text-v2-cuerpo">Entregas por revisar</p></div>
     <div class={cifra(false)}><p class="text-[32px] font-extrabold">{esperando}</p><p class="text-sm text-v2-cuerpo">Decisiones esperando al cliente</p></div>
   </div>
+
+  <section class={seccion}>
+    <h2 class="text-[22px] font-bold">Todos los proyectos</h2>
+    {proyectos.length === 0 && <p class="text-v2-cuerpo">Todavía no hay proyectos.</p>}
+    {proyectos.length > 3 && <input data-filtro type="search" aria-label="Buscar proyecto o cliente" placeholder="Buscar proyecto o cliente" class={campo} />}
+    {proyectos.map((p: any) => {
+      const personas = panel.clientes.find((c: any) => c.id === p.cliente_id)?.miembros.length ?? 0;
+      return (
+        <div data-buscable class="flex flex-col gap-1.5 border-b border-v2-borde pb-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <a href={`/portal/admin/${p.id}`} class={`${enlace} font-bold`}>{p.cliente}. {p.nombre}</a>
+            <Pastilla estado={p.porRevisar.length ? "Por revisar" : "Al día"} />
+          </div>
+          <Progreso hechos={p.hechos} total={p.total} pct={p.pct} />
+          <p class="text-[13px] text-v2-suave">
+            {plural(p.porRevisar.length, "entrega por revisar", "entregas por revisar")}. {plural(p.decisiones.length, "decisión esperando", "decisiones esperando")}. {plural(p.sinLeer, "avance sin leer", "avances sin leer")}. {p.proxima ? `Próxima fecha ${dia(p.proxima)}` : "Sin próxima fecha"}. {personas === 0 ? "Nadie del cliente tiene acceso" : plural(personas, "persona con acceso", "personas con acceso")}.
+          </p>
+        </div>
+      );
+    })}
+  </section>
 
   {panel.sinLeer.length > 0 && (
     <section class={seccion}>
@@ -184,4 +206,5 @@ const plegado = "flex flex-col gap-2";
     ))}
   </section>
   <Deshacer />
+  <Dinamico />
 </LayoutPortal>

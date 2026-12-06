@@ -1,0 +1,113 @@
+---
+// Panel de edición sin recargar. Mejora progresiva: sin JavaScript todo sigue funcionando con recarga, como antes.
+// Cada formulario se envía por detrás, el servidor sigue haciendo todas las comprobaciones, y se reemplaza solo el contenido principal.
+---
+<script>
+  const principal = () => document.querySelector("main") as HTMLElement;
+  // Identifica un bloque desplegable para volver a abrirlo después de actualizar.
+  const clave = (d: Element) =>
+    [...d.querySelectorAll<HTMLInputElement>("input[type=hidden]")].map((i) => i.value).join("|") + "|" + (d.querySelector("summary")?.textContent ?? "").trim();
+  let ocupado = false;
+
+  const enviar = async (datos: FormData, origen?: Element | null) => {
+    if (ocupado) return;
+    ocupado = true;
+    const abiertos = new Set([...document.querySelectorAll("main details[open]")].map(clave));
+    const cerrar = origen?.closest("details") ? clave(origen.closest("details")!) : "";
+    principal().setAttribute("aria-busy", "true");
+    try {
+      const r = await fetch(location.pathname, { method: "POST", body: datos, credentials: "same-origin" });
+      const html = await r.text();
+      const nuevo = new DOMParser().parseFromString(html, "text/html").querySelector("main");
+      const destino = new URL(r.url);
+      if (!nuevo || destino.origin !== location.origin || !destino.pathname.startsWith("/portal")) {
+        location.href = r.url;
+        return;
+      }
+      principal().innerHTML = nuevo.innerHTML;
+      history.replaceState(null, "", destino.pathname + destino.search);
+      principal().querySelectorAll("details").forEach((d) => {
+        const k = clave(d);
+        if (k !== cerrar && abiertos.has(k)) d.open = true;
+      });
+    } catch {
+      principal().insertAdjacentHTML("afterbegin", '<p role="alert" class="text-sm text-v2-error">No hubo conexión. No se guardó.</p>');
+    } finally {
+      ocupado = false;
+      principal().removeAttribute("aria-busy");
+    }
+  };
+
+  document.addEventListener("submit", (e) => {
+    const f = e.target as HTMLFormElement;
+    if (f.method !== "post" || !f.closest("main") || f.querySelector("input[type=file]")) return;
+    e.preventDefault();
+    enviar(new FormData(f, (e as SubmitEvent).submitter), f);
+  });
+
+  // Reordenar: se manda el orden completo de la lista y el servidor valida que sean filas del proyecto.
+  const ids = (lista: Element) => [...lista.querySelectorAll<HTMLElement>(":scope > [data-fila]")].map((x) => x.dataset.id!);
+  const guardarOrden = (lista: HTMLElement) => {
+    const datos = new FormData();
+    datos.set("accion", "reordenar");
+    datos.set("tipo", lista.dataset.lista!);
+    ids(lista).forEach((id) => datos.append("ids", id));
+    enviar(datos);
+  };
+
+  document.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-mover]");
+    if (!b) return;
+    const fila = b.closest<HTMLElement>("[data-fila]");
+    const lista = fila?.parentElement;
+    if (!fila || !lista) return;
+    const arriba = b.dataset.mover === "-1";
+    const otro = arriba ? fila.previousElementSibling : fila.nextElementSibling;
+    if (!otro || !otro.matches("[data-fila]")) return;
+    if (arriba) lista.insertBefore(fila, otro);
+    else lista.insertBefore(otro, fila);
+    guardarOrden(lista);
+  });
+
+  // Arrastrar con el mouse. En el celular se usan los botones Subir y Bajar.
+  let arrastrada: HTMLElement | null = null;
+  let orden = "";
+  document.addEventListener("pointerdown", (e) => {
+    const asa = (e.target as HTMLElement).closest("[data-asa]");
+    const fila = asa?.closest<HTMLElement>("[data-fila]");
+    if (fila) fila.draggable = true;
+  });
+  document.addEventListener("dragstart", (e) => {
+    const fila = (e.target as HTMLElement).closest?.("[data-fila]") as HTMLElement | null;
+    if (!fila || !fila.draggable || !fila.parentElement) return;
+    arrastrada = fila;
+    orden = ids(fila.parentElement).join();
+    e.dataTransfer!.effectAllowed = "move";
+    e.dataTransfer!.setData("text/plain", fila.dataset.id ?? "");
+  });
+  document.addEventListener("dragover", (e) => {
+    if (!arrastrada) return;
+    const sobre = (e.target as HTMLElement).closest<HTMLElement>("[data-fila]");
+    if (!sobre || sobre === arrastrada || sobre.parentElement !== arrastrada.parentElement) return;
+    e.preventDefault();
+    const r = sobre.getBoundingClientRect();
+    sobre.parentElement!.insertBefore(arrastrada, e.clientY > r.top + r.height / 2 ? sobre.nextSibling : sobre);
+  });
+  document.addEventListener("dragend", () => {
+    const fila = arrastrada;
+    arrastrada = null;
+    if (!fila || !fila.parentElement) return;
+    fila.draggable = false;
+    if (ids(fila.parentElement).join() !== orden) guardarOrden(fila.parentElement);
+  });
+
+  // Buscar proyecto en el panel.
+  document.addEventListener("input", (e) => {
+    const i = (e.target as HTMLElement).closest<HTMLInputElement>("[data-filtro]");
+    if (!i) return;
+    const q = i.value.trim().toLowerCase();
+    document.querySelectorAll<HTMLElement>("[data-buscable]").forEach((x) => {
+      x.style.display = q && !(x.textContent ?? "").toLowerCase().includes(q) ? "none" : "";
+    });
+  });
+</script>

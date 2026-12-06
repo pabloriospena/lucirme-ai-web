@@ -218,6 +218,45 @@ const archivar = async (db: Db, tipo: string, id: string, proyectoId: string, ar
   return filas.length > 0;
 };
 
+// Reordena una lista dentro de un proyecto: las filas intercambian entre sí los números de orden que ya tenían.
+// Las entregables, decisiones y pendientes se mueven solo dentro de su fase.
+const reordenar = async (db: Db, proyectoId: string, tipo: string, ids: string[]) => {
+  const n = ids.length;
+  if (tipo === "fase") {
+    const [c] = await db`select count(*)::int as n from portal_fases where id = any(${ids}::uuid[]) and proyecto_id = ${proyectoId} and archivado_at is null`;
+    if (c.n !== n) return false;
+    await db`with nuevo as (select t.id::uuid as id, t.ord from unnest(${ids}::text[]) with ordinality as t(id, ord)),
+      actual as (select orden, row_number() over (order by orden) as rn from portal_fases where id = any(${ids}::uuid[]) and proyecto_id = ${proyectoId})
+      update portal_fases x set orden = a.orden from nuevo n join actual a on a.rn = n.ord where x.id = n.id and x.proyecto_id = ${proyectoId}`;
+    return true;
+  }
+  if (tipo === "entregable") {
+    const [c] = await db`select count(*)::int as n, count(distinct fase_id)::int as fases from portal_entregables where id = any(${ids}::uuid[]) and proyecto_id = ${proyectoId} and archivado_at is null`;
+    if (c.n !== n || c.fases !== 1) return false;
+    await db`with nuevo as (select t.id::uuid as id, t.ord from unnest(${ids}::text[]) with ordinality as t(id, ord)),
+      actual as (select orden, row_number() over (order by orden) as rn from portal_entregables where id = any(${ids}::uuid[]) and proyecto_id = ${proyectoId})
+      update portal_entregables x set orden = a.orden from nuevo n join actual a on a.rn = n.ord where x.id = n.id and x.proyecto_id = ${proyectoId}`;
+    return true;
+  }
+  if (tipo === "decision") {
+    const [c] = await db`select count(*)::int as n, count(distinct fase_id)::int as fases from portal_decisiones where id = any(${ids}::uuid[]) and proyecto_id = ${proyectoId} and archivado_at is null`;
+    if (c.n !== n || c.fases !== 1) return false;
+    await db`with nuevo as (select t.id::uuid as id, t.ord from unnest(${ids}::text[]) with ordinality as t(id, ord)),
+      actual as (select orden, row_number() over (order by orden) as rn from portal_decisiones where id = any(${ids}::uuid[]) and proyecto_id = ${proyectoId})
+      update portal_decisiones x set orden = a.orden from nuevo n join actual a on a.rn = n.ord where x.id = n.id and x.proyecto_id = ${proyectoId}`;
+    return true;
+  }
+  if (tipo === "pendiente") {
+    const [c] = await db`select count(*)::int as n, count(distinct fase_id)::int as fases from portal_pendientes where id = any(${ids}::uuid[]) and proyecto_id = ${proyectoId} and archivado_at is null`;
+    if (c.n !== n || c.fases !== 1) return false;
+    await db`with nuevo as (select t.id::uuid as id, t.ord from unnest(${ids}::text[]) with ordinality as t(id, ord)),
+      actual as (select orden, row_number() over (order by orden) as rn from portal_pendientes where id = any(${ids}::uuid[]) and proyecto_id = ${proyectoId})
+      update portal_pendientes x set orden = a.orden from nuevo n join actual a on a.rn = n.ord where x.id = n.id and x.proyecto_id = ${proyectoId}`;
+    return true;
+  }
+  return false;
+};
+
 // Acciones sobre un proyecto. Devuelve false si la persona no puede o los datos no sirven.
 export const actuar = async (db: Db, p: Persona, proyectoId: string, f: FormData): Promise<boolean> => {
   const a = await acceso(db, p, proyectoId);
@@ -251,6 +290,12 @@ export const actuar = async (db: Db, p: Persona, proyectoId: string, f: FormData
   const fecha = texto(f, "fecha");
   if (fecha && !FECHA.test(fecha)) return false;
 
+  if (accion === "reordenar") {
+    const tipo = texto(f, "tipo");
+    const lista = [...new Set(f.getAll("ids").map((x) => String(x)))];
+    if (lista.length < 2 || lista.length > 200 || !lista.every((x) => ID.test(x))) return false;
+    try { return await reordenar(db, a.id, tipo, lista); } catch (e) { console.error("No se pudo reordenar", e); return false; }
+  }
   if (accion === "fase-nueva") {
     if (!nombre) return false;
     const filas = await db`insert into portal_fases (proyecto_id, nombre) values (${a.id}, ${nombre})
@@ -368,7 +413,7 @@ export const administrar = async (db: Db, p: Persona, f: FormData): Promise<bool
 
 export const leerPanel = async (db: Db, p: Persona) => {
   if (!(await esAdmin(db, p))) return undefined;
-  const [clientes, miembros, proyectos, archivados, sinLeer] = await Promise.all([
+  const [clientes, miembros, proyectos, archivados, sinLeer, sinLeerPorProyecto] = await Promise.all([
     db`select id, nombre from portal_clientes where archivado_at is null order by nombre`,
     db`select cliente_id, email, nombre, aprueba from portal_miembros order by nombre`,
     db`select id, cliente_id, nombre from portal_proyectos where archivado_at is null order by created_at`,
@@ -384,12 +429,17 @@ export const leerPanel = async (db: Db, p: Persona) => {
               coalesce(v.entregable_id, v.decision_id, v.pendiente_id) as tarea_id
        from portal_avances v join portal_proyectos pr on pr.id = v.proyecto_id
        where v.leido_admin_at is null and pr.archivado_at is null order by v.id desc limit 20`,
+    db`select proyecto_id, count(*)::int as n from portal_avances where leido_admin_at is null group by proyecto_id`,
   ]);
   const vivos = new Set(clientes.map((c) => c.id));
   const conResumen = await Promise.all(
     proyectos.filter((x) => vivos.has(x.cliente_id)).map(async (x) => {
       const datos = await leerProyecto(db, x.id);
-      return { ...x, ...resumen(datos), fases: datos.fases.length };
+      return {
+        ...x, ...resumen(datos), fases: datos.fases.length,
+        proxima: proximaFecha(datos.fases.flatMap((f) => f.entregables)),
+        sinLeer: Number(sinLeerPorProyecto.find((v: any) => v.proyecto_id === x.id)?.n ?? 0),
+      };
     }),
   );
   return {

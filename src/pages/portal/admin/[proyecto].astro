@@ -1,6 +1,7 @@
 ---
 import LayoutPortal from "../../../layouts/LayoutPortal.astro";
 import Deshacer from "../../../components/portal/Deshacer.astro";
+import Dinamico from "../../../components/portal/Dinamico.astro";
 import Guardado from "../../../components/portal/Guardado.astro";
 import Pastilla from "../../../components/portal/Pastilla.astro";
 import Progreso from "../../../components/portal/Progreso.astro";
@@ -30,6 +31,8 @@ if (Astro.request.method === "POST") {
 const datos = await leerProyecto(db, a.id);
 const r = resumen(datos);
 const fila = "flex flex-col gap-1 border-b border-v2-borde pb-3";
+// Subir y Bajar sirven con el dedo y el teclado. El asa sirve para arrastrar con el mouse.
+const mover = (n: number) => n > 1;
 ---
 
 <LayoutPortal titulo={`Edición, ${a.nombre}`}>
@@ -52,12 +55,24 @@ const fila = "flex flex-col gap-1 border-b border-v2-borde pb-3";
   <Progreso {...r} etiqueta={`Progreso del proyecto, ${r.hechos} de ${r.total} entregables`} />
   <Guardado />
 
+  <div class="contents" data-lista="fase">
   {datos.fases.map((f) => (
-    <section class={seccion}>
-      <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-[22px] font-bold">{f.nombre}</h2><Pastilla estado={estadoFase(f.entregables)} /></div>
+    <section class={seccion} data-fila data-id={f.id}>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-[22px] font-bold">{f.nombre}</h2>
+        <div class="flex flex-wrap items-center gap-3">
+          {mover(datos.fases.length) && (<>
+            <span data-asa class="hidden min-h-11 cursor-grab select-none items-center text-sm text-v2-suave md:inline-flex" title="Arrastra para cambiar el orden de la fase">Arrastrar</span>
+            <button type="button" data-mover="-1" class={enlace} aria-label={`Subir la fase ${f.nombre}`}>Subir</button>
+            <button type="button" data-mover="1" class={enlace} aria-label={`Bajar la fase ${f.nombre}`}>Bajar</button>
+          </>)}
+          <Pastilla estado={estadoFase(f.entregables)} />
+        </div>
+      </div>
 
+      <div class="contents" data-lista="entregable">
       {f.entregables.map((e) => (
-        <div class={fila}>
+        <div class={fila} data-fila data-id={e.id}>
           <p class="text-[15px] font-semibold">{e.nombre}</p>
           <p class="text-[13px] text-v2-suave">Entregable. {ESTADOS_ENTREGABLE[e.estado as keyof typeof ESTADOS_ENTREGABLE]}. {e.proxima_fecha ? `Próxima fecha ${dia(e.proxima_fecha)}` : "Sin fecha"}</p>
           <form method="post" class="flex flex-wrap gap-2" aria-label={`Estado de ${e.nombre}`}>
@@ -78,13 +93,20 @@ const fila = "flex flex-col gap-1 border-b border-v2-borde pb-3";
                 <button class={`${secundario} self-start`}>Guardar</button>
               </form>
             </details>
+            {mover(f.entregables.length) && (<>
+              <span data-asa class="hidden min-h-11 cursor-grab select-none items-center text-sm text-v2-suave md:inline-flex" title="Arrastra para cambiar el orden">Arrastrar</span>
+              <button type="button" data-mover="-1" class={enlace} aria-label={`Subir ${e.nombre}`}>Subir</button>
+              <button type="button" data-mover="1" class={enlace} aria-label={`Bajar ${e.nombre}`}>Bajar</button>
+            </>)}
             <form method="post"><input type="hidden" name="accion" value="tarea-archivar" /><input type="hidden" name="tipo" value="entregable" /><input type="hidden" name="id" value={e.id} /><button class={enlace}>Archivar</button></form>
           </div>
         </div>
       ))}
+      </div>
 
+      <div class="contents" data-lista="decision">
       {f.decisiones.map((d: any) => (
-        <div class={fila}>
+        <div class={fila} data-fila data-id={d.id}>
           <p class="text-[15px] font-semibold">{d.titulo}</p>
           <p class="text-[13px] text-v2-suave">Decisión. {d.historial.length ? "Aprobada. Opciones fijas por el historial" : d.opciones.length ? `Por decidir. ${d.opciones.length} opciones` : "Faltan las opciones. El cliente todavía no la ve"}</p>
           <div class="flex flex-wrap items-start gap-4">
@@ -99,13 +121,20 @@ const fila = "flex flex-col gap-1 border-b border-v2-borde pb-3";
                 </form>
               </details>
             )}
+            {mover(f.decisiones.length) && (<>
+              <span data-asa class="hidden min-h-11 cursor-grab select-none items-center text-sm text-v2-suave md:inline-flex" title="Arrastra para cambiar el orden">Arrastrar</span>
+              <button type="button" data-mover="-1" class={enlace} aria-label={`Subir ${d.titulo}`}>Subir</button>
+              <button type="button" data-mover="1" class={enlace} aria-label={`Bajar ${d.titulo}`}>Bajar</button>
+            </>)}
             <form method="post"><input type="hidden" name="accion" value="tarea-archivar" /><input type="hidden" name="tipo" value="decision" /><input type="hidden" name="id" value={d.id} /><button class={enlace}>Archivar</button></form>
           </div>
         </div>
       ))}
+      </div>
 
+      <div class="contents" data-lista="pendiente">
       {f.pendientes.map((p) => (
-        <div class={fila}>
+        <div class={fila} data-fila data-id={p.id}>
           <p class="text-[15px] font-semibold">{p.texto}</p>
           <p class="text-[13px] text-v2-suave">Pendiente. {estadoPendiente(p)}</p>
           <div class="flex flex-wrap items-start gap-4">
@@ -125,10 +154,16 @@ const fila = "flex flex-col gap-1 border-b border-v2-borde pb-3";
                 <button class={`${secundario} self-start`}>Guardar</button>
               </form>
             </details>
+            {mover(f.pendientes.length) && (<>
+              <span data-asa class="hidden min-h-11 cursor-grab select-none items-center text-sm text-v2-suave md:inline-flex" title="Arrastra para cambiar el orden">Arrastrar</span>
+              <button type="button" data-mover="-1" class={enlace} aria-label={`Subir ${p.texto}`}>Subir</button>
+              <button type="button" data-mover="1" class={enlace} aria-label={`Bajar ${p.texto}`}>Bajar</button>
+            </>)}
             <form method="post"><input type="hidden" name="accion" value="tarea-archivar" /><input type="hidden" name="tipo" value="pendiente" /><input type="hidden" name="id" value={p.id} /><button class={enlace}>Archivar</button></form>
           </div>
         </div>
       ))}
+      </div>
 
       <form method="post" class="flex flex-wrap items-center gap-3 rounded-[14px] bg-v2-superficie p-3">
         <input type="hidden" name="accion" value="tarea-nueva" /><input type="hidden" name="fase" value={f.id} />
@@ -140,6 +175,7 @@ const fila = "flex flex-col gap-1 border-b border-v2-borde pb-3";
       </form>
     </section>
   ))}
+  </div>
 
   <details open={datos.fases.length === 0}>
     <summary class={`${secundario} cursor-pointer list-none`}>Agregar fase</summary>
@@ -150,4 +186,5 @@ const fila = "flex flex-col gap-1 border-b border-v2-borde pb-3";
     </form>
   </details>
   <Deshacer />
+  <Dinamico />
 </LayoutPortal>
