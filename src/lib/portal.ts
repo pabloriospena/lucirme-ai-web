@@ -10,6 +10,13 @@ export const TIPOS: Record<Tipo, string> = { entregable: "Entregable", decision:
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+// Enlace de un entregable: una página de lucirme.com (empieza por una sola barra) o una dirección https. Nada más.
+export const enlaceValido = (v: string) => {
+  if (!v) return true;
+  if (v.length > 500 || /\s/.test(v)) return false;
+  if (v.startsWith("/")) return !v.startsWith("//") && !v.includes("\\");
+  try { return new URL(v).protocol === "https:"; } catch { return false; }
+};
 
 export const esAdmin = async (db: Db, p: Persona) =>
   (await db`select 1 from portal_admins where email = ${p.email}`).length > 0;
@@ -49,7 +56,7 @@ export const acceso = async (db: Db, p: Persona, proyectoId: string) => {
 export const leerProyecto = async (db: Db, proyectoId: string) => {
   const [fases, entregables, decisiones, aprobaciones, pendientes] = await Promise.all([
     db`select id, nombre from portal_fases where proyecto_id = ${proyectoId} and archivado_at is null order by orden`,
-    db`select id, fase_id, nombre, estado, responsable, to_char(proxima_fecha, 'YYYY-MM-DD') as proxima_fecha
+    db`select id, fase_id, nombre, estado, responsable, enlace, to_char(proxima_fecha, 'YYYY-MM-DD') as proxima_fecha
        from portal_entregables where proyecto_id = ${proyectoId} and archivado_at is null order by orden`,
     db`select id, fase_id, titulo, opciones from portal_decisiones
        where proyecto_id = ${proyectoId} and archivado_at is null order by orden`,
@@ -271,8 +278,9 @@ export const actuar = async (db: Db, p: Persona, proyectoId: string, f: FormData
   }
   if (accion === "entregable-editar") {
     const responsable = texto(f, "responsable") || "Pablo";
-    if (!nombre) return false;
-    const filas = await db`update portal_entregables set nombre = ${nombre}, responsable = ${responsable}, proxima_fecha = ${fecha || null}
+    const enlace = texto(f, "enlace", 500);
+    if (!nombre || !enlaceValido(enlace)) return false;
+    const filas = await db`update portal_entregables set nombre = ${nombre}, responsable = ${responsable}, proxima_fecha = ${fecha || null}, enlace = ${enlace || null}
       where id = ${id} and proyecto_id = ${a.id} returning id`;
     return filas.length > 0;
   }
