@@ -1,18 +1,12 @@
 import { clerkMiddleware } from "@clerk/astro/server";
 
+// Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
+// porque en Vercel el middleware responde 404 cuando la ruta no existe.
 const REDIRECTS = {
-  "/soluciones/empresas": "/empresas",
-  "/soluciones/profesionales": "/profesionales",
-  "/soluciones/startups": "/empresas",
-  "/soluciones/tecnologia+tunegocio": "/empresas",
-  "/profesionales/product-managers": "/profesionales#product-managers",
-  "/servicios": "/",
   "/rutas": "/recursos",
-  "/educacion": "/recursos",
+  // Tiene página porque el signo + no se admite en redirects de Vercel.
+  "/soluciones/tecnologia+tunegocio": "/empresas",
   "/atajos-ia": "/recursos/atajos-ia",
-  "/content/sobremi": "/sobre-pablo",
-  "/forms/pre-taller": "/",
-  "/recursos/preventa-vol2": "/recursos",
 };
 
 // Rutas con contenido de clientes, talleres o respuestas de formularios: no deben indexarse.
@@ -65,7 +59,7 @@ const withRobotsHeader = async (pathname, run) => {
 
 export const onRequest = (context, next) => {
   const url = new URL(context.request.url);
-  const pathname = url.pathname;
+  const pathname = url.pathname.replace(/(.)\/+$/, "$1");
 
   if (REDIRECTS[pathname]) {
     // Conserva los UTM de los enlaces de redes al redirigir.
