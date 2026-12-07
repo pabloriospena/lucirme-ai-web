@@ -27,6 +27,8 @@ const enRuta = (href: string) => path === href || path.startsWith(href + "/");
 const contenidoActivo = ["/recursos", "/clases", "/biblioteca", "/empezar"].some(enRuta);
 const evento = (destino: string, posicion: string) =>
   `if (window.posthog) { window.posthog.capture('nav_click', { destino: '${destino}', posicion: '${posicion}' }); }`;
+// Cuando la página ya tiene su acción principal (data-accion-principal), el botón de la cabecera va secundario.
+const secundarioSiHayAccion = "border-[0.8px] border-transparent [body:has([data-accion-principal])_&]:border-v2-control [body:has([data-accion-principal])_&]:bg-v2-fondo [body:has([data-accion-principal])_&]:text-v2-texto [body:has([data-accion-principal])_&]:hover:bg-v2-chip";
 const enlace =
   "inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm transition-colors duration-150";
 ---
@@ -70,7 +72,7 @@ const enlace =
       }
       <a
         href={color.href}
-        class="inline-flex min-h-11 items-center rounded-full bg-v2-accion px-5 text-sm font-bold text-v2-accion-texto transition-colors duration-150 hover:bg-v2-accion-hover"
+        class:list={["inline-flex min-h-11 items-center rounded-full bg-v2-accion px-5 text-sm font-bold text-v2-accion-texto transition-colors duration-150 hover:bg-v2-accion-hover", secundarioSiHayAccion]}
         onclick={evento(color.clave, "cabecera")}
         data-boton-color
       >
@@ -202,7 +204,7 @@ const enlace =
       </a>
       <a
         href={color.href}
-        class="mt-2 flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+        class:list={["mt-2 flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover", secundarioSiHayAccion]}
         onclick={evento(color.clave, "cabecera-movil")}
         data-boton-color
       >

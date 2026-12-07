@@ -4,6 +4,8 @@
 // La respuesta de "Qué te respondió?" no se guarda.
 import LayoutV2 from "../../../layouts/LayoutV2.astro";
 import MuroCorreo from "../../../components/v2/MuroCorreo.astro";
+import OfertaAtajosVisuales from "../../../components/v2/OfertaAtajosVisuales.astro";
+import { POSES } from "../../../data/personaje.ts";
 import { comandos } from "../../../data/comandos-imagen.ts";
 import { leerSesion, RUTA_ENTRAR } from "../../../lib/cuenta-v2.ts";
 
@@ -15,6 +17,8 @@ const muestra = Astro.url.searchParams.has("muestra") && process.env.VERCEL_ENV 
 const Pantallas = muestra ? "div" : MuroCorreo;
 const camino = "/camino/imagenes-y-videos";
 const destinoCuenta = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(camino)}`;
+// Quien llega desde el camino vuelve al camino al cerrar.
+const desdeCamino = Astro.url.searchParams.get("desde") === "camino";
 const prompt = comandos[0].texto;
 const boton = "flex w-full cursor-pointer items-center justify-center rounded-full text-base font-semibold";
 const color = `${boton} h-[52px] bg-v2-accion text-v2-accion-texto hover:bg-v2-accion-hover`;
@@ -27,7 +31,7 @@ const tarjeta = "flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-bor
 <LayoutV2 title="Crea tu primera imagen, paso a paso | LuciRMe AI" noindex sesion={sesion} foco sinAvance>
   <main class="mx-auto flex w-full max-w-[480px] flex-col px-5 pb-8" data-pasos data-cuenta={conCuenta ? "1" : "0"} data-muestra={muestra ? "1" : "0"}>
     <div class="flex items-center gap-4 pt-3">
-      <a href={conCuenta ? camino : "/v2/probar"} class="inline-flex min-h-11 items-center text-sm text-v2-suave">Cerrar</a>
+      <a href={conCuenta || desdeCamino ? camino : "/v2/probar"} class="inline-flex min-h-11 items-center text-sm text-v2-suave">Cerrar</a>
       <div class="flex flex-1 gap-1" role="img" aria-label="Pantalla 1 de 3" data-barra>
         {[0, 1, 2].map((i) => <span class:list={["h-2 flex-1 rounded-full", i === 0 ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"]} />)}
       </div>
@@ -64,21 +68,14 @@ const tarjeta = "flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-bor
       </section>
 
       <section class="flex hidden flex-col gap-5 py-6" data-pantalla="3">
-        <div class="flex flex-col items-center gap-4 text-center">
-          <span aria-hidden="true" class="v2-pop flex h-24 w-24 items-center justify-center rounded-full bg-v2-accion text-v2-accion-texto">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-          </span>
+        {POSES.presentando && <img src={POSES.presentando} alt="" class="v2-pop h-[220px] w-auto self-center" />}
+        <div class="flex flex-col gap-2 text-center">
           <h1 class={h1} tabindex="-1">Listo, ya lo aplicaste!</h1>
-          <p class="text-base text-v2-cuerpo">{conCuenta ? "Este paso ya cuenta en tu camino." : "Crea tu cuenta para que cuente en tu camino."}</p>
+          <p class="text-lg leading-[26px] text-v2-cuerpo">{conCuenta ? "Este paso ya cuenta en tu camino." : "Crea tu cuenta para que cuente en tu camino."}</p>
         </div>
-        {!conCuenta && (
-          <div class={tarjeta}>
-            <h2 class="text-lg font-bold text-v2-texto">Guarda tu avance</h2>
-            <p class="text-base text-v2-cuerpo">Crea tu cuenta y sigue desde donde quedaste.</p>
-            <a href={destinoCuenta} class={secundario}>Crear mi cuenta gratis</a>
-          </div>
-        )}
-        <a href={camino} class={color}>Ver mi camino</a>
+        <a href={conCuenta ? camino : destinoCuenta} class={color}>{conCuenta ? "Ver mi camino" : "Crear mi cuenta gratis"}</a>
+        <OfertaAtajosVisuales />
+        {!conCuenta && <a href={camino} class="inline-flex min-h-11 items-center self-center text-base font-semibold text-v2-accion">Ver mi camino</a>}
       </section>
     </div>
     </Pantallas>

@@ -15,6 +15,8 @@ export interface PasoCamino {
   titulo: string;
   descripcion: string;
   url: string;
+  // Versión en pantallas cortas. El camino abre esta y ofrece la guía completa aparte.
+  urlCorta?: string;
   acceso: AccesoPaso;
   // Texto del precio leído de precios.ts. Solo en pasos de pago.
   precio?: string;
@@ -54,6 +56,7 @@ interface Extra {
   url?: string;
   hrefPago?: string;
   principal?: boolean;
+  urlCorta?: string;
 }
 
 const paso = (slug: string, extra: Extra = {}): PasoCamino => {
@@ -68,6 +71,7 @@ const paso = (slug: string, extra: Extra = {}): PasoCamino => {
     precio: r.acceso === "de-pago" ? textoPrecio(r.precio) : undefined,
     hrefPago: extra.hrefPago,
     principal: extra.principal,
+    urlCorta: extra.urlCorta,
   };
 };
 
@@ -142,7 +146,7 @@ export const CAMINOS: Camino[] = [
     trayecto: "De cero a tus primeras imágenes con IA",
     enfoque: "Crea tu primera imagen y sigue con comandos listos para imágenes y video.",
     pasos: [
-      paso("crear-imagenes-ia"),
+      paso("crear-imagenes-ia", { urlCorta: "/v2/paso/crear-imagenes-ia?desde=camino" }),
       paso("atajos-visuales", { tipo: "Guía", hrefPago: LINKS.atajos_visuales }),
     ],
   },
