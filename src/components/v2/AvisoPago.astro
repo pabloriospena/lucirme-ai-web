@@ -2,6 +2,7 @@
 // Punto de pago con dos salidas: pagar o invitar a N personas con cuenta.
 // El precio llega leído de src/data/precios.ts. Si no hay precio, el botón dice Pagar la guía sin cifra.
 import ContadorInvitaciones from "./ContadorInvitaciones.astro";
+import { ENTREGA_REFERIDOS_ACTIVA } from "../../lib/invitaciones.ts";
 interface Props {
   titulo: string;
   precio?: string;
@@ -34,7 +35,9 @@ const { titulo, precio, hrefPago, invitaciones, invitados } = Astro.props;
     <p class="text-xs font-bold uppercase tracking-[0.05em] text-v2-suave">Segunda salida</p>
     <h2 class="mb-1 mt-1.5 text-xl font-bold text-v2-texto">Invitar a {invitaciones} personas</h2>
     <p class="mb-3.5 text-sm leading-6 text-v2-cuerpo">
-      Se desbloquea cuando {invitaciones} personas creen su cuenta con tu enlace.
+      {ENTREGA_REFERIDOS_ACTIVA
+        ? `Se desbloquea cuando ${invitaciones} personas creen su cuenta con tu enlace.`
+        : `Todavía no está activo. Cuando lo esté, se desbloqueará cuando ${invitaciones} personas creen su cuenta con tu enlace.`}
     </p>
     <ContadorInvitaciones actual={invitados} total={invitaciones} />
     <button

@@ -1,8 +1,15 @@
 // Invitaciones (Web LuciRMe v2, Fase 3). Decisión de Pablo, 1 dic 2026: 5 invitaciones desbloquean un recurso de pago
 // y una invitación cuenta cuando la persona invitada crea su cuenta con el enlace.
+import { comprasDeCuentaNueva } from "./pagos/cuenta-nueva.ts";
 import { sql } from "./db.ts";
 
 export const INVITACIONES_REQUERIDAS = 5;
+
+/**
+ * Se pone en true cuando exista la entrega de los beneficios. Mientras tanto se cuentan los invitados,
+ * pero ningún beneficio se muestra como activo (Pablo, 7 dic 2026).
+ */
+export const ENTREGA_REFERIDOS_ACTIVA = false;
 export const COOKIE_REF = "lucirme_ref";
 // La cuenta debe ser nueva para contar: solo vale si se creó en las últimas 24 horas.
 const VENTANA_CUENTA_NUEVA_MS = 24 * 60 * 60 * 1000;
@@ -29,7 +36,8 @@ const usuarioId = async (p: Persona): Promise<string> => {
   const f = await db`
     insert into usuarios (clerk_user_id, email) values (${p.clerkUserId}, ${p.email})
     on conflict (clerk_user_id) do update set email = excluded.email
-    returning id`;
+    returning id, (xmax = 0) as nueva`;
+  if (f[0].nueva) await comprasDeCuentaNueva(db, f[0].id as string, p.email);
   return f[0].id as string;
 };
 

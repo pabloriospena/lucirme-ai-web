@@ -3,6 +3,7 @@
 // El cliente solo envía { email, tema }. La API key y el group ID viven únicamente en el servidor.
 // El grupo (MAILERLITE_GROUP_CLASES) y el campo tema_clase los crea Productos y funnel. Este código no crea nada en MailerLite.
 import type { APIRoute } from 'astro';
+import { registrarAutorizacion } from '../../lib/autorizaciones';
 import { TEMAS as LISTA_TEMAS } from '../../data/temas';
 
 const TEMAS: readonly string[] = LISTA_TEMAS;
@@ -54,6 +55,7 @@ export const POST: APIRoute = async ({ request }) => {
       console.error(`[lista-espera-clases] Error MailerLite ${res.status}: ${await res.text()}`);
       return json({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }, 502);
     }
+    await registrarAutorizacion(email, 'clases');
     return json({ ok: true }, 200);
   } catch (error: unknown) {
     console.error('[lista-espera-clases] Error inesperado en el servidor:', error);

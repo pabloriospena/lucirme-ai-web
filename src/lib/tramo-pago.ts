@@ -1,27 +1,17 @@
 // Bloqueo del tramo de pago de la Ruta Claude (Pasos 5 a 7).
-// Dos salidas: pagar en Hotmart o invitar a N personas que creen su cuenta.
+// Dos salidas: pagar (con el proveedor de src/lib/pagos/productos.ts) o invitar a N personas que creen su cuenta.
 // Todo lo que falta para abrir el bloqueo está apagado aquí y se enciende cuando existan:
-//  - Fase 3 de Web LuciRMe v2 y el PR 101 con el webhook de Hotmart, que escribe en derechos.
-//  - La clave HOTMART_HOTTOK y los ids de producto de Hotmart.
+//  - El webhook creado en el proveedor, apuntando a /api/hotmart.
+//  - Los ids de producto y la dirección de pago en src/lib/pagos/productos.ts.
 // Mientras tanto no se muestra precio, fecha, garantía ni preventa, y el botón de pago queda inactivo.
 import { hayBaseDeDatos, sql } from "./db.ts";
 import { INVITACIONES_REQUERIDAS } from "./invitaciones.ts";
 
-/** Slug del derecho que abre los Pasos 5 a 7. El PR 101 debe mapear el producto de Hotmart a este slug. */
+/** Slug del derecho que abre los Pasos 5 a 7. En pagos/productos.ts el producto apunta a este slug. */
 export const SLUG_TRAMO_PAGO = "ruta-claude-tramo-pago";
 
-/** Se pone en true cuando existan el PR 101 mergeado, HOTMART_HOTTOK y los ids de producto. */
+/** Se pone en true cuando una compra de prueba abra el acceso. */
 export const DESBLOQUEO_ACTIVO = false;
-
-/** Enlace de checkout en Hotmart. Vacío hasta que Pablo cree el producto. No se inventa. */
-export const HOTMART_TRAMO_URL = "";
-
-/**
- * Se pone en true solo cuando se confirme en la ayuda de Anthropic que los artefactos piden plan de pago.
- * Hoy la documentación indica que están disponibles en el plan gratis, por eso el aviso del Paso 6
- * y la frase de los artefactos del aviso completo no se publican. Decisión pendiente de Pablo.
- */
-export const ARTEFACTOS_PIDEN_PLAN_DE_PAGO = false;
 
 export interface EstadoTramo {
   /** La persona tiene un derecho vigente sobre el tramo de pago. */

@@ -86,7 +86,7 @@ const tocaGrupo = !terminado && actual === -1 && hayGrupo;
 const numeroActual = tocaGrupo ? numeroDe(primerPagoSeguido) : numeroDe(actual);
 const pasoActual = actual >= 0 ? pasos[actual] : undefined;
 const tituloActual = tocaGrupo ? "Elige cómo seguir" : (pasoActual?.titulo ?? "");
-const hrefActual = tocaGrupo ? "#paso-actual" : (pasoActual?.url ?? "#paso-actual");
+const hrefActual = tocaGrupo ? "#paso-actual" : (pasoActual?.urlCorta ?? pasoActual?.url ?? "#paso-actual");
 const apoyoActual = tocaGrupo ? "Ya aplicaste lo gratis. Elige cómo seguir con el producto que más te sirva." : (pasoActual?.descripcion ?? "");
 const hayContinuar = !libre && conCuenta && !terminado && (tocaGrupo || Boolean(pasoActual));
 const alDia = !libre && conCuenta && !terminado && !hayContinuar && hayPendientes && abiertos.length > 0;
@@ -142,7 +142,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                 <h2 id="t-siguiente" class="text-2xl font-bold leading-8 text-v2-texto">Sigue con {otros[0].titulo}</h2>
                 <p class="text-lg leading-7 text-v2-cuerpo">{otros[0].enfoque}</p>
                 <div>
-                  <a href={urlCamino(otros[0])} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover">
+                  <a href={urlCamino(otros[0])} data-accion-principal class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover">
                     Empezar este camino<span class="sr-only">&nbsp;{otros[0].titulo}</span>
                   </a>
                 </div>
@@ -163,7 +163,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
               <h2 id="t-cuenta" class="text-2xl font-bold leading-8 text-v2-texto">Crea tu cuenta y guarda tu avance</h2>
               <p class="text-lg leading-7 text-v2-cuerpo">Es gratis y entras con Google. Ves en qué paso vas y qué sigue.</p>
               <div>
-                <a href={destinoCuenta} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={`if (window.posthog) { window.posthog.capture('camino_crear_cuenta_click', { camino: '${camino.slug}' }); }`}>
+                <a href={destinoCuenta} data-accion-principal class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={`if (window.posthog) { window.posthog.capture('camino_crear_cuenta_click', { camino: '${camino.slug}' }); }`}>
                   Crear mi cuenta gratis
                 </a>
               </div>

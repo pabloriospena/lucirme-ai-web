@@ -1,26 +1,23 @@
 ---
-// Aviso del plan de pago de Claude. Textos aprobados por Pablo el 2 dic 2026 (Plan. Camino Claude mejorada, sección 7).
-// Sin plugins, precio ni kit. La frase de los artefactos solo sale cuando se confirme que piden plan de pago.
-import { ARTEFACTOS_PIDEN_PLAN_DE_PAGO } from "../../lib/tramo-pago.ts";
+// Aviso del plan de pago de Claude. Solo las tareas programadas (Paso 7) lo piden. Conectores y artefactos
+// están también en el plan gratis (verificado en la ayuda de Claude el 7 dic 2026).
+import { PASO_CON_PLAN_DE_CLAUDE } from "../../data/ruta-claude";
 
 interface Props {
   variante: "corto" | "completo";
 }
 const { variante } = Astro.props;
-const actuar = ARTEFACTOS_PIDEN_PLAN_DE_PAGO
-  ? "Conecta con tus documentos, crea páginas que puedes editar y compartir y hace tareas programadas."
-  : "Conecta con tus documentos y hace tareas programadas.";
 ---
 
 {variante === "corto" ? (
   <p class="text-sm font-semibold text-v2-pago-texto bg-v2-pago-fondo border border-v2-pago-borde rounded-xl px-4 py-2.5">
-    Pasos 5 a 7. Piden un plan de pago de Claude.
+    Paso {PASO_CON_PLAN_DE_CLAUDE}. Pide un plan de pago de Claude.
   </p>
 ) : (
   <section aria-labelledby="t-aviso-plan" class="space-y-2 rounded-[20px] border border-v2-pago-borde bg-v2-pago-fondo p-6">
     <h2 id="t-aviso-plan" class="text-base font-bold text-v2-texto">Antes de seguir, tu plan de Claude</h2>
     <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">
-      Desde este paso Claude deja de solo responder y empieza a actuar. {actuar} Para usar esas funciones necesitas un plan de pago de Claude. Si hoy tienes el plan gratis, puedes quedarte en los pasos 0 a 4 y tu avance queda guardado. Cuando cambies de plan, sigues donde ibas.
+      Este paso usa tareas programadas, que están en los planes de pago de Claude. Con el plan gratis de Claude puedes hacer los demás pasos.
     </p>
   </section>
 )}

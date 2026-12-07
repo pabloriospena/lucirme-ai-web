@@ -2,6 +2,7 @@
 // Logro del paso (D3) y cierre del camino (D7). Se muestra una sola vez: al verlo se marca en la base y, si la
 // persona vuelve, pasa al camino. Con ?muestra=paso o ?muestra=camino se ve el ejemplo, sin datos de nadie.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
+import OfertaAtajosVisuales from "../../components/v2/OfertaAtajosVisuales.astro";
 import SemanaRacha from "../../components/v2/SemanaRacha.astro";
 import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
 import { POSES } from "../../data/personaje.ts";
@@ -81,7 +82,8 @@ const evento = `if (window.posthog) { window.posthog.capture('${cerrado ? "camin
     {cerrado ? (
       <>
         <p class="v2-pop self-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-2 text-base font-bold text-v2-accion">+{PUNTOS.camino} puntos. Llevas {avance!.puntos}.</p>
-        <a href="/#caminos" class={color}>Elegir mi siguiente camino</a>
+        <a href="/#caminos" class={color} data-accion-principal>Elegir mi siguiente camino</a>
+        {slug === "crear-imagenes-ia" && <OfertaAtajosVisuales />}
       </>
     ) : (
       <>
@@ -97,7 +99,7 @@ const evento = `if (window.posthog) { window.posthog.capture('${cerrado ? "camin
             <p class="text-base text-v2-cuerpo">Gratis</p>
           </section>
         )}
-        {sigue && <a href={sigue.url} class={color}>Seguir con el paso {siguiente + 1}</a>}
+        {sigue && <a href={sigue.url} class={color} data-accion-principal>Seguir con el paso {siguiente + 1}</a>}
         <a href={urlCamino(camino)} class={secundario}>Por hoy está bien</a>
       </>
     )}

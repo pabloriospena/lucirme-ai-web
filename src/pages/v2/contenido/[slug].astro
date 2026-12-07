@@ -1,0 +1,54 @@
+---
+// Lectura de contenido de pago detrás de la cuenta. El texto sale de la tabla contenido_pago, nunca del repositorio.
+// Solo se entrega al navegador cuando la persona tiene un derecho vigente. Sin cuenta o sin derecho no se envía nada.
+import LayoutV2 from "../../../layouts/LayoutV2.astro";
+import { leerSesion, idClerk } from "../../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+const slug = Astro.params.slug ?? "";
+if (!/^[a-z0-9-]{1,80}$/.test(slug) || !hayBaseDeDatos()) return new Response(null, { status: 404 });
+
+const db = sql();
+const [contenido] = await db`select titulo, secciones, publicado from contenido_pago where slug = ${slug}`;
+const prueba = process.env.VERCEL_ENV !== "production";
+// El ejemplo de prueba se puede ver sin comprar, y solo fuera de producción.
+const esEjemplo = prueba && slug === "muestra" && Astro.url.searchParams.get("muestra") === "desbloqueada";
+if (!contenido || (!contenido.publicado && !prueba)) return new Response(null, { status: 404 });
+
+const sesion = await leerSesion(Astro);
+let conAcceso = esEjemplo;
+if (!conAcceso) {
+  let id: string | undefined;
+  try { id = idClerk(Astro.locals); } catch {}
+  if (id) {
+    const f = await db`
+      select 1 from derechos d join usuarios u on u.id = d.usuario_id
+      where u.clerk_user_id = ${id} and d.contenido_slug = ${slug} and (d.hasta is null or d.hasta > now()) limit 1`;
+    conAcceso = Boolean(f[0]);
+  }
+}
+const secciones = conAcceso ? (contenido.secciones as { titulo: string; parrafos?: string[]; prompt?: string }[]) : [];
+---
+
+<LayoutV2 title={`${contenido.titulo} | LuciRMe AI`} noindex sesion={sesion}>
+  <article class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8">
+    <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">{contenido.titulo}</h1>
+    {conAcceso ? (
+      secciones.map((s) => (
+        <section class="flex flex-col gap-3">
+          <h2 class="text-xl font-bold text-v2-texto">{s.titulo}</h2>
+          {s.parrafos?.map((p) => <p class="text-base leading-7 text-v2-cuerpo">{p}</p>)}
+          {s.prompt && <pre class="whitespace-pre-wrap rounded-2xl border-[0.8px] border-v2-borde bg-v2-superficie p-4 text-sm leading-6 text-v2-texto">{s.prompt}</pre>}
+        </section>
+      ))
+    ) : (
+      <>
+        <p class="text-base leading-7 text-v2-cuerpo">Este contenido es de pago. Entra con la cuenta que tiene el acceso.</p>
+        {!sesion.conSesion && (
+          <a href={`/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)}`} class="inline-flex min-h-[52px] w-fit items-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Entrar con mi cuenta</a>
+        )}
+      </>
+    )}
+  </article>
+</LayoutV2>
