@@ -22,12 +22,14 @@ import EstadoAcceso from "../../components/v2/EstadoAcceso.astro";
 import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
 import { textoPrecio } from "../../data/precios.ts";
 import { codigoDe, INVITACIONES_REQUERIDAS } from "../../lib/invitaciones.ts";
-import { hayBaseDeDatos } from "../../lib/db.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { CORREOS, leerPreferencias, NOMBRE_AL_INVITAR, REDES } from "../../lib/cuenta-datos.ts";
 import {
   aplicadosEn,
   caminoEmpezado,
   caminoTerminado,
   hayProgreso,
+  idClerk,
   hayLeidos,
   leidosEn,
   invitacionesRequeridas,
@@ -81,13 +83,16 @@ const estadosMuestra = [
   { id: "sin-acceso", texto: "Sin acceso comprado" },
 ];
 
-// Autorizaciones de muestra por estado. Una cuenta nueva llega sin ninguna marcada.
-const marcadas = estado === "nueva" ? [false, false, false] : [true, false, true];
-const autorizaciones = [
-  { id: "a-redes", titulo: "Seguir a Pablo en redes", apoyo: "Es una declaración tuya. No desbloquea nada." },
-  { id: "a-nombre", titulo: "Mostrar mi nombre cuando invite a otras personas", apoyo: "Si no la marcas, tus invitadas no ven tu nombre." },
-  { id: "a-correos", titulo: "Recibir correos con contenido nuevo", apoyo: "Puedes cambiarla cuando quieras." },
-];
+// Casillas guardadas de quien tiene sesión. La vista de muestra llega sin ninguna.
+let guardadas: Record<string, boolean> = {};
+const clerkId = pedidaMuestra ? undefined : idClerk(Astro.locals);
+if (clerkId && hayBaseDeDatos()) {
+  guardadas = await leerPreferencias(sql(), clerkId).catch((e) => (console.warn("No se pudieron leer las casillas", e), {}));
+}
+// La casilla de correos todavía no cambia nada en MailerLite y el texto legal no está validado:
+// las dos cosas se ven solo fuera de producción.
+const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
+const casillas = vistaPrevia ? [NOMBRE_AL_INVITAR, CORREOS] : [NOMBRE_AL_INVITAR];
 
 const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
 const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
@@ -301,7 +306,12 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
           </div>
           {pedidaMuestra && <button type="button" class={`${secundario} cursor-pointer`}>Editar<span class="sr-only"> el correo</span></button>}
         </div>
-        <div>
+        <div class="flex flex-wrap gap-3">
+          {pedidaMuestra ? (
+            <button type="button" class={`${secundario} cursor-pointer`}>Descargar mis datos</button>
+          ) : (
+            <a href="/api/cuenta/datos" download class={secundario} onclick={evento("descargar-datos")}>Descargar mis datos</a>
+          )}
           {pedidaMuestra ? (
             <button type="button" class={`${secundario} cursor-pointer`}>Cerrar sesión</button>
           ) : (
@@ -312,33 +322,106 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
         </div>
       </section>
 
-      {pedidaMuestra && (
       <section aria-labelledby="t-autorizaciones" class={tarjeta}>
         <h2 id="t-autorizaciones" class={h2}>Autorizaciones</h2>
-        {
-          autorizaciones.map((a, i) => (
-            <label for={a.id} class="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
-              <input id={a.id} type="checkbox" checked={marcadas[i]} class="peer sr-only" />
+        <p class="text-sm text-v2-cuerpo">Es una declaración tuya. No desbloquea nada.</p>
+        <div class="flex flex-col">
+          {REDES.map((c) => (
+            <label for={c.clave} class="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
+              <input id={c.clave} type="checkbox" data-casilla={c.clave} checked={guardadas[c.clave] === true} class="peer sr-only" />
               <span class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-lg border-[1.6px] border-v2-control text-v2-accion-texto peer-checked:border-v2-accion peer-checked:bg-v2-accion peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-v2-foco [&>svg]:hidden peer-checked:[&>svg]:block">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M5 12.5l4.5 4.5L19 7.5"></path>
                 </svg>
               </span>
-              <span class="flex flex-col gap-0.5">
-                <span class="text-base font-semibold text-v2-texto">{a.titulo}</span>
-                <span class="text-sm text-v2-cuerpo">{a.apoyo}</span>
-              </span>
+              <span class="text-base text-v2-texto">{c.texto}</span>
             </label>
-          ))
-        }
-        <!-- PENDIENTE LEGAL: aquí va el texto de Habeas Data cuando lo valide un asesor legal. No se escribe uno propio. -->
-        <div class="rounded-[14px] border-[0.8px] border-dashed border-v2-control px-4 py-3 text-sm text-v2-cuerpo">
-          Espacio para el texto de Habeas Data. Pendiente de validar con un asesor legal.
+          ))}
         </div>
+        <div class="flex flex-col border-t-[0.8px] border-v2-borde pt-3">
+          {casillas.map((c) => (
+            <label for={c.clave} class="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
+              <input id={c.clave} type="checkbox" data-casilla={c.clave} checked={guardadas[c.clave] === true} class="peer sr-only" />
+              <span class="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-lg border-[1.6px] border-v2-control text-v2-accion-texto peer-checked:border-v2-accion peer-checked:bg-v2-accion peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-v2-foco [&>svg]:hidden peer-checked:[&>svg]:block">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7.5"></path>
+                </svg>
+              </span>
+              <span class="text-base text-v2-texto">{c.texto}</span>
+            </label>
+          ))}
+        </div>
+        <p data-casilla-aviso role="status" class="text-xs text-v2-cuerpo"></p>
+        {vistaPrevia && (
+          <!-- PENDIENTE LEGAL: aquí va el texto de Habeas Data cuando lo valide un asesor legal. No se escribe uno propio. -->
+          <div class="rounded-[14px] border-[0.8px] border-dashed border-v2-control px-4 py-3 text-sm text-v2-cuerpo">
+            Solo en vista previa. Aquí va el texto de Habeas Data, pendiente del asesor legal.
+          </div>
+        )}
       </section>
-      )}
+
+      <section aria-labelledby="t-borrar" class={tarjeta}>
+        <h2 id="t-borrar" class={h2}>Borrar mi cuenta</h2>
+        <p class="text-sm leading-5 text-v2-cuerpo">Se borran tu cuenta, tu avance, tus puntos y tus accesos. Guardamos tus compras y la constancia de que aceptaste la política. No se puede deshacer.</p>
+        <div data-borrar-pedir>
+          <button type="button" class={`${secundario} cursor-pointer`}>Borrar mi cuenta</button>
+        </div>
+        <form data-borrar-form hidden novalidate class="flex flex-col gap-3">
+          <label for="confirmacion-borrar" class="text-sm font-semibold text-v2-texto">Escribe BORRAR para confirmar</label>
+          <input id="confirmacion-borrar" autocomplete="off" autocapitalize="characters" aria-describedby="error-borrar" class="min-h-11 rounded-xl border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto" />
+          <p id="error-borrar" role="alert" data-borrar-error class="text-sm font-semibold text-v2-error"></p>
+          <div class="flex flex-wrap gap-3">
+            <button type="submit" class={`${secundario} cursor-pointer !border-v2-error !text-v2-error disabled:opacity-60`}>Borrar definitivamente</button>
+            <button type="button" data-borrar-cancelar class={`${secundario} cursor-pointer`}>Cancelar</button>
+          </div>
+        </form>
+      </section>
     </div>
   </main>
+  <script is:inline define:vars={{ muestra: pedidaMuestra }}>
+    (function () {
+      // La vista de muestra no guarda ni borra nada.
+      var aviso = document.querySelector("[data-casilla-aviso]");
+      document.querySelectorAll("[data-casilla]").forEach(function (c) {
+        c.addEventListener("change", async function () {
+          if (muestra) return;
+          aviso.textContent = "";
+          try {
+            var r = await fetch("/api/cuenta/preferencias", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clave: c.getAttribute("data-casilla"), activa: c.checked }) });
+            if (!r.ok) throw new Error();
+            aviso.textContent = "Guardado.";
+          } catch (e) {
+            c.checked = !c.checked;
+            aviso.textContent = "No se pudo guardar. Intenta de nuevo.";
+          }
+        });
+      });
+      var pedir = document.querySelector("[data-borrar-pedir]");
+      var form = document.querySelector("[data-borrar-form]");
+      var campo = document.getElementById("confirmacion-borrar");
+      var error = document.querySelector("[data-borrar-error]");
+      var enviar = form.querySelector("[type=submit]");
+      pedir.querySelector("button").addEventListener("click", function () { pedir.hidden = true; form.hidden = false; campo.focus(); });
+      form.querySelector("[data-borrar-cancelar]").addEventListener("click", function () { form.hidden = true; pedir.hidden = false; campo.value = ""; error.textContent = ""; pedir.querySelector("button").focus(); });
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        error.textContent = "";
+        if (campo.value.trim() !== "BORRAR") { error.textContent = "Escribe BORRAR para confirmar."; campo.focus(); return; }
+        if (muestra) { error.textContent = "Vista de muestra. No se borra nada."; return; }
+        enviar.disabled = true;
+        try {
+          var r = await fetch("/api/cuenta/borrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmacion: "BORRAR" }) });
+          var d = await r.json().catch(function () { return {}; });
+          if (!r.ok) { enviar.disabled = false; error.textContent = d.error || "No pudimos borrar la cuenta. Intenta de nuevo."; return; }
+        } catch (err) {
+          enviar.disabled = false; error.textContent = "No pudimos borrar la cuenta. Revisa tu conexión e intenta de nuevo."; return;
+        }
+        try { localStorage.removeItem("lucirme-paso-sin-cuenta"); } catch (err) {}
+        try { await window.Clerk.signOut(); } catch (err) {}
+        window.location.assign("/");
+      });
+    })();
+  </script>
   <script is:inline>
     document.querySelectorAll("[data-copiar-enlace]").forEach(function (b) {
       b.addEventListener("click", function () {
