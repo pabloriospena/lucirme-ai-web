@@ -28,9 +28,9 @@ export const ARTICULOS = [
       "Una regla para separar un resumen de un análisis cuando usas IA con tus entrevistas de usuario, y cómo comprobar que cada cita exista de verdad.",
     pregunta: "¿Cómo analizo entrevistas de usuario con IA sin que invente citas?",
     tema: "producto",
-    borrador: true,
-    publicado: null,
-    actualizado: null,
+    borrador: false,
+    publicado: "2026-12-07",
+    actualizado: "2026-12-07",
     secciones: [
       {
         titulo: "Qué pasa cuando le pides a la IA que resuma tus entrevistas",
@@ -86,9 +86,9 @@ export const ARTICULOS = [
       "Cómo preparar un cuaderno de NotebookLM con tus fuentes, qué preguntarle y cómo revisar cada respuesta antes de usarla.",
     pregunta: "¿Cómo estudio mis documentos con IA sin creerle todo?",
     tema: "estudiar",
-    borrador: true,
-    publicado: null,
-    actualizado: null,
+    borrador: false,
+    publicado: "2026-12-07",
+    actualizado: "2026-12-07",
     secciones: [
       {
         titulo: "Empieza por las fuentes",
@@ -128,9 +128,9 @@ export const ARTICULOS = [
       "Qué escribir antes de activar Deep Research y qué revisar en el informe antes de tomar una decisión con él.",
     pregunta: "¿Cómo pido una investigación con fuentes que pueda revisar?",
     tema: "estudiar",
-    borrador: true,
-    publicado: null,
-    actualizado: null,
+    borrador: false,
+    publicado: "2026-12-07",
+    actualizado: "2026-12-07",
     secciones: [
       {
         titulo: "Acota la pregunta antes de investigar",
@@ -169,9 +169,9 @@ export const ARTICULOS = [
       "Un orden para usar la IA con tu hoja de vida y una vacante real, cuidando que todo lo escrito lo puedas sostener en una entrevista.",
     pregunta: "¿Cómo adapto mi hoja de vida a una vacante sin inventar?",
     tema: "carrera",
-    borrador: true,
-    publicado: null,
-    actualizado: null,
+    borrador: false,
+    publicado: "2026-12-07",
+    actualizado: "2026-12-07",
     secciones: [
       {
         titulo: "Reúne los hechos primero",
@@ -210,9 +210,9 @@ export const ARTICULOS = [
       "Decide la estructura antes de diseñar. Un orden de cuatro momentos para armar una presentación con IA.",
     pregunta: "¿Cómo paso de una idea a una presentación clara?",
     tema: "presentar",
-    borrador: true,
-    publicado: null,
-    actualizado: null,
+    borrador: false,
+    publicado: "2026-12-07",
+    actualizado: "2026-12-07",
     secciones: [
       {
         titulo: "Escribe qué quieres que pase al final",
@@ -249,9 +249,9 @@ export const ARTICULOS = [
       "Qué foto usar, cómo decir qué cambiar y qué conservar, y qué revisar antes de publicar el resultado.",
     pregunta: "¿Cómo cambio una foto con IA sin que cambie mi cara?",
     tema: "imagenes",
-    borrador: true,
-    publicado: null,
-    actualizado: null,
+    borrador: false,
+    publicado: "2026-12-07",
+    actualizado: "2026-12-07",
     secciones: [
       {
         titulo: "Parte de una buena foto",
