@@ -1,15 +1,16 @@
 // Textos de la casilla de autorización de los formularios de la web nueva (Web LuciRMe v2).
 //
-// Decisión de Pablo, 2 dic 2026: el texto de Habeas Data no detiene la construcción de ningún formulario.
-// La casilla se construye con el texto como contenido configurable, no fijo en el componente. Los textos de abajo
-// son PROVISIONALES: los entrega Productos y funnel y los valida después un asesor legal (Ley 1581 de 2012).
-// Cuando lleguen, se cambian aquí, sin tocar el diseño ni los formularios.
+// Textos entregados por Productos y funnel y aprobados por Pablo el 7 dic 2026. Siguen sin validación de abogado
+// (Ley 1581 de 2012). Se cambian aquí, sin tocar el diseño ni los formularios.
+// Cada vez que cambie un texto, cambia también AUTORIZACION_VERSION: con ella se guarda qué aceptó cada persona.
 //
 // Solo puntos, comas, signos de admiración e interrogación (Reglas LuciRMe, sección 1).
 
+export const AUTORIZACION_VERSION = "2026-12-07";
+
 export const AUTORIZACION = {
-  clases: "Autorizo a LuciRMe AI a usar mi correo para avisarme de las próximas clases.",
-  rutaWeb: "Autorizo a LuciRMe AI a usar mi correo para avisarme cuando abra el Camino Web.",
+  clases: "Autorizo a LuciRMe AI a guardar mi correo y los temas que elijo, y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
+  rutaWeb: "Autorizo a LuciRMe AI a guardar mi correo y la opción que elijo, y a escribirme cuando abra el Camino Web. Puedo darme de baja cuando quiera.",
 } as const;
 
 export type ClaveAutorizacion = keyof typeof AUTORIZACION;

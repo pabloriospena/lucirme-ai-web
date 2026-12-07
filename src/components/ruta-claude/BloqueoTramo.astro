@@ -2,6 +2,7 @@
 // Bloqueo desde el Paso 5, con dos salidas: pagar en Hotmart o invitar a N personas que creen su cuenta.
 // Sin precio, fecha, garantía ni preventa. El botón de pago queda inactivo hasta que exista el enlace de Hotmart.
 import { HOTMART_TRAMO_URL, DESBLOQUEO_ACTIVO, type EstadoTramo } from "../../lib/tramo-pago.ts";
+import { ENTREGA_REFERIDOS_ACTIVA } from "../../lib/invitaciones.ts";
 
 interface Props {
   conSesion: boolean;
@@ -58,7 +59,10 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
         <p class="text-xs font-bold uppercase tracking-widest text-v2-suave">Segunda salida</p>
         <h3 class="text-lg font-bold text-v2-texto">Invitar a {estado.requeridas} personas</h3>
         <p class="text-sm text-v2-cuerpo leading-relaxed">
-          Cuando {estado.requeridas} personas creen su cuenta con tu enlace, se abre el tramo sin pagar. Cuenta cada persona que crea su cuenta.
+          {ENTREGA_REFERIDOS_ACTIVA
+            ? `Cuando ${estado.requeridas} personas creen su cuenta con tu enlace, se abre el tramo sin pagar.`
+            : `Todavía no está activo. Cuando lo esté, el tramo se abrirá sin pagar si ${estado.requeridas} personas crean su cuenta con tu enlace.`}
+          Cuenta cada persona que crea su cuenta.
         </p>
         <div class="flex gap-1.5" role="img" aria-label={`${llevan} de ${estado.requeridas} personas con cuenta`}>
           {Array.from({ length: estado.requeridas }).map((_, i) => (
