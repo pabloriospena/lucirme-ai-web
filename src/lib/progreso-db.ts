@@ -4,6 +4,7 @@ import { RECURSOS } from "../data/recursos.ts";
 import { CAMINOS, pasosGratis } from "../data/caminos.ts";
 import { SLUGS_RUTA_CLAUDE } from "../data/ruta-claude.ts";
 import { sql } from "./db.ts";
+import { comprasDeCuentaNueva } from "./pagos/cuenta-nueva.ts";
 import { hoyColombia, PUNTOS, type TipoEvento } from "./avance.ts";
 
 export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const;
@@ -35,7 +36,8 @@ export const usuarioId = async (p: DatosPersona): Promise<string> => {
   const filas = await db`
     insert into usuarios (clerk_user_id, email) values (${p.clerkUserId}, ${p.email})
     on conflict (clerk_user_id) do update set email = excluded.email
-    returning id`;
+    returning id, (xmax = 0) as nueva`;
+  if (filas[0].nueva) await comprasDeCuentaNueva(db, filas[0].id as string, p.email);
   return filas[0].id as string;
 };
 

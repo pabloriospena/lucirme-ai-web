@@ -1,7 +1,8 @@
 ---
-// Bloqueo desde el Paso 5, con dos salidas: pagar en Hotmart o invitar a N personas que creen su cuenta.
-// Sin precio, fecha, garantía ni preventa. El botón de pago queda inactivo hasta que exista el enlace de Hotmart.
-import { HOTMART_TRAMO_URL, DESBLOQUEO_ACTIVO, type EstadoTramo } from "../../lib/tramo-pago.ts";
+// Bloqueo desde el Paso 5, con dos salidas: pagar o invitar a N personas que creen su cuenta.
+// Sin precio, fecha, garantía ni preventa. El botón de pago queda inactivo hasta que exista el enlace de pago.
+import { DESBLOQUEO_ACTIVO, type EstadoTramo } from "../../lib/tramo-pago.ts";
+import { COBRO_ACTUAL } from "../../lib/pagos/productos.ts";
 import { ENTREGA_REFERIDOS_ACTIVA } from "../../lib/invitaciones.ts";
 
 interface Props {
@@ -39,17 +40,17 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="space-y-3 rounded-[20px] border border-v2-borde bg-v2-superficie p-5">
         <p class="text-xs font-bold uppercase tracking-widest text-v2-suave">Primera salida</p>
-        <h3 class="text-lg font-bold text-v2-texto">Pagar en Hotmart</h3>
-        <p class="text-sm text-v2-cuerpo leading-relaxed">El pago se hace en Hotmart y abre el tramo en tu cuenta.</p>
-        {HOTMART_TRAMO_URL && DESBLOQUEO_ACTIVO ? (
+        <h3 class="text-lg font-bold text-v2-texto">Pagar en {COBRO_ACTUAL.nombre}</h3>
+        <p class="text-sm text-v2-cuerpo leading-relaxed">El pago se hace en {COBRO_ACTUAL.nombre} y abre el tramo en tu cuenta.</p>
+        {COBRO_ACTUAL.url && DESBLOQUEO_ACTIVO ? (
           <a
-            href={HOTMART_TRAMO_URL}
+            href={COBRO_ACTUAL.url}
             onclick="if (window.posthog) { window.posthog.capture('ruta_claude_bloqueo_pagar_click', { ubicacion: 'bloqueo' }); }"
             class="flex min-h-[48px] items-center justify-center rounded-xl bg-v2-pago-boton px-4 text-sm font-bold text-v2-pago-boton-texto"
-          >Pagar en Hotmart</a>
+          >Pagar en {COBRO_ACTUAL.nombre}</a>
         ) : (
           <>
-            <button type="button" disabled aria-disabled="true" class="flex min-h-[48px] w-full cursor-not-allowed items-center justify-center rounded-xl bg-v2-barra-fondo px-4 text-sm font-bold text-v2-suave">Pagar en Hotmart</button>
+            <button type="button" disabled aria-disabled="true" class="flex min-h-[48px] w-full cursor-not-allowed items-center justify-center rounded-xl bg-v2-barra-fondo px-4 text-sm font-bold text-v2-suave">Pagar en {COBRO_ACTUAL.nombre}</button>
             <p class="text-xs text-v2-suave">Todavía no se puede pagar.</p>
           </>
         )}

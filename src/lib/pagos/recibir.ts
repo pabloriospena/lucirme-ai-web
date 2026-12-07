@@ -1,0 +1,29 @@
+// Punto de entrada común de los avisos de compra. Se usa desde /api/pagos/[proveedor] y /api/hotmart.
+import { hayBaseDeDatos, sql } from "../db.ts";
+import { aplicarEvento } from "./accesos.ts";
+import { hotmart } from "./hotmart.ts";
+import { PRODUCTOS } from "./productos.ts";
+import type { ProveedorPago } from "./tipos.ts";
+
+const PROVEEDORES: Record<string, ProveedorPago> = { [hotmart.id]: hotmart };
+
+const json = (cuerpo: unknown, status = 200) =>
+  new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+export const recibirAviso = async (id: string, request: Request): Promise<Response> => {
+  const proveedor = Object.hasOwn(PROVEEDORES, id) ? PROVEEDORES[id] : undefined;
+  if (!proveedor) return json({ error: "proveedor-desconocido" }, 404);
+  if (!proveedor.configurado()) return json({ error: "sin-clave-configurada" }, 503);
+  const texto = await request.text();
+  if (!proveedor.autentico(request.headers, texto)) return json({ error: "no-autorizado" }, 401);
+  if (!hayBaseDeDatos()) return json({ error: "sin-base" }, 503);
+
+  let cuerpo: unknown = null;
+  try { cuerpo = JSON.parse(texto); } catch {}
+  const evento = proveedor.leer(cuerpo);
+  if (!evento) return json({ ok: true, ignorado: "evento-sin-accion" });
+  const lista = PRODUCTOS[proveedor.id] ?? {};
+  const producto = Object.hasOwn(lista, evento.productoId) ? lista[evento.productoId] : undefined;
+  if (!producto) return json({ ok: true, ignorado: "producto-sin-contenido" });
+  return json({ ok: true, estado: await aplicarEvento(sql(), proveedor.id, evento, producto) });
+};
