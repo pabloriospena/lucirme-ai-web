@@ -16,6 +16,7 @@
 import { SignOutButton } from "@clerk/astro/components";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import BarraProgreso from "../../components/v2/BarraProgreso.astro";
+import RachaPuntos from "../../components/v2/RachaPuntos.astro";
 import ContadorInvitaciones from "../../components/v2/ContadorInvitaciones.astro";
 import EstadoAcceso from "../../components/v2/EstadoAcceso.astro";
 import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
@@ -125,6 +126,14 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
     <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-8">
       <section aria-labelledby="t-progreso" class="flex flex-col gap-4">
         <h2 id="t-progreso" class={h2}>Mi progreso</h2>
+
+        {sesion.avance && (
+          <RachaPuntos
+            avance={sesion.avance}
+            muestra={pedidaMuestra}
+            hito={sigue && { titulo: sigue.camino.titulo, aplicados: aplicadosEn(sigue.camino, progreso), total: pasosGratis(sigue.camino).length }}
+          />
+        )}
 
         {
           !hayAvance && (

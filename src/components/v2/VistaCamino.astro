@@ -8,6 +8,7 @@ import TarjetaPaso from "./TarjetaPaso.astro";
 import ContinuaCamino from "./ContinuaCamino.astro";
 import FilaPaso from "./FilaPaso.astro";
 import TuAvance from "./TuAvance.astro";
+import RachaPuntos from "./RachaPuntos.astro";
 import DatoConFuente from "./DatoConFuente.astro";
 import InvitaA5 from "./InvitaA5.astro";
 import BarraContinuar from "./BarraContinuar.astro";
@@ -15,8 +16,7 @@ import MapaCamino from "./MapaCamino.astro";
 import { CAMINOS, conteoCamino, esGratis, esPago, pasosGratis, resumenPasos, urlCamino, type Camino, type PasoCamino } from "../../data/caminos.ts";
 import { codigoDe, INVITACIONES_REQUERIDAS } from "../../lib/invitaciones.ts";
 import { hayBaseDeDatos } from "../../lib/db.ts";
-import { aplicadosEn, invitacionesRequeridas, RUTA_ENTRAR, type SesionV2 } from "../../lib/cuenta-v2.ts";
-import type { MetaSemanal } from "../../lib/meta-semanal.ts";
+import { aplicadosEn, avanceMuestra, invitacionesRequeridas, RUTA_ENTRAR, type SesionV2 } from "../../lib/cuenta-v2.ts";
 import type { EstadoPaso } from "./TarjetaPaso.astro";
 
 interface Props {
@@ -95,9 +95,7 @@ const indice = CAMINOS.findIndex((c) => c.slug === camino.slug);
 const otros = [CAMINOS[(indice + 1) % CAMINOS.length], CAMINOS[(indice + 2) % CAMINOS.length]];
 
 // Meta semanal y racha suave: con fechas reales si hay sesión, de muestra si es la vista de muestra.
-const meta: MetaSemanal | undefined = muestra
-  ? { meta: 1, aplicadosEstaSemana: muestra === "fin" ? 1 : 0, cumplida: muestra === "fin", semanasCumplidas: muestra === "fin" ? 3 : 2 }
-  : sesion.conSesion ? sesion.meta : undefined;
+const avance = muestra ? avanceMuestra("mitad") : sesion.conSesion ? sesion.avance : undefined;
 
 // La invitación aparece si el camino tiene un paso que se desbloquea invitando, o en vista previa para el curso.
 const pasoInvitable = invitaCurso
@@ -139,7 +137,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
 
           {terminado && indice >= 0 && (
             <>
-              <CierreCamino total={pasos.length} titulo={camino.titulo} metaCumplida={meta?.cumplida} />
+              <CierreCamino total={pasos.length} titulo={camino.titulo} />
               <section aria-labelledby="t-siguiente" class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-fondo p-5 sm:p-6">
                 <h2 id="t-siguiente" class="text-2xl font-bold leading-8 text-v2-texto">Sigue con {otros[0].titulo}</h2>
                 <p class="text-lg leading-7 text-v2-cuerpo">{otros[0].enfoque}</p>
@@ -240,7 +238,11 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
         <aside aria-label="Para ti" class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
           <h2 class="text-[22px] font-bold text-v2-texto lg:sr-only">Para ti</h2>
           {libre ? null : conCuenta ? (
-            <TuAvance aplicados={aplicados} total={pasos.length} titulo={camino.titulo} meta={meta} />
+            <>
+              {/* El mapa ya trae la barra del camino. */}
+              {!mapa && <TuAvance aplicados={aplicados} total={pasos.length} titulo={camino.titulo} />}
+              {avance && <RachaPuntos avance={avance} muestra={Boolean(muestra)} />}
+            </>
           ) : (
             <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
               <h2 class="text-sm font-bold uppercase tracking-[0.6px] text-v2-suave">Tu avance</h2>

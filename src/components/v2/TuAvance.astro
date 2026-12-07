@@ -1,11 +1,8 @@
 ---
-// Tu avance con meta semanal y racha suave (Design System, Web v2: vista interna del camino, propuesta A).
-// La barra mide solo lo aplicado. La meta de la semana y las semanas cumplidas salen de fechas reales
-// (src/lib/meta-semanal.ts). La racha no baja si una semana no se cumple. Sin comparaciones con otras personas.
-import type { MetaSemanal } from "../../lib/meta-semanal.ts";
-interface Props { aplicados: number; total: number; titulo: string; meta?: MetaSemanal }
-const { aplicados, total, titulo, meta } = Astro.props;
-const pasos = (n: number) => (n === 1 ? "1 paso" : `${n} pasos`);
+// Tu avance: la barra mide solo lo aplicado. La racha y los puntos van aparte (RachaPuntos.astro).
+// Sin comparaciones con otras personas.
+interface Props { aplicados: number; total: number; titulo: string }
+const { aplicados, total, titulo } = Astro.props;
 ---
 
 <section aria-labelledby="t-avance-camino" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
@@ -14,18 +11,4 @@ const pasos = (n: number) => (n === 1 ? "1 paso" : `${n} pasos`);
     {Array.from({ length: total }, (_, i) => <span class:list={["h-2.5 flex-1 rounded-full", i < aplicados ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"]} />)}
   </div>
   <p class="text-lg font-bold leading-[26px] text-v2-texto">Aplicaste {aplicados} de {total} pasos</p>
-  {meta && (
-    <div class="flex flex-col gap-1.5 rounded-[14px] border-[0.8px] border-v2-borde bg-v2-superficie px-4 py-3" data-meta-semanal>
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-base font-bold text-v2-texto">Meta de la semana: {pasos(meta.meta)}</span>
-        <span class:list={["inline-flex min-h-7 items-center gap-1 rounded-full border-[0.8px] px-3 text-sm font-bold", meta.cumplida ? "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion" : "border-v2-borde bg-v2-chip text-v2-cuerpo"]}>
-          {meta.cumplida && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
-          {meta.cumplida ? "Cumplida" : `Llevas ${meta.aplicadosEstaSemana} de ${meta.meta}`}
-        </span>
-      </div>
-      <p class="text-base leading-6 text-v2-cuerpo">
-        {meta.semanasCumplidas > 0 ? `Cumpliste la meta en ${meta.semanasCumplidas} ${meta.semanasCumplidas === 1 ? "semana" : "semanas"}.` : "Cuando cumplas la meta de una semana, aquí queda tu cuenta."} Si una semana no puedes, el número no baja.
-      </p>
-    </div>
-  )}
 </section>

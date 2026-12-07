@@ -9,7 +9,7 @@
 import { CAMINOS, pasosGratis, type Camino, type PasoCamino } from "../data/caminos.ts";
 import { RECURSOS, type Recurso } from "../data/recursos.ts";
 import { hayBaseDeDatos, sql } from "./db.ts";
-import { calcularMeta, type MetaSemanal } from "./meta-semanal.ts";
+import { calcularAvance, type Avance } from "./avance.ts";
 
 export type EstadoMuestra = "nueva" | "mitad" | "terminado" | "sin-acceso";
 export const ESTADOS_MUESTRA: EstadoMuestra[] = ["nueva", "mitad", "terminado", "sin-acceso"];
@@ -36,8 +36,8 @@ export type SesionV2 =
       accesos: Acceso[];
       // Personas que crearon cuenta con la invitación de esta persona.
       invitadasConCuenta: number;
-      // Meta semanal y racha suave, calculadas con las fechas reales de lo aplicado.
-      meta?: MetaSemanal;
+      // Racha diaria y puntos, de los logros guardados.
+      avance?: Avance;
     };
 
 export const SIN_SESION: SesionV2 = { conSesion: false };
@@ -127,11 +127,14 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
 
   try {
     const db = sql();
-    const [filas, derechos, invitadas] = await Promise.all([
-      db`select p.contenido_slug, p.estado, p.actualizado_at from progreso p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkId}`,
+    const [filas, derechos, invitadas, logros] = await Promise.all([
+      db`select p.contenido_slug, p.estado from progreso p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkId}`,
       db`select d.contenido_slug, d.origen from derechos d join usuarios u on u.id = d.usuario_id
          where u.clerk_user_id = ${clerkId} and (d.hasta is null or d.hasta > now())`,
       db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id where u.clerk_user_id = ${clerkId}`,
+      // Aparte del resto: si la tabla de logros falla, el progreso se sigue viendo.
+      db`select a.dia::text as dia, a.puntos, a.tipo, a.cuenta_racha from avance_eventos a join usuarios u on u.id = a.usuario_id
+         where u.clerk_user_id = ${clerkId}`.catch(() => undefined),
     ]);
 
     // La barra cuenta solo lo aplicado (decisión de Pablo, 26 nov 2026).
@@ -140,7 +143,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
       CAMINOS.map((c) => [c.slug, pasosGratis(c).filter((p) => aplicados.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
     );
 
-    const meta = calcularMeta(filas.filter((f) => f.estado === "aplicada").map((f) => f.actualizado_at as string | Date));
+    const avance = logros && calcularAvance(logros.map((l) => ({ dia: l.dia as string, puntos: l.puntos as number, tipo: l.tipo as string, cuentaRacha: l.cuenta_racha as boolean })));
 
     const leidosSet = new Set(filas.filter((f) => f.estado === "leida" || f.estado === "aplicada").map((f) => f.contenido_slug as string));
     const leidos: ProgresoCaminos = Object.fromEntries(
@@ -164,7 +167,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
 
     const estado: EstadoMuestra = todosTerminados(progreso) ? "terminado" : hayProgreso(progreso) || accesos.length ? "mitad" : "nueva";
     const estados = Object.fromEntries(filas.map((f) => [f.contenido_slug as string, f.estado as string]));
-    return { conSesion: true, estado, progreso, leidos, estados, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0, meta };
+    return { conSesion: true, estado, progreso, leidos, estados, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0, avance };
   } catch (e) {
     console.warn("No se pudo leer la sesión de Neon", e);
     return vacia;
@@ -204,12 +207,18 @@ const progresoMuestra = (estado: EstadoMuestra): ProgresoCaminos => {
 
 const invitadasMuestra: Record<EstadoMuestra, number> = { nueva: 0, mitad: 1, terminado: 4, "sin-acceso": 1 };
 
+export const avanceMuestra = (estado: EstadoMuestra): Avance =>
+  estado === "nueva"
+    ? { racha: 0, puntos: 0, hoyCuenta: false, promptHoy: false, dias: Array(7).fill("pendiente") }
+    : { racha: 3, puntos: 25, hoyCuenta: false, promptHoy: false, dias: ["hecho", "hecho", "libre", "hecho", "pendiente", "pendiente", "pendiente"] };
+
 export const sesionDeMuestra = (estado: EstadoMuestra): SesionV2 => ({
   conSesion: true,
   estado,
   progreso: progresoMuestra(estado),
   accesos: accesosMuestra(estado),
   invitadasConCuenta: invitadasMuestra[estado],
+  avance: avanceMuestra(estado),
 });
 
 export const leerMuestra = (valor: string | null): EstadoMuestra =>
