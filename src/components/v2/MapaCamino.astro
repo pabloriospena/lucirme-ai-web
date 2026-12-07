@@ -1,0 +1,80 @@
+---
+// Camino como mapa (Design System, Avance fácil y rápido, 7 dic 2026, pantalla D1). Barra arriba, un nodo por paso
+// gratis y un solo botón de color. Aplicado con visto, paso actual más grande, siguientes en contorno.
+// Cada estado se dice con texto, nunca solo con color. Sin colores propios: todo sale de los tokens v2.
+import type { PasoCamino } from "../../data/caminos.ts";
+import { textoPasosGratis } from "../../data/caminos.ts";
+
+interface Props {
+  camino: string;
+  titulo: string;
+  pasos: PasoCamino[];
+  aplicado: boolean[];
+  // Índice del paso que toca. -1 si no queda ninguno.
+  actual: number;
+  conCuenta: boolean;
+  // true cuando los pasos siguientes todavía no se abren desde el mapa.
+  bloquea: boolean;
+  // Dirección del botón Continuar. Sin ella no hay botón.
+  continuar?: string;
+}
+const { camino, titulo, pasos, aplicado, actual, conCuenta, bloquea, continuar } = Astro.props;
+const n = pasos.length;
+const hechos = aplicado.filter(Boolean).length;
+const sangria = ["pl-0", "pl-9", "pl-[72px]", "pl-9"];
+const circulo = "flex flex-none items-center justify-center rounded-full text-[22px] font-bold";
+const evento = (nombre: string, numero: number) => `if (window.posthog) { window.posthog.capture('${nombre}', { camino: '${camino}', paso: ${numero} }); }`;
+const nodos = pasos.map((p, i) => {
+  const hecho = aplicado[i];
+  const aqui = i === actual;
+  const texto = hecho ? "Aplicado" : p.proximamente ? "Próximamente" : aqui ? (conCuenta ? "Aquí vas" : "Empieza aquí") : i === n - 1 ? "Último paso gratis" : "Sigue después";
+  const cerrado = !hecho && !aqui && (p.proximamente ? !p.url : bloquea && actual >= 0 && i > actual);
+  return { p, i, hecho, aqui, texto, cerrado };
+});
+---
+
+<div class="flex w-full max-w-[480px] flex-col gap-6" data-mapa>
+  <div class="flex flex-col gap-2">
+    <div role="progressbar" aria-label={`Progreso de ${titulo}`} aria-valuemin="0" aria-valuemax={n} aria-valuenow={hechos} aria-valuetext={`${hechos} de ${n} aplicados`} class="flex gap-1">
+      {pasos.map((_, i) => <span class:list={["h-2 flex-1 rounded-full", i < hechos ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"]} />)}
+    </div>
+    <p class="text-base leading-6 text-v2-cuerpo">{conCuenta ? `Llevas ${hechos} de ${textoPasosGratis(n)}.` : `${textoPasosGratis(n)}.`}</p>
+  </div>
+
+  <ol class="flex flex-col gap-6 py-2">
+    {nodos.map(({ p, i, hecho, aqui, texto, cerrado }) => {
+      const Fila = cerrado ? "div" : "a";
+      return (
+        <li id={aqui ? "paso-actual" : undefined} class:list={["scroll-mt-6", sangria[i % 4]]}>
+          <Fila href={cerrado ? undefined : p.url} class="flex items-center gap-4" aria-current={aqui ? "step" : undefined} onclick={cerrado ? undefined : evento("camino_paso_click", i + 1)}>
+            <span
+              aria-hidden="true"
+              class:list={[
+                circulo,
+                aqui ? "h-[72px] w-[72px] border-4 border-v2-accion bg-v2-marca-tinte text-v2-accion" : "h-14 w-14",
+                !aqui && hecho && "bg-v2-accion text-v2-accion-texto",
+                !aqui && !hecho && "border-[1.6px] border-v2-control bg-v2-fondo text-v2-suave",
+              ]}
+            >
+              {hecho ? (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              ) : (
+                i + 1
+              )}
+            </span>
+            <span class="flex min-w-0 flex-col gap-0.5">
+              <span class="text-base font-semibold text-v2-texto"><span class="sr-only">Paso {i + 1}. </span>{p.titulo}</span>
+              <span class="text-sm text-v2-suave">{texto}</span>
+            </span>
+          </Fila>
+        </li>
+      );
+    })}
+  </ol>
+
+  {continuar && actual >= 0 && (
+    <a href={continuar} class="flex h-[52px] w-full items-center justify-center rounded-full bg-v2-accion text-base font-semibold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={evento("camino_continuar", actual + 1)}>
+      Continuar<span class="sr-only">&nbsp;con el paso {actual + 1}, {pasos[actual].titulo}</span>
+    </a>
+  )}
+</div>

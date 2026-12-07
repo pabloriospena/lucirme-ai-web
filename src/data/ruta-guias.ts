@@ -45,7 +45,7 @@ export interface GuiaRuta {
 export const GUIA_LANZAMIENTO: GuiaRuta = {
   slug: "guia-lanzamiento",
   paso: "3",
-  pasoLabel: "Paso 3 · Lanzamiento",
+  pasoLabel: "Paso 4 · Lanzamiento",
   etiqueta: "Lanzamiento y rollout",
   titulo: "Decide si lanzas antes del día de lanzar",
   intro:
@@ -89,7 +89,7 @@ export const GUIA_LANZAMIENTO: GuiaRuta = {
     {
       id: "prompt-3-1",
       titulo: "Criterios de salida desde la página del feature",
-      cuandoUsarlo: "Antes de fijar fecha. Conecta Notion como en el Paso 0.",
+      cuandoUsarlo: "Antes de fijar fecha. Conecta Notion como en el Paso 1.",
       texto: `Lee la página de Notion [título o enlace del feature]. Vamos a decidir si lanzarlo.
 Devuelve, sin inventar nada:
 1. Criterios de salida agrupados en cuatro bloques: el producto funciona, las personas están listas, la medición está lista y hay plan de reversa.
@@ -128,7 +128,7 @@ Reglas. No prometas nada que la página no confirme. Si un dato falta, déjalo e
     "Soporte y quien atiende al usuario leyeron el mensaje interno antes del lanzamiento.",
     "Está escrito quién decide volver atrás y con qué señal.",
     "Los mensajes no prometen nada que el producto todavía no hace.",
-    "Está fijada la fecha de revisión de la adopción, que es el Paso 4.",
+    "Está fijada la fecha de revisión de la adopción, que es el Paso 5.",
   ],
   avisoSinEjemplo:
     "Esta guía es un método. Todavía no tiene un ejemplo con datos reales y no voy a inventar uno. Lo agrego cuando tenga un lanzamiento que pueda mostrar con permiso.",
@@ -171,13 +171,13 @@ Reglas. No prometas nada que la página no confirme. Si un dato falta, déjalo e
     nota:
       "La decisión de lanzar, con lo que se cumplió y lo que no, la agrego aquí cuando la tome. Hoy no hay datos suficientes para decir que funcionó.",
   },
-  siguiente: { texto: "Siguiente, Paso 4 · Adopción", href: "/ruta-product/paso-4" },
+  siguiente: { texto: "Siguiente, Paso 5 · Adopción", href: "/ruta-product/paso-4" },
 };
 
 export const GUIA_ADOPCION: GuiaRuta = {
   slug: "guia-adopcion",
   paso: "4",
-  pasoLabel: "Paso 4 · Adopción",
+  pasoLabel: "Paso 5 · Adopción",
   etiqueta: "Analítica y retención",
   titulo: "Mide si lo usan y decide qué cambiar",
   intro:
@@ -233,7 +233,7 @@ No inventes metas ni porcentajes.`,
     {
       id: "prompt-4-2",
       titulo: "Leer los datos de adopción en PostHog",
-      cuandoUsarlo: "Pasada la ventana de tiempo definida. Conecta PostHog como en el Paso 0.",
+      cuandoUsarlo: "Pasada la ventana de tiempo definida. Conecta PostHog como en el Paso 1.",
       texto: `Con PostHog conectado, consulta la adopción del feature [nombre] en los últimos [número] días.
 Usa siempre este filtro y dime cuál aplicaste: [tu filtro, por ejemplo host, sin bots, sin correos del equipo].
 Devuelve cuatro números. Quiénes llegaron, quiénes hicieron [evento de la acción clave] por primera vez, quiénes la repitieron en [ventana] y quiénes volvieron después.
@@ -259,9 +259,9 @@ Para la decisión devuelve:
     "Los cuatro números salieron de PostHog y no de una estimación.",
     "Cada explicación está marcada como hipótesis y tiene su pregunta de confirmación.",
     "La decisión de mantener, cambiar o retirar cita su evidencia.",
-    "Lo aprendido vuelve al Paso 1 como nuevo problema para investigar.",
+    "Lo aprendido vuelve al Paso 2 como nuevo problema para investigar.",
   ],
   avisoSinEjemplo:
     "Esta guía es un método. Todavía no tiene un ejemplo con datos reales y no voy a inventar uno. Lo agrego cuando tenga una adopción medida que pueda mostrar con permiso.",
-  siguiente: { texto: "Volver al Paso 1 · Discovery", href: "/ruta-product/paso-1" },
+  siguiente: { texto: "Volver al Paso 2 · Discovery", href: "/ruta-product/paso-1" },
 };

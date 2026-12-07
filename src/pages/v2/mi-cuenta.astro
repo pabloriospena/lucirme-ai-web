@@ -18,7 +18,7 @@ import LayoutV2 from "../../layouts/LayoutV2.astro";
 import BarraProgreso from "../../components/v2/BarraProgreso.astro";
 import ContadorInvitaciones from "../../components/v2/ContadorInvitaciones.astro";
 import EstadoAcceso from "../../components/v2/EstadoAcceso.astro";
-import { CAMINOS, urlCamino } from "../../data/caminos.ts";
+import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
 import { textoPrecio } from "../../data/precios.ts";
 import { codigoDe, INVITACIONES_REQUERIDAS } from "../../lib/invitaciones.ts";
 import { hayBaseDeDatos } from "../../lib/db.ts";
@@ -55,7 +55,7 @@ const persona = {
 const { progreso, accesos, invitadasConCuenta } = sesion;
 const leidos = sesion.leidos;
 const hayAvance = hayProgreso(progreso) || hayLeidos(leidos);
-const sigue = siguientePaso(progreso);
+const sigue = siguientePaso(progreso, sesion.estados);
 const terminado = todosTerminados(progreso);
 const n = invitacionesRequeridas() ?? INVITACIONES_REQUERIDAS;
 // Enlace de invitación real de quien tiene sesión. En la vista de muestra no se crea nada.
@@ -155,7 +155,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
               <span class={`${etiqueta} !text-v2-accion`}>Tu siguiente paso</span>
               <span class="text-[22px] font-bold leading-7 text-v2-texto">{sigue.paso.titulo}</span>
               <p class="text-sm leading-5 text-v2-cuerpo">
-                {sigue.camino.titulo}, paso {sigue.numero} de {sigue.camino.pasos.length - 1 + (sigue.camino.base ?? 1)}.
+                {sigue.camino.titulo}, paso {sigue.numero} de {pasosGratis(sigue.camino).length}.
               </p>
               <div>
                 <a href={sigue.paso.url} class={secundario} onclick={evento("siguiente-paso")}>Continuar el camino</a>
@@ -185,8 +185,8 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
                     )}
                     {!empezado && <span class={`${chip} border-v2-borde bg-v2-chip text-v2-cuerpo`}>Sin empezar</span>}
                   </div>
-                  <BarraProgreso aplicados={hechos} total={c.pasos.length} etiqueta={`Pasos aplicados en ${c.titulo}`} />
-                  {nLeidos > 0 && <p class="-mt-2 text-xs text-v2-cuerpo">{nLeidos} de {c.pasos.length} leídos</p>}
+                  <BarraProgreso aplicados={hechos} total={pasosGratis(c).length} etiqueta={`Pasos aplicados en ${c.titulo}`} />
+                  {nLeidos > 0 && <p class="-mt-2 text-xs text-v2-cuerpo">{nLeidos} de {pasosGratis(c).length} leídos</p>}
                   <div>
                     <a href={urlCamino(c)} class={secundario} onclick={evento(`camino-${c.slug}`)}>
                       {completo ? "Repasar el camino" : empezado ? "Continuar el camino" : "Empezar el camino"}

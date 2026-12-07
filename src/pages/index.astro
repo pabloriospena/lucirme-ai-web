@@ -11,19 +11,19 @@ import ContinuaCamino from "../components/v2/ContinuaCamino.astro";
 import TuAvance from "../components/v2/TuAvance.astro";
 import BarraContinuar from "../components/v2/BarraContinuar.astro";
 import { BANDAS } from "../data/recursos.ts";
-import { CAMINOS } from "../data/caminos.ts";
+import { CAMINOS, pasosGratis } from "../data/caminos.ts";
 import { POSES } from "../data/personaje.ts";
 import { aplicadosEn, hayProgreso, leerSesion, siguientePaso, todosTerminados } from "../lib/cuenta-v2.ts";
 
 const sesion = await leerSesion(Astro);
 const conCuenta = sesion.conSesion;
 const progreso = sesion.conSesion ? sesion.progreso : {};
-const sigue = conCuenta ? siguientePaso(progreso) : undefined;
+const sigue = conCuenta ? siguientePaso(progreso, sesion.conSesion ? sesion.estados : undefined) : undefined;
 const hayContinuar = Boolean(sigue);
 const terminados = conCuenta && todosTerminados(progreso);
 // Hero solo si no hay un paso al que continuar. Así la página tiene un único botón de color arriba.
 const mostrarHero = !hayContinuar;
-const totalPasos = CAMINOS.reduce((n, c) => n + c.pasos.length, 0);
+const totalPasos = CAMINOS.reduce((n, c) => n + pasosGratis(c).length, 0);
 const totalAplicados = CAMINOS.reduce((n, c) => n + aplicadosEn(c, progreso), 0);
 const meta = sesion.conSesion ? sesion.meta : undefined;
 // Perfiles que Lucki recibe como primera pregunta (lienzo de diseño, home H1).
@@ -42,7 +42,7 @@ const proximas = BANDAS.filter((b) => b.id === "clases" || b.id === "biblioteca"
         {hayContinuar && sigue && (
           <ContinuaCamino
             numero={sigue.numero}
-            total={sigue.camino.pasos.length}
+            total={pasosGratis(sigue.camino).length}
             titulo={sigue.paso.titulo}
             href={sigue.paso.url}
             apoyo={sigue.paso.descripcion}
