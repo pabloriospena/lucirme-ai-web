@@ -9,8 +9,10 @@ interface Props {
   camino: Camino;
   // Pasos aplicados. Si no llega, la persona no tiene cuenta y se muestra la tira de colores.
   aplicados?: number;
+  // Camino que todavía no abre. Sin tira de pasos ni conteo, con el chip Próximamente.
+  proximamente?: boolean;
 }
-const { camino: c, aplicados } = Astro.props;
+const { camino: c, aplicados, proximamente } = Astro.props;
 const conCuenta = aplicados !== undefined;
 const continuar = conCuenta && aplicados > 0;
 const url = urlCamino(c);
@@ -21,14 +23,17 @@ const url = urlCamino(c);
   class="flex h-full flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5 transition-colors duration-150 hover:border-v2-control"
   onclick={`if (window.posthog) { window.posthog.capture('camino_card_click', { camino: '${c.slug}', banda: 'paso-a-paso' }); }`}
 >
-  <span class="text-xs font-bold uppercase tracking-[0.5px] text-v2-suave">Camino</span>
+  <span class="flex items-center justify-between gap-2">
+    <span class="text-xs font-bold uppercase tracking-[0.5px] text-v2-suave">Camino</span>
+    {proximamente && <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>}
+  </span>
   <span class="flex flex-col gap-1">
     <span class="text-xl font-bold leading-6 text-v2-texto">{c.titulo}</span>
     <span class="text-sm font-semibold text-v2-accion">{c.trayecto}</span>
     <span class="text-sm leading-5 text-v2-cuerpo">{c.enfoque}</span>
   </span>
   {
-    conCuenta ? (
+    proximamente ? null : conCuenta ? (
       <BarraProgreso aplicados={aplicados} total={pasosGratis(c).length} etiqueta={`Progreso de ${c.titulo}`} />
     ) : (
       <span class="flex gap-1" aria-hidden="true">
@@ -36,7 +41,7 @@ const url = urlCamino(c);
       </span>
     )
   }
-  <span class="text-xs text-v2-cuerpo">{conteoCamino(c)}</span>
+  {!proximamente && <span class="text-xs text-v2-cuerpo">{conteoCamino(c)}</span>}
   <span class="mt-auto inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">
     {continuar ? "Continuar el camino" : "Ver el camino"}<span class="sr-only">: {c.titulo}</span><span aria-hidden="true">&nbsp;›</span>
   </span>
