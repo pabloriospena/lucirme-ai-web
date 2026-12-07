@@ -75,7 +75,7 @@ export const ARTICULOS = [
     },
     relacionados: [
       { texto: "Ruta Product Management con IA", href: "/ruta-product" },
-      { texto: "Acompañamiento 1-1 para Product Managers", href: "/servicios/producto" },
+      { texto: "Acompañamiento 1-1 para Product Managers", href: "/camino/product-management" },
     ],
   },
 ];

@@ -13,6 +13,16 @@ const REDIRECTS = {
   "/content/sobremi": "/sobre-pablo",
   "/forms/pre-taller": "/",
   "/recursos/preventa-vol2": "/recursos",
+  // Limpieza aprobada por Pablo el 7 dic 2026. Las páginas quedan archivadas como _nombre-anterior.astro.
+  "/servicios/producto": "/camino/product-management",
+  "/empresas/claude-l": "/empresas",
+  "/empresas/claude-m": "/empresas",
+  "/pagina-comercial": "/empresas",
+  "/forms/checklist-sesion-enfoque": "/recursos",
+  "/forms/guia-completa-pierde-tiempo": "/recursos",
+  "/content/casosreales": "/sobre-pablo",
+  "/content/como_funciona": "/recursos",
+  "/content/precios": "/recursos",
 };
 
 // Rutas con contenido de clientes, talleres o respuestas de formularios: no deben indexarse.
@@ -65,7 +75,7 @@ const withRobotsHeader = async (pathname, run) => {
 
 export const onRequest = (context, next) => {
   const url = new URL(context.request.url);
-  const pathname = url.pathname;
+  const pathname = url.pathname.replace(/(.)\/+$/, "$1");
 
   if (REDIRECTS[pathname]) {
     // Conserva los UTM de los enlaces de redes al redirigir.
