@@ -3,8 +3,8 @@
 // Casilla de 24 px dentro de una fila de 44 px o más. El texto sale de src/data/autorizacion.ts y se cambia allí.
 // No lleva data-aplique: esa marca es solo de la casilla Ya lo apliqué y guarda progreso.
 import { AUTORIZACION, type ClaveAutorizacion } from "../../data/autorizacion.ts";
-interface Props { id: string; clave: ClaveAutorizacion }
-const { id, clave } = Astro.props;
+interface Props { id: string; clave: ClaveAutorizacion; error?: string }
+const { id, clave, error = "Marca la casilla para que podamos escribirte." } = Astro.props;
 const texto = AUTORIZACION[clave];
 ---
 
@@ -31,6 +31,6 @@ const texto = AUTORIZACION[clave];
   </label>
   <p id={`${id}-error`} class="hidden items-center gap-1.5 text-sm text-v2-error" data-error-autorizacion>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.01" /></svg>
-    Marca la casilla para que podamos escribirte.
+    {error}
   </p>
 </div>

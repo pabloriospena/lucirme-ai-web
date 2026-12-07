@@ -11,6 +11,7 @@ export const AUTORIZACION_VERSION = "2026-12-07";
 export const AUTORIZACION = {
   clases: "Autorizo a LuciRMe AI a guardar mi correo y los temas que elijo, y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
   rutaWeb: "Autorizo a LuciRMe AI a guardar mi correo y la opción que elijo, y a escribirme cuando abra el Camino Web. Puedo darme de baja cuando quiera.",
+  comentario: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y mi comentario para decidir qué enseñar.",
 } as const;
 
 export type ClaveAutorizacion = keyof typeof AUTORIZACION;

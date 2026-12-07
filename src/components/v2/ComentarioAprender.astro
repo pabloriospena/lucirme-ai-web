@@ -1,0 +1,80 @@
+---
+// Espacio privado "Cuéntame qué quieres aprender" (aprobado por Pablo el 2 dic 2026). Botón secundario,
+// estados enviado y error, línea de privacidad y sin promesa de respuesta.
+import CasillaAutorizacion from "./CasillaAutorizacion.astro";
+import { comentariosSimulados } from "../../lib/comentarios";
+
+const campo =
+  "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
+const campos = [
+  { id: "nombre", etiqueta: "Nombre", tipo: "text", auto: "name", error: "Escribe tu nombre." },
+  { id: "email", etiqueta: "Correo", tipo: "email", auto: "email", error: "Escribe un correo válido." },
+];
+---
+
+<section aria-labelledby="t-comentario" class="flex w-full max-w-[640px] flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo p-6">
+  <h2 id="t-comentario" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto">Cuéntame qué quieres aprender</h2>
+  <p class="text-base leading-6 text-v2-cuerpo">Es opcional. Solo lo leo yo y me sirve para decidir qué enseñar.</p>
+  {comentariosSimulados() && <p class="text-sm font-semibold text-v2-pago-texto">Vista previa. El envío se simula y no se guarda.</p>}
+  <form id="form-comentario" novalidate class="flex flex-col gap-4">
+    {campos.map((c) => (
+      <div class="flex flex-col gap-1.5">
+        <label for={`com-${c.id}`} class="text-sm font-semibold text-v2-texto">{c.etiqueta}</label>
+        <input id={`com-${c.id}`} name={c.id} type={c.tipo} autocomplete={c.auto} aria-describedby={`com-${c.id}-error`} class={campo} />
+        <p id={`com-${c.id}-error`} class="hidden text-sm text-v2-error">{c.error}</p>
+      </div>
+    ))}
+    <div class="flex flex-col gap-1.5">
+      <label for="com-comentario" class="text-sm font-semibold text-v2-texto">Qué quieres aprender</label>
+      <textarea id="com-comentario" name="comentario" rows="4" maxlength="1000" aria-describedby="com-comentario-error" class={`${campo} py-3`}></textarea>
+      <p id="com-comentario-error" class="hidden text-sm text-v2-error">Escribe qué quieres aprender.</p>
+    </div>
+    <input name="sitio" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" />
+    <CasillaAutorizacion id="com-autorizo" clave="comentario" error="Marca la casilla para enviar tu comentario." />
+    <button type="submit" class="min-h-[52px] cursor-pointer rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-7 text-base font-bold text-v2-accion hover:bg-v2-marca-tinte disabled:cursor-wait disabled:opacity-70">Enviar comentario</button>
+    <p id="com-fallo" role="alert" class="hidden text-sm text-v2-error"></p>
+  </form>
+  <p id="com-listo" role="status" class="hidden rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4 text-base font-bold text-v2-texto">¡Enviado! Gracias por contarme.</p>
+</section>
+
+<script is:inline>
+  (function () {
+    var form = document.getElementById("form-comentario");
+    if (!form) return;
+    var boton = form.querySelector("button[type=submit]");
+    var fallo = document.getElementById("com-fallo");
+    var nombres = ["nombre", "email", "comentario", "autorizo"];
+    function el(n) { return document.getElementById("com-" + n); }
+    function marcar(n, on) {
+      el(n).setAttribute("aria-invalid", on ? "true" : "false");
+      var e = document.getElementById("com-" + n + "-error");
+      e.classList.toggle("hidden", !on);
+      if (n === "autorizo") e.classList.toggle("flex", on);
+    }
+    nombres.forEach(function (n) { el(n).addEventListener("input", function () { marcar(n, false); }); });
+    function error(t) { fallo.textContent = t || "No pudimos enviar tu comentario. Intenta de nuevo."; fallo.classList.remove("hidden"); }
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      fallo.classList.add("hidden");
+      var v = { nombre: el("nombre").value.trim(), email: el("email").value.trim(), comentario: el("comentario").value.trim() };
+      var malo = !v.nombre ? "nombre" : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) ? "email" : !v.comentario ? "comentario" : !el("autorizo").checked ? "autorizo" : "";
+      if (malo) { marcar(malo, true); el(malo).focus(); return; }
+      boton.disabled = true;
+      v.autorizo = true;
+      v.pagina = window.location.pathname;
+      v.sitio = form.elements.sitio.value;
+      fetch("/api/comentario-aprender", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) })
+        .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+        .then(function (d) {
+          if (d.ok) {
+            if (window.posthog) window.posthog.capture("comentario_aprender_enviado", { pagina: v.pagina });
+            form.classList.add("hidden");
+            document.getElementById("com-listo").classList.remove("hidden");
+          } else if (d.campo) { marcar(d.campo, true); el(d.campo).focus(); }
+          else error(d.error);
+        })
+        .catch(function () { error(); })
+        .then(function () { boton.disabled = false; });
+    });
+  })();
+</script>
