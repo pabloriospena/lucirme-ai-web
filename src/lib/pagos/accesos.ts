@@ -30,9 +30,11 @@ export const aplicarEvento = async (db: Db, proveedor: string, evento: EventoPag
     insert into compras (proveedor, transaccion, contenido_slug, email)
     values (${proveedor}, ${evento.transaccion}, ${producto.slug}, ${evento.email})
     on conflict (proveedor, transaccion, contenido_slug) do update set actualizada_at = now()
-    returning estado`;
+    returning estado, email`;
   if (compra[0]?.estado === "revertida") return "devuelta-antes";
-  const u = await db`select id from usuarios where lower(email) = ${evento.email}`;
+  // Manda el correo de la primera vez: un aviso repetido con otro correo no abre nada a nadie más.
+  const correo = String(compra[0]?.email ?? evento.email).toLowerCase();
+  const u = await db`select id from usuarios where lower(email) = ${correo}`;
   for (const f of u) await otorgar(db, f.id as string, producto.slug, referencia);
   return u.length ? "desbloqueado" : "pendiente-de-cuenta";
 };
