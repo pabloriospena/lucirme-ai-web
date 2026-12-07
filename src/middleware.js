@@ -1,28 +1,12 @@
 import { clerkMiddleware } from "@clerk/astro/server";
 
+// Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
+// porque en Vercel el middleware responde 404 cuando la ruta no existe.
 const REDIRECTS = {
-  "/soluciones/empresas": "/empresas",
-  "/soluciones/profesionales": "/profesionales",
-  "/soluciones/startups": "/empresas",
-  "/soluciones/tecnologia+tunegocio": "/empresas",
-  "/profesionales/product-managers": "/profesionales#product-managers",
-  "/servicios": "/",
   "/rutas": "/recursos",
-  "/educacion": "/recursos",
+  // Tiene página porque el signo + no se admite en redirects de Vercel.
+  "/soluciones/tecnologia+tunegocio": "/empresas",
   "/atajos-ia": "/recursos/atajos-ia",
-  "/content/sobremi": "/sobre-pablo",
-  "/forms/pre-taller": "/",
-  "/recursos/preventa-vol2": "/recursos",
-  // Limpieza aprobada por Pablo el 7 dic 2026. Las páginas quedan archivadas como _nombre-anterior.astro.
-  "/servicios/producto": "/ruta-product",
-  "/empresas/claude-l": "/empresas",
-  "/empresas/claude-m": "/empresas",
-  "/pagina-comercial": "/empresas",
-  "/forms/checklist-sesion-enfoque": "/recursos",
-  "/forms/guia-completa-pierde-tiempo": "/recursos",
-  "/content/casosreales": "/sobre-pablo",
-  "/content/como_funciona": "/recursos",
-  "/content/precios": "/recursos",
 };
 
 // Rutas con contenido de clientes, talleres o respuestas de formularios: no deben indexarse.
