@@ -1,14 +1,16 @@
 // Lleva a pagar a quien tiene sesión, con el correo de su cuenta. No cobra nada aquí.
 import type { APIRoute } from "astro";
 import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
-import { urlDeCobro } from "../../../lib/pagos/cobro.ts";
+import { COBRO_DIRECTO_ACTIVO, urlDeCobro } from "../../../lib/pagos/cobro.ts";
+import { PRODUCTOS } from "../../../lib/pagos/productos.ts";
 import { DESBLOQUEO_ACTIVO, SLUG_TRAMO_PAGO } from "../../../lib/tramo-pago.ts";
 
 export const GET: APIRoute = async ({ url, locals }) => {
   // En producción no se cobra hasta que el desbloqueo esté encendido.
   const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
   const slug = url.searchParams.get("producto") ?? "";
-  if (slug !== SLUG_TRAMO_PAGO || !(DESBLOQUEO_ACTIVO || vistaPrevia)) return json({ error: "no-disponible" }, 404);
+  const activo = slug === SLUG_TRAMO_PAGO ? DESBLOQUEO_ACTIVO : COBRO_DIRECTO_ACTIVO;
+  if (!Object.hasOwn(PRODUCTOS.wompi, slug) || !(activo || vistaPrevia)) return json({ error: "no-disponible" }, 404);
 
   const pedida = url.searchParams.get("volver") ?? "";
   const volver = /^\/(?![\/\\])[a-z0-9\-\/]*$/i.test(pedida) ? pedida : "/v2/mi-cuenta";

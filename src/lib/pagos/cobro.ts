@@ -5,6 +5,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { referenciaDe } from "./wompi.ts";
 
+/** Se pone en true cuando una compra de prueba abra el acceso. En vista previa no hace falta. */
+export const COBRO_DIRECTO_ACTIVO = false;
+
 export type IdCobro = "wompi" | "polar";
 export interface OpcionCobro { id: IdCobro; etiqueta: string }
 
