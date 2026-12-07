@@ -1,11 +1,12 @@
 ---
 // Biblioteca de IA aplicada con el look nuevo (Web LuciRMe v2).
-// En producción solo se listan los artículos publicados. Los borradores se ven en desarrollo.
+// En producción solo se listan los artículos publicados. Los borradores se ven en desarrollo y en vista previa.
 // Mientras no haya ninguno publicado la página no da 404: muestra Próximamente y no se indexa.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { ARTICULOS, TEMAS, publicados } from "../../data/biblioteca.js";
 
-const lista = import.meta.env.DEV ? ARTICULOS : publicados();
+const verBorradores = import.meta.env.DEV || process.env.VERCEL_ENV === "preview";
+const lista = verBorradores ? ARTICULOS : publicados();
 const hayArticulos = lista.length > 0;
 
 const porTema = Object.entries(TEMAS)

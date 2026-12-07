@@ -5,8 +5,9 @@ import { ARTICULOS, TEMAS } from "../../data/biblioteca.js";
 const { slug } = Astro.params;
 const articulo = ARTICULOS.find((a) => a.slug === slug);
 
-// Un borrador solo se ve en desarrollo. En producción responde 404.
-if (!articulo || (articulo.borrador && !import.meta.env.DEV)) {
+// Un borrador solo se ve en desarrollo y en vista previa. En producción responde 404.
+const verBorradores = import.meta.env.DEV || process.env.VERCEL_ENV === "preview";
+if (!articulo || (articulo.borrador && !verBorradores)) {
   return new Response(null, { status: 404 });
 }
 
