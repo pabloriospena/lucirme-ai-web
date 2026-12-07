@@ -40,6 +40,8 @@ const mapa = CAMINOS.some((c) => c.slug === camino.slug);
 const pasos = mapa ? pasosGratis(camino) : camino.pasos;
 const aparte = mapa ? camino.pasos.filter((p) => !esGratis(p)) : [];
 const base = camino.base ?? 1;
+const conEtiquetas = camino.slug === "claude" || camino.slug === "evidencia";
+const gratisDe = (p: PasoCamino) => conEtiquetas && !esPago(p);
 const numeroDe = (i: number) => base + i;
 const ultimoNumero = numeroDe(pasos.length - 1);
 const abiertos = pasos.filter((p) => !p.proximamente);
@@ -189,9 +191,9 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
             <ol class="flex flex-col gap-3">
               {pasos.slice(0, hasta).map((p, i) =>
                 p.proximamente ? (
-                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url || undefined} variante="proximamente" dePago={esPago(p)} />
+                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url || undefined} variante="proximamente" dePago={esPago(p)} gratis={gratisDe(p)} />
                 ) : aplicadaI(i) ? (
-                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="hecho" />
+                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="hecho" gratis={gratisDe(p)} />
                 ) : i === actual ? (
                   <li id="paso-actual" class="flex scroll-mt-6 flex-col gap-2">
                     <span class="text-sm font-bold uppercase tracking-[0.5px] text-v2-suave">Paso {numeroDe(i)} de {ultimoNumero}, {conCuenta ? "el que toca" : "empieza aquí"}</span>
@@ -200,9 +202,9 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                 ) : !conCuenta && esPago(p) ? (
                   <li><TarjetaPaso paso={ajustar(p)} camino={camino.slug} invitaciones={invitacionesDe(p)} /></li>
                 ) : !conCuenta || libre || camino.sinBloqueo ? (
-                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="disponible" />
+                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="disponible" gratis={gratisDe(p)} />
                 ) : (
-                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} variante="bloqueado" seAbreCon={i > 0 ? numeroDe(i - 1) : undefined} />
+                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} variante="bloqueado" seAbreCon={i > 0 ? numeroDe(i - 1) : undefined} gratis={gratisDe(p)} />
                 )
               )}
               {hayGrupo && (terminado ? (
