@@ -101,7 +101,6 @@ export const CAMINOS: Camino[] = [
     slug: "product-management",
     titulo: "Product Management",
     url: "/ruta-product",
-    base: 0,
     sinBloqueo: true,
     trayecto: "Conecta tus herramientas de producto con IA, paso a paso",
     enfoque: "Un camino por el ciclo de vida de producto, sobre tus procesos reales, con un ebook para ir más a fondo.",
@@ -152,6 +151,21 @@ export const CAMINOS: Camino[] = [
 export const caminoPorSlug = (slug?: string) => CAMINOS.find((c) => c.slug === slug);
 
 export const esPago = (p: PasoCamino) => p.acceso === "de-pago" || p.acceso === "o-con-invitaciones";
+
+// Avance fácil y rápido (7 dic 2026): en los cinco caminos la barra y el número de pasos cuentan solo lo gratis.
+// Lo de pago y el cierre por definir se ven aparte.
+export const esGratis = (p: PasoCamino) => !esPago(p) && p.acceso !== "cierre-por-definir";
+export const pasosGratis = (c: Camino) => c.pasos.filter(esGratis);
+export const textoPasosGratis = (n: number) => (n === 1 ? "1 paso gratis" : `${n} pasos gratis`);
+
+export const conteoCamino = (c: Camino) => {
+  const pago = c.pasos.filter(esPago).length;
+  const porDefinir = c.pasos.filter((p) => p.acceso === "cierre-por-definir").length;
+  const partes = [textoPasosGratis(pasosGratis(c).length)];
+  if (pago) partes.push(`${pago} de pago`);
+  if (porDefinir) partes.push(`${porDefinir} cierre por definir`);
+  return partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0];
+};
 
 // Texto de cuántos pasos hay y cómo se reparten. El cierre por definir se cuenta aparte.
 export const resumenPasos = (c: Camino) => {

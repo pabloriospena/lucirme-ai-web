@@ -1,0 +1,69 @@
+---
+// Tu racha, Tus puntos y Tu siguiente hito (Design System, Avance fácil y rápido, pantalla D4).
+// Cada día se dice con texto además del color. Sin ranking, sin canje y sin comparaciones.
+import type { Avance } from "../../lib/avance.ts";
+import SemanaRacha from "./SemanaRacha.astro";
+interface Props {
+  avance: Avance;
+  hito?: { titulo: string; aplicados: number; total: number };
+  // En la vista de muestra el botón no guarda nada.
+  muestra?: boolean;
+}
+const { avance, hito, muestra = false } = Astro.props;
+const tarjeta = "flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const titulo = "text-sm font-semibold text-v2-suave";
+const dato = "text-[22px] font-bold leading-[1.2] text-v2-texto";
+const faltan = hito ? hito.total - hito.aplicados : 0;
+---
+
+<section aria-labelledby="t-racha" class={tarjeta} data-racha>
+  <h2 id="t-racha" class={titulo}>Tu racha</h2>
+  <p class={dato}>{avance.racha === 1 ? "1 día seguido" : `${avance.racha} días seguidos`}</p>
+  <SemanaRacha dias={avance.dias} />
+  <p class="text-base leading-6 text-v2-cuerpo">{avance.hoyCuenta ? "Hoy ya cuenta!" : "Hoy cuenta si aplicas un paso o vuelves a usar un prompt."}</p>
+  <p class="text-base leading-6 text-v2-cuerpo">Tienes un día libre por semana. Tu racha sigue.</p>
+  <button
+    type="button"
+    class="flex h-11 w-full cursor-pointer items-center justify-center rounded-full border border-v2-control bg-v2-fondo text-base font-semibold text-v2-texto disabled:cursor-default disabled:text-v2-suave"
+    disabled={avance.promptHoy}
+    data-prompt-hoy={muestra ? "muestra" : ""}
+  >
+    {avance.promptHoy ? "Prompt de hoy anotado" : "Ya usé un prompt hoy"}
+  </button>
+  <p class="text-sm text-v2-cuerpo" role="status" data-prompt-aviso hidden></p>
+</section>
+
+<section aria-labelledby="t-puntos" class={tarjeta}>
+  <h2 id="t-puntos" class={titulo}>Tus puntos</h2>
+  <p class={dato}>{avance.puntos === 1 ? "1 punto" : `${avance.puntos} puntos`}</p>
+  <p class="text-base leading-6 text-v2-cuerpo">Paso aplicado 10. Prompt otra vez 5, una vez al día. Camino cerrado 50.</p>
+</section>
+
+{hito && faltan > 0 && (
+  <section aria-labelledby="t-hito" class={tarjeta}>
+    <h2 id="t-hito" class={titulo}>Tu siguiente hito</h2>
+    <p class="text-lg font-bold text-v2-texto">Cerrar {hito.titulo}</p>
+    <div aria-hidden="true" class="flex gap-1">
+      {Array.from({ length: hito.total }, (_, i) => <span class:list={["h-2 flex-1 rounded-full", i < hito.aplicados ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"]} />)}
+    </div>
+    <p class="text-base leading-6 text-v2-cuerpo">{faltan === 1 ? "Te falta 1 paso." : `Te faltan ${faltan} pasos.`}</p>
+  </section>
+)}
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>("[data-prompt-hoy]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const aviso = b.parentElement?.querySelector<HTMLElement>("[data-prompt-aviso]");
+      const decir = (texto: string) => { if (aviso) { aviso.textContent = texto; aviso.hidden = false; } };
+      if (b.dataset.promptHoy === "muestra") return decir("Vista de muestra: no guarda nada.");
+      b.disabled = true;
+      fetch("/api/avance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "prompt" }) })
+        .then((r) => {
+          if (!r.ok) throw new Error();
+          (window as any).posthog?.capture("prompt_reusado");
+          location.reload();
+        })
+        .catch(() => { b.disabled = false; decir("No se pudo guardar. Intenta de nuevo."); });
+    });
+  });
+</script>

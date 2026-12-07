@@ -8,24 +8,23 @@ import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
 import PersonajeFondo from "../components/v2/PersonajeFondo.astro";
 import TarjetaCamino from "../components/v2/TarjetaCamino.astro";
 import ContinuaCamino from "../components/v2/ContinuaCamino.astro";
-import TuAvance from "../components/v2/TuAvance.astro";
+import RachaPuntos from "../components/v2/RachaPuntos.astro";
 import BarraContinuar from "../components/v2/BarraContinuar.astro";
 import { BANDAS } from "../data/recursos.ts";
-import { CAMINOS } from "../data/caminos.ts";
+import { CAMINOS, pasosGratis } from "../data/caminos.ts";
 import { POSES } from "../data/personaje.ts";
 import { aplicadosEn, hayProgreso, leerSesion, siguientePaso, todosTerminados } from "../lib/cuenta-v2.ts";
 
 const sesion = await leerSesion(Astro);
 const conCuenta = sesion.conSesion;
 const progreso = sesion.conSesion ? sesion.progreso : {};
-const sigue = conCuenta ? siguientePaso(progreso) : undefined;
+const sigue = conCuenta ? siguientePaso(progreso, sesion.conSesion ? sesion.estados : undefined) : undefined;
 const hayContinuar = Boolean(sigue);
 const terminados = conCuenta && todosTerminados(progreso);
 // Hero solo si no hay un paso al que continuar. Así la página tiene un único botón de color arriba.
 const mostrarHero = !hayContinuar;
-const totalPasos = CAMINOS.reduce((n, c) => n + c.pasos.length, 0);
-const totalAplicados = CAMINOS.reduce((n, c) => n + aplicadosEn(c, progreso), 0);
-const meta = sesion.conSesion ? sesion.meta : undefined;
+const avance = sesion.conSesion ? sesion.avance : undefined;
+const hito = sigue && { titulo: sigue.camino.titulo, aplicados: aplicadosEn(sigue.camino, progreso), total: pasosGratis(sigue.camino).length };
 // Perfiles que Lucki recibe como primera pregunta (lienzo de diseño, home H1).
 const perfiles = ["Soy emprendedor", "Trabajo en una empresa", "Trabajo en producto"];
 const proximas = BANDAS.filter((b) => b.id === "clases" || b.id === "biblioteca");
@@ -37,18 +36,28 @@ const proximas = BANDAS.filter((b) => b.id === "clases" || b.id === "biblioteca"
   sesion={sesion}
 >
   <main class:list={["px-4 pt-2 sm:px-6", hayContinuar ? "pb-28 lg:pb-14" : "pb-14"]}>
-    <div class:list={["mx-auto flex w-full max-w-[1200px] flex-col gap-8", conCuenta && hayProgreso(progreso) && "lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"]}>
-      <div class="flex min-w-0 flex-col gap-8">
-        {hayContinuar && sigue && (
+    <div class:list={["mx-auto flex w-full max-w-[1200px] flex-col gap-8", avance && "lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:items-start"]}>
+      {hayContinuar && sigue && (
+        <div class="min-w-0 lg:col-start-1">
           <ContinuaCamino
             numero={sigue.numero}
-            total={sigue.camino.pasos.length}
+            total={pasosGratis(sigue.camino).length}
             titulo={sigue.paso.titulo}
             href={sigue.paso.url}
             apoyo={sigue.paso.descripcion}
             camino={sigue.camino.slug}
           />
-        )}
+        </div>
+      )}
+
+      {/* En el celular van justo debajo de Continúa donde ibas (D4). En escritorio, columna derecha. */}
+      {avance && (
+        <aside aria-label="Tu avance" class="flex flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <RachaPuntos avance={avance} hito={hito} />
+        </aside>
+      )}
+
+      <div class="flex min-w-0 flex-col gap-8 lg:col-start-1">
 
         {mostrarHero && (
           <section
@@ -153,11 +162,6 @@ const proximas = BANDAS.filter((b) => b.id === "clases" || b.id === "biblioteca"
         <SigueEnRedes posicion="inicio" />
       </div>
 
-      {conCuenta && hayProgreso(progreso) && (
-        <aside aria-label="Tu avance" class="flex flex-col gap-4 lg:sticky lg:top-6">
-          <TuAvance aplicados={totalAplicados} total={totalPasos} titulo="todos tus caminos" meta={meta} />
-        </aside>
-      )}
     </div>
   </main>
 

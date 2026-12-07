@@ -1,0 +1,6 @@
+// Los tres comandos de Crea tu primera imagen con IA. Los usan la guía y el paso en pantallas cortas.
+export const comandos = [
+  { titulo: "/haircut, prueba diferentes cortes de cabello", texto: "/haircut\nAnaliza mi rostro y prueba 4 estilos de corte de cabello que puedan favorecerme.\nMantén mi rostro, identidad, proporciones y características físicas. Cambia únicamente el cabello.\nMuestra las 4 opciones de forma clara para poder compararlas." },
+  { titulo: "/outfit, prueba diferentes estilos de ropa", texto: "/outfit\nCrea 4 versiones de esta foto con estilos de vestuario diferentes que puedan favorecerme.\nMantén mi rostro, cuerpo, proporciones e identidad.\nCambia únicamente la ropa y adapta el entorno de forma coherente con cada estilo.\nHaz que los resultados se vean naturales y realistas." },
+  { titulo: "/profile, retrato profesional para tu perfil laboral", texto: "/profile\nConvierte esta foto en un retrato profesional para usar en mi perfil laboral.\nMantén exactamente mis rasgos faciales e identidad.\nMejora la iluminación, el encuadre y el fondo.\nUsa un fondo limpio y profesional, iluminación natural y una apariencia realista.\nNo hagas que parezca una foto excesivamente retocada." },
+];

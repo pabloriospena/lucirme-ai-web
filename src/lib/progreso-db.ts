@@ -1,9 +1,10 @@
 // Progreso de cada persona (Web LuciRMe v2, Fase 2). La identidad viene de Clerk; aquí solo se guarda
 // qué contenidos tiene la persona y en qué estado. Los estados solo avanzan, nunca retroceden.
 import { RECURSOS } from "../data/recursos.ts";
-import { CAMINOS } from "../data/caminos.ts";
+import { CAMINOS, pasosGratis } from "../data/caminos.ts";
 import { SLUGS_RUTA_CLAUDE } from "../data/ruta-claude.ts";
 import { sql } from "./db.ts";
+import { hoyColombia, PUNTOS, type TipoEvento } from "./avance.ts";
 
 export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const;
 export type EstadoProgreso = (typeof ESTADOS)[number];
@@ -29,7 +30,7 @@ export interface DatosPersona {
   email: string;
 }
 
-const usuarioId = async (p: DatosPersona): Promise<string> => {
+export const usuarioId = async (p: DatosPersona): Promise<string> => {
   const db = sql();
   const filas = await db`
     insert into usuarios (clerk_user_id, email) values (${p.clerkUserId}, ${p.email})
@@ -60,5 +61,37 @@ export const guardarProgreso = async (p: DatosPersona, slug: string, estado: Est
            > array_position(array['desbloqueada','abierta','leida','aplicada'], progreso.estado)
         then excluded.estado else progreso.estado end,
       actualizado_at = now()`;
-  return { ok: true as const };
+  let celebrar = false;
+  if (estado === "aplicada") {
+    // Si los logros fallan, el progreso ya quedó guardado.
+    celebrar = await registrarAplicado(id, slug).catch((e) => (console.warn("No se pudo guardar el logro", e), false));
+  }
+  return { ok: true as const, celebrar };
+};
+
+// Un logro por clave y por persona: repetir un clic no suma dos veces.
+export const registrarLogro = async (id: string, clave: string, tipo: TipoEvento, slug: string | null) => {
+  const db = sql();
+  const nuevas = await db`
+    insert into avance_eventos (usuario_id, clave, tipo, slug, dia, puntos)
+    values (${id}, ${clave}, ${tipo}, ${slug}, ${hoyColombia()}, ${PUNTOS[tipo]})
+    on conflict (usuario_id, clave) do nothing
+    returning clave`;
+  return nuevas.length > 0;
+};
+
+// Puntos del paso y, si con él quedan aplicados todos los pasos gratis de un camino, el cierre del camino.
+// Devuelve true cuando toca mostrar la pantalla de logro: paso gratis de un camino, aplicado por primera vez.
+const registrarAplicado = async (id: string, slug: string) => {
+  const nuevo = await registrarLogro(id, `paso:${slug}`, "paso", slug);
+  const db = sql();
+  const filas = await db`select contenido_slug from progreso where usuario_id = ${id} and estado = 'aplicada'`;
+  const aplicados = new Set(filas.map((f) => f.contenido_slug as string));
+  for (const c of CAMINOS) {
+    const gratis = pasosGratis(c);
+    if (gratis.some((p) => p.slug === slug) && gratis.every((p) => aplicados.has(p.slug))) {
+      await registrarLogro(id, `camino:${c.slug}`, "camino", c.slug);
+    }
+  }
+  return nuevo && CAMINOS.some((c) => pasosGratis(c).some((p) => p.slug === slug));
 };

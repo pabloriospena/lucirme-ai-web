@@ -1,0 +1,106 @@
+---
+// Logro del paso (D3) y cierre del camino (D7). Se muestra una sola vez: al verlo se marca en la base y, si la
+// persona vuelve, pasa al camino. Con ?muestra=paso o ?muestra=camino se ve el ejemplo, sin datos de nadie.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import SemanaRacha from "../../components/v2/SemanaRacha.astro";
+import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
+import { POSES } from "../../data/personaje.ts";
+import { PUNTOS, type Avance } from "../../lib/avance.ts";
+import { avanceMuestra, idClerk, leerSesion, type SesionV2 } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+
+const muestra = Astro.url.searchParams.get("muestra");
+const slug = muestra ? "ruta-product-paso-2" : (Astro.url.searchParams.get("paso") ?? "");
+const camino = CAMINOS.find((c) => pasosGratis(c).some((p) => p.slug === slug));
+if (!camino) return Astro.redirect("/");
+const gratis = pasosGratis(camino);
+
+let sesion: SesionV2 = await leerSesion(Astro);
+let cerrado = muestra === "camino";
+let aplicados = muestra === "camino" ? gratis.length : 3;
+let siguiente = muestra ? 3 : -1;
+let avance: Avance | undefined = muestra
+  ? { ...avanceMuestra("mitad"), racha: 4, hoyCuenta: true, puntos: muestra === "camino" ? 105 : 35, dias: ["hecho", "hecho", "libre", "hecho", "hecho", "pendiente", "pendiente"] }
+  : undefined;
+
+if (!muestra) {
+  const clerkId = idClerk(Astro.locals);
+  if (!clerkId || !sesion.conSesion || !hayBaseDeDatos()) return Astro.redirect(urlCamino(camino));
+  // Marca y lee en un solo paso: si ya se mostró, no devuelve nada.
+  const vistos = await sql()`
+    update avance_eventos a set celebrado_at = now() from usuarios u
+    where u.id = a.usuario_id and u.clerk_user_id = ${clerkId} and a.celebrado_at is null
+      and a.clave in (${`paso:${slug}`}, ${`camino:${camino.slug}`})
+    returning a.clave`.catch(() => []);
+  if (!vistos.length || !sesion.avance) return Astro.redirect(urlCamino(camino));
+  const estados = sesion.estados ?? {};
+  cerrado = vistos.some((v) => v.clave === `camino:${camino.slug}`);
+  aplicados = gratis.filter((p) => estados[p.slug] === "aplicada").length;
+  siguiente = gratis.findIndex((p) => estados[p.slug] !== "aplicada" && !p.proximamente);
+  avance = sesion.avance;
+}
+const total = gratis.length;
+const faltan = total - aplicados;
+const sigue = siguiente >= 0 ? gratis[siguiente] : undefined;
+const boton = "flex w-full items-center justify-center rounded-full text-base font-semibold";
+const color = `${boton} h-[52px] bg-v2-accion text-v2-accion-texto hover:bg-v2-accion-hover`;
+const secundario = `${boton} h-11 border border-v2-control bg-v2-fondo text-v2-texto`;
+const colores = ["bg-v2-accion", "bg-v2-marca-borde", "bg-v2-accion-hover"];
+// Posiciones fijas para que la lluvia se vea igual cada vez, con hasta 250 ms de retraso.
+const confeti = Array.from({ length: 28 }, (_, i) => ({ x: (i * 37) % 97, ms: (i * 89) % 251 }));
+const evento = `if (window.posthog) { window.posthog.capture('${cerrado ? "camino_cerrado_visto" : "logro_paso_visto"}', { camino: '${camino.slug}' }); }`;
+---
+
+<LayoutV2 title={`${cerrado ? "Camino cerrado" : "Paso aplicado"} | LuciRMe AI`} noindex sesion={sesion} sinAvance>
+  <main class="relative mx-auto flex w-full max-w-[480px] flex-col gap-5 overflow-hidden px-5 py-6">
+    {cerrado && confeti.map((c, i) => <i aria-hidden="true" class:list={["v2-confeti", colores[i % 3]]} style={`left:${c.x}%;animation-delay:${c.ms}ms`} />)}
+    {POSES.presentando && (
+      <div class="v2-personaje-logro self-center">
+        <img src={POSES.presentando} alt="" class="h-[220px] w-auto" />
+      </div>
+    )}
+    {cerrado && (
+      <span aria-hidden="true" class="v2-pop flex h-[72px] w-[72px] items-center justify-center self-center rounded-full bg-v2-accion text-v2-accion-texto">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+      </span>
+    )}
+    <div class="flex flex-col gap-2 text-center">
+      <h1 class:list={["font-bold leading-[1.2] text-v2-texto", cerrado ? "text-[30px]" : "text-[26px]"]}>
+        {cerrado ? `Cerraste ${camino.titulo}!` : `Vas ${aplicados} de ${total}!`}
+      </h1>
+      <p class="text-lg leading-[26px] text-v2-cuerpo">
+        {cerrado
+          ? total === 1 ? "Aplicaste el paso gratis." : `Aplicaste los ${total} pasos gratis.`
+          : `${faltan === 1 ? "Te falta 1 paso" : `Te faltan ${faltan} pasos`} para cerrar ${camino.titulo}.`}
+      </p>
+    </div>
+    {!cerrado && <p class="v2-pop self-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-2 text-base font-bold text-v2-accion">+{PUNTOS.paso} puntos. Llevas {avance!.puntos}.</p>}
+    <div role="img" aria-label={`${aplicados} de ${total} pasos aplicados`} class="flex gap-1">
+      {gratis.map((_, i) => <span class:list={["h-2 flex-1 rounded-full", i < aplicados ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"]} />)}
+    </div>
+    {cerrado ? (
+      <>
+        <p class="v2-pop self-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-2 text-base font-bold text-v2-accion">+{PUNTOS.camino} puntos. Llevas {avance!.puntos}.</p>
+        <a href="/#caminos" class={color}>Elegir mi siguiente camino</a>
+      </>
+    ) : (
+      <>
+        <section aria-labelledby="t-racha" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+          <h2 id="t-racha" class="text-sm font-semibold text-v2-suave">Tu racha</h2>
+          <p class="text-[22px] font-bold leading-[1.2] text-v2-texto">{avance!.racha === 1 ? "1 día seguido" : `${avance!.racha} días seguidos`}. Hoy ya cuenta!</p>
+          <SemanaRacha dias={avance!.dias} />
+        </section>
+        {sigue && (
+          <section aria-labelledby="t-sigue" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde p-5">
+            <h2 id="t-sigue" class="text-sm font-semibold text-v2-suave">Sigue</h2>
+            <p class="text-lg font-bold text-v2-texto">{sigue.titulo}</p>
+            <p class="text-base text-v2-cuerpo">Gratis</p>
+          </section>
+        )}
+        {sigue && <a href={sigue.url} class={color}>Seguir con el paso {siguiente + 1}</a>}
+        <a href={urlCamino(camino)} class={secundario}>Por hoy está bien</a>
+      </>
+    )}
+  </main>
+  <script is:inline set:html={evento}></script>
+</LayoutV2>

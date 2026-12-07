@@ -33,5 +33,5 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const slug = typeof cuerpo.slug === "string" ? cuerpo.slug : "";
   if (!slug || !esEstado(cuerpo.estado)) return json({ error: "datos-invalidos" }, 400);
   const r = await guardarProgreso(p, slug, cuerpo.estado);
-  return r.ok ? json({ ok: true }) : json({ error: r.motivo }, 400);
+  return r.ok ? json({ ok: true, celebrar: r.celebrar }) : json({ error: r.motivo }, 400);
 };

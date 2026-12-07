@@ -6,15 +6,15 @@
 //
 // Nombres de caminos y de pasos salen de src/data/caminos.ts, precios de precios.ts y accesos de recursos.ts.
 // Nada de eso se escribe a mano aquí.
-import { CAMINOS, type Camino, type PasoCamino } from "../data/caminos.ts";
+import { CAMINOS, pasosGratis, type Camino, type PasoCamino } from "../data/caminos.ts";
 import { RECURSOS, type Recurso } from "../data/recursos.ts";
 import { hayBaseDeDatos, sql } from "./db.ts";
-import { calcularMeta, type MetaSemanal } from "./meta-semanal.ts";
+import { calcularAvance, type Avance } from "./avance.ts";
 
 export type EstadoMuestra = "nueva" | "mitad" | "terminado" | "sin-acceso";
 export const ESTADOS_MUESTRA: EstadoMuestra[] = ["nueva", "mitad", "terminado", "sin-acceso"];
 
-// Pasos aplicados por camino. La barra de progreso cuenta solo lo aplicado (decisión de Pablo, 26 nov 2026).
+// Pasos gratis aplicados por camino. La barra cuenta solo lo aplicado (26 nov 2026) y solo lo gratis (7 dic 2026).
 export type ProgresoCaminos = Record<string, number>;
 
 export interface Acceso {
@@ -36,8 +36,8 @@ export type SesionV2 =
       accesos: Acceso[];
       // Personas que crearon cuenta con la invitación de esta persona.
       invitadasConCuenta: number;
-      // Meta semanal y racha suave, calculadas con las fechas reales de lo aplicado.
-      meta?: MetaSemanal;
+      // Racha diaria y puntos, de los logros guardados.
+      avance?: Avance;
     };
 
 export const SIN_SESION: SesionV2 = { conSesion: false };
@@ -46,24 +46,26 @@ export const SIN_SESION: SesionV2 = { conSesion: false };
 // Reglas de lectura del progreso
 // ---------------------------------------------------------------------------------------------
 
-const aplicadosDe = (c: Camino, p: ProgresoCaminos) => Math.min(p[c.slug] ?? 0, c.pasos.length);
-export const caminoTerminado = (c: Camino, p: ProgresoCaminos) => aplicadosDe(c, p) >= c.pasos.length;
+const aplicadosDe = (c: Camino, p: ProgresoCaminos) => Math.min(p[c.slug] ?? 0, pasosGratis(c).length);
+export const caminoTerminado = (c: Camino, p: ProgresoCaminos) => aplicadosDe(c, p) >= pasosGratis(c).length;
 export const caminoEmpezado = (c: Camino, p: ProgresoCaminos) => aplicadosDe(c, p) > 0;
 export const aplicadosEn = aplicadosDe;
 
-export const leidosEn = (c: Camino, l: ProgresoCaminos | undefined) => Math.min(l?.[c.slug] ?? 0, c.pasos.length);
+export const leidosEn = (c: Camino, l: ProgresoCaminos | undefined) => Math.min(l?.[c.slug] ?? 0, pasosGratis(c).length);
 export const hayLeidos = (l: ProgresoCaminos | undefined) => CAMINOS.some((c) => leidosEn(c, l) > 0);
 
 export const hayProgreso = (p: ProgresoCaminos) => CAMINOS.some((c) => caminoEmpezado(c, p));
 export const todosTerminados = (p: ProgresoCaminos) => CAMINOS.length > 0 && CAMINOS.every((c) => caminoTerminado(c, p));
 
-// Camino y paso que sigue. Es el primer camino empezado y sin terminar, y dentro de él el primer paso sin aplicar.
-export const siguientePaso = (p: ProgresoCaminos): { camino: Camino; paso: PasoCamino; numero: number } | undefined => {
+// Camino y paso que sigue. Es el primer camino empezado y sin terminar, y dentro de él el primer paso gratis sin
+// aplicar. Con los estados guardados se respeta el orden real aunque la persona haya saltado pasos.
+export const siguientePaso = (p: ProgresoCaminos, estados?: Record<string, string>): { camino: Camino; paso: PasoCamino; numero: number } | undefined => {
   const camino = CAMINOS.find((c) => caminoEmpezado(c, p) && !caminoTerminado(c, p));
   if (!camino) return undefined;
-  const i = aplicadosDe(camino, p);
-  // El número que se muestra respeta el primer paso del camino (Product empieza en 0).
-  return { camino, paso: camino.pasos[i], numero: i + (camino.base ?? 1) };
+  const gratis = pasosGratis(camino);
+  let i = estados ? gratis.findIndex((x) => estados[x.slug] !== "aplicada" && !x.proximamente) : -1;
+  if (i < 0) i = aplicadosDe(camino, p);
+  return { camino, paso: gratis[i], numero: i + 1 };
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -80,7 +82,7 @@ export interface BotonColor {
 export const botonColor = (s: SesionV2): BotonColor => {
   if (!s.conSesion) return { texto: "Empieza gratis", href: "/#caminos", clave: "empieza-gratis" };
   if (todosTerminados(s.progreso)) return { texto: "Ver recursos nuevos", href: "/recursos", clave: "ver-recursos-nuevos" };
-  const sigue = siguientePaso(s.progreso);
+  const sigue = siguientePaso(s.progreso, s.estados);
   if (!hayProgreso(s.progreso) || !sigue) {
     return { texto: "Empezar mi camino", href: "/#caminos", clave: "empezar-camino" };
   }
@@ -125,24 +127,27 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
 
   try {
     const db = sql();
-    const [filas, derechos, invitadas] = await Promise.all([
-      db`select p.contenido_slug, p.estado, p.actualizado_at from progreso p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkId}`,
+    const [filas, derechos, invitadas, logros] = await Promise.all([
+      db`select p.contenido_slug, p.estado from progreso p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkId}`,
       db`select d.contenido_slug, d.origen from derechos d join usuarios u on u.id = d.usuario_id
          where u.clerk_user_id = ${clerkId} and (d.hasta is null or d.hasta > now())`,
       db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id where u.clerk_user_id = ${clerkId}`,
+      // Aparte del resto: si la tabla de logros falla, el progreso se sigue viendo.
+      db`select a.dia::text as dia, a.puntos, a.tipo, a.cuenta_racha from avance_eventos a join usuarios u on u.id = a.usuario_id
+         where u.clerk_user_id = ${clerkId}`.catch(() => undefined),
     ]);
 
     // La barra cuenta solo lo aplicado (decisión de Pablo, 26 nov 2026).
     const aplicados = new Set(filas.filter((f) => f.estado === "aplicada").map((f) => f.contenido_slug as string));
     const progreso: ProgresoCaminos = Object.fromEntries(
-      CAMINOS.map((c) => [c.slug, c.pasos.filter((p) => aplicados.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
+      CAMINOS.map((c) => [c.slug, pasosGratis(c).filter((p) => aplicados.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
     );
 
-    const meta = calcularMeta(filas.filter((f) => f.estado === "aplicada").map((f) => f.actualizado_at as string | Date));
+    const avance = logros && calcularAvance(logros.map((l) => ({ dia: l.dia as string, puntos: l.puntos as number, tipo: l.tipo as string, cuentaRacha: l.cuenta_racha as boolean })));
 
     const leidosSet = new Set(filas.filter((f) => f.estado === "leida" || f.estado === "aplicada").map((f) => f.contenido_slug as string));
     const leidos: ProgresoCaminos = Object.fromEntries(
-      CAMINOS.map((c) => [c.slug, c.pasos.filter((p) => leidosSet.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
+      CAMINOS.map((c) => [c.slug, pasosGratis(c).filter((p) => leidosSet.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
     );
 
     const accesos: Acceso[] = [];
@@ -162,7 +167,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
 
     const estado: EstadoMuestra = todosTerminados(progreso) ? "terminado" : hayProgreso(progreso) || accesos.length ? "mitad" : "nueva";
     const estados = Object.fromEntries(filas.map((f) => [f.contenido_slug as string, f.estado as string]));
-    return { conSesion: true, estado, progreso, leidos, estados, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0, meta };
+    return { conSesion: true, estado, progreso, leidos, estados, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0, avance };
   } catch (e) {
     console.warn("No se pudo leer la sesión de Neon", e);
     return vacia;
@@ -194,13 +199,18 @@ const accesosMuestra = (estado: EstadoMuestra): Acceso[] => {
 
 const progresoMuestra = (estado: EstadoMuestra): ProgresoCaminos => {
   if (estado === "nueva") return {};
-  if (estado === "terminado") return Object.fromEntries(CAMINOS.map((c) => [c.slug, c.pasos.length]));
+  if (estado === "terminado") return Object.fromEntries(CAMINOS.map((c) => [c.slug, pasosGratis(c).length]));
   // A la mitad: dos caminos empezados, el resto sin empezar.
-  const [a, b] = CAMINOS.filter((c) => c.pasos.length > 2);
+  const [a, b] = CAMINOS.filter((c) => pasosGratis(c).length > 1);
   return { [a.slug]: 1, [b.slug]: 2 };
 };
 
 const invitadasMuestra: Record<EstadoMuestra, number> = { nueva: 0, mitad: 1, terminado: 4, "sin-acceso": 1 };
+
+export const avanceMuestra = (estado: EstadoMuestra): Avance =>
+  estado === "nueva"
+    ? { racha: 0, puntos: 0, hoyCuenta: false, promptHoy: false, dias: Array(7).fill("pendiente") }
+    : { racha: 3, puntos: 25, hoyCuenta: false, promptHoy: false, dias: ["hecho", "hecho", "libre", "hecho", "pendiente", "pendiente", "pendiente"] };
 
 export const sesionDeMuestra = (estado: EstadoMuestra): SesionV2 => ({
   conSesion: true,
@@ -208,6 +218,7 @@ export const sesionDeMuestra = (estado: EstadoMuestra): SesionV2 => ({
   progreso: progresoMuestra(estado),
   accesos: accesosMuestra(estado),
   invitadasConCuenta: invitadasMuestra[estado],
+  avance: avanceMuestra(estado),
 });
 
 export const leerMuestra = (valor: string | null): EstadoMuestra =>

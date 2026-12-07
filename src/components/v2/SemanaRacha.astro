@@ -1,0 +1,30 @@
+---
+// Siete círculos de lunes a domingo (D3 y D4). Cada día se dice con texto además del color.
+import type { DiaSemana } from "../../lib/avance.ts";
+interface Props { dias: DiaSemana[] }
+const { dias } = Astro.props;
+const letras = ["L", "M", "X", "J", "V", "S", "D"];
+const nombres = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const dicho = { hecho: "cuenta", libre: "día libre", pendiente: "sin actividad" };
+---
+
+<ol class="flex gap-1">
+  {dias.map((d, i) => (
+    <li class="flex flex-1 flex-col items-center gap-1">
+      <span
+        aria-hidden="true"
+        class:list={[
+          "flex h-9 w-9 items-center justify-center rounded-full",
+          d === "hecho" && "bg-v2-accion text-v2-accion-texto",
+          d === "libre" && "border-[1.6px] border-dashed border-v2-control text-[11px] text-v2-cuerpo",
+          d === "pendiente" && "border-[1.6px] border-v2-borde",
+        ]}
+      >
+        {d === "hecho" && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+        {d === "libre" && "libre"}
+      </span>
+      <span aria-hidden="true" class="text-sm text-v2-suave">{letras[i]}</span>
+      <span class="sr-only">{nombres[i]}: {dicho[d]}</span>
+    </li>
+  ))}
+</ol>

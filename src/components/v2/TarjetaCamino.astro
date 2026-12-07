@@ -1,8 +1,8 @@
 ---
 // Tarjeta de camino del índice (lienzo Caminos, índice). Misma carcasa que la tarjeta de ruta.
-// Una tira de pasos, un segmento por paso: tinte teal si es gratis, ámbar si es de pago y punteado si el cierre está por definir.
+// Una tira con un segmento por paso gratis. Lo de pago se cuenta en el texto y no entra a la barra (7 dic 2026).
 // Con cuenta, la tira cambia por la barra de progreso y el enlace pasa a Continuar el camino. Sin botón de color.
-import { esPago, resumenPasos, urlCamino, type Camino } from "../../data/caminos.ts";
+import { conteoCamino, pasosGratis, urlCamino, type Camino } from "../../data/caminos.ts";
 import BarraProgreso from "./BarraProgreso.astro";
 
 interface Props {
@@ -29,23 +29,14 @@ const url = urlCamino(c);
   </span>
   {
     conCuenta ? (
-      <BarraProgreso aplicados={aplicados} total={c.pasos.length} etiqueta={`Progreso de ${c.titulo}`} />
+      <BarraProgreso aplicados={aplicados} total={pasosGratis(c).length} etiqueta={`Progreso de ${c.titulo}`} />
     ) : (
       <span class="flex gap-1" aria-hidden="true">
-        {c.pasos.map((p) => (
-          <span
-            class:list={[
-              "h-2 flex-1 rounded-full",
-              esPago(p) && "bg-v2-pago-borde",
-              p.acceso === "cierre-por-definir" && "border-[0.8px] border-dashed border-v2-pago-texto",
-              !esPago(p) && p.acceso !== "cierre-por-definir" && "bg-v2-marca-borde",
-            ]}
-          />
-        ))}
+        {pasosGratis(c).map(() => <span class="h-2 flex-1 rounded-full bg-v2-marca-borde" />)}
       </span>
     )
   }
-  <span class="text-xs text-v2-cuerpo">{resumenPasos(c)}</span>
+  <span class="text-xs text-v2-cuerpo">{conteoCamino(c)}</span>
   <span class="mt-auto inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">
     {continuar ? "Continuar el camino" : "Ver el camino"}<span class="sr-only">: {c.titulo}</span><span aria-hidden="true">&nbsp;›</span>
   </span>

@@ -31,7 +31,7 @@ export const MAILERLITE_GROUPS = {
 export const RUTA_PRODUCTO_DATA: PasoRuta[] = [
   {
     numero: "00",
-    titulo: "Paso 0 · Conexiones",
+    titulo: "Paso 1 · Conexiones",
     subtituloCategoria: "Conexiones entre herramientas",
     descripcion: "Conecta las herramientas que ya usas antes de empezar el ciclo de producto.",
     estado: "disponible",
@@ -68,7 +68,7 @@ export const RUTA_PRODUCTO_DATA: PasoRuta[] = [
   },
   {
     numero: "01",
-    titulo: "Paso 1 · Discovery",
+    titulo: "Paso 2 · Discovery",
     subtituloCategoria: "Validación del problema",
     descripcion: "Decide qué problema vale la pena resolver antes de construir.",
     estado: "proximamente",
@@ -117,7 +117,7 @@ export const RUTA_PRODUCTO_DATA: PasoRuta[] = [
   },
   {
     numero: "02",
-    titulo: "Paso 2 · Ejecución",
+    titulo: "Paso 3 · Ejecución",
     subtituloCategoria: "PRD y specs",
     descripcion: "Prioriza el backlog y convierte pitches en historias ejecutables.",
     estado: "disponible",
@@ -151,7 +151,7 @@ export const RUTA_PRODUCTO_DATA: PasoRuta[] = [
   },
   {
     numero: "03",
-    titulo: "Paso 3 · Lanzamiento",
+    titulo: "Paso 4 · Lanzamiento",
     subtituloCategoria: "Lanzamiento y rollout",
     descripcion: "Define criterios de salida y comunica el lanzamiento.",
     estado: "disponible",
@@ -178,7 +178,7 @@ export const RUTA_PRODUCTO_DATA: PasoRuta[] = [
   },
   {
     numero: "04",
-    titulo: "Paso 4 · Adopción",
+    titulo: "Paso 5 · Adopción",
     subtituloCategoria: "Analítica y retención",
     descripcion: "Mide si los usuarios usan lo que lanzaste y qué cambiar.",
     estado: "disponible",
