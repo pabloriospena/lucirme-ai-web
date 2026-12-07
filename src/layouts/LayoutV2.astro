@@ -85,6 +85,12 @@ const enCamino = slugPagina
             try {
               fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, estado: estado }), keepalive: true })
                 .then(function (r) {
+                  // Primer logro de este paso: pasa a la pantalla de logro, que se muestra una sola vez.
+                  if (r.ok && estado === "aplicada") {
+                    r.clone().json().then(function (d) {
+                      if (d.celebrar) setTimeout(function () { window.location.assign("/v2/logro?paso=" + encodeURIComponent(slug)); }, 300);
+                    }).catch(function () {});
+                  }
                   var aviso = document.querySelector("[data-estado-guardado]");
                   if (!aviso || !r.ok) return;
                   if (estado === "aplicada") aviso.textContent = "Guardado: lo marcaste como aplicado.";

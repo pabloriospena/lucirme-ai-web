@@ -61,25 +61,29 @@ export const guardarProgreso = async (p: DatosPersona, slug: string, estado: Est
            > array_position(array['desbloqueada','abierta','leida','aplicada'], progreso.estado)
         then excluded.estado else progreso.estado end,
       actualizado_at = now()`;
+  let celebrar = false;
   if (estado === "aplicada") {
     // Si los logros fallan, el progreso ya quedó guardado.
-    await registrarAplicado(id, slug).catch((e) => console.warn("No se pudo guardar el logro", e));
+    celebrar = await registrarAplicado(id, slug).catch((e) => (console.warn("No se pudo guardar el logro", e), false));
   }
-  return { ok: true as const };
+  return { ok: true as const, celebrar };
 };
 
 // Un logro por clave y por persona: repetir un clic no suma dos veces.
 export const registrarLogro = async (id: string, clave: string, tipo: TipoEvento, slug: string | null) => {
   const db = sql();
-  await db`
+  const nuevas = await db`
     insert into avance_eventos (usuario_id, clave, tipo, slug, dia, puntos)
     values (${id}, ${clave}, ${tipo}, ${slug}, ${hoyColombia()}, ${PUNTOS[tipo]})
-    on conflict (usuario_id, clave) do nothing`;
+    on conflict (usuario_id, clave) do nothing
+    returning clave`;
+  return nuevas.length > 0;
 };
 
 // Puntos del paso y, si con él quedan aplicados todos los pasos gratis de un camino, el cierre del camino.
+// Devuelve true cuando toca mostrar la pantalla de logro: paso gratis de un camino, aplicado por primera vez.
 const registrarAplicado = async (id: string, slug: string) => {
-  await registrarLogro(id, `paso:${slug}`, "paso", slug);
+  const nuevo = await registrarLogro(id, `paso:${slug}`, "paso", slug);
   const db = sql();
   const filas = await db`select contenido_slug from progreso where usuario_id = ${id} and estado = 'aplicada'`;
   const aplicados = new Set(filas.map((f) => f.contenido_slug as string));
@@ -89,4 +93,5 @@ const registrarAplicado = async (id: string, slug: string) => {
       await registrarLogro(id, `camino:${c.slug}`, "camino", c.slug);
     }
   }
+  return nuevo && CAMINOS.some((c) => pasosGratis(c).some((p) => p.slug === slug));
 };
