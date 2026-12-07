@@ -1,0 +1,17 @@
+---
+// Oferta de Atajos visuales después del logro del paso corto (Cierre 7 dic, E2). Va marcada de pago y con botón
+// secundario. El título, el texto y el precio salen de recursos.ts y precios.ts.
+import { RECURSOS } from "../../data/recursos.ts";
+import { textoPrecio } from "../../data/precios.ts";
+
+const r = RECURSOS.find((x) => x.slug === "atajos-visuales")!;
+const precio = textoPrecio(r.precio);
+---
+
+<section aria-labelledby="t-oferta" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde p-5 text-left">
+  <p class="text-sm font-semibold text-v2-suave">Si quieres seguir</p>
+  <span class="self-start rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-2.5 py-1 text-xs font-bold text-v2-pago-texto">De pago{precio && `, ${precio}`}</span>
+  <h2 id="t-oferta" class="text-xl font-bold text-v2-texto">{r.titulo}</h2>
+  <p class="text-base text-v2-cuerpo">{r.descripcion}</p>
+  <a href={r.url} class="flex h-11 w-full items-center justify-center rounded-full border border-v2-control bg-v2-fondo text-base font-semibold text-v2-texto" onclick="if (window.posthog) { window.posthog.capture('oferta_logro_click', { producto: 'atajos-visuales' }); }">Ver qué incluye</a>
+</section>
