@@ -10,8 +10,10 @@ interface Props {
   titulo: string;
   texto?: string;
   boton?: string;
+  // Casilla de privacidad, con el mismo texto de las guías gratis.
+  consentimiento?: boolean;
 }
-const { recurso, titulo, texto = "Escribe tu correo y abres el recurso ahora. Es gratis y sin contraseña.", boton = "Abrir el recurso" } = Astro.props;
+const { recurso, titulo, texto = "Escribe tu correo y abres el recurso ahora. Es gratis y sin contraseña.", boton = "Abrir el recurso", consentimiento = false } = Astro.props;
 let desbloqueado = false;
 try {
   desbloqueado = verificar(Astro.cookies.get(COOKIE_NAME)?.value);
@@ -33,8 +35,14 @@ const id = recurso.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       <label for={`correo-${id}`} class="text-sm font-semibold text-v2-texto">Tu correo</label>
       <input id={`correo-${id}`} name="email" type="email" required autocomplete="email" placeholder="tu@correo.com" aria-describedby={`error-${id}`} class="min-h-11 rounded-xl border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto aria-[invalid=true]:border-v2-error" />
       <p id={`error-${id}`} role="alert" class="hidden text-sm font-semibold text-v2-error"></p>
+      {consentimiento && (
+        <label class="flex min-h-11 cursor-pointer items-start gap-3 text-sm leading-5 text-v2-cuerpo">
+          <input data-acepto type="checkbox" required class="mt-0.5 h-6 w-6 flex-none cursor-pointer rounded-lg accent-v2-accion" />
+          <span>Acepto la <a href="/privacidad" class="underline">política de privacidad</a> y que me escriban con la guía y con novedades.</span>
+        </label>
+      )}
       <button type="submit" class="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-v2-accion px-6 text-sm font-bold text-v2-accion-texto disabled:opacity-60">{boton}</button>
-      <p class="text-xs leading-5 text-v2-suave">Al escribir tu correo aceptas la <a href="/privacidad" class="underline">política de privacidad</a>.</p>
+      {!consentimiento && <p class="text-xs leading-5 text-v2-suave">Al escribir tu correo aceptas la <a href="/privacidad" class="underline">política de privacidad</a>.</p>}
     </form>
   </div>
 </section>
@@ -58,6 +66,8 @@ const id = recurso.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       error.classList.add("hidden"); input.removeAttribute("aria-invalid");
       var correo = (input.value || "").trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { mostrarError("Escribe un correo válido."); return; }
+      var acepto = form.querySelector("[data-acepto]");
+      if (acepto && !acepto.checked) { error.textContent = "Para continuar, acepta la política de privacidad."; error.classList.remove("hidden"); acepto.focus(); return; }
       boton_.disabled = true; boton_.textContent = "Abriendo";
       try {
         var res = await fetch("/api/unlock-recurso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: correo }) });

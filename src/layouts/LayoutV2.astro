@@ -12,7 +12,8 @@ import ChatContenido from "../components/v2/ChatContenido.astro";
 import { CAMINOS, pasosGratis, urlCamino } from "../data/caminos.ts";
 
 // sesion es opcional. Si no llega, se lee una sola vez de leerSesion (Clerk y Neon) y se pasa a la cabecera.
-const { sesion: sesionProp, sinAvance = false, ...props } = Astro.props;
+// foco: pantalla sin cabecera, chat ni pie, para el paso en pantallas cortas.
+const { sesion: sesionProp, sinAvance = false, foco = false, ...props } = Astro.props;
 const sesion = sesionProp ?? (await leerSesion(Astro));
 // Si la página es la de un recurso, su slug sirve para guardar el progreso de quien tiene sesión.
 const recursoPagina = RECURSOS.find((r) => r.url === Astro.url.pathname);
@@ -39,7 +40,7 @@ const enCamino = slugPagina
       } catch (e) {}
     })();
   </script>
-  <HeaderV2 sesion={sesion} />
+  {!foco && <HeaderV2 sesion={sesion} />}
   {enCamino && (
     <p class="mx-auto w-full max-w-[720px] px-4 pt-3 text-sm text-v2-suave">
       <a href={urlCamino(enCamino.camino)} class="inline-flex min-h-11 items-center font-semibold text-v2-accion">‹ Camino {enCamino.camino.titulo}</a>
@@ -47,7 +48,7 @@ const enCamino = slugPagina
     </p>
   )}
   <slot />
-  <ChatContenido />
+  {!foco && <ChatContenido />}
   {
     mostrarAvance && (
       <section aria-labelledby="t-avance" class="mx-auto my-10 flex w-full max-w-[720px] flex-col gap-3 px-4">
@@ -70,10 +71,23 @@ const enCamino = slugPagina
           if (document.cookie.indexOf("lucirme_ref=") === -1) return;
           try { fetch("/api/invitacion", { method: "POST", keepalive: true }).catch(function () {}); } catch (e) {}
         })();
+        // Paso aplicado antes de tener cuenta (paso en pantallas cortas): pasa a la cuenta con la fecha de hoy.
+        (function () {
+          var clave = "lucirme-paso-sin-cuenta", slug;
+          try { slug = localStorage.getItem(clave); } catch (e) {}
+          if (!slug) return;
+          fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, estado: "aplicada" }) })
+            .then(function (r) {
+              if (!r.ok) return;
+              localStorage.removeItem(clave);
+              return r.json().then(function (d) { if (d.celebrar) window.location.assign("/v2/logro?paso=" + encodeURIComponent(slug)); });
+            })
+            .catch(function () {});
+        })();
       </script>
     )
   }
-  <FooterV2 />
+  {!foco && <FooterV2 />}
   {
     sesion.conSesion && (
       <script is:inline define:vars={{ slugPagina }}>

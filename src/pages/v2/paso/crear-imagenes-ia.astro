@@ -1,0 +1,133 @@
+---
+// Crea tu primera imagen con IA en pantallas cortas (D2). Paso piloto. Pide el correo como la guía completa
+// (mismo grupo de recursos gratis). Sin cuenta, lo aplicado queda en el navegador y pasa a la cuenta al crearla.
+// La respuesta de "Qué te respondió?" no se guarda.
+import LayoutV2 from "../../../layouts/LayoutV2.astro";
+import MuroCorreo from "../../../components/v2/MuroCorreo.astro";
+import { comandos } from "../../../data/comandos-imagen.ts";
+import { leerSesion, RUTA_ENTRAR } from "../../../lib/cuenta-v2.ts";
+
+const sesion = await leerSesion(Astro);
+const conCuenta = sesion.conSesion;
+// Vista de revisión sin dejar correo ni guardar nada. No existe en producción.
+const muestra = Astro.url.searchParams.has("muestra") && process.env.VERCEL_ENV !== "production";
+// El muro de correo envuelve las pantallas, salvo en la vista de revisión.
+const Pantallas = muestra ? "div" : MuroCorreo;
+const camino = "/camino/imagenes-y-videos";
+const destinoCuenta = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(camino)}`;
+const prompt = comandos[0].texto;
+const boton = "flex w-full cursor-pointer items-center justify-center rounded-full text-base font-semibold";
+const color = `${boton} h-[52px] bg-v2-accion text-v2-accion-texto hover:bg-v2-accion-hover`;
+const secundario = `${boton} h-11 border border-v2-control bg-v2-fondo text-v2-texto`;
+const h1 = "text-[26px] font-bold leading-[1.2] text-v2-texto outline-none";
+const texto = "text-lg leading-[26px] text-v2-cuerpo";
+const tarjeta = "flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde p-5";
+---
+
+<LayoutV2 title="Crea tu primera imagen, paso a paso | LuciRMe AI" noindex sesion={sesion} foco sinAvance>
+  <main class="mx-auto flex w-full max-w-[480px] flex-col px-5 pb-8" data-pasos data-cuenta={conCuenta ? "1" : "0"} data-muestra={muestra ? "1" : "0"}>
+    <div class="flex items-center gap-4 pt-3">
+      <a href={conCuenta ? camino : "/v2/probar"} class="inline-flex min-h-11 items-center text-sm text-v2-suave">Cerrar</a>
+      <div class="flex flex-1 gap-1" role="img" aria-label="Pantalla 1 de 3" data-barra>
+        {[0, 1, 2].map((i) => <span class:list={["h-2 flex-1 rounded-full", i === 0 ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"]} />)}
+      </div>
+    </div>
+
+    <Pantallas {...(muestra ? {} : { recurso: "crear-imagenes-ia", titulo: "Crea tu primera imagen con IA", texto: "Déjanos tu correo y empiezas ahora. Es gratis.", boton: "Probar ahora", consentimiento: true })}>
+    <div data-contenido>
+      <section class="flex flex-col gap-5 py-6" data-pantalla="0">
+        <h1 class={h1} tabindex="-1">Di qué cambiar y qué conservar</h1>
+        <p class={texto}>Un buen comando visual dice qué se transforma y qué se queda igual.</p>
+        <div class={tarjeta}>
+          <p class="text-sm font-semibold text-v2-suave">Ejemplo</p>
+          <p class="text-base text-v2-texto">Cambia únicamente el cabello. Mantén mi rostro y mis rasgos.</p>
+        </div>
+        <button type="button" class={color} data-seguir>Entendido</button>
+      </section>
+
+      <section class="flex hidden flex-col gap-5 py-6" data-pantalla="1">
+        <h1 class={h1} tabindex="-1">Ahora hazlo tú</h1>
+        <p class={texto}>
+          Copia el prompt, abre <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" class="font-semibold text-v2-accion underline">ChatGPT</a> o <a href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" class="font-semibold text-v2-accion underline">Gemini</a>, adjunta una foto tuya con buena luz y pégalo.
+        </p>
+        <p class="whitespace-pre-line rounded-[20px] border-[0.8px] border-v2-borde bg-v2-superficie p-5 text-base leading-6 text-v2-texto">{prompt}</p>
+        <button type="button" class={secundario} data-copiar={prompt}>Copiar prompt</button>
+        <button type="button" class={color} data-seguir>Ya lo pegué</button>
+      </section>
+
+      <section class="flex hidden flex-col gap-5 py-6" data-pantalla="2">
+        <h1 class={h1} tabindex="-1">Qué te respondió?</h1>
+        <p class={texto}>Marca lo que pasó. No hay respuesta mala.</p>
+        <button type="button" class={secundario} data-terminar="opciones">Me mostró los cortes</button>
+        <button type="button" class={secundario} data-terminar="otra-cosa">Me respondió otra cosa</button>
+        <p class="hidden text-sm font-semibold text-v2-error" role="alert" data-error>No se pudo guardar. Intenta de nuevo.</p>
+      </section>
+
+      <section class="flex hidden flex-col gap-5 py-6" data-pantalla="3">
+        <div class="flex flex-col items-center gap-4 text-center">
+          <span aria-hidden="true" class="v2-pop flex h-24 w-24 items-center justify-center rounded-full bg-v2-accion text-v2-accion-texto">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          </span>
+          <h1 class={h1} tabindex="-1">Listo, ya lo aplicaste!</h1>
+          <p class="text-base text-v2-cuerpo">{conCuenta ? "Este paso ya cuenta en tu camino." : "Crea tu cuenta para que cuente en tu camino."}</p>
+        </div>
+        {!conCuenta && (
+          <div class={tarjeta}>
+            <h2 class="text-lg font-bold text-v2-texto">Guarda tu avance</h2>
+            <p class="text-base text-v2-cuerpo">Crea tu cuenta y sigue desde donde quedaste.</p>
+            <a href={destinoCuenta} class={secundario}>Crear mi cuenta gratis</a>
+          </div>
+        )}
+        <a href={camino} class={color}>Ver mi camino</a>
+      </section>
+    </div>
+    </Pantallas>
+  </main>
+</LayoutV2>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>("[data-pasos]");
+  if (raiz) {
+    const pantallas = [...raiz.querySelectorAll<HTMLElement>("[data-pantalla]")];
+    const barra = raiz.querySelector<HTMLElement>("[data-barra]")!;
+    const medir = (nombre: string, datos: Record<string, unknown> = {}) => (window as any).posthog?.capture(nombre, { paso: "crear-imagenes-ia", ...datos });
+    let actual = 0;
+    const ir = (n: number) => {
+      actual = n;
+      pantallas.forEach((p, i) => p.classList.toggle("hidden", i !== n));
+      [...barra.children].forEach((s, i) => {
+        s.classList.toggle("bg-v2-barra-relleno", i <= n);
+        s.classList.toggle("bg-v2-barra-fondo", i > n);
+      });
+      barra.setAttribute("aria-label", `Pantalla ${Math.min(n + 1, 3)} de 3`);
+      pantallas[n].querySelector("h1")?.focus();
+      window.scrollTo(0, 0);
+    };
+    raiz.querySelectorAll("[data-seguir]").forEach((b) => b.addEventListener("click", () => ir(actual + 1)));
+    raiz.querySelector<HTMLElement>("[data-copiar]")?.addEventListener("click", (e) => {
+      const b = e.currentTarget as HTMLElement;
+      const decir = (t: string) => { b.textContent = t; setTimeout(() => (b.textContent = "Copiar prompt"), 2500); };
+      navigator.clipboard?.writeText(b.dataset.copiar!).then(() => decir("Copiado"), () => decir("Selecciona el texto y cópialo"));
+    });
+    raiz.querySelectorAll<HTMLButtonElement>("[data-terminar]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        medir("paso_corto_terminado", { respuesta: b.dataset.terminar });
+        if (raiz.dataset.muestra === "1") return ir(3);
+        if (raiz.dataset.cuenta !== "1") {
+          try { localStorage.setItem("lucirme-paso-sin-cuenta", "crear-imagenes-ia"); } catch {}
+          return ir(3);
+        }
+        b.disabled = true;
+        try {
+          const r = await fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: "crear-imagenes-ia", estado: "aplicada" }) });
+          if (!r.ok) throw new Error();
+          if ((await r.json()).celebrar) return window.location.assign("/v2/logro?paso=crear-imagenes-ia");
+          ir(3);
+        } catch {
+          b.disabled = false;
+          raiz.querySelector("[data-error]")?.classList.remove("hidden");
+        }
+      }),
+    );
+  }
+</script>

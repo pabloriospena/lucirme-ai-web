@@ -1,0 +1,32 @@
+---
+// Probar sin cuenta (D5). Audiencia: quien llega por primera vez y no sabe por dónde empezar. Problema: no sabe
+// qué hacer con IA. Acción: empezar un paso. De pago, más adelante: Atajos visuales. Tipo: paso guiado.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
+
+const destino = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent("/camino/imagenes-y-videos")}`;
+const evento = (boton: string) => `if (window.posthog) { window.posthog.capture('cta_click', { boton: '${boton}', pagina: 'probar' }); }`;
+const tarjeta = "flex flex-col gap-3 rounded-[20px] p-5";
+---
+
+<LayoutV2 title="Aprende IA con algo que haces hoy | LuciRMe AI" description="Empieza un paso ya. Sin crear cuenta." noindex>
+  <main class="mx-auto flex w-full max-w-[480px] flex-col gap-5 px-5 py-6">
+    <div class="flex flex-col gap-2">
+      <h1 class="text-[30px] font-bold leading-[1.2] text-v2-texto">Aprende IA con algo que haces hoy</h1>
+      <p class="text-lg leading-[26px] text-v2-cuerpo">Empieza un paso ya. Sin crear cuenta.</p>
+    </div>
+    <section aria-labelledby="t-primero" class={`${tarjeta} border-[1.5px] border-v2-accion`}>
+      <p class="text-sm font-bold text-v2-accion">Tu primer paso</p>
+      <h2 id="t-primero" class="text-[22px] font-bold leading-[1.2] text-v2-texto">Crea tu primera imagen con IA</h2>
+      <p class="text-base text-v2-cuerpo">5 minutos. Gratis con tu correo.</p>
+      <div aria-hidden="true" class="h-2 rounded-full bg-v2-barra-fondo"></div>
+      <a href="/v2/paso/crear-imagenes-ia" class="flex h-[52px] w-full items-center justify-center rounded-full bg-v2-accion text-base font-semibold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={evento("probar-ahora")}>Probar ahora</a>
+    </section>
+    <p class="text-sm font-semibold text-v2-suave">Después de tu primer logro</p>
+    <section aria-labelledby="t-guarda" class={`${tarjeta} border-[0.8px] border-v2-borde`}>
+      <h2 id="t-guarda" class="text-lg font-bold text-v2-texto">Guarda tu avance</h2>
+      <p class="text-base text-v2-cuerpo">Crea tu cuenta y sigue desde donde quedaste.</p>
+      <a href={destino} class="flex h-11 w-full items-center justify-center rounded-full border border-v2-control bg-v2-fondo text-base font-semibold text-v2-texto" onclick={evento("crear-cuenta")}>Crear mi cuenta gratis</a>
+    </section>
+  </main>
+</LayoutV2>
