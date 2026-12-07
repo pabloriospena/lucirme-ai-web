@@ -14,7 +14,7 @@ const REDIRECTS = {
   "/forms/pre-taller": "/",
   "/recursos/preventa-vol2": "/recursos",
   // Limpieza aprobada por Pablo el 7 dic 2026. Las páginas quedan archivadas como _nombre-anterior.astro.
-  "/servicios/producto": "/camino/product-management",
+  "/servicios/producto": "/ruta-product",
   "/empresas/claude-l": "/empresas",
   "/empresas/claude-m": "/empresas",
   "/pagina-comercial": "/empresas",
