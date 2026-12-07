@@ -1,10 +1,10 @@
 ---
 // Paso sin contenido aprobado. Solo muestra el título y Próximamente, sin precio, fecha ni descripción.
-// Los pasos de pago (5 a 7) llevan además el aviso del plan de Claude y el bloqueo con sus dos salidas.
+// Los pasos de pago (5 a 7) llevan el bloqueo con sus dos salidas. Solo el Paso 7 lleva el aviso del plan de Claude.
 import RutaClaudeLayout from "../../layouts/RutaClaudeLayout.astro";
 import AvisoPlanClaude from "./AvisoPlanClaude.astro";
 import BloqueoTramo from "./BloqueoTramo.astro";
-import { pasoClaude, PRIMER_PASO_DE_PAGO, RUTA_CLAUDE_DATA } from "../../data/ruta-claude";
+import { pasoClaude, PRIMER_PASO_DE_PAGO, RUTA_CLAUDE_DATA, PASO_CON_PLAN_DE_CLAUDE } from "../../data/ruta-claude";
 import { leerSesion, idClerk } from "../../lib/cuenta-v2.ts";
 import { enlaceDeInvitacion, leerTramo } from "../../lib/tramo-pago.ts";
 
@@ -51,7 +51,7 @@ if (esPago) {
       <p class="text-base text-v2-cuerpo leading-relaxed max-w-2xl">Este paso todavía no está listo.</p>
     </section>
 
-    {esPago && <AvisoPlanClaude variante="completo" />}
+    {numero === PASO_CON_PLAN_DE_CLAUDE && <AvisoPlanClaude variante="completo" />}
     {esPago && <BloqueoTramo conSesion={sesion.conSesion} estado={estado} enlace={enlace} volver={paso.href} />}
 
     <section class="space-y-3 px-2">

@@ -23,8 +23,11 @@ export const HERRAMIENTAS_CLAUDE = {
   mismaLogicaSinProbar: ["OneDrive", "Microsoft 365"],
 };
 
-/** Primer paso que pide plan de pago de Claude y bloquea. */
+/** Primer paso de pago de LuciRMe AI: desde aquí el camino se bloquea. No tiene que ver con el plan de Claude. */
 export const PRIMER_PASO_DE_PAGO = 5;
+
+/** Único paso que pide un plan de pago de Claude (tareas programadas). */
+export const PASO_CON_PLAN_DE_CLAUDE = 7;
 
 /** Guía que enlaza el Paso 4 y el hub. Es el antiguo Paso 1, que se conserva sin repetirlo. */
 export const GUIA_PROMPT = { slug: "ruta-claude-prompt", href: "/ruta-claude/prompt", titulo: "El prompt es el contexto" };

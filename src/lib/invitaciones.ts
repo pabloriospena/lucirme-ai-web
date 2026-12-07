@@ -3,6 +3,12 @@
 import { sql } from "./db.ts";
 
 export const INVITACIONES_REQUERIDAS = 5;
+
+/**
+ * Se pone en true cuando exista la entrega de los beneficios. Mientras tanto se cuentan los invitados,
+ * pero ningún beneficio se muestra como activo (Pablo, 7 dic 2026).
+ */
+export const ENTREGA_REFERIDOS_ACTIVA = false;
 export const COOKIE_REF = "lucirme_ref";
 // La cuenta debe ser nueva para contar: solo vale si se creó en las últimas 24 horas.
 const VENTANA_CUENTA_NUEVA_MS = 24 * 60 * 60 * 1000;

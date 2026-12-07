@@ -16,13 +16,6 @@ export const DESBLOQUEO_ACTIVO = false;
 /** Enlace de checkout en Hotmart. Vacío hasta que Pablo cree el producto. No se inventa. */
 export const HOTMART_TRAMO_URL = "";
 
-/**
- * Se pone en true solo cuando se confirme en la ayuda de Anthropic que los artefactos piden plan de pago.
- * Hoy la documentación indica que están disponibles en el plan gratis, por eso el aviso del Paso 6
- * y la frase de los artefactos del aviso completo no se publican. Decisión pendiente de Pablo.
- */
-export const ARTEFACTOS_PIDEN_PLAN_DE_PAGO = false;
-
 export interface EstadoTramo {
   /** La persona tiene un derecho vigente sobre el tramo de pago. */
   desbloqueado: boolean;

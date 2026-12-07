@@ -4,6 +4,7 @@
 // El grupo (MAILERLITE_GROUP_RUTA_WEB) y los campos segmento_ruta_web y utm_source_ruta_web los crea Productos y funnel.
 // Este código no crea nada en MailerLite. Si falta el grupo, responde que el servicio no está disponible.
 import type { APIRoute } from 'astro';
+import { registrarAutorizacion } from '../../lib/autorizaciones';
 import { SEGMENTOS_RUTA_WEB } from '../../data/ruta-web';
 
 const SEGMENTOS: readonly string[] = SEGMENTOS_RUTA_WEB;
@@ -59,6 +60,7 @@ export const POST: APIRoute = async ({ request }) => {
       console.error(`[lista-espera-ruta-web] Error MailerLite ${res.status}: ${await res.text()}`);
       return json({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }, 502);
     }
+    await registrarAutorizacion(email, 'rutaWeb');
     return json({ ok: true }, 200);
   } catch (error: unknown) {
     console.error('[lista-espera-ruta-web] Error inesperado en el servidor:', error);
