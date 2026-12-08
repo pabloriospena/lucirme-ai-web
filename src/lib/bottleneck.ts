@@ -49,7 +49,7 @@ export function calculateBottleneckDiagnosis(input: BottleneckDiagnosisInput): B
   const proceso = Array.isArray(input.proceso) ? input.proceso.join(', ') : (input.proceso || 'Reportes y consolidación de información');
   const frecuencia = input.frecuencia || 'Todos los días';
   const tiempo = input.tiempo || '1–2 horas';
-  const personas = input.personas || '2 a 4 personas';
+  const personas = input.personas || '2 a 3 personas';
   const impacto = Array.isArray(input.impacto) ? input.impacto.join(', ') : (input.impacto || 'Afecta al cliente');
   const esfuerzo = input.esfuerzo || 'Moderado';
   const costoHora = input.costoHora;
@@ -82,7 +82,7 @@ export function calculateBottleneckDiagnosis(input: BottleneckDiagnosisInput): B
 
   let personsCount = 2;
   if (personas.includes('1 persona')) personsCount = 1;
-  else if (personas.includes('2 a 4 personas')) personsCount = 2.5;
+  else if (personas.includes('2 a 3 personas')) personsCount = 2.5;
   else if (personas.includes('4 a 5 personas')) personsCount = 4.5;
   else if (personas.includes('Más de 5 personas')) personsCount = 6;
 
