@@ -28,6 +28,18 @@ export const guardarPreferencia = async (db: Db, usuario: string, clave: string,
   return true;
 };
 
+// Las tablas de equipos pueden no estar todavía en una base: sin ellas, no hay nada que exportar ni borrar.
+const hayEquipos = async (db: Db) => (await db`select to_regclass('equipo_miembros') is not null as hay`)[0]?.hay === true;
+
+const datosDeEquipos = async (db: Db, lista: string[]) => {
+  if (!(await hayEquipos(db))) return [];
+  return db`
+    select e.nombre as equipo, m.email, m.nombre, m.rol, r.tarea_clave, r.datos, r.entregada_at
+    from equipo_miembros m join equipos e on e.id = m.equipo_id
+    left join equipo_respuestas r on r.miembro_id = m.id
+    where m.email = any(${lista}) order by e.nombre, r.entregada_at`;
+};
+
 // correos: solo los verificados de la cuenta, para no entregar datos de otra persona.
 export const exportarDatos = async (db: Db, clerkUserId: string, correos: string[]) => {
   const lista = correos.map((c) => c.toLowerCase());
@@ -50,9 +62,21 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     casillas,
     autorizaciones,
     compras,
+    equipos: await datosDeEquipos(db, lista),
   };
 };
 
-export const borrarDatosDeCuenta = async (db: Db, clerkUserId: string) => {
+// En un equipo se van las respuestas propias y la persona queda sin nombre ni correo.
+// Las respuestas compartidas son del trabajo de la empresa y se conservan.
+export const borrarDatosDeCuenta = async (db: Db, clerkUserId: string, correos: string[] = []) => {
+  const lista = correos.map((c) => c.toLowerCase());
+  if (lista.length && (await hayEquipos(db))) {
+    await db`delete from equipo_respuestas where not compartida and miembro_id in (select id from equipo_miembros where email = any(${lista}))`;
+    await db`delete from equipo_asignaciones where miembro_id in (select id from equipo_miembros where email = any(${lista}))`;
+    await db`
+      update equipo_miembros set email = 'borrado-' || id || '@cuenta.invalid', nombre = 'Cuenta borrada',
+        archivado_at = coalesce(archivado_at, now())
+      where email = any(${lista})`;
+  }
   await db`delete from usuarios where clerk_user_id = ${clerkUserId}`;
 };

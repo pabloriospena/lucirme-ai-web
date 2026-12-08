@@ -17,7 +17,7 @@ export const POST: APIRoute = async (context) => {
   const db = sql();
   if (await esAdmin(db, { email: p.email.toLowerCase() })) return json({ error: "Esta cuenta administra el portal y no se borra desde aquí." }, 403);
   try {
-    await borrarDatosDeCuenta(db, p.clerkUserId);
+    await borrarDatosDeCuenta(db, p.clerkUserId, p.verificados);
     await clerkClient(context).users.deleteUser(p.clerkUserId);
   } catch (e) {
     console.error("No se pudo borrar la cuenta", e);

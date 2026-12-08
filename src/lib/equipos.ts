@@ -1,0 +1,373 @@
+// Producto para equipos. Toda lectura y escritura de los datos de un equipo pasa por aquí.
+// Reglas:
+// 1. Primero se comprueba que quien pregunta es miembro activo de ese equipo. Lo ajeno responde igual que lo inexistente.
+// 2. El líder ve las respuestas del equipo. Cada persona ve las suyas y las compartidas.
+// 3. Quien administra la plataforma crea equipos y ve el avance, nunca las respuestas.
+// 4. Con el acceso vencido se puede leer y no escribir.
+// Recibe la conexión como parámetro para poder probarse con una base local.
+import { esAdmin, type Db, type Persona } from "./portal.ts";
+
+export const ROLES = { lider: "Líder", responsable: "Responsable de la herramienta", integrante: "Integrante" } as const;
+export type Rol = keyof typeof ROLES;
+
+export interface Campo { clave: string; etiqueta: string; tipo: "texto" | "fecha" }
+export interface Tarea {
+  clave: string;
+  titulo: string;
+  rol: Rol;
+  modo: "una" | "cada-uno"; // una respuesta del equipo, o una por persona
+  quienes?: "todos" | "integrantes"; // solo cuando modo es "cada-uno"
+  revision: boolean; // el líder la revisa antes de darla por lista
+  instrucciones: string;
+  copiar?: string;
+  listoCuando: string;
+  campos: Campo[];
+}
+export type Estado = "pendiente" | "en-curso" | "en-revision" | "devuelta" | "lista";
+export type Falla = "no-encontrado" | "sin-permiso" | "vencido" | "datos";
+export type Resultado<T = {}> = ({ ok: true } & T) | { ok: false; error: Falla };
+
+const no = (error: Falla) => ({ ok: false as const, error });
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_TEXTO = 2000;
+
+const texto = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const correo = (v: unknown) => {
+  const c = texto(v, 160).toLowerCase();
+  return CORREO.test(c) ? c : "";
+};
+const esRol = (v: unknown): v is Rol => typeof v === "string" && Object.hasOwn(ROLES, v);
+const esFecha = (v: unknown): v is string =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
+const fecha = (v: unknown) => {
+  try { return esFecha(v) ? v : ""; } catch { return ""; }
+};
+
+// Equipos activos de la persona.
+export const equiposDe = (db: Db, p: Persona) => db`
+  select e.id, e.nombre, m.rol from equipos e join equipo_miembros m on m.equipo_id = e.id
+  where m.email = ${p.email} and m.archivado_at is null and e.archivado_at is null order by e.created_at`;
+
+export const accesoEquipo = async (db: Db, p: Persona, equipoId: string) => {
+  if (!ID.test(equipoId)) return undefined;
+  const [f] = await db`
+    select e.id, e.nombre, to_char(e.acceso_hasta, 'YYYY-MM-DD') as hasta,
+           e.acceso_hasta < (now() at time zone 'America/Bogota')::date as vencido,
+           m.id as miembro_id, m.rol
+    from equipos e join equipo_miembros m on m.equipo_id = e.id
+    where e.id = ${equipoId} and e.archivado_at is null and m.email = ${p.email} and m.archivado_at is null`;
+  if (!f) return undefined;
+  return {
+    id: f.id as string, nombre: f.nombre as string, hasta: f.hasta as string, vencido: Boolean(f.vencido),
+    miembroId: f.miembro_id as string, rol: f.rol as Rol,
+  };
+};
+
+// Quién puede manejar los miembros: el líder del equipo (con acceso vigente) o quien administra.
+const gestor = async (db: Db, p: Persona, equipoId: string): Promise<Resultado> => {
+  if (!ID.test(equipoId)) return no("no-encontrado");
+  if (await esAdmin(db, p)) {
+    const [e] = await db`select 1 from equipos where id = ${equipoId} and archivado_at is null`;
+    return e ? { ok: true } : no("no-encontrado");
+  }
+  const a = await accesoEquipo(db, p, equipoId);
+  if (!a) return no("no-encontrado");
+  if (a.rol !== "lider") return no("sin-permiso");
+  return a.vencido ? no("vencido") : { ok: true };
+};
+
+export const crearEquipo = async (
+  db: Db, p: Persona, d: { nombre: unknown; hasta: unknown; liderCorreo: unknown; liderNombre: unknown },
+): Promise<Resultado<{ id: string }>> => {
+  if (!(await esAdmin(db, p))) return no("sin-permiso");
+  const nombre = texto(d.nombre), hasta = fecha(d.hasta), email = correo(d.liderCorreo), lider = texto(d.liderNombre);
+  if (!nombre || !hasta || !email || !lider) return no("datos");
+  const [f] = await db`
+    with e as (insert into equipos (nombre, acceso_hasta) values (${nombre}, ${hasta}) returning id)
+    insert into equipo_miembros (equipo_id, email, nombre, rol)
+    select id, ${email}, ${lider}, 'lider' from e returning equipo_id`;
+  return { ok: true, id: f.equipo_id as string };
+};
+
+export const fijarAcceso = async (db: Db, p: Persona, equipoId: string, hasta: unknown): Promise<Resultado> => {
+  if (!(await esAdmin(db, p))) return no("sin-permiso");
+  if (!ID.test(equipoId) || !fecha(hasta)) return no("datos");
+  const f = await db`update equipos set acceso_hasta = ${fecha(hasta)} where id = ${equipoId} returning id`;
+  return f.length ? { ok: true } : no("no-encontrado");
+};
+
+// Agrega una persona. Si estaba archivada, vuelve. Si ya está activa, no cambia nada: para eso está cambiarRol.
+export const agregarMiembro = async (
+  db: Db, p: Persona, equipoId: string, d: { correo: unknown; nombre: unknown; rol: unknown },
+): Promise<Resultado> => {
+  const g = await gestor(db, p, equipoId);
+  if (!g.ok) return g;
+  const email = correo(d.correo), nombre = texto(d.nombre);
+  if (!email || !nombre || !esRol(d.rol)) return no("datos");
+  const f = await db`
+    insert into equipo_miembros (equipo_id, email, nombre, rol) values (${equipoId}, ${email}, ${nombre}, ${d.rol})
+    on conflict (equipo_id, email) do update set nombre = excluded.nombre, rol = excluded.rol, archivado_at = null
+      where equipo_miembros.archivado_at is not null
+    returning id`;
+  return f.length ? { ok: true } : no("datos");
+};
+
+// El equipo nunca queda sin líder: la condición va dentro de la misma instrucción que escribe.
+export const cambiarRol = async (db: Db, p: Persona, equipoId: string, miembroId: string, rol: unknown): Promise<Resultado> => {
+  const g = await gestor(db, p, equipoId);
+  if (!g.ok) return g;
+  if (!ID.test(miembroId) || !esRol(rol)) return no("datos");
+  const f = await db`
+    update equipo_miembros m set rol = ${rol}
+    where m.id = ${miembroId} and m.equipo_id = ${equipoId} and m.archivado_at is null
+      and (m.rol <> 'lider' or ${rol}::text = 'lider' or exists (
+        select 1 from equipo_miembros o where o.equipo_id = m.equipo_id and o.id <> m.id and o.rol = 'lider' and o.archivado_at is null))
+    returning m.id`;
+  return f.length ? { ok: true } : no("datos");
+};
+
+export const archivarMiembro = async (db: Db, p: Persona, equipoId: string, miembroId: string): Promise<Resultado> => {
+  const g = await gestor(db, p, equipoId);
+  if (!g.ok) return g;
+  if (!ID.test(miembroId)) return no("datos");
+  const f = await db`
+    update equipo_miembros m set archivado_at = now()
+    where m.id = ${miembroId} and m.equipo_id = ${equipoId} and m.archivado_at is null
+      and (m.rol <> 'lider' or exists (
+        select 1 from equipo_miembros o where o.equipo_id = m.equipo_id and o.id <> m.id and o.rol = 'lider' and o.archivado_at is null))
+    returning m.id`;
+  if (!f.length) return no("datos");
+  await db`delete from equipo_asignaciones where equipo_id = ${equipoId} and miembro_id = ${miembroId}`;
+  return { ok: true };
+};
+
+// El equipo visto por un miembro. Solo el líder ve los correos.
+export const verEquipo = async (db: Db, p: Persona, equipoId: string) => {
+  const a = await accesoEquipo(db, p, equipoId);
+  if (!a) return undefined;
+  const [miembros, proyectos] = await Promise.all([
+    db`select id, nombre, rol, email from equipo_miembros where equipo_id = ${a.id} and archivado_at is null order by created_at, nombre`,
+    db`select id, titulo, intro from equipo_proyectos where equipo_id = ${a.id} order by created_at`,
+  ]);
+  return {
+    ...a,
+    miembros: miembros.map((m) => ({
+      id: m.id as string, nombre: m.nombre as string, rol: m.rol as Rol,
+      correo: a.rol === "lider" ? (m.email as string) : undefined,
+    })),
+    proyectos: proyectos.map((x) => ({ id: x.id as string, titulo: x.titulo as string, intro: x.intro as string })),
+  };
+};
+
+export const iniciarProyecto = async (db: Db, p: Persona, equipoId: string, slug: unknown): Promise<Resultado<{ id: string }>> => {
+  const g = await gestor(db, p, equipoId);
+  if (!g.ok) return g;
+  const [f] = await db`
+    insert into equipo_proyectos (equipo_id, plantilla_slug, titulo, intro, tareas)
+    select ${equipoId}::uuid, slug, titulo, intro, tareas from equipo_plantillas where slug = ${texto(slug)} and publicada
+    on conflict (equipo_id, plantilla_slug) do update set titulo = equipo_proyectos.titulo
+    returning id`;
+  return f ? { ok: true, id: f.id as string } : no("no-encontrado");
+};
+
+// El proyecto siempre se busca junto con el equipo: un id de otro equipo no existe.
+const leerProyecto = async (db: Db, equipoId: string, proyectoId: string) => {
+  if (!ID.test(proyectoId)) return undefined;
+  const [f] = await db`select id, titulo, intro, tareas from equipo_proyectos where id = ${proyectoId} and equipo_id = ${equipoId}`;
+  if (!f) return undefined;
+  return { id: f.id as string, titulo: f.titulo as string, intro: f.intro as string, tareas: f.tareas as Tarea[] };
+};
+
+type Miembro = { id: string; nombre: string; rol: Rol };
+
+// A quién le toca una tarea.
+const responsables = (t: Tarea, miembros: Miembro[], asignado?: string) => {
+  if (t.modo === "cada-uno") return t.quienes === "integrantes" ? miembros.filter((m) => m.rol === "integrante") : miembros;
+  return asignado ? miembros.filter((m) => m.id === asignado) : miembros.filter((m) => m.rol === t.rol);
+};
+
+const estadoDe = (t: Tarea, aCargo: Miembro[], respuestas: any[]): Estado => {
+  if (t.modo === "una") return (respuestas[0]?.estado as Estado) ?? "pendiente";
+  const listas = new Set(respuestas.filter((r) => r.estado === "lista").map((r) => r.miembro_id));
+  if (aCargo.length && aCargo.every((m) => listas.has(m.id))) return "lista";
+  if (respuestas.some((r) => r.estado === "en-revision")) return "en-revision";
+  return respuestas.length ? "en-curso" : "pendiente";
+};
+
+const leerTrabajo = async (db: Db, equipoId: string, proyectoId: string) => {
+  const [miembros, asignaciones, respuestas] = await Promise.all([
+    db`select id, nombre, rol from equipo_miembros where equipo_id = ${equipoId} and archivado_at is null order by created_at, nombre`,
+    db`select tarea_clave, miembro_id from equipo_asignaciones where equipo_id = ${equipoId} and proyecto_id = ${proyectoId}`,
+    db`select r.tarea_clave, r.miembro_id, m.nombre, r.datos, r.estado, r.nota, r.entregada_at
+       from equipo_respuestas r join equipo_miembros m on m.id = r.miembro_id
+       where r.equipo_id = ${equipoId} and r.proyecto_id = ${proyectoId} order by r.entregada_at`,
+  ]);
+  return {
+    miembros: miembros as unknown as Miembro[],
+    asignado: new Map(asignaciones.map((x) => [x.tarea_clave as string, x.miembro_id as string])),
+    respuestas,
+  };
+};
+
+export const verProyecto = async (db: Db, p: Persona, equipoId: string, proyectoId: string) => {
+  const a = await accesoEquipo(db, p, equipoId);
+  if (!a) return undefined;
+  const proyecto = await leerProyecto(db, a.id, proyectoId);
+  if (!proyecto) return undefined;
+  const { miembros, asignado, respuestas } = await leerTrabajo(db, a.id, proyecto.id);
+  const tareas = proyecto.tareas.map((t) => {
+    const aCargo = responsables(t, miembros, asignado.get(t.clave));
+    const todas = respuestas.filter((r) => r.tarea_clave === t.clave);
+    const visibles = a.rol === "lider" || t.modo === "una" ? todas : todas.filter((r) => r.miembro_id === a.miembroId);
+    const mia = todas.find((r) => t.modo === "una" || r.miembro_id === a.miembroId);
+    const meToca = aCargo.some((m) => m.id === a.miembroId);
+    return {
+      ...t,
+      estado: estadoDe(t, aCargo, todas),
+      aCargo: aCargo.map((m) => ({ id: m.id, nombre: m.nombre })),
+      puedoEntregar: meToca && !a.vencido,
+      puedoRevisar: a.rol === "lider" && t.revision && !a.vencido && todas.some((r) => r.estado === "en-revision"),
+      meFalta: meToca && (!mia || mia.estado === "devuelta"),
+      respuestas: visibles.map((r) => ({
+        miembroId: r.miembro_id as string, nombre: r.nombre as string, datos: r.datos as Record<string, string>,
+        estado: r.estado as Estado, nota: r.nota as string,
+      })),
+    };
+  });
+  const siguiente = tareas.find((t) => t.puedoRevisar) ?? tareas.find((t) => t.puedoEntregar && t.meFalta);
+  return {
+    id: proyecto.id, titulo: proyecto.titulo, intro: proyecto.intro, tareas,
+    siguiente: siguiente?.clave,
+    progreso: { listas: tareas.filter((t) => t.estado === "lista").length, total: tareas.length },
+  };
+};
+
+// Deja pasar a un miembro con acceso vigente a una tarea que existe en un proyecto de su equipo.
+const abrirTarea = async (db: Db, p: Persona, equipoId: string, proyectoId: string, clave: unknown) => {
+  const a = await accesoEquipo(db, p, equipoId);
+  if (!a) return no("no-encontrado");
+  const proyecto = await leerProyecto(db, a.id, proyectoId);
+  const tarea = proyecto?.tareas.find((t) => t.clave === clave);
+  if (!proyecto || !tarea) return no("no-encontrado");
+  if (a.vencido) return no("vencido");
+  return { ok: true as const, a, proyecto, tarea };
+};
+
+// El líder asigna una tarea compartida a una persona. Con null vuelve a ser de quien tenga el rol.
+export const asignar = async (
+  db: Db, p: Persona, equipoId: string, proyectoId: string, clave: unknown, miembroId: string | null,
+): Promise<Resultado> => {
+  const x = await abrirTarea(db, p, equipoId, proyectoId, clave);
+  if (!x.ok) return x;
+  if (x.a.rol !== "lider") return no("sin-permiso");
+  if (x.tarea.modo !== "una") return no("datos");
+  if (miembroId === null) {
+    await db`delete from equipo_asignaciones where equipo_id = ${x.a.id} and proyecto_id = ${x.proyecto.id} and tarea_clave = ${x.tarea.clave}`;
+    return { ok: true };
+  }
+  if (!ID.test(miembroId)) return no("datos");
+  const f = await db`
+    insert into equipo_asignaciones (equipo_id, proyecto_id, tarea_clave, miembro_id)
+    select ${x.a.id}::uuid, ${x.proyecto.id}::uuid, ${x.tarea.clave}, id from equipo_miembros
+    where id = ${miembroId} and equipo_id = ${x.a.id} and archivado_at is null
+    on conflict (proyecto_id, tarea_clave) do update set miembro_id = excluded.miembro_id
+    returning miembro_id`;
+  return f.length ? { ok: true } : no("datos");
+};
+
+// Solo los campos de la plantilla, todos con algo escrito.
+const limpiar = (t: Tarea, datos: unknown) => {
+  const origen = (datos && typeof datos === "object" ? datos : {}) as Record<string, unknown>;
+  const salida: Record<string, string> = {};
+  for (const c of t.campos) {
+    const v = c.tipo === "fecha" ? fecha(origen[c.clave]) : texto(origen[c.clave], MAX_TEXTO);
+    if (!v) return undefined;
+    salida[c.clave] = v;
+  }
+  return salida;
+};
+
+export const entregar = async (
+  db: Db, p: Persona, equipoId: string, proyectoId: string, clave: unknown, datos: unknown,
+): Promise<Resultado<{ estado: Estado }>> => {
+  const x = await abrirTarea(db, p, equipoId, proyectoId, clave);
+  if (!x.ok) return x;
+  const { a, proyecto, tarea } = x;
+  const { miembros, asignado } = await leerTrabajo(db, a.id, proyecto.id);
+  if (!responsables(tarea, miembros, asignado.get(tarea.clave)).some((m) => m.id === a.miembroId)) return no("sin-permiso");
+  const limpio = limpiar(tarea, datos);
+  if (!limpio) return no("datos");
+  const estado: Estado = tarea.revision ? "en-revision" : "lista";
+  const json = JSON.stringify(limpio);
+  // La respuesta y su evento se escriben en una sola instrucción, para que no quede una sin el otro.
+  if (tarea.modo === "una") {
+    await db`
+      with r as (
+        insert into equipo_respuestas (equipo_id, proyecto_id, tarea_clave, miembro_id, compartida, datos, estado)
+        values (${a.id}, ${proyecto.id}, ${tarea.clave}, ${a.miembroId}, true, ${json}::jsonb, ${estado})
+        on conflict (proyecto_id, tarea_clave) where compartida do update
+          set miembro_id = excluded.miembro_id, datos = excluded.datos, estado = excluded.estado,
+              nota = '', entregada_at = now(), revisada_at = null
+        returning equipo_id, proyecto_id, tarea_clave, miembro_id)
+      insert into equipo_eventos (equipo_id, proyecto_id, tarea_clave, miembro_id, tipo)
+      select equipo_id, proyecto_id, tarea_clave, miembro_id, 'entregada' from r`;
+  } else {
+    await db`
+      with r as (
+        insert into equipo_respuestas (equipo_id, proyecto_id, tarea_clave, miembro_id, compartida, datos, estado)
+        values (${a.id}, ${proyecto.id}, ${tarea.clave}, ${a.miembroId}, false, ${json}::jsonb, ${estado})
+        on conflict (proyecto_id, tarea_clave, miembro_id) where not compartida do update
+          set datos = excluded.datos, estado = excluded.estado, nota = '', entregada_at = now(), revisada_at = null
+        returning equipo_id, proyecto_id, tarea_clave, miembro_id)
+      insert into equipo_eventos (equipo_id, proyecto_id, tarea_clave, miembro_id, tipo)
+      select equipo_id, proyecto_id, tarea_clave, miembro_id, 'entregada' from r`;
+  }
+  return { ok: true, estado };
+};
+
+// El líder aprueba o devuelve lo que está en revisión. Devolver pide decir por qué.
+export const revisar = async (
+  db: Db, p: Persona, equipoId: string, proyectoId: string, clave: unknown, decision: unknown, nota: unknown,
+): Promise<Resultado> => {
+  const x = await abrirTarea(db, p, equipoId, proyectoId, clave);
+  if (!x.ok) return x;
+  if (x.a.rol !== "lider") return no("sin-permiso");
+  const motivo = texto(nota, MAX_TEXTO);
+  if (decision !== "aprobar" && decision !== "devolver") return no("datos");
+  if (decision === "devolver" && !motivo) return no("datos");
+  const estado = decision === "aprobar" ? "lista" : "devuelta";
+  const tipo = decision === "aprobar" ? "aprobada" : "devuelta";
+  const f = await db`
+    with r as (
+      update equipo_respuestas set estado = ${estado}, nota = ${motivo}, revisada_at = now()
+      where equipo_id = ${x.a.id} and proyecto_id = ${x.proyecto.id} and tarea_clave = ${x.tarea.clave} and estado = 'en-revision'
+      returning equipo_id, proyecto_id, tarea_clave)
+    insert into equipo_eventos (equipo_id, proyecto_id, tarea_clave, miembro_id, tipo)
+    select equipo_id, proyecto_id, tarea_clave, ${x.a.miembroId}::uuid, ${tipo} from r
+    returning id`;
+  return f.length ? { ok: true } : no("datos");
+};
+
+// Panel de quien administra: cuántas tareas van, sin nombres de personas ni respuestas.
+export const avanceDeEquipos = async (db: Db, p: Persona) => {
+  if (!(await esAdmin(db, p))) return undefined;
+  const equipos = await db`
+    select id, nombre, to_char(acceso_hasta, 'YYYY-MM-DD') as hasta,
+           (select count(*)::int from equipo_miembros m where m.equipo_id = e.id and m.archivado_at is null) as personas
+    from equipos e where archivado_at is null order by created_at`;
+  return Promise.all(equipos.map(async (e) => {
+    const proyectos = await db`select id, titulo, tareas from equipo_proyectos where equipo_id = ${e.id} order by created_at`;
+    return {
+      id: e.id as string, nombre: e.nombre as string, hasta: e.hasta as string, personas: e.personas as number,
+      proyectos: await Promise.all(proyectos.map(async (x) => {
+        const { miembros, asignado, respuestas } = await leerTrabajo(db, e.id as string, x.id as string);
+        const tareas = x.tareas as Tarea[];
+        const listas = tareas.filter((t) => estadoDe(
+          t, responsables(t, miembros, asignado.get(t.clave)), respuestas.filter((r) => r.tarea_clave === t.clave),
+        ) === "lista").length;
+        return { titulo: x.titulo as string, listas, total: tareas.length };
+      })),
+    };
+  }));
+};
