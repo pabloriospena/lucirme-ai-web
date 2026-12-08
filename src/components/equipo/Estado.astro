@@ -1,0 +1,22 @@
+---
+// El estado se distingue por texto, icono y borde, no solo por color.
+import { ESTADOS } from "../../lib/equipos-vista.ts";
+import type { Estado } from "../../lib/equipos.ts";
+const { estado } = Astro.props as { estado: Estado };
+const clase = {
+  lista: "border-v2-accion bg-v2-accion text-v2-accion-texto",
+  "en-revision": "border-2 border-v2-suave bg-v2-fondo text-v2-texto",
+  "en-curso": "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion",
+  devuelta: "border-2 border-v2-texto bg-v2-fondo text-v2-texto",
+  pendiente: "border-v2-neutro bg-v2-chip text-v2-cuerpo",
+}[estado];
+---
+<span class={`inline-flex items-center gap-1.5 self-start rounded-full border px-2.5 py-0.5 text-xs font-semibold ${clase}`}>
+  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+    {estado === "lista" ? <path d="M2 6.5l2.5 2.5L10 3.5" stroke-width="2" /> : <circle cx="6" cy="6" r="4.8" />}
+    {estado === "en-revision" && <path d="M6 3.5V6l1.8 1.2" />}
+    {estado === "en-curso" && <path d="M6 1.2a4.8 4.8 0 010 9.6z" fill="currentColor" />}
+    {estado === "devuelta" && <path d="M6 3.2v3.4M6 8.2v.6" />}
+  </svg>
+  {ESTADOS[estado]}
+</span>

@@ -1,0 +1,17 @@
+---
+// Responde igual si el equipo no existe o si es de otras personas.
+import { SignOutButton } from "@clerk/astro/components";
+import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
+import Ayuda from "./Ayuda.astro";
+import { principal, titulo } from "../../lib/portal-vista.ts";
+const { correo, destino } = Astro.props;
+Astro.response.status = 404;
+const Salir = SignOutButton as any;
+---
+<LayoutEquipo titulo="Este correo no está en el equipo" salir={false}>
+  <h1 class={titulo}>Este correo no está en el equipo</h1>
+  <div><p class="text-sm text-v2-suave">Entraste con</p><p class="break-words font-semibold">{correo}</p></div>
+  <p class="text-v2-cuerpo">Si tu líder agregó otro correo, entra con esa cuenta. Si no, pídele que agregue este.</p>
+  <Salir redirectUrl={destino} asChild><button type="button" class={principal}>Entrar con otra cuenta</button></Salir>
+  <Ayuda />
+</LayoutEquipo>

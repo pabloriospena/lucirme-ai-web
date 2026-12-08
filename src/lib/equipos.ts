@@ -97,6 +97,14 @@ export const fijarAcceso = async (db: Db, p: Persona, equipoId: string, hasta: u
   return f.length ? { ok: true } : no("no-encontrado");
 };
 
+// Un equipo no se borra: se archiva y deja de verse.
+export const archivarEquipo = async (db: Db, p: Persona, equipoId: string): Promise<Resultado> => {
+  if (!(await esAdmin(db, p))) return no("sin-permiso");
+  if (!ID.test(equipoId)) return no("datos");
+  const f = await db`update equipos set archivado_at = now() where id = ${equipoId} and archivado_at is null returning id`;
+  return f.length ? { ok: true } : no("no-encontrado");
+};
+
 // Agrega una persona. Si estaba archivada, vuelve. Si ya está activa, no cambia nada: para eso está cambiarRol.
 export const agregarMiembro = async (
   db: Db, p: Persona, equipoId: string, d: { correo: unknown; nombre: unknown; rol: unknown },
@@ -225,7 +233,10 @@ export const verProyecto = async (db: Db, p: Persona, equipoId: string, proyecto
     return {
       ...t,
       estado: estadoDe(t, aCargo, todas),
+      // Cuántas personas a cargo ya la dejaron lista. Es un conteo, no muestra respuestas.
+      hechas: aCargo.filter((m) => todas.some((r) => r.estado === "lista" && (t.modo === "una" || r.miembro_id === m.id))).length,
       aCargo: aCargo.map((m) => ({ id: m.id, nombre: m.nombre })),
+      asignada: asignado.get(t.clave),
       puedoEntregar: meToca && !a.vencido,
       puedoRevisar: a.rol === "lider" && t.revision && !a.vencido && todas.some((r) => r.estado === "en-revision"),
       meFalta: meToca && (!mia || mia.estado === "devuelta"),

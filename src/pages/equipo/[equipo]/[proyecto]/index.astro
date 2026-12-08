@@ -1,0 +1,45 @@
+---
+// El proyecto guiado: las tareas con su estado.
+import LayoutEquipo from "../../../../layouts/LayoutEquipo.astro";
+import Ayuda from "../../../../components/equipo/Ayuda.astro";
+import Entrar from "../../../../components/equipo/Entrar.astro";
+import Estado from "../../../../components/equipo/Estado.astro";
+import SinAcceso from "../../../../components/equipo/SinAcceso.astro";
+import Progreso from "../../../../components/portal/Progreso.astro";
+import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
+import { verProyecto } from "../../../../lib/equipos.ts";
+import { quienHace } from "../../../../lib/equipos-vista.ts";
+import { personaPortal } from "../../../../lib/portal-sesion.ts";
+import { enlace, titulo } from "../../../../lib/portal-vista.ts";
+
+const { equipo = "", proyecto: id = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const ruta = `${base}/${id}`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const p = persona ? await verProyecto(sql(), persona, equipo, id) : undefined;
+const pct = p ? Math.round((p.progreso.listas * 100) / p.progreso.total) : 0;
+---
+
+{!persona ? <Entrar destino={ruta} /> : !p ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo={p.titulo} inicio={base}>
+    <div class="flex flex-col gap-2">
+      <a href={base} class={enlace}>Volver al inicio</a>
+      <h1 class={titulo}>{p.titulo}</h1>
+      <p class="text-v2-cuerpo">{p.intro}</p>
+    </div>
+    <Progreso etiqueta={`${p.progreso.listas} de ${p.progreso.total} tareas listas`} pct={pct} />
+    <ol class="flex flex-col gap-2.5">
+      {p.tareas.map((t, i) => (
+        <li>
+          <a href={`${ruta}/${t.clave}`} class="flex min-h-[60px] flex-col gap-1.5 rounded-[20px] border border-v2-borde p-4">
+            <span class="text-base font-bold">{i + 1}. {t.titulo}</span>
+            <span class="text-sm text-v2-cuerpo">{quienHace(t)}</span>
+            <Estado estado={t.estado} />
+          </a>
+        </li>
+      ))}
+    </ol>
+    <Ayuda />
+  </LayoutEquipo>
+)}

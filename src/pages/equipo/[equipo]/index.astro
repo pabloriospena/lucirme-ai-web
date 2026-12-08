@@ -1,0 +1,113 @@
+---
+// Inicio del equipo: lo siguiente que te toca. Con el acceso vencido muestra lo hecho, solo lectura.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import Ayuda from "../../../components/equipo/Ayuda.astro";
+import Entrar from "../../../components/equipo/Entrar.astro";
+import Estado from "../../../components/equipo/Estado.astro";
+import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { iniciarProyecto, ROLES, verEquipo, verProyecto } from "../../../lib/equipos.ts";
+import { DIAS_AVISO, diasPara, PLANTILLA } from "../../../lib/equipos-vista.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { dia, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+
+const { equipo = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona ? sql() : undefined;
+const e = persona ? await verEquipo(db!, persona, equipo) : undefined;
+
+if (e && Astro.request.method === "POST") {
+  const r = await iniciarProyecto(db!, persona!, e.id, PLANTILLA);
+  return Astro.redirect(r.ok ? base : `${base}?error=1`, 303);
+}
+
+const proyecto = e?.proyectos[0] ? await verProyecto(db!, persona!, e.id, e.proyectos[0].id) : undefined;
+const siguiente = proyecto?.tareas.find((t) => t.clave === proyecto.siguiente);
+const porVencer = e ? diasPara(e.hasta) <= DIAS_AVISO : false;
+const lider = e?.rol === "lider";
+const ruta = proyecto ? `${base}/${proyecto.id}` : "";
+---
+
+{!persona ? <Entrar destino={base} /> : !e ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo={e.nombre} inicio={base}>
+    <div class="flex flex-col gap-1">
+      <h1 class={titulo}>{e.nombre}</h1>
+      <p class="text-v2-cuerpo">Entraste como {ROLES[e.rol]}.</p>
+    </div>
+
+    {e.vencido ? (
+      <section role="status" class={seccion}>
+        <h2 class="text-[22px] font-bold">El acceso terminó el {dia(e.hasta)}</h2>
+        <p>Pueden leer lo que hicieron. Ya no se puede escribir ni revisar.</p>
+        <Ayuda texto="Escribir a Pablo por WhatsApp" />
+      </section>
+    ) : porVencer && (
+      <section role="status" class="flex flex-col gap-2 rounded-[20px] border-[1.5px] border-v2-accion p-5">
+        <h2 class="text-[22px] font-bold">El acceso termina el {dia(e.hasta)}</h2>
+        <p>Terminen lo que falta hasta ese día. Después podrán leer, pero no escribir.</p>
+      </section>
+    )}
+
+    {!proyecto ? (
+      <section class={seccion}>
+        <h2 class="text-[22px] font-bold">Todavía no hay un proyecto</h2>
+        {lider && !e.vencido ? (
+          <form method="post"><button class={principal}>Empezar el proyecto guiado</button></form>
+        ) : <p>Cuando tu líder lo empiece, aparece aquí.</p>}
+      </section>
+    ) : e.vencido ? (
+      <section class={seccion}>
+        <h2 class="text-[22px] font-bold">Lo que hicieron, solo lectura</h2>
+        {proyecto.tareas.map((t, i) => (
+          <div class="flex flex-col gap-1.5 border-b border-v2-borde pb-3">
+            <a href={`${ruta}/${t.clave}`} class={`${enlace} text-base`}>{i + 1}. {t.titulo}</a>
+            <Estado estado={t.estado} />
+            {t.respuestas.flatMap((r) => Object.values(r.datos)).map((v) => <p class="whitespace-pre-wrap break-words text-sm text-v2-cuerpo">{v}</p>)}
+          </div>
+        ))}
+      </section>
+    ) : (
+      <>
+        <section class={seccion}>
+          {siguiente ? (
+            <>
+              <p class="text-sm font-semibold text-v2-accion">{siguiente.puedoRevisar ? "Te toca revisar" : "Tu siguiente tarea"}</p>
+              <h2 class="text-[22px] font-bold">{siguiente.titulo}</h2>
+              {!siguiente.puedoRevisar && siguiente.revision && <p class="text-sm text-v2-cuerpo">Cuando la envíes, tu líder la revisa.</p>}
+              <a href={`${ruta}/${siguiente.clave}`} class={principal}>{siguiente.puedoRevisar ? "Revisar ahora" : "Abrir tarea"}</a>
+            </>
+          ) : (
+            <>
+              <h2 class="text-[22px] font-bold">No tienes tareas por ahora</h2>
+              <p class="text-v2-cuerpo">Cuando te toque algo, aparece aquí.</p>
+            </>
+          )}
+        </section>
+        <section class={seccion}>
+          <p class="font-semibold">Proyecto guiado, {proyecto.progreso.listas} de {proyecto.progreso.total} tareas listas</p>
+          <a href={ruta} class={secundario}>Ver las {proyecto.progreso.total} tareas</a>
+        </section>
+      </>
+    )}
+
+    {lider && (
+      <nav class="flex flex-wrap gap-4" aria-label="Del líder">
+        {proyecto && <a href={`${base}/avance`} class={enlace}>Avance del equipo</a>}
+        <a href={`${base}/personas`} class={enlace}>Equipo y roles</a>
+      </nav>
+    )}
+
+    {!e.vencido && (
+      <section class="flex flex-col gap-2">
+        <h2 class="text-base font-bold">¿Se atascaron?</h2>
+        <p class="text-sm text-v2-cuerpo">Pidan una sesión con Pablo y cuenten en qué tarea van y qué intentaron.</p>
+        <Ayuda />
+      </section>
+    )}
+    <p class="text-sm text-v2-suave">
+      {lider ? "Como líder puedes leer las respuestas de tu equipo." : "El líder de tu equipo puede leer tus respuestas."} Pablo ve el avance, no las respuestas.
+    </p>
+  </LayoutEquipo>
+)}

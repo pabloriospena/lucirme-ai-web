@@ -1,0 +1,86 @@
+---
+// Avance del equipo para el líder, por persona o por tarea.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import Entrar from "../../../components/equipo/Entrar.astro";
+import Guardado from "../../../components/portal/Guardado.astro";
+import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { asignar, ROLES, verEquipo, verProyecto } from "../../../lib/equipos.ts";
+import { avanceDePersona, resumenTarea } from "../../../lib/equipos-vista.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { campo, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+
+const { equipo = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const ruta = `${base}/avance`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona ? sql() : undefined;
+const e = persona ? await verEquipo(db!, persona, equipo) : undefined;
+if (e && (e.rol !== "lider" || !e.proyectos[0])) return Astro.redirect(base);
+const proyecto = e ? await verProyecto(db!, persona!, e.id, e.proyectos[0].id) : undefined;
+
+if (e && proyecto && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const r = await asignar(db!, persona!, e.id, proyecto.id, f.get("tarea"), String(f.get("miembro") ?? "") || null);
+  return Astro.redirect(`${ruta}?ver=tarea&${r.ok ? "ok=1" : "error=1"}`, 303);
+}
+const porTarea = Astro.url.searchParams.get("ver") === "tarea";
+const porRevisar = proyecto?.tareas.find((t) => t.puedoRevisar);
+const pestana = (activa: boolean) => (activa ? principal : secundario);
+---
+
+{!persona ? <Entrar destino={ruta} /> : !e || !proyecto ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo="Avance del equipo" inicio={base}>
+    <div class="flex flex-col gap-1">
+      <a href={base} class={enlace}>Volver al inicio</a>
+      <h1 class={titulo}>Avance del equipo</h1>
+    </div>
+    <Guardado />
+    {porRevisar && (
+      <section class={seccion}>
+        <p class="text-sm font-semibold text-v2-accion">Te toca revisar</p>
+        <h2 class="text-[22px] font-bold">{porRevisar.titulo}</h2>
+        <a href={`${base}/${proyecto.id}/${porRevisar.clave}`} class={principal}>Revisar ahora</a>
+      </section>
+    )}
+    <p class="font-semibold">{proyecto.progreso.listas} de {proyecto.progreso.total} tareas listas</p>
+    <nav class="flex gap-3" aria-label="Cómo ver el avance">
+      <a href={ruta} class={pestana(!porTarea)} aria-current={!porTarea ? "page" : undefined}>Por persona</a>
+      <a href={`${ruta}?ver=tarea`} class={pestana(porTarea)} aria-current={porTarea ? "page" : undefined}>Por tarea</a>
+    </nav>
+    <ul class="flex flex-col gap-3">
+      {porTarea ? proyecto.tareas.map((t, i) => (
+        <li class={seccion}>
+          <a href={`${base}/${proyecto.id}/${t.clave}`} class={`${enlace} text-base font-bold`}>{i + 1}. {t.titulo}</a>
+          <p class="text-sm text-v2-cuerpo">{resumenTarea(t)}</p>
+          {t.modo === "una" && t.estado === "pendiente" && !e.vencido && (
+            <form method="post" class="flex flex-wrap items-end gap-2">
+              <input type="hidden" name="tarea" value={t.clave} />
+              <label class="min-w-0 flex-1 basis-[200px] text-sm font-semibold">A cargo de
+                <select name="miembro" class={campo}>
+                  <option value="">Quien tenga el rol</option>
+                  {e.miembros.map((m) => <option value={m.id} selected={t.asignada === m.id}>{m.nombre}</option>)}
+                </select>
+              </label>
+              <button class={secundario}>Guardar</button>
+            </form>
+          )}
+        </li>
+      )) : e.miembros.map((m) => {
+        const a = avanceDePersona(proyecto.tareas, m.id);
+        return (
+          <li class={seccion}>
+            <p class="font-semibold">{m.nombre}</p>
+            <p class="text-sm text-v2-cuerpo">
+              {ROLES[m.rol]}. {a.total === 0 ? "No tiene tareas." : `${a.hechas} de ${a.total} hechas.`}
+              {a.falta && ` Falta ${a.falta}.`}
+              {a.enRevision > 0 && " Tiene algo esperando tu revisión."}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+    <a href={`${base}/personas`} class={enlace}>Equipo y roles</a>
+  </LayoutEquipo>
+)}

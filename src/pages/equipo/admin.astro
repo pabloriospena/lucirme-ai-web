@@ -1,0 +1,67 @@
+---
+// Crear equipos a mano y ver su avance. Solo para quien administra. No muestra respuestas.
+import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
+import Guardado from "../../components/portal/Guardado.astro";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { archivarEquipo, avanceDeEquipos, crearEquipo, fijarAcceso, iniciarProyecto } from "../../lib/equipos.ts";
+import { PLANTILLA } from "../../lib/equipos-vista.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+import { campo, dia, enlace, plural, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
+
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect("/v2/entrar?redirect_url=/equipo/admin");
+if (!hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = sql();
+const equipos = await avanceDeEquipos(db, persona);
+if (!equipos) return new Response("No encontrado", { status: 404 });
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const accion = f.get("accion");
+  const id = String(f.get("equipo") ?? "");
+  let ok = false;
+  if (accion === "crear") {
+    const r = await crearEquipo(db, persona, { nombre: f.get("nombre"), hasta: f.get("hasta"), liderNombre: f.get("liderNombre"), liderCorreo: f.get("liderCorreo") });
+    ok = r.ok && (await iniciarProyecto(db, persona, r.id, PLANTILLA)).ok;
+  } else if (accion === "acceso") ok = (await fijarAcceso(db, persona, id, f.get("hasta"))).ok;
+  else if (accion === "archivar") ok = (await archivarEquipo(db, persona, id)).ok;
+  return Astro.redirect(`/equipo/admin?${ok ? "ok=1" : "error=1"}`, 303);
+}
+---
+
+<LayoutEquipo titulo="Administrar equipos">
+  <h1 class={titulo}>Administrar equipos</h1>
+  <Guardado />
+  <form method="post" class={seccion}>
+    <h2 class="text-[22px] font-bold">Crear equipo</h2>
+    <input type="hidden" name="accion" value="crear" />
+    <label class="text-sm font-semibold">Nombre del equipo<input name="nombre" required maxlength="120" class={campo} /></label>
+    <label class="text-sm font-semibold">Nombre del líder<input name="liderNombre" required maxlength="120" class={campo} /></label>
+    <label class="text-sm font-semibold">Correo de Google del líder<input name="liderCorreo" type="email" required maxlength="160" class={campo} /></label>
+    <label class="text-sm font-semibold">Acceso hasta<input name="hasta" type="date" required class={campo} /></label>
+    <button class={principal}>Crear equipo</button>
+  </form>
+
+  {equipos.length === 0 && <p class="text-v2-cuerpo">Todavía no hay equipos.</p>}
+  {equipos.map((x) => (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">{x.nombre}</h2>
+      <p class="text-sm text-v2-cuerpo">{plural(x.personas, "persona", "personas")}. Acceso hasta {dia(x.hasta)}.</p>
+      {x.proyectos.map((p) => <p class="text-sm">{p.titulo}: {p.listas} de {p.total} tareas listas.</p>)}
+      <button type="button" class={secundario} data-copiar={`/equipo/${x.id}`}>Copiar enlace del equipo</button>
+      <form method="post" class="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="accion" value="acceso" /><input type="hidden" name="equipo" value={x.id} />
+        <label class="text-sm font-semibold">Acceso hasta<input name="hasta" type="date" required value={x.hasta} class={campo} /></label>
+        <button class={secundario}>Guardar fecha</button>
+      </form>
+      <details>
+        <summary class={`${enlace} list-none`}>Archivar equipo</summary>
+        <form method="post" class="flex flex-col gap-2">
+          <input type="hidden" name="accion" value="archivar" /><input type="hidden" name="equipo" value={x.id} />
+          <p class="text-sm">El equipo deja de verlo. No se borra nada.</p>
+          <button class={secundario}>Sí, archivar</button>
+        </form>
+      </details>
+    </section>
+  ))}
+</LayoutEquipo>

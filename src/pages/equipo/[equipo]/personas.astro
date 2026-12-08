@@ -1,0 +1,98 @@
+---
+// Equipo y roles. Solo el líder (y quien administra, desde su panel) puede cambiarlos.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import Entrar from "../../../components/equipo/Entrar.astro";
+import Guardado from "../../../components/portal/Guardado.astro";
+import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { agregarMiembro, archivarMiembro, cambiarRol, ROLES, verEquipo } from "../../../lib/equipos.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { campo, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+
+const { equipo = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const ruta = `${base}/personas`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona ? sql() : undefined;
+const e = persona ? await verEquipo(db!, persona, equipo) : undefined;
+if (e && e.rol !== "lider") return Astro.redirect(base);
+
+if (e && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const accion = f.get("accion");
+  const miembro = String(f.get("miembro") ?? "");
+  const r = accion === "agregar" ? await agregarMiembro(db!, persona!, e.id, { correo: f.get("correo"), nombre: f.get("nombre"), rol: f.get("rol") })
+    : accion === "rol" ? await cambiarRol(db!, persona!, e.id, miembro, f.get("rol"))
+    : accion === "quitar" ? await archivarMiembro(db!, persona!, e.id, miembro)
+    : { ok: false };
+  return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}`, 303);
+}
+const lideres = e?.miembros.filter((m) => m.rol === "lider").length ?? 0;
+const puede = e && !e.vencido;
+---
+
+{!persona ? <Entrar destino={ruta} /> : !e ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo="Equipo y roles" inicio={base}>
+    <div class="flex flex-col gap-1">
+      <a href={base} class={enlace}>Volver al inicio</a>
+      <h1 class={titulo}>Equipo y roles</h1>
+      <p class="text-v2-cuerpo">Agrega a cada persona con el correo de su cuenta de Google. No enviamos correo, tú compartes el enlace.</p>
+    </div>
+    <Guardado />
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Enlace del equipo</h2>
+      <p class="break-all text-sm text-v2-cuerpo">{Astro.url.host}{base}</p>
+      <button type="button" class={secundario} data-copiar={base}>Copiar enlace</button>
+    </section>
+
+    {puede && (
+      <form method="post" class={seccion}>
+        <h2 class="text-[22px] font-bold">Agregar persona</h2>
+        <input type="hidden" name="accion" value="agregar" />
+        <label class="text-sm font-semibold">Nombre<input name="nombre" required maxlength="120" class={campo} /></label>
+        <label class="text-sm font-semibold">Correo<input name="correo" type="email" required maxlength="160" class={campo} /></label>
+        <label class="text-sm font-semibold">Rol
+          <select name="rol" class={campo}>
+            <option value="integrante">{ROLES.integrante}</option>
+            <option value="responsable">{ROLES.responsable}</option>
+            <option value="lider">{ROLES.lider}</option>
+          </select>
+        </label>
+        <p class="text-sm text-v2-cuerpo">El líder decide y aprueba. El responsable de la herramienta crea el proyecto en Claude y da acceso. El integrante aporta contexto y lo prueba.</p>
+        <button class={principal}>Agregar al equipo</button>
+      </form>
+    )}
+
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">En el equipo</h2>
+      {e.miembros.map((m) => {
+        const unico = m.rol === "lider" && lideres === 1;
+        return (
+          <div class="flex flex-col gap-2 border-b border-v2-borde pb-4">
+            <div><p class="font-semibold">{m.nombre}</p><p class="break-all text-sm text-v2-suave">{m.correo}</p></div>
+            {unico || !puede ? (
+              <p class="text-sm text-v2-cuerpo">{ROLES[m.rol]}.{unico && " Un equipo siempre necesita un líder."}</p>
+            ) : (
+              <>
+                <form method="post" class="flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="accion" value="rol" /><input type="hidden" name="miembro" value={m.id} />
+                  <label class="min-w-0 flex-1 basis-[200px] text-sm font-semibold">Rol
+                    <select name="rol" class={campo}>
+                      {Object.entries(ROLES).map(([v, t]) => <option value={v} selected={v === m.rol}>{t}</option>)}
+                    </select>
+                  </label>
+                  <button class={secundario}>Guardar rol</button>
+                </form>
+                <form method="post">
+                  <input type="hidden" name="accion" value="quitar" /><input type="hidden" name="miembro" value={m.id} />
+                  <button class={enlace}>Quitar del equipo</button>
+                </form>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  </LayoutEquipo>
+)}
