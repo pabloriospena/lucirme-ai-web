@@ -1,6 +1,7 @@
 ---
 // Clases en vivo (Web LuciRMe v2). Referencia: lienzo de diseño, pantalla Clases y componente 7.
-// Un solo trabajo y un solo botón: Avisarme de la próxima clase. Sin precio ni fecha de clase.
+// Un solo trabajo y un solo botón: anotarse a la clase abierta o, si no hay, pedir el aviso. Sin precio.
+// La fecha sale de src/data/clase-abierta.ts.
 // Los temas son los seis de src/data/temas.ts (Sesión 3, aprobados por Pablo el 2 dic 2026).
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import PersonajeFondo from "../components/v2/PersonajeFondo.astro";
@@ -10,20 +11,26 @@ import { TEMAS } from "../data/temas";
 import ComentarioAprender from "../components/v2/ComentarioAprender.astro";
 import { comentariosVisibles } from "../lib/comentarios";
 import { POSES } from "../data/personaje.ts";
+import { claseAbierta } from "../data/clase-abierta";
+
+const clase = claseAbierta();
+const boton = clase ? "Anotarme a la clase" : "Avisarme de la próxima clase";
 
 const temas = [...TEMAS];
 // Pose invitando según el diseño, con presentando como respaldo.
 const pose = POSES.invitando ? "invitando" : "presentando";
 const chip =
   "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-semibold text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-accion aria-pressed:text-v2-accion-texto";
-const puntos = ["Clases con Pablo, en vivo.", "La grabación queda disponible.", "Eliges el tema que quieres aprender."];
+const puntos = clase
+  ? ["En vivo con Pablo.", "Es gratis.", "Antes de la clase te escribimos con el enlace."]
+  : ["Clases con Pablo, en vivo.", "La grabación queda disponible.", "Eliges el tema que quieres aprender."];
 const campo =
   "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
 ---
 
 <LayoutV2
-  title="Clases en vivo con Pablo | LuciRMe AI"
-  description="Clases cortas con Pablo para aplicar IA a tu trabajo. Quedan grabadas. Deja tu correo y te avisamos de la próxima."
+  title={clase ? `Clase gratis. ${clase.titulo} | LuciRMe AI` : "Clases en vivo con Pablo | LuciRMe AI"}
+  description={clase ? `Clase en vivo y gratis con Pablo. ${clase.cuando} Anótate con tu correo.` : "Clases cortas con Pablo para aplicar IA a tu trabajo. Quedan grabadas. Deja tu correo y te avisamos de la próxima."}
 >
   <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-4 pt-2 sm:px-6">
     <section
@@ -32,19 +39,21 @@ const campo =
     >
       <PersonajeFondo pose={pose} />
       <div class="relative flex max-w-[620px] flex-col gap-3 px-6 py-8 sm:px-12 sm:pb-8 sm:pt-9">
-        <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.6px] text-v2-accion">Próximamente</span>
-        <h1 class="text-[34px] font-extrabold leading-[1.14] tracking-[-0.9px] text-v2-texto sm:text-[44px] sm:tracking-[-1.1px]">Aprende en vivo con Pablo.</h1>
+        <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.6px] text-v2-accion">{clase ? "Clase gratis en vivo" : "Próximamente"}</span>
+        <h1 class="text-[34px] font-extrabold leading-[1.14] tracking-[-0.9px] text-v2-texto sm:text-[44px] sm:tracking-[-1.1px]">{clase ? `${clase.titulo}.` : "Aprende en vivo con Pablo."}</h1>
         <p class="max-w-[520px] text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">
-          Clases cortas para aplicar IA a tu trabajo. Quedan grabadas, para que las veas cuando puedas.
+          {clase ? clase.cuando : "Clases cortas para aplicar IA a tu trabajo. Quedan grabadas, para que las veas cuando puedas."}
         </p>
       </div>
     </section>
 
     <section class="flex flex-wrap items-start gap-6">
       <div class="flex min-w-0 grow shrink basis-[440px] flex-col gap-4">
-        <h2 class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Avísame de la próxima clase</h2>
+        <h2 class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">{clase ? "Anótate a la clase" : "Avísame de la próxima clase"}</h2>
         <p class="text-base leading-6 text-v2-cuerpo">
-          Todavía no hay una clase abierta. Deja tu correo y el tema que más te sirve, y te escribimos cuando haya una.
+          {clase
+            ? "Ven con una tarea que repites cada semana, como un informe, un correo de seguimiento o las notas de una reunión."
+            : "Todavía no hay una clase abierta. Deja tu correo y el tema que más te sirve, y te escribimos cuando haya una."}
         </p>
         <ul class="flex flex-col gap-2.5">
           {
@@ -64,7 +73,8 @@ const campo =
         <form
           id="form-clases"
           novalidate
-          aria-label="Lista de espera"
+          aria-label={clase ? "Inscripción a la clase" : "Lista de espera"}
+          data-clase={clase?.slug ?? ""}
           class="flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo p-6"
         >
           <div class="flex flex-col gap-1.5">
@@ -73,7 +83,7 @@ const campo =
             <p id="clases-error" class="hidden text-sm text-v2-error">Escribe un correo válido.</p>
           </div>
           <fieldset class="flex flex-col gap-2">
-            <legend class="mb-2 text-sm font-semibold text-v2-texto">Temas que te interesan, si quieres elegir</legend>
+            <legend class="mb-2 text-sm font-semibold text-v2-texto">{clase ? "Temas para próximas clases, si quieres elegir" : "Temas que te interesan, si quieres elegir"}</legend>
             <div role="group" aria-label="Temas" class="flex flex-wrap gap-2">
               {temas.map((t) => <button type="button" data-tema-chip={t} aria-pressed="false" class={chip}>{t}</button>)}
             </div>
@@ -83,7 +93,7 @@ const campo =
             type="submit"
             class="min-h-[52px] cursor-pointer rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-wait disabled:opacity-70"
           >
-            Avisarme de la próxima clase
+            {boton}
           </button>
           <p id="clases-fallo" class="hidden text-sm text-v2-error"></p>
         </form>
@@ -93,8 +103,8 @@ const campo =
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
           </span>
           <span>
-            <b class="block text-base text-v2-texto">¡Listo, te avisamos!</b>
-            <span class="text-sm leading-5 text-v2-cuerpo">Cuando abramos la próxima clase, te escribimos.</span>
+            <b class="block text-base text-v2-texto">{clase ? "¡Listo, quedaste en la lista!" : "¡Listo, te avisamos!"}</b>
+            <span class="text-sm leading-5 text-v2-cuerpo">{clase ? `${clase.cuando} Antes de la clase te escribimos con el enlace.` : "Cuando abramos la próxima clase, te escribimos."}</span>
             <a
               href="/recursos#banda-paso-a-paso"
               class="mt-3 inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion hover:bg-v2-marca-tinte"
@@ -162,7 +172,7 @@ const campo =
           .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
           .then(function (d) {
             if (d.ok) {
-              if (window.posthog) window.posthog.capture("avisarme_clase", { temas: temas.length ? temas.join(" | ") : "sin_tema" });
+              if (window.posthog) window.posthog.capture("avisarme_clase", { temas: temas.length ? temas.join(" | ") : "sin_tema", clase: form.getAttribute("data-clase") || "ninguna" });
               form.classList.add("hidden");
               listo.classList.remove("hidden");
               listo.classList.add("flex");
