@@ -1,0 +1,30 @@
+---
+// Tablero 1A del inicio. Caminos en lista en el celular y en fila en escritorio, visibles sin bajar.
+import { CAMINOS, conteoCamino, urlCamino } from "../../data/caminos.ts";
+---
+
+<section id="caminos" aria-labelledby="t-caminos" class="flex scroll-mt-6 flex-col gap-2 pt-2">
+  <p class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">IA aplicada a procesos reales</p>
+  <h1 id="t-caminos" class="text-[26px] font-extrabold leading-[30px] tracking-[-0.6px] text-v2-texto lg:text-[40px] lg:leading-[46px]">
+    ¿Qué quieres lograr con IA en tu trabajo?
+  </h1>
+  <p class="mb-1 text-sm leading-5 text-v2-cuerpo lg:mb-3 lg:text-lg">Elige un camino y avanza paso a paso.</p>
+  <ul class="flex flex-col gap-2 lg:grid lg:grid-cols-5 lg:gap-3">
+    {CAMINOS.map((c) => (
+      <li>
+        <a
+          href={urlCamino(c)}
+          class="flex h-full min-h-[68px] items-center justify-between gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-4 py-2.5 transition-colors duration-150 hover:border-v2-control lg:flex-col lg:items-start lg:p-5"
+          onclick={`if (window.posthog) { window.posthog.capture('camino_card_click', { camino: '${c.slug}', banda: 'paso-a-paso' }); }`}
+        >
+          <span class="flex flex-col gap-0.5 lg:gap-2">
+            <span class="text-base font-bold leading-5 text-v2-texto lg:text-xl lg:leading-6">{c.titulo}</span>
+            <span class="hidden text-sm leading-5 text-v2-cuerpo lg:block">{c.trayecto}</span>
+            <span class="text-[13px] text-v2-cuerpo">{conteoCamino(c)}</span>
+          </span>
+          <svg class="flex-none text-v2-accion lg:mt-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>
