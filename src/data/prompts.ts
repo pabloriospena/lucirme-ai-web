@@ -31,6 +31,8 @@ export interface PromptItem {
   cuando: string;
   pegar: string;
   recibes: string;
+  // Herramienta recomendada (8 dic 2026). Sin probar, Pablo la confirma al probar cada prompt.
+  herramienta: string;
   // Aviso para los prompts que reciben datos de personas.
   aviso?: string;
   slug: string;
@@ -47,6 +49,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Tienes ideas sueltas y debes hablar de ellas",
     pegar: "Tus ideas como las tengas",
     recibes: "Un discurso con inicio, desarrollo y cierre, y la idea más débil",
+    herramienta: "Claude",
     titulo: "Ordena mis ideas en un discurso",
     descripcion: "Convierte ideas sueltas en un discurso con inicio, desarrollo y cierre.",
     tema: "Presentar y comunicar",
@@ -59,6 +62,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Vas a presentar y no sabes por dónde empezar",
     pegar: "El tema y la audiencia",
     recibes: "Cinco diapositivas con título, apoyos e idea visual",
+    herramienta: "Claude",
     titulo: "Esquema de una presentación de cinco diapositivas",
     descripcion: "Arma el esquema de una presentación para una audiencia concreta.",
     tema: "Presentar y comunicar",
@@ -71,6 +75,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Un correo te cuesta y lo sigues aplazando",
     pegar: "Tu borrador",
     recibes: "Una versión breve, otra cálida y la explicación de los cambios",
+    herramienta: "Claude",
     titulo: "Reescribe un correo difícil",
     descripcion: "Haz más claro y amable un correo que te cuesta escribir.",
     tema: "Presentar y comunicar",
@@ -83,6 +88,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Debes entender algo nuevo",
     pegar: "El tema",
     recibes: "Tres niveles de explicación y cinco preguntas para comprobarlo",
+    herramienta: "ChatGPT o Claude",
     titulo: "Explícame un tema desde cero",
     descripcion: "Aprende un tema nuevo con una analogía, una explicación y preguntas de práctica.",
     tema: "Estudiar e investigar con tus documentos",
@@ -95,6 +101,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "No alcanzas a leer todo",
     pegar: "El documento",
     recibes: "Cinco ideas, datos clave, vacíos y dónde verificarlos",
+    herramienta: "NotebookLM",
     titulo: "Sintetiza un documento largo",
     descripcion: "Saca lo esencial de un documento denso, con cada idea ubicada en el texto.",
     tema: "Estudiar e investigar con tus documentos",
@@ -107,6 +114,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Quieres aprender algo con 30 minutos al día",
     pegar: "El tema, tu nivel y para qué lo quieres",
     recibes: "Un plan por días con práctica y comprobación",
+    herramienta: "ChatGPT o Claude",
     titulo: "Plan de estudio de dos semanas",
     descripcion: "Organiza lo que quieres aprender en bloques cortos de cada día.",
     tema: "Estudiar e investigar con tus documentos",
@@ -119,6 +127,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Tienes una idea vaga de una imagen",
     pegar: "Tu idea",
     recibes: "Una instrucción lista para la herramienta de imagen",
+    herramienta: "Gemini o ChatGPT",
     titulo: "Describe la imagen que necesitas",
     descripcion: "Pasa de una idea vaga a una instrucción precisa para generar una imagen.",
     tema: "Imágenes y contenido visual",
@@ -131,6 +140,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Tu foto no se ve bien para publicar",
     pegar: "La foto",
     recibes: "Una versión con fondo limpio y luz suave",
+    herramienta: "Gemini",
     titulo: "Mejora una foto de producto",
     descripcion: "Pide cambios concretos sobre una foto que ya tienes.",
     tema: "Imágenes y contenido visual",
@@ -143,6 +153,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Vas a aplicar a una vacante",
     pegar: "Tu hoja de vida y la oferta",
     recibes: "Palabras que faltan y un resumen con logros ajustados",
+    herramienta: "Claude",
     aviso: SIN_DATOS,
     titulo: "Adapta tu hoja de vida a una vacante",
     descripcion: "Ajusta tu hoja de vida a lo que pide una oferta concreta.",
@@ -156,6 +167,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Tienes una entrevista cerca",
     pegar: "El cargo",
     recibes: "Diez preguntas con retroalimentación y un resumen",
+    herramienta: "ChatGPT en modo voz",
     titulo: "Practica una entrevista",
     descripcion: "Simula una entrevista de trabajo y recibe comentarios de cada respuesta.",
     tema: "Carrera y empleo",
@@ -168,6 +180,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "La lista de pendientes creció demasiado",
     pegar: "La lista de ideas y tareas",
     recibes: "Qué hacer ya, qué validar y qué archivar",
+    herramienta: "Claude",
     titulo: "Prioriza un backlog",
     descripcion: "Ordena una lista larga de tareas con criterios claros.",
     tema: "Producto y decisiones con evidencia",
@@ -180,6 +193,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "Tienes varias entrevistas sin analizar",
     pegar: "Las transcripciones",
     recibes: "Tres problemas con citas y una decisión sugerida con su riesgo",
+    herramienta: "Claude",
     aviso: SIN_DATOS,
     titulo: "Convierte entrevistas en una decisión",
     descripcion: "Encuentra los problemas que más se repiten, cada uno con su cita.",

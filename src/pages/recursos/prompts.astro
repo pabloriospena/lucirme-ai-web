@@ -49,6 +49,11 @@ const jsonLd = {
       <p role="status" id="conteo-prompts" class="text-sm text-v2-cuerpo">{PROMPTS.length} prompts</p>
     </section>
 
+    <aside aria-label="Prompteador" class="flex flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:flex-row sm:items-center sm:justify-between">
+      <p class="text-base font-semibold leading-6 text-v2-texto">¿No encuentras el prompt que necesitas? Crea el tuyo con el Prompteador.</p>
+      <a href="/recursos/prompteador" data-ir-prompteador="arriba" class="inline-flex min-h-11 shrink-0 items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion">Crear mi prompt</a>
+    </aside>
+
     <section aria-label="Prompts">
       <div id="lista-prompts" class="flex flex-col gap-10">
         {grupos.map((g) => (
@@ -56,13 +61,14 @@ const jsonLd = {
             <h2 id={`camino-${g.slug}`} class="text-2xl font-extrabold tracking-[-0.4px] text-v2-texto">{g.nombre}</h2>
             <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {g.prompts.map((p) => (
-            <li data-prompt data-camino={p.camino} data-texto-busqueda={`${p.titulo} ${p.descripcion} ${g.nombre} ${p.tema} ${p.cuando} ${p.pegar} ${p.recibes} ${p.texto}`.toLowerCase()}>
+            <li data-prompt data-camino={p.camino} data-texto-busqueda={`${p.titulo} ${p.descripcion} ${g.nombre} ${p.tema} ${p.cuando} ${p.pegar} ${p.recibes} ${p.herramienta} ${p.texto}`.toLowerCase()}>
               <article class="flex h-full flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
                 <h3 class="text-lg font-bold leading-6 text-v2-texto">{p.titulo}</h3>
                 <dl class="flex flex-col gap-2 text-sm leading-5">
                   <div><dt class="font-bold text-v2-texto">Cuándo usarlo</dt><dd class="text-v2-cuerpo">{p.cuando}</dd></div>
                   <div><dt class="font-bold text-v2-texto">Qué pegar</dt><dd class="text-v2-cuerpo">{p.pegar}</dd></div>
                   <div><dt class="font-bold text-v2-texto">Qué recibes</dt><dd class="text-v2-cuerpo">{p.recibes}</dd></div>
+                  <div><dt class="font-bold text-v2-texto">Herramienta recomendada</dt><dd class="text-v2-cuerpo">{p.herramienta}</dd></div>
                 </dl>
                 {p.aviso && <p class="rounded-xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-2 text-sm leading-5 text-v2-texto">{p.aviso}</p>}
                 <div class="rounded-xl border-[0.8px] border-v2-borde bg-v2-superficie px-3 py-2">
@@ -107,6 +113,11 @@ const jsonLd = {
         <button type="button" id="quitar-filtros" class="inline-flex h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion">Quitar filtros</button>
       </div>
     </section>
+
+    <aside aria-label="Prompteador" class="flex flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:flex-row sm:items-center sm:justify-between">
+      <p class="text-base font-semibold leading-6 text-v2-texto">¿No encuentras el prompt que necesitas? Crea el tuyo con el Prompteador.</p>
+      <a href="/recursos/prompteador" data-ir-prompteador="final" class="inline-flex min-h-11 shrink-0 items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion">Crear mi prompt</a>
+    </aside>
 
     <SigueEnRedes posicion="prompts" />
   </div>
@@ -156,6 +167,11 @@ const jsonLd = {
       document.querySelectorAll("a[data-ir-camino]").forEach(function (a) {
         a.addEventListener("click", function () {
           if (window.posthog) window.posthog.capture("prompt_ir_camino", { prompt: a.getAttribute("data-slug"), camino: a.getAttribute("data-ir-camino") });
+        });
+      });
+      document.querySelectorAll("a[data-ir-prompteador]").forEach(function (a) {
+        a.addEventListener("click", function () {
+          if (window.posthog) window.posthog.capture("prompts_ir_prompteador", { posicion: a.getAttribute("data-ir-prompteador") });
         });
       });
       pintar();
