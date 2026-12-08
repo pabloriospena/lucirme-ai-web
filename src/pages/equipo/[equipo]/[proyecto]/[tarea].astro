@@ -1,0 +1,126 @@
+---
+// Una tarea: instrucciones, texto para copiar, respuesta, y para el líder aprobar o devolver.
+import LayoutEquipo from "../../../../layouts/LayoutEquipo.astro";
+import Ayuda from "../../../../components/equipo/Ayuda.astro";
+import Entrar from "../../../../components/equipo/Entrar.astro";
+import Estado from "../../../../components/equipo/Estado.astro";
+import SinAcceso from "../../../../components/equipo/SinAcceso.astro";
+import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
+import { entregar, revisar, verEquipo, verProyecto } from "../../../../lib/equipos.ts";
+import { personaPortal } from "../../../../lib/portal-sesion.ts";
+import { campo, dia, enlace, principal, seccion, secundario, titulo } from "../../../../lib/portal-vista.ts";
+
+const { equipo = "", proyecto: id = "", tarea = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const lista = `${base}/${id}`;
+const ruta = `${lista}/${tarea}`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona ? sql() : undefined;
+const [e, p] = persona ? await Promise.all([verEquipo(db!, persona, equipo), verProyecto(db!, persona, equipo, id)]) : [];
+const t = p?.tareas.find((x) => x.clave === tarea);
+const n = (p?.tareas.findIndex((x) => x.clave === tarea) ?? 0) + 1;
+
+// Si algo falla se conserva lo escrito, para no perderlo.
+let aviso = "";
+let escrito: Record<string, string> = {};
+let notaEscrita = "";
+if (e && t && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const accion = String(f.get("accion"));
+  escrito = Object.fromEntries(t.campos.map((c) => [c.clave, String(f.get(`campo-${c.clave}`) ?? "")]));
+  notaEscrita = String(f.get("nota") ?? "");
+  const r = accion === "entregar" ? await entregar(db!, persona!, e.id, id, tarea, escrito)
+    : await revisar(db!, persona!, e.id, id, tarea, accion, notaEscrita);
+  if (r.ok) return Astro.redirect(`${ruta}?ok=1`, 303);
+  aviso = r.error === "vencido" ? "El acceso del equipo terminó. Ya no se puede escribir."
+    : accion === "devolver" ? "Escribe qué hay que ajustar para devolverla."
+    : accion === "entregar" && r.error === "datos" ? "Completa todos los campos."
+    : "No se pudo guardar. Vuelve a cargar la página.";
+}
+
+const mia = t?.respuestas.find((r) => t.modo === "una" || r.miembroId === e?.miembroId);
+const devuelta = mia?.estado === "devuelta";
+const mostrarFormulario = Boolean(t?.puedoEntregar && !t.puedoRevisar && (t.meFalta || aviso));
+const puedeEditar = Boolean(t?.puedoEntregar && !t.puedoRevisar && !mostrarFormulario && t.campos.length);
+const valor = (clave: string) => escrito[clave] ?? mia?.datos[clave] ?? "";
+const privacidad = t?.modo === "una" ? "Todo el equipo puede leer esta respuesta, también tu líder." : "Solo tú y tu líder pueden leer esta respuesta.";
+const boton = t?.revision ? (devuelta ? "Enviar de nuevo" : "Enviar a revisión")
+  : t?.campos.length ? "Guardar y marcar como lista"
+  : t?.modo === "cada-uno" ? "Ya lo abrí desde mi cuenta" : "Marcar como lista";
+const cargo = t?.aCargo.map((m) => m.nombre).join(", ") ?? "";
+const campoDe = (clave: string) => t?.campos.find((c) => c.clave === clave);
+---
+
+{!persona ? <Entrar destino={ruta} /> : !e || !p || !t ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo={t.titulo} inicio={base}>
+    <div class="flex flex-col gap-1.5">
+      <a href={lista} class={enlace}>Volver a las tareas</a>
+      <p class="text-sm text-v2-suave">Tarea {n} de {p.tareas.length}.{cargo && ` A cargo de ${cargo}.`}{t.revision && " La revisa el líder."}</p>
+      <h1 class={titulo}>{t.titulo}</h1>
+      <Estado estado={t.estado} />
+    </div>
+    {Astro.url.searchParams.has("ok") && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Quedó guardado.</p>}
+    {aviso && <p role="alert" class="text-sm font-semibold text-v2-error">{aviso}</p>}
+    {e.vencido && <p role="status" class="text-sm font-semibold">El acceso terminó el {dia(e.hasta)}. Solo lectura.</p>}
+
+    {devuelta && (
+      <section class="flex flex-col gap-2 rounded-[20px] border-[1.5px] border-v2-accion p-5">
+        <h2 class="text-base font-bold">Tu líder pidió un ajuste</h2>
+        <p class="whitespace-pre-wrap break-words">{mia!.nota}</p>
+      </section>
+    )}
+
+    <p>{t.instrucciones}</p>
+    {t.copiar && (
+      <div class="flex flex-col gap-3 rounded-[14px] border border-v2-borde bg-v2-chip p-4">
+        <p class="whitespace-pre-wrap break-words text-sm">{t.copiar}</p>
+        <button type="button" class={secundario} data-copiar={t.copiar}>Copiar texto</button>
+      </div>
+    )}
+    <p class="text-sm text-v2-cuerpo">{t.listoCuando}</p>
+
+    {t.respuestas.filter((r) => !(mostrarFormulario && r === mia)).map((r) => (
+      <section class={seccion}>
+        <h2 class="text-base font-bold">{r.miembroId === e.miembroId ? "Tu respuesta" : `Envió ${r.nombre}`}</h2>
+        {Object.entries(r.datos).map(([clave, v]) => (
+          <div>
+            <p class="text-sm text-v2-suave">{campoDe(clave)?.etiqueta ?? clave}</p>
+            <p class="whitespace-pre-wrap break-words">{campoDe(clave)?.tipo === "fecha" ? dia(v) : v}</p>
+          </div>
+        ))}
+        {Object.keys(r.datos).length === 0 && <p class="text-sm text-v2-cuerpo">Confirmado.</p>}
+      </section>
+    ))}
+
+    {t.puedoRevisar && (
+      <>
+        <form method="post"><input type="hidden" name="accion" value="aprobar" /><button class={`${principal} w-full`}>Aprobar</button></form>
+        <form method="post" class="flex flex-col gap-3">
+          <input type="hidden" name="accion" value="devolver" />
+          <label class="text-sm font-semibold">Qué hay que ajustar<textarea name="nota" rows="4" maxlength="2000" required class={campo}>{notaEscrita}</textarea></label>
+          <button class={secundario}>Devolver con esta nota</button>
+        </form>
+      </>
+    )}
+
+    {(mostrarFormulario || puedeEditar) && (
+      <details open={mostrarFormulario}>
+        <summary class={mostrarFormulario ? "hidden" : `${enlace} list-none`}>Cambiar lo que envié</summary>
+        <form method="post" class="flex flex-col gap-3.5">
+          <input type="hidden" name="accion" value="entregar" />
+          {t.campos.map((c) => (
+            <label class="text-sm font-semibold">{c.etiqueta}
+              {c.tipo === "fecha"
+                ? <input type="date" name={`campo-${c.clave}`} required value={valor(c.clave)} class={campo} />
+                : <textarea name={`campo-${c.clave}`} rows="4" maxlength="2000" required class={campo}>{valor(c.clave)}</textarea>}
+            </label>
+          ))}
+          {t.campos.length > 0 && <p class="text-sm text-v2-suave">Máximo 2000 caracteres. {privacidad}</p>}
+          <button class={principal}>{boton}</button>
+        </form>
+      </details>
+    )}
+    {!e.vencido && <Ayuda />}
+  </LayoutEquipo>
+)}

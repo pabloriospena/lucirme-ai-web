@@ -1,0 +1,46 @@
+---
+// Entrada al producto para equipos. Sin sesión pide entrar; con un solo equipo pasa directo.
+import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
+import Ayuda from "../../components/equipo/Ayuda.astro";
+import Entrar from "../../components/equipo/Entrar.astro";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { equiposDe, ROLES, type Rol } from "../../lib/equipos.ts";
+import { esAdmin } from "../../lib/portal.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+import { enlace, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
+
+const persona = await personaPortal(Astro.locals);
+let equipos: any[] = [];
+let admin = false;
+if (persona) {
+  if (!hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+  const db = sql();
+  [equipos, admin] = await Promise.all([equiposDe(db, persona), esAdmin(db, persona)]);
+  if (equipos.length === 1 && !admin) return Astro.redirect(`/equipo/${equipos[0].id}`);
+}
+---
+
+{!persona ? <Entrar destino="/equipo" /> : (
+  <LayoutEquipo titulo="Tu equipo">
+    {admin && <a href="/equipo/admin" class={enlace}>Administrar equipos</a>}
+    {equipos.length === 0 ? (
+      <>
+      <h1 class={titulo}>Todavía no estás en un equipo</h1>
+      <p class="text-v2-cuerpo">Se entra con invitación. El líder de tu equipo agrega tu correo y te comparte el enlace.</p>
+      <p class="text-v2-cuerpo">Si quieres esto para tu equipo, escríbele a Pablo.</p>
+      <Ayuda texto="Escribir por WhatsApp" />
+      </>
+    ) : (
+      <>
+      <h1 class={titulo}>Tus equipos</h1>
+      {equipos.map((e) => (
+        <section class={seccion}>
+          <h2 class="text-[22px] font-bold">{e.nombre}</h2>
+          <p class="text-sm text-v2-cuerpo">{ROLES[e.rol as Rol]}</p>
+          <a href={`/equipo/${e.id}`} class={secundario}>Abrir</a>
+        </section>
+      ))}
+      </>
+    )}
+  </LayoutEquipo>
+)}

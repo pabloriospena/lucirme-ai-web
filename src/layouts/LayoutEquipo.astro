@@ -1,0 +1,48 @@
+---
+// Plantilla del producto para equipos. Es privada: sin analítica, sin chat, sin indexar y fuera del menú.
+import { SignOutButton } from "@clerk/astro/components";
+import "../styles/global.css";
+const { titulo, inicio = "/equipo", salir = true } = Astro.props;
+Astro.response.headers.set("Cache-Control", "private, no-store");
+const Salir = SignOutButton as any;
+---
+
+<!doctype html>
+<html lang="es" data-v2>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{titulo} | LuciRMe AI</title>
+  </head>
+  <body class="bg-v2-fondo text-v2-texto">
+    <header class="border-b border-v2-borde">
+      <div class="mx-auto flex w-full max-w-[640px] items-center justify-between gap-4 px-4 py-2.5">
+        <a href={inicio} class="inline-flex min-h-11 items-center" aria-label="LuciRMe AI, inicio del equipo">
+          <img src="/logo-lucirme-ai.svg" alt="LuciRMe AI" class="h-10 w-auto" />
+        </a>
+        {salir && (
+          <Salir redirectUrl="/" asChild>
+            <button type="button" class="min-h-11 cursor-pointer px-1.5 text-sm font-semibold text-v2-accion">Salir</button>
+          </Salir>
+        )}
+      </div>
+    </header>
+    <main class="mx-auto flex w-full max-w-[640px] flex-col gap-5 px-4 pb-12 pt-5">
+      <slot />
+    </main>
+    <script>
+      document.querySelectorAll<HTMLButtonElement>("[data-copiar]").forEach((boton) => {
+        boton.addEventListener("click", async () => {
+          const texto = boton.dataset.copiar ?? "";
+          try {
+            await navigator.clipboard.writeText(texto.startsWith("/") ? location.origin + texto : texto);
+            boton.textContent = "Copiado";
+          } catch {
+            boton.textContent = "No se pudo copiar. Selecciona el texto";
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
