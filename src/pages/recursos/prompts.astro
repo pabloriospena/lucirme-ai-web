@@ -1,23 +1,16 @@
 ---
 // Banda Prompts (Web LuciRMe v2). Referencia: lienzo de diseño, pantalla Prompts y componentes 5 y 6.
-// Búsqueda, chips de tema con aria-pressed, recuento con role status y tarjetas con Copiar prompt como botón secundario.
+// Búsqueda, chips de camino con aria-pressed, recuento con role status y tarjetas con Copiar prompt como botón secundario.
+// Los prompts se agrupan por camino y cada tarjeta lleva su ficha de uso y el enlace al camino (8 dic 2026).
 // Sin botón de color en el índice. Los prompts viven en src/data/prompts.ts.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import SigueEnRedes from "../../components/v2/SigueEnRedes.astro";
-import { PROMPTS, TEMAS_PROMPTS } from "../../data/prompts.ts";
+import { PROMPTS, CAMINOS_PROMPTS } from "../../data/prompts.ts";
 
-// Nombres cortos para que los filtros quepan en una fila que se desliza.
-const CORTOS: Record<string, string> = {
-  "Presentar y comunicar": "Presentar",
-  "Estudiar e investigar con tus documentos": "Estudiar",
-  "Prompts para el día a día": "Día a día",
-  "Imágenes y contenido visual": "Imágenes",
-  "Carrera y empleo": "Carrera",
-  "Producto y decisiones con evidencia": "Producto",
-};
+const grupos = CAMINOS_PROMPTS.map((c) => ({ ...c, prompts: PROMPTS.filter((p) => p.camino === c.slug) })).filter((g) => g.prompts.length > 0);
 const chips = [
-  { tema: "Todos", nombre: "Todos", n: PROMPTS.length },
-  ...TEMAS_PROMPTS.map((t) => ({ tema: t as string, nombre: CORTOS[t], n: PROMPTS.filter((p) => p.tema === t).length })).filter((c) => c.n > 0),
+  { camino: "todos", nombre: "Todos", n: PROMPTS.length },
+  ...grupos.map((g) => ({ camino: g.slug as string, nombre: g.corto as string, n: g.prompts.length })),
 ];
 const chip = "inline-flex min-h-11 shrink-0 gap-1.5 whitespace-nowrap cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-semibold text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-accion aria-pressed:text-v2-accion-texto";
 const jsonLd = {
@@ -31,14 +24,14 @@ const jsonLd = {
 
 <LayoutV2
   title="Prompts listos para copiar | LuciRMe AI"
-  description="Prompts listos para copiar y usar en tu herramienta de IA, filtrados por tema."
+  description="Prompts listos para copiar y usar en tu herramienta de IA, organizados por camino."
   jsonLd={jsonLd}
 >
   <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-4 pt-2 sm:px-6">
     <section class="flex flex-col gap-2 pt-2">
       <span class="text-sm font-semibold text-v2-accion">Contenido, Prompts</span>
       <h1 class="text-[32px] font-extrabold leading-[1.14] tracking-[-0.8px] text-v2-texto sm:text-[40px] sm:tracking-[-1px]">Prompts listos para copiar</h1>
-      <p class="max-w-2xl text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">Elige un tema, copia y pega en tu herramienta de IA.</p>
+      <p class="max-w-2xl text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">Elige un camino, copia y pega en tu herramienta de IA.</p>
     </section>
 
     <section aria-label="Filtros" class="flex flex-col gap-3">
@@ -48,24 +41,30 @@ const jsonLd = {
         </span>
         <input id="buscar-prompt" type="search" placeholder="Buscar correo, entrevista o backlog" aria-label="Buscar un prompt" autocomplete="off" class="min-w-0 flex-1 bg-transparent text-base text-v2-texto" />
       </label>
-      <div role="group" aria-label="Temas" class="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+      <div role="group" aria-label="Caminos" class="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         {chips.map((c, i) => (
-          <button type="button" data-tema-chip={c.tema} aria-pressed={i === 0 ? "true" : "false"} class={chip}>{c.nombre} <span class="font-normal">{c.n}</span></button>
+          <button type="button" data-camino-chip={c.camino} aria-pressed={i === 0 ? "true" : "false"} class={chip}>{c.nombre} <span class="font-normal">{c.n}</span></button>
         ))}
       </div>
       <p role="status" id="conteo-prompts" class="text-sm text-v2-cuerpo">{PROMPTS.length} prompts</p>
     </section>
 
     <section aria-label="Prompts">
-      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {
-          PROMPTS.map((p) => (
-            <li data-prompt tabindex="-1" class="outline-offset-4 focus:outline focus:outline-2 focus:outline-v2-foco" data-tema={p.tema} data-texto-busqueda={`${p.titulo} ${p.descripcion} ${p.tema} ${p.texto}`.toLowerCase()}>
-              <article class="flex h-full flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
-                <div>
-                  <span class="inline-flex rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">{CORTOS[p.tema]}</span>
-                </div>
-                <h2 class="text-lg font-bold leading-6 text-v2-texto">{p.titulo}</h2>
+      <div id="lista-prompts" class="flex flex-col gap-10">
+        {grupos.map((g) => (
+          <section data-grupo aria-labelledby={`camino-${g.slug}`} class="flex flex-col gap-4">
+            <h2 id={`camino-${g.slug}`} class="text-2xl font-extrabold tracking-[-0.4px] text-v2-texto">{g.nombre}</h2>
+            <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {g.prompts.map((p) => (
+            <li data-prompt data-camino={p.camino} data-texto-busqueda={`${p.titulo} ${p.descripcion} ${g.nombre} ${p.tema} ${p.cuando} ${p.pegar} ${p.recibes} ${p.texto}`.toLowerCase()}>
+              <article class="flex h-full flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+                <h3 class="text-lg font-bold leading-6 text-v2-texto">{p.titulo}</h3>
+                <dl class="flex flex-col gap-2 text-sm leading-5">
+                  <div><dt class="font-bold text-v2-texto">Cuándo usarlo</dt><dd class="text-v2-cuerpo">{p.cuando}</dd></div>
+                  <div><dt class="font-bold text-v2-texto">Qué pegar</dt><dd class="text-v2-cuerpo">{p.pegar}</dd></div>
+                  <div><dt class="font-bold text-v2-texto">Qué recibes</dt><dd class="text-v2-cuerpo">{p.recibes}</dd></div>
+                </dl>
+                {p.aviso && <p class="rounded-xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-2 text-sm leading-5 text-v2-texto">{p.aviso}</p>}
                 <div class="rounded-xl border-[0.8px] border-v2-borde bg-v2-superficie px-3 py-2">
                   <p id={`texto-${p.slug}`} data-prompt-texto class="line-clamp-3 text-sm leading-5 text-v2-texto">{p.texto}</p>
                 </div>
@@ -79,6 +78,7 @@ const jsonLd = {
                     data-estado="reposo"
                     data-slug={p.slug}
                     data-tema-prompt={p.tema}
+                    data-camino-prompt={p.camino}
                     data-texto={p.texto}
                     class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-bold text-v2-accion data-[estado=copiado]:border-v2-marca-borde data-[estado=copiado]:bg-v2-marca-tinte data-[estado=copiado]:text-v2-accion data-[estado=error]:border-v2-error data-[estado=error]:text-v2-error"
                   >
@@ -89,23 +89,23 @@ const jsonLd = {
                   </button>
                   <p data-error role="alert" class="mt-3 hidden text-sm font-semibold text-v2-error">No se pudo copiar. Selecciona el texto y cópialo a mano.</p>
                 </div>
+                <div class="border-t-[0.8px] border-v2-borde pt-1">
+                  <a href={g.url} data-ir-camino={g.slug} data-slug={p.slug} class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">{g.enlace}<span class="sr-only">. {p.titulo}</span></a>
+                </div>
               </article>
             </li>
-          ))
-        }
-      </ul>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
       <div id="sin-prompts" role="status" class="hidden flex-col items-center gap-3 rounded-[20px] border-[0.8px] border-dashed border-v2-control bg-v2-fondo px-6 py-10 text-center">
         <span class="text-v2-accion" aria-hidden="true">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
         </span>
-        <p class="max-w-md text-base leading-6 text-v2-cuerpo">No encontramos prompts con esa búsqueda. Prueba con otro tema o con otras palabras.</p>
+        <p class="max-w-md text-base leading-6 text-v2-cuerpo">No encontramos prompts con esa búsqueda. Prueba con otro camino o con otras palabras.</p>
         <button type="button" id="quitar-filtros" class="inline-flex h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion">Quitar filtros</button>
       </div>
-      <div id="ver-mas-zona" class="mt-6 hidden flex-col items-center gap-3">
-        <p role="status" id="conteo-ver-mas" class="text-sm text-v2-cuerpo"></p>
-        <button type="button" id="ver-mas" class="inline-flex h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion">Ver más prompts</button>
-      </div>
-      <p id="fin-lista" class="mt-6 hidden text-center text-sm text-v2-cuerpo"></p>
     </section>
 
     <SigueEnRedes posicion="prompts" />
@@ -113,71 +113,50 @@ const jsonLd = {
 
   <script is:inline>
     (function () {
-      var POR_PAGINA = 9;
       var items = Array.prototype.slice.call(document.querySelectorAll("li[data-prompt]"));
-      var chips = document.querySelectorAll("button[data-tema-chip]");
+      var grupos = document.querySelectorAll("section[data-grupo]");
+      var chips = document.querySelectorAll("button[data-camino-chip]");
       var buscar = document.getElementById("buscar-prompt");
       var conteo = document.getElementById("conteo-prompts");
       var vacio = document.getElementById("sin-prompts");
-      var zona = document.getElementById("ver-mas-zona");
-      var conteoMas = document.getElementById("conteo-ver-mas");
-      var verMas = document.getElementById("ver-mas");
-      var fin = document.getElementById("fin-lista");
-      var lista = items[0].parentNode;
-      var tema = "Todos";
-      var limite = POR_PAGINA;
-      function norm(s) { return (s || "").toLowerCase(); }
-      function coincidencias() {
-        var q = norm(buscar.value).trim();
-        return items.filter(function (li) {
-          var okTema = tema === "Todos" || li.getAttribute("data-tema") === tema;
-          var okQ = !q || li.getAttribute("data-texto-busqueda").indexOf(q) !== -1;
-          return okTema && okQ;
-        });
-      }
+      var lista = document.getElementById("lista-prompts");
+      var camino = "todos";
       function pintar() {
-        var m = coincidencias();
-        var n = m.length;
-        var visibles = m.slice(0, limite);
-        items.forEach(function (li) { li.classList.toggle("hidden", visibles.indexOf(li) === -1); });
-        var hayMas = n > visibles.length;
-        var termino = limite > POR_PAGINA && n > POR_PAGINA && !hayMas;
+        var q = buscar.value.toLowerCase().trim();
+        var n = 0;
+        items.forEach(function (li) {
+          var ok = (camino === "todos" || li.getAttribute("data-camino") === camino) && (!q || li.getAttribute("data-texto-busqueda").indexOf(q) !== -1);
+          li.classList.toggle("hidden", !ok);
+          if (ok) n++;
+        });
+        grupos.forEach(function (g) { g.classList.toggle("hidden", !g.querySelector("li[data-prompt]:not(.hidden)")); });
         conteo.textContent = n + (n === 1 ? " prompt" : " prompts");
-        conteo.classList.toggle("hidden", hayMas);
-        zona.classList.toggle("hidden", !hayMas);
-        zona.classList.toggle("flex", hayMas);
-        conteoMas.textContent = "Mostrando " + visibles.length + " de " + n + " prompts";
-        fin.classList.toggle("hidden", !termino);
-        fin.textContent = termino ? "Viste los " + n + " prompts de este tema." : "";
         vacio.classList.toggle("hidden", n > 0);
         vacio.classList.toggle("flex", n === 0);
         lista.classList.toggle("hidden", n === 0);
-        return m;
       }
-      function filtrar() { limite = POR_PAGINA; pintar(); }
+      function elegir(c) {
+        camino = c;
+        chips.forEach(function (o) { o.setAttribute("aria-pressed", o.getAttribute("data-camino-chip") === c ? "true" : "false"); });
+        pintar();
+      }
       chips.forEach(function (c) {
         c.addEventListener("click", function () {
-          tema = c.getAttribute("data-tema-chip");
-          chips.forEach(function (o) { o.setAttribute("aria-pressed", o === c ? "true" : "false"); });
-          filtrar();
-          if (window.posthog) window.posthog.capture("prompts_filtro", { tema: tema });
+          elegir(c.getAttribute("data-camino-chip"));
+          if (window.posthog) window.posthog.capture("prompts_filtro", { camino: camino });
         });
       });
-      buscar.addEventListener("input", filtrar);
+      buscar.addEventListener("input", pintar);
       document.getElementById("quitar-filtros").addEventListener("click", function () {
         buscar.value = "";
-        tema = "Todos";
-        chips.forEach(function (o) { o.setAttribute("aria-pressed", o.getAttribute("data-tema-chip") === "Todos" ? "true" : "false"); });
-        filtrar();
+        elegir("todos");
         buscar.focus();
-        if (window.posthog) window.posthog.capture("prompts_filtro", { tema: "Todos", origen: "quitar_filtros" });
+        if (window.posthog) window.posthog.capture("prompts_filtro", { camino: "todos", origen: "quitar_filtros" });
       });
-      verMas.addEventListener("click", function () {
-        var antes = Math.min(limite, coincidencias().length);
-        limite += POR_PAGINA;
-        var m = pintar();
-        if (m[antes]) m[antes].focus();
-        if (window.posthog) window.posthog.capture("prompts_ver_mas", { tema: tema, visibles: Math.min(limite, m.length) });
+      document.querySelectorAll("a[data-ir-camino]").forEach(function (a) {
+        a.addEventListener("click", function () {
+          if (window.posthog) window.posthog.capture("prompt_ir_camino", { prompt: a.getAttribute("data-slug"), camino: a.getAttribute("data-ir-camino") });
+        });
       });
       pintar();
 
@@ -221,7 +200,7 @@ const jsonLd = {
           clearTimeout(temporizador);
           aviso.classList.add("hidden");
           copiar(b.getAttribute("data-texto")).then(function () {
-            if (window.posthog) window.posthog.capture("prompt_copiado", { prompt: b.getAttribute("data-slug"), tema: b.getAttribute("data-tema-prompt") });
+            if (window.posthog) window.posthog.capture("prompt_copiado", { prompt: b.getAttribute("data-slug"), tema: b.getAttribute("data-tema-prompt"), camino: b.getAttribute("data-camino-prompt") });
             estado(b, "copiado");
             temporizador = setTimeout(function () { estado(b, "reposo"); }, 2000);
           }).catch(function () {

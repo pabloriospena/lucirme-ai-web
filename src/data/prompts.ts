@@ -10,7 +10,29 @@ export const TEMAS_PROMPTS = TEMAS;
 
 export type TemaPrompt = Tema;
 
+// Caminos de la banda, en el orden en que se muestran (aprobado por Pablo el 8 dic 2026).
+// nombre va en el encabezado, corto en el filtro y enlace en el siguiente paso de cada tarjeta.
+export const CAMINOS_PROMPTS = [
+  { slug: "presentaciones", nombre: "Presentaciones", corto: "Presentaciones", url: "/camino/presentaciones", enlace: "Ver el camino de Presentaciones" },
+  { slug: "claude", nombre: "Claude", corto: "Claude", url: "/ruta-claude", enlace: "Ver el camino de Claude" },
+  { slug: "informacion-y-sintesis", nombre: "Información y síntesis", corto: "Síntesis", url: "/camino/informacion-y-sintesis", enlace: "Ver el camino de Información y síntesis" },
+  { slug: "imagenes-y-videos", nombre: "Imágenes y videos", corto: "Imágenes", url: "/camino/imagenes-y-videos", enlace: "Ver el camino de Imágenes y videos" },
+  { slug: "carrera-profesional", nombre: "Carrera profesional", corto: "Carrera", url: "/camino/carrera-profesional", enlace: "Ver el camino de Carrera profesional" },
+  { slug: "evidencia", nombre: "Evidencia", corto: "Evidencia", url: "/ruta-evidencia", enlace: "Ver el camino de Evidencia" },
+  { slug: "product-management", nombre: "Product Management", corto: "Product", url: "/ruta-product", enlace: "Ver el camino de Product Management" },
+] as const;
+
+export type CaminoPrompt = (typeof CAMINOS_PROMPTS)[number]["slug"];
+
+const SIN_DATOS = "Antes de pegar, quita nombres, teléfonos, correos y otros datos personales.";
+
 export interface PromptItem {
+  camino: CaminoPrompt;
+  cuando: string;
+  pegar: string;
+  recibes: string;
+  // Aviso para los prompts que reciben datos de personas.
+  aviso?: string;
   slug: string;
   titulo: string;
   descripcion: string;
@@ -21,6 +43,10 @@ export interface PromptItem {
 export const PROMPTS: PromptItem[] = [
   {
     slug: "ordena-mis-ideas-en-un-discurso",
+    camino: "presentaciones",
+    cuando: "Tienes ideas sueltas y debes hablar de ellas",
+    pegar: "Tus ideas como las tengas",
+    recibes: "Un discurso con inicio, desarrollo y cierre, y la idea más débil",
     titulo: "Ordena mis ideas en un discurso",
     descripcion: "Convierte ideas sueltas en un discurso con inicio, desarrollo y cierre.",
     tema: "Presentar y comunicar",
@@ -29,6 +55,10 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "esquema-de-presentacion-de-cinco-diapositivas",
+    camino: "presentaciones",
+    cuando: "Vas a presentar y no sabes por dónde empezar",
+    pegar: "El tema y la audiencia",
+    recibes: "Cinco diapositivas con título, apoyos e idea visual",
     titulo: "Esquema de una presentación de cinco diapositivas",
     descripcion: "Arma el esquema de una presentación para una audiencia concreta.",
     tema: "Presentar y comunicar",
@@ -37,6 +67,10 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "reescribe-un-correo-dificil",
+    camino: "claude",
+    cuando: "Un correo te cuesta y lo sigues aplazando",
+    pegar: "Tu borrador",
+    recibes: "Una versión breve, otra cálida y la explicación de los cambios",
     titulo: "Reescribe un correo difícil",
     descripcion: "Haz más claro y amable un correo que te cuesta escribir.",
     tema: "Presentar y comunicar",
@@ -45,6 +79,10 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "explicame-un-tema-desde-cero",
+    camino: "informacion-y-sintesis",
+    cuando: "Debes entender algo nuevo",
+    pegar: "El tema",
+    recibes: "Tres niveles de explicación y cinco preguntas para comprobarlo",
     titulo: "Explícame un tema desde cero",
     descripcion: "Aprende un tema nuevo con una analogía, una explicación y preguntas de práctica.",
     tema: "Estudiar e investigar con tus documentos",
@@ -53,6 +91,10 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "sintetiza-un-documento-largo",
+    camino: "informacion-y-sintesis",
+    cuando: "No alcanzas a leer todo",
+    pegar: "El documento",
+    recibes: "Cinco ideas, datos clave, vacíos y dónde verificarlos",
     titulo: "Sintetiza un documento largo",
     descripcion: "Saca lo esencial de un documento denso, con cada idea ubicada en el texto.",
     tema: "Estudiar e investigar con tus documentos",
@@ -61,6 +103,10 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "plan-de-estudio-de-dos-semanas",
+    camino: "informacion-y-sintesis",
+    cuando: "Quieres aprender algo con 30 minutos al día",
+    pegar: "El tema, tu nivel y para qué lo quieres",
+    recibes: "Un plan por días con práctica y comprobación",
     titulo: "Plan de estudio de dos semanas",
     descripcion: "Organiza lo que quieres aprender en bloques cortos de cada día.",
     tema: "Estudiar e investigar con tus documentos",
@@ -69,6 +115,10 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "describe-la-imagen-que-necesitas",
+    camino: "imagenes-y-videos",
+    cuando: "Tienes una idea vaga de una imagen",
+    pegar: "Tu idea",
+    recibes: "Una instrucción lista para la herramienta de imagen",
     titulo: "Describe la imagen que necesitas",
     descripcion: "Pasa de una idea vaga a una instrucción precisa para generar una imagen.",
     tema: "Imágenes y contenido visual",
@@ -77,6 +127,10 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "mejora-una-foto-de-producto",
+    camino: "imagenes-y-videos",
+    cuando: "Tu foto no se ve bien para publicar",
+    pegar: "La foto",
+    recibes: "Una versión con fondo limpio y luz suave",
     titulo: "Mejora una foto de producto",
     descripcion: "Pide cambios concretos sobre una foto que ya tienes.",
     tema: "Imágenes y contenido visual",
@@ -85,6 +139,11 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "adapta-tu-cv-a-una-vacante",
+    camino: "carrera-profesional",
+    cuando: "Vas a aplicar a una vacante",
+    pegar: "Tu hoja de vida y la oferta",
+    recibes: "Palabras que faltan y un resumen con logros ajustados",
+    aviso: SIN_DATOS,
     titulo: "Adapta tu hoja de vida a una vacante",
     descripcion: "Ajusta tu hoja de vida a lo que pide una oferta concreta.",
     tema: "Carrera y empleo",
@@ -93,6 +152,10 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "practica-una-entrevista",
+    camino: "carrera-profesional",
+    cuando: "Tienes una entrevista cerca",
+    pegar: "El cargo",
+    recibes: "Diez preguntas con retroalimentación y un resumen",
     titulo: "Practica una entrevista",
     descripcion: "Simula una entrevista de trabajo y recibe comentarios de cada respuesta.",
     tema: "Carrera y empleo",
@@ -101,6 +164,10 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "prioriza-un-backlog",
+    camino: "product-management",
+    cuando: "La lista de pendientes creció demasiado",
+    pegar: "La lista de ideas y tareas",
+    recibes: "Qué hacer ya, qué validar y qué archivar",
     titulo: "Prioriza un backlog",
     descripcion: "Ordena una lista larga de tareas con criterios claros.",
     tema: "Producto y decisiones con evidencia",
@@ -109,6 +176,11 @@ export const PROMPTS: PromptItem[] = [
   },
   {
     slug: "convierte-entrevistas-en-una-decision",
+    camino: "evidencia",
+    cuando: "Tienes varias entrevistas sin analizar",
+    pegar: "Las transcripciones",
+    recibes: "Tres problemas con citas y una decisión sugerida con su riesgo",
+    aviso: SIN_DATOS,
     titulo: "Convierte entrevistas en una decisión",
     descripcion: "Encuentra los problemas que más se repiten, cada uno con su cita.",
     tema: "Producto y decisiones con evidencia",
