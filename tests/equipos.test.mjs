@@ -170,3 +170,12 @@ test("borrar la cuenta quita lo propio y conserva el trabajo compartido", async 
   assert.equal(vista.tareas[4].respuestas.length, 0);
   assert.equal(vista.tareas[2].respuestas[0].nombre, "Cuenta borrada");
 });
+
+test("una respuesta que cabe en el campo no se corta por los saltos de línea", async () => {
+  const { db, a, pa } = await preparar();
+  // 2000 caracteres como los cuenta el campo. El formulario envía cada salto como dos.
+  const enCampo = "a\n".repeat(998) + "fin.";
+  assert.equal(enCampo.length, 2000);
+  await E.entregar(db, LIA, a, pa, "elegir", { trabajo: enCampo.replace(/\n/g, "\r\n"), resultado: "ok" });
+  assert.equal((await E.verProyecto(db, LIA, a, pa)).tareas[0].respuestas[0].datos.trabajo, enCampo);
+});

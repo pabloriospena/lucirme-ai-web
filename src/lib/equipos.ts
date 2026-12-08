@@ -32,7 +32,8 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_TEXTO = 2000;
 
-const texto = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+// El formulario envía los saltos de línea como dos caracteres y el campo los cuenta como uno.
+const texto = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").trim().slice(0, max) : "");
 const correo = (v: unknown) => {
   const c = texto(v, 160).toLowerCase();
   return CORREO.test(c) ? c : "";
