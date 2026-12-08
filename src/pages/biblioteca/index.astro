@@ -67,7 +67,8 @@ const chip = "inline-flex min-h-11 shrink-0 cursor-pointer items-center whitespa
 
     <section id="sin-articulos" class:list={["flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-dashed border-v2-control bg-v2-superficie p-6", hayArticulos ? "hidden" : "flex"]} role="status">
       <span class="inline-flex rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
-      <h2 class="text-xl font-bold text-v2-texto">Todavía no hay artículos.</h2>
+      {/* Con artículos publicados el aviso va vacío en el HTML y solo se llena al filtrar un tema sin artículos. */}
+      <h2 class="text-xl font-bold text-v2-texto" data-vacio="Todavía no hay artículos de este tema.">{hayArticulos ? "" : "Todavía no hay artículos."}</h2>
       <p class="text-base leading-6 text-v2-cuerpo">Mientras tanto, mira los caminos.</p>
       <a href="/recursos#banda-paso-a-paso" class="inline-flex h-11 items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion">Ver los caminos</a>
     </section>
@@ -88,6 +89,8 @@ const chip = "inline-flex min-h-11 shrink-0 cursor-pointer items-center whitespa
             li.classList.toggle("hidden", !ver);
             if (ver) n++;
           });
+          var h = vacio.querySelector("h2[data-vacio]");
+          if (n === 0) h.textContent = h.getAttribute("data-vacio");
           vacio.classList.toggle("hidden", n > 0);
           vacio.classList.toggle("flex", n === 0);
           if (window.posthog) window.posthog.capture("biblioteca_filtro", { tema: tema });
