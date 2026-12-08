@@ -1,0 +1,60 @@
+---
+// A dónde va cada persona después de Entrar (Web v2, dos puertas, paso 1).
+// Con un solo lugar pasa directo. Con varios, elige. Los datos de equipos y portal siguen separados.
+// Con ?puerta=empresas no cuenta la cuenta personal: es el botón Ir a mi equipo.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { RUTA_DESTINO, RUTA_ENTRAR, RUTA_MI_CUENTA, idClerk } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { destinos, type Destino } from "../../lib/destinos.ts";
+import { equiposDe } from "../../lib/equipos.ts";
+import { proyectosDe } from "../../lib/portal.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+
+let conSesion = false;
+try {
+  conSesion = Boolean(idClerk(Astro.locals));
+} catch {}
+const soloEmpresas = Astro.url.searchParams.get("puerta") === "empresas";
+if (!conSesion) {
+  const vuelta = soloEmpresas ? `${RUTA_DESTINO}?puerta=empresas` : RUTA_DESTINO;
+  return Astro.redirect(`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(vuelta)}`);
+}
+
+// Si algo falla al leer, la persona llega igual a su cuenta o a la entrada de equipos.
+let equipos: string[] = [];
+let clientes: string[] = [];
+try {
+  const persona = await personaPortal(Astro.locals);
+  if (persona && hayBaseDeDatos()) {
+    const db = sql();
+    const [e, p] = await Promise.all([equiposDe(db, persona), proyectosDe(db, persona)]);
+    equipos = e.map((x) => x.nombre as string);
+    clientes = [...new Set(p.map((x) => x.cliente as string))];
+  }
+} catch (error) {
+  console.warn("No se pudieron leer los destinos", error);
+}
+
+const lista: Destino[] = destinos(equipos, clientes, soloEmpresas);
+if (lista.length === 0) return Astro.redirect(soloEmpresas ? "/equipo" : RUTA_MI_CUENTA);
+if (lista.length === 1) return Astro.redirect(lista[0].href);
+---
+
+<LayoutV2 title="¿A dónde quieres ir? | LuciRMe AI" noindex>
+  <main class="mx-auto flex w-full max-w-[480px] flex-col gap-6 px-4 py-12">
+    <div class="flex flex-col gap-2">
+      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto">¿A dónde quieres ir?</h1>
+      <p class="text-base leading-6 text-v2-cuerpo">Tu correo tiene acceso a varios lugares.</p>
+    </div>
+    <ul class="flex flex-col gap-3">
+      {lista.map((d) => (
+        <li class="flex flex-col gap-2.5 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+          <span class="self-start rounded-full border-[0.8px] border-v2-borde bg-v2-chip px-3 py-1 text-xs font-bold text-v2-cuerpo">{d.tipo}</span>
+          <h2 class="text-xl font-bold text-v2-texto">{d.titulo}</h2>
+          <p class="text-sm leading-5 text-v2-cuerpo">{d.texto}</p>
+          <a href={d.href} class="inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip">{d.boton}</a>
+        </li>
+      ))}
+    </ul>
+  </main>
+</LayoutV2>
