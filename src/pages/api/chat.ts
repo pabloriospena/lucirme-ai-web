@@ -1,6 +1,8 @@
 import type { APIRoute } from "astro";
 import { indiceChat } from "../../lib/chat-paginas.ts";
 import { buscar, esConsultaB2B } from "../../lib/chat-buscar.js";
+import { leerSesion } from "../../lib/cuenta-v2.ts";
+import { avanceEnLuckiActivo, preguntaPorSuAvance, respuestaDeAvance } from "../../lib/lucki-avance.ts";
 
 export const prerender = false;
 
@@ -50,7 +52,7 @@ async function contar(clave: string, segundos: number): Promise<number> {
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
-export const POST: APIRoute = async ({ request, clientAddress }) => {
+export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
   let datos: any;
   try { datos = await request.json(); } catch { return json({ error: "Mensaje no válido." }, 400); }
 
@@ -64,6 +66,12 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 
   if (esConsultaB2B(pregunta)) {
     return json({ respuesta: "De clientes y propuestas no puedo hablar por aquí. Escríbele a Pablo por WhatsApp y lo ven juntos.", fuentes: [] });
+  }
+
+  // Solo con sesión. Sin sesión, la pregunta sigue el camino de siempre.
+  if (avanceEnLuckiActivo() && preguntaPorSuAvance(pregunta)) {
+    const respuesta = respuestaDeAvance(await leerSesion({ locals }));
+    if (respuesta) return json({ respuesta, fuentes: [] });
   }
 
   const encontrados = buscar(indiceChat(), pregunta, 5);
