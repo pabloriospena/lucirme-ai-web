@@ -1,9 +1,13 @@
 import type { APIRoute } from 'astro';
 import { calculateBottleneckDiagnosis } from '../../lib/bottleneck';
 import Groq from 'groq-sdk';
+import { MODELO_GROQ, frenarAbuso } from '../../lib/ia.ts';
 import { isLikelySpam } from '../../lib/spam-filter';
 
 export const POST: APIRoute = async ({ request }) => {
+  const freno = await frenarAbuso(request, 'bottleneck-diagnosis');
+  if (freno) return freno;
+
   try {
     const data = await request.json().catch(() => ({}));
     const {
@@ -107,7 +111,7 @@ export const POST: APIRoute = async ({ request }) => {
       try {
         const chatCompletion = await groq.chat.completions.create({
           messages: [{ role: 'user', content: prompt }],
-          model: 'openai/gpt-oss-120b',
+          model: MODELO_GROQ,
         });
         const content = chatCompletion.choices[0]?.message?.content ?? '{}';
         aiReport = JSON.parse(content);

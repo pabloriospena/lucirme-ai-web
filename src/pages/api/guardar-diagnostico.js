@@ -1,8 +1,13 @@
 export const prerender = false;
 
+import { MODELO_GROQ, OPCIONES_GROQ, frenarAbuso } from "../../lib/ia.ts";
+
 import { createClerkClient } from '@clerk/astro/server';
 
 export const POST = async (context) => {
+  const freno = await frenarAbuso(context.request, "guardar-diagnostico");
+  if (freno) return freno;
+
   try {
     const auth = context.locals.auth(); 
     const userId = auth?.userId;
@@ -22,7 +27,8 @@ export const POST = async (context) => {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
+        model: MODELO_GROQ,
+        ...OPCIONES_GROQ,
         temperature: 0.15,
         response_format: { type: "json_object" },
         messages: [

@@ -1,6 +1,11 @@
 export const prerender = false;
 
+import { MODELO_GROQ, OPCIONES_GROQ, frenarAbuso } from "../../lib/ia.ts";
+
 export const POST = async (context) => {
+  const freno = await frenarAbuso(context.request, "diagnosticar");
+  if (freno) return freno;
+
   try {
     const data = await context.request.json();
     const respuestas = data.respuestas;
@@ -21,7 +26,8 @@ export const POST = async (context) => {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
+        model: MODELO_GROQ,
+        ...OPCIONES_GROQ,
         temperature: 0.15, // Un toque de creatividad controlada
         response_format: { type: "json_object" },
         messages: [
