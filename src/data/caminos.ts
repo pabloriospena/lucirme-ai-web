@@ -148,6 +148,7 @@ export const CAMINOS: Camino[] = [
     enfoque: "Crea tu primera imagen y sigue con comandos listos para imágenes y video.",
     pasos: [
       paso("crear-imagenes-ia", { urlCorta: "/v2/paso/crear-imagenes-ia?desde=camino" }),
+      paso("videos-con-ia", { tipo: "Guía" }),
       paso("atajos-visuales", { tipo: "Guía", hrefPago: LINKS.atajos_visuales }),
     ],
   },

@@ -1,0 +1,66 @@
+---
+// Videos con IA desde una foto, guía del camino Imágenes y videos (Web v2).
+// El texto vive en data/guias/videos-con-ia.md y sale del borrador de Notion del 8 dic 2026.
+// Gratis con correo. Pablo aprobó publicarla el 8 dic 2026.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import PlantillaGuiaGratis from "../../components/v2/PlantillaGuiaGratis.astro";
+import { Content } from "../../data/guias/videos-con-ia.md";
+---
+
+<LayoutV2
+  title="Videos con IA desde una foto | LuciRMe AI"
+  description="Convierte una foto de tu producto o de tu negocio en un video corto y vertical para tus redes."
+>
+  <PlantillaGuiaGratis
+    slug="videos-con-ia"
+    titulo="Videos con IA desde una foto"
+    descripcion="Convierte una foto de tu producto o de tu negocio en un video corto y vertical. No necesitas cámara, estudio ni saber editar."
+    tema="Imágenes"
+    aprendes={[
+      "A dejar tu foto lista para animar.",
+      "A crear tu primer video vertical en Google Flow.",
+      "Prompts para productos, comida, ropa, servicios y Navidad.",
+      "A corregir lo que salga mal y revisar antes de publicar.",
+    ]}
+    relacionados={[
+      { titulo: "Crea tu primera imagen con IA", tipo: "Herramienta", url: "/recursos/crear-imagenes-ia" },
+      { titulo: "Atajos visuales", tipo: "Guía", url: "/atajos-visuales" },
+    ]}
+  >
+    <div class="guia-md"><Content /></div>
+  </PlantillaGuiaGratis>
+</LayoutV2>
+
+<style is:global>
+  .guia-md { display: flex; flex-direction: column; gap: 16px; min-width: 0; color: var(--color-v2-cuerpo); }
+  .guia-md h2 { margin-top: 24px; font-size: 26px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.2; color: var(--color-v2-texto); }
+  .guia-md h3 { margin-top: 12px; font-size: 20px; font-weight: 700; color: var(--color-v2-texto); }
+  .guia-md strong { color: var(--color-v2-texto); }
+  .guia-md a { font-weight: 700; color: var(--color-v2-accion); text-decoration: underline; text-underline-offset: 2px; }
+  .guia-md ul { list-style: disc; padding-left: 20px; }
+  .guia-md ol { list-style: decimal; padding-left: 20px; }
+  .guia-md li + li { margin-top: 6px; }
+  .guia-md blockquote { border: 0.8px solid var(--color-v2-marca-borde); background: var(--color-v2-marca-tinte); border-radius: 16px; padding: 20px; }
+  .guia-md table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+  .guia-md th, .guia-md td { border: 0.8px solid var(--color-v2-borde); padding: 10px 12px; text-align: left; vertical-align: top; min-width: 110px; }
+  .guia-md th { background: var(--color-v2-superficie); color: var(--color-v2-texto); }
+  .guia-md pre { white-space: pre-wrap; border: 0.8px solid var(--color-v2-borde); border-radius: 12px; padding: 16px; font-size: 14px; line-height: 20px; background: var(--color-v2-superficie) !important; color: var(--color-v2-texto) !important; user-select: all; }
+  .guia-md pre span { color: inherit !important; }
+  .guia-md .copiar { align-self: flex-start; margin-top: -6px; height: 44px; padding: 0 16px; cursor: pointer; border-radius: 999px; border: 0.8px solid var(--color-v2-control); background: var(--color-v2-fondo); color: var(--color-v2-texto); font-size: 14px; font-weight: 700; }
+</style>
+
+<script is:inline>
+  document.querySelectorAll(".guia-md pre").forEach(function (pre) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "copiar";
+    b.textContent = "Copiar prompt";
+    b.addEventListener("click", function () {
+      var avisar = function (t) { b.textContent = t; setTimeout(function () { b.textContent = "Copiar prompt"; }, 2500); };
+      var falla = function () { avisar("Selecciona el texto y cópialo"); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(pre.textContent.trim()).then(function () { avisar("¡Copiado!"); }, falla);
+      else falla();
+    });
+    pre.after(b);
+  });
+</script>
