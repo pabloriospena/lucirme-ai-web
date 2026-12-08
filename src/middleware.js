@@ -1,4 +1,7 @@
 import { clerkMiddleware } from "@clerk/astro/server";
+import { esPaginaDeCliente, puedeVerPagina } from "./lib/acceso-clientes.ts";
+import { personaPortal } from "./lib/portal-sesion.ts";
+import { sql, hayBaseDeDatos } from "./lib/db.ts";
 
 // Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
 // porque en Vercel el middleware responde 404 cuando la ruta no existe.
@@ -49,6 +52,25 @@ const isPrivate = (pathname) =>
   PRIVATE_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
   PRIVATE_EXACT.includes(pathname);
 
+// Propuestas y páginas personalizadas: piden sesión y permiso. Ante cualquier fallo se quedan cerradas.
+const abrirPaginaDeCliente = async (context, next) => {
+  const ruta = context.url.pathname.replace(/(.)\/+$/, "$1");
+  if (!context.locals.auth?.().userId) {
+    return context.redirect("/sign-in?redirect_url=" + encodeURIComponent(ruta), 302);
+  }
+  let permitido = false;
+  try {
+    const persona = await personaPortal(context.locals);
+    if (persona && hayBaseDeDatos()) permitido = await puedeVerPagina(sql(), persona, ruta);
+  } catch (error) {
+    console.error("[paginas-de-clientes]", error);
+  }
+  if (!permitido) return new Response("Esta página es privada. Entra con el correo autorizado.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  const respuesta = await next();
+  respuesta.headers.set("Cache-Control", "private, no-store");
+  return respuesta;
+};
+
 const withRobotsHeader = async (pathname, run) => {
   const response = await run();
   if (response && isPrivate(pathname)) {
@@ -73,9 +95,14 @@ export const onRequest = (context, next) => {
   const publishableKey = import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
   const secretKey = import.meta.env.CLERK_SECRET_KEY || process.env.CLERK_SECRET_KEY;
 
+  // routePattern es la ruta que Astro resolvió, así una dirección codificada no se salta la comprobación.
+  const deCliente = esPaginaDeCliente(context.routePattern ?? pathname) || esPaginaDeCliente(pathname);
+
   if (!publishableKey && !secretKey) {
+    if (deCliente) return new Response("Página no disponible.", { status: 503 });
     return withRobotsHeader(pathname, () => next());
   }
 
-  return withRobotsHeader(pathname, () => clerkMiddleware()(context, next));
+  const clerk = deCliente ? clerkMiddleware((auth, ctx, sigue) => abrirPaginaDeCliente(ctx, sigue)) : clerkMiddleware();
+  return withRobotsHeader(pathname, () => clerk(context, next));
 };
