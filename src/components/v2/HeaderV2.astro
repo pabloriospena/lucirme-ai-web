@@ -1,36 +1,49 @@
 ---
-// Cabecera de la web nueva (Web LuciRMe v2), look claro. Referencia: lienzo de diseño, pantallas Main y Componentes.
-// Escritorio: menú en píldora con Contenido (despliega las cinco bandas), Empresas, Sobre Pablo y Empieza gratis.
-// Móvil: botón de 44 px que abre la lista, con Entrar o Mi cuenta (fila de 52 px) y el botón de color al final.
-// Icono de cuenta: botón de solo icono de 44 px, fuera de la píldora y a la izquierda del botón de modo oscuro.
+// Cabecera de la web nueva (Web LuciRMe v2), look claro. Dos puertas, paso 1 (tableros 5.1 del lienzo, 8 dic).
+// Escritorio: selector Para ti / Para empresas, menú de la puerta, Entrar o Mi cuenta y un botón de color.
+// Móvil: botón de 44 px que abre el selector, el menú, Entrar o Mi cuenta y el botón de color.
 import { botonColor, iconoCuenta, leerSesion, type SesionV2 } from "../../lib/cuenta-v2.ts";
-const bandas = [
-  { href: "/recursos#banda-paso-a-paso", texto: "Paso a paso", clave: "paso-a-paso" },
-  { href: "/recursos#banda-guias-herramientas", texto: "Guías y herramientas", clave: "guias-herramientas" },
-  { href: "/clases", texto: "Clases en vivo", clave: "clases" },
-  { href: "/biblioteca", texto: "Biblioteca", clave: "biblioteca" },
-  { href: "/recursos/prompts", texto: "Prompts", clave: "prompts" },
-];
-const otros = [
-  { href: "/empresas", texto: "Empresas", clave: "empresas" },
-  { href: "/sobre-pablo", texto: "Sobre Pablo", clave: "sobre-pablo" },
-];
 // Estado de cuenta. Sin sesión, el icono lleva a Entrar y el botón de color dice Empieza gratis.
 // Con sesión, el icono lleva a Mi cuenta (con tinte teal) y el botón de color cambia según el progreso.
 // La sesión sale de leerSesion (Clerk y Neon, src/lib/cuenta-v2.ts).
 interface Props { sesion?: SesionV2 }
 const sesion = Astro.props.sesion ?? (await leerSesion(Astro));
-const color = botonColor(sesion);
 const cuenta = iconoCuenta(sesion);
 const path = Astro.url.pathname;
 const enRuta = (href: string) => path === href || path.startsWith(href + "/");
-const contenidoActivo = ["/recursos", "/clases", "/biblioteca", "/empezar"].some(enRuta);
+
+// La puerta sale de la ruta: /empresas es la de empresas y todo lo demás la de personas.
+const puerta = enRuta("/empresas") ? "empresas" : "personas";
+const puertas = [
+  { href: "/", texto: "Para ti", clave: "personas" },
+  { href: "/empresas", texto: "Para empresas", clave: "empresas" },
+];
+const menu = puerta === "empresas"
+  ? [
+      { href: "/empresas#como-trabajamos", texto: "Cómo funciona", clave: "como-funciona" },
+      { href: "/empresas#que-recibes", texto: "Servicios", clave: "servicios" },
+    ]
+  : [
+      { href: "/#caminos", texto: "Caminos", clave: "caminos" },
+      { href: "/recursos", texto: "Recursos", clave: "recursos" },
+      { href: "/clases", texto: "Clases", clave: "clases" },
+    ];
+const activo = (clave: string) => (clave === "caminos" ? enRuta("/camino") : clave === "recursos" ? enRuta("/recursos") : clave === "clases" ? enRuta("/clases") : false);
+const color = puerta === "empresas"
+  ? sesion.conSesion
+    ? { texto: "Ir a mi equipo", href: "/v2/destino?puerta=empresas", clave: "ir-a-mi-equipo" }
+    : { texto: "Diagnosticar mi equipo", href: "/empresas#diagnostico", clave: "diagnosticar-equipo" }
+  : botonColor(sesion);
 const evento = (destino: string, posicion: string) =>
   `if (window.posthog) { window.posthog.capture('nav_click', { destino: '${destino}', posicion: '${posicion}' }); }`;
 // Cuando la página ya tiene su acción principal (data-accion-principal), el botón de la cabecera va secundario.
 const secundarioSiHayAccion = "border-[0.8px] border-transparent [body:has([data-accion-principal])_&]:border-v2-control [body:has([data-accion-principal])_&]:bg-v2-fondo [body:has([data-accion-principal])_&]:text-v2-texto [body:has([data-accion-principal])_&]:hover:bg-v2-chip";
 const enlace =
-  "inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm transition-colors duration-150";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-2 text-sm font-semibold transition-colors duration-150 xl:px-3";
+const segmento = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[1.5px] px-3 text-sm font-semibold xl:px-5";
+const segmentoActivo = "border-v2-accion bg-v2-marca-tinte text-v2-accion";
+const segmentoNormal = "border-transparent text-v2-cuerpo hover:text-v2-texto";
+const botonRedondo = "h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto";
 ---
 
 <header class="bg-v2-superficie px-4 sm:px-6" data-cabecera-v2>
@@ -40,114 +53,53 @@ const enlace =
       <img src="/logo-lucirme-ai-oscuro.svg" alt="LuciRMe AI" class="v2-logo-oscuro h-9 w-auto" />
     </a>
 
-    <div class="flex items-center gap-2">
     <!-- Escritorio -->
-    <nav
-      class="relative hidden items-center gap-1 rounded-full border-[0.8px] border-v2-borde bg-v2-fondo py-1 pl-3 pr-1 md:flex"
-      aria-label="Principal"
-    >
-      <button
-        type="button"
-        class:list={[enlace, "cursor-pointer", contenidoActivo ? "font-semibold text-v2-accion" : "font-medium text-v2-cuerpo hover:text-v2-texto"]}
-        aria-expanded="false"
-        aria-controls="menu-contenido"
-        data-menu-boton
-      >
-        Contenido
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M6 9l6 6 6-6"></path>
-        </svg>
-      </button>
-      {
-        otros.map((i) => (
-          <a
-            href={i.href}
-            class:list={[enlace, enRuta(i.href) ? "font-semibold text-v2-accion" : "font-medium text-v2-cuerpo hover:text-v2-texto"]}
-            aria-current={enRuta(i.href) ? "page" : undefined}
-            onclick={evento(i.clave, "cabecera")}
-          >
-            {i.texto}
-          </a>
-        ))
-      }
-      <a
-        href={color.href}
-        class:list={["inline-flex min-h-11 items-center rounded-full bg-v2-accion px-5 text-sm font-bold text-v2-accion-texto transition-colors duration-150 hover:bg-v2-accion-hover", secundarioSiHayAccion]}
-        onclick={evento(color.clave, "cabecera")}
-        data-boton-color
-      >
-        {color.texto}
-      </a>
-
-      <div
-        id="menu-contenido"
-        hidden
-        class="absolute left-0 top-[calc(100%+8px)] z-40 w-72 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-2"
-        data-menu-panel
-      >
-        <ul>
-          {
-            bandas.map((b) => (
-              <li>
-                <a
-                  href={b.href}
-                  class="flex min-h-11 items-center rounded-[14px] px-4 text-sm font-semibold text-v2-cuerpo hover:bg-v2-chip hover:text-v2-texto"
-                  onclick={evento(`contenido-${b.clave}`, "cabecera-menu")}
-                >
-                  {b.texto}
-                </a>
-              </li>
-            ))
-          }
-        </ul>
-      </div>
+    <nav class="hidden items-center gap-1 lg:flex" aria-label="Elige tu puerta">
+      {puertas.map((p) => (
+        <a href={p.href} class:list={[segmento, puerta === p.clave ? segmentoActivo : segmentoNormal]} aria-current={puerta === p.clave ? "true" : undefined} onclick={evento(`puerta-${p.clave}`, "cabecera")}>
+          {p.texto}
+        </a>
+      ))}
     </nav>
+    <nav class="hidden items-center lg:flex" aria-label="Menú">
+      {menu.map((i) => (
+        <a href={i.href} class:list={[enlace, activo(i.clave) ? "text-v2-accion" : "text-v2-cuerpo hover:text-v2-texto"]} aria-current={activo(i.clave) ? "page" : undefined} onclick={evento(i.clave, "cabecera")}>
+          {i.texto}
+        </a>
+      ))}
+    </nav>
+
+    <div class="flex items-center gap-2">
     <a
       href={cuenta.href}
       class:list={[
-        "hidden md:flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[0.8px]",
-        sesion.conSesion
-          ? "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion"
-          : "border-v2-control bg-v2-fondo text-v2-texto",
+        "hidden min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border-[0.8px] px-4 text-sm font-semibold lg:inline-flex",
+        sesion.conSesion ? "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion" : "border-v2-control bg-v2-fondo text-v2-texto",
       ]}
-      aria-label={cuenta.nombre}
       aria-current={path === cuenta.href ? "page" : undefined}
       onclick={evento(cuenta.clave, "cabecera")}
       data-cuenta-icono
     >
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="8" r="4"></circle>
-        <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"></path>
-      </svg>
+      {cuenta.nombre}
     </a>
-    <button
-      type="button"
-      class="hidden md:flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto"
-      aria-label="Modo oscuro"
-      aria-pressed="false"
-      data-tema-boton
+    <a
+      href={color.href}
+      class:list={["hidden min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-v2-accion px-4 text-sm font-bold text-v2-accion-texto transition-colors duration-150 hover:bg-v2-accion-hover lg:inline-flex xl:px-5", secundarioSiHayAccion]}
+      onclick={evento(color.clave, "cabecera")}
+      data-boton-color
     >
+      {color.texto}
+    </a>
+    <button type="button" class:list={["flex", botonRedondo]} aria-label="Modo oscuro" aria-pressed="false" data-tema-boton>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
       </svg>
     </button>
 
-    
-    <button
-      type="button"
-      class="flex md:hidden h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto"
-      aria-label="Modo oscuro"
-      aria-pressed="false"
-      data-tema-boton
-    >
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
-      </svg>
-    </button>
     <!-- Móvil -->
     <button
       type="button"
-      class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto md:hidden"
+      class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto lg:hidden"
       aria-label="Abrir menú"
       aria-expanded="false"
       aria-controls="menu-movil"
@@ -163,36 +115,22 @@ const enlace =
     </div>
   </div>
 
-  <nav id="menu-movil" hidden class="mx-auto max-w-[1200px] pb-4 md:hidden" aria-label="Principal, móvil" data-menu-movil>
-    <div class="rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo px-4 pb-4 pt-2">
-      <p class="flex min-h-11 items-center text-base font-semibold text-v2-texto">Contenido</p>
-      <ul>
-        {
-          bandas.map((b) => (
-            <li>
-              <a
-                href={b.href}
-                class="flex min-h-11 items-center pl-4 text-sm text-v2-cuerpo hover:text-v2-texto"
-                onclick={evento(`contenido-${b.clave}`, "cabecera-movil")}
-              >
-                {b.texto}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-      {
-        otros.map((i) => (
-          <a
-            href={i.href}
-            class="flex min-h-11 items-center text-base font-semibold text-v2-texto"
-            aria-current={enRuta(i.href) ? "page" : undefined}
-            onclick={evento(i.clave, "cabecera-movil")}
-          >
+  <div id="menu-movil" hidden class="mx-auto max-w-[1200px] pb-4 lg:hidden" data-menu-movil>
+    <div class="rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo px-4 pb-4 pt-3">
+      <nav aria-label="Elige tu puerta" class="flex gap-1">
+        {puertas.map((p) => (
+          <a href={p.href} class:list={[segmento, "flex-1", puerta === p.clave ? segmentoActivo : segmentoNormal]} aria-current={puerta === p.clave ? "true" : undefined} onclick={evento(`puerta-${p.clave}`, "cabecera-movil")}>
+            {p.texto}
+          </a>
+        ))}
+      </nav>
+      <nav aria-label="Menú" class="pt-2">
+        {menu.map((i) => (
+          <a href={i.href} class="flex min-h-[52px] items-center text-base font-semibold text-v2-texto" aria-current={activo(i.clave) ? "page" : undefined} onclick={evento(i.clave, "cabecera-movil")} data-enlace-movil>
             {i.texto}
           </a>
-        ))
-      }
+        ))}
+      </nav>
       <a
         href={cuenta.href}
         class="flex min-h-[52px] items-center text-base font-semibold text-v2-texto"
@@ -211,7 +149,7 @@ const enlace =
         {color.texto}
       </a>
     </div>
-  </nav>
+  </div>
 </header>
 
 <script is:inline>
@@ -239,8 +177,6 @@ const enlace =
         if (window.posthog) window.posthog.capture("tema_cambiado", { tema: oscuro ? "oscuro" : "claro" });
       });
     });
-    var boton = cab.querySelector("[data-menu-boton]");
-    var panel = cab.querySelector("[data-menu-panel]");
     var botonMovil = cab.querySelector("[data-menu-movil-boton]");
     var panelMovil = cab.querySelector("[data-menu-movil]");
 
@@ -249,16 +185,12 @@ const enlace =
       p.hidden = !abrir;
     }
     function cerrarTodo() {
-      alternar(boton, panel, false);
       alternar(botonMovil, panelMovil, false);
       botonMovil.setAttribute("aria-label", "Abrir menú");
       botonMovil.querySelector("[data-icono-abrir]").classList.remove("hidden");
       botonMovil.querySelector("[data-icono-cerrar]").classList.add("hidden");
     }
 
-    boton.addEventListener("click", function () {
-      alternar(boton, panel, panel.hidden);
-    });
     botonMovil.addEventListener("click", function () {
       var abrir = panelMovil.hidden;
       alternar(botonMovil, panelMovil, abrir);
@@ -267,18 +199,13 @@ const enlace =
       botonMovil.querySelector("[data-icono-cerrar]").classList.toggle("hidden", !abrir);
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape") return;
-      var estabaAbierto = !panel.hidden;
-      var estabaAbiertoMovil = !panelMovil.hidden;
+      if (e.key !== "Escape" || panelMovil.hidden) return;
       cerrarTodo();
-      if (estabaAbierto) boton.focus();
-      if (estabaAbiertoMovil) botonMovil.focus();
+      botonMovil.focus();
     });
-    document.addEventListener("click", function (e) {
-      if (!panel.hidden && !panel.contains(e.target) && !boton.contains(e.target)) alternar(boton, panel, false);
-    });
-    panel.addEventListener("focusout", function (e) {
-      if (e.relatedTarget && !panel.contains(e.relatedTarget) && e.relatedTarget !== boton) alternar(boton, panel, false);
+    // Un enlace del menú puede apuntar a una parte de la misma página: se cierra al tocarlo.
+    panelMovil.addEventListener("click", function (e) {
+      if (e.target.closest("a")) cerrarTodo();
     });
   })();
 </script>
