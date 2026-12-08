@@ -93,6 +93,7 @@ export const botonColor = (s: SesionV2): BotonColor => {
 // Destino del icono de cuenta.
 export const RUTA_ENTRAR = "/v2/entrar";
 export const RUTA_MI_CUENTA = "/v2/mi-cuenta";
+export const RUTA_DESTINO = "/v2/destino";
 
 export const iconoCuenta = (s: SesionV2) =>
   s.conSesion

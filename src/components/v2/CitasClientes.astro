@@ -1,0 +1,34 @@
+---
+// Tableros 2C (empresas) y 2D (personas) del lienzo. Sin carrusel, sin cifras y sin comillas.
+// Nombres y frases autorizados por Pablo el 8 dic 2026. Cambiar una frase requiere su permiso.
+interface Cita {
+  nombre: string;
+  detalle: string;
+  servicio?: string;
+  texto: string;
+}
+interface Props {
+  id: string;
+  antetitulo: string;
+  titulo: string;
+  citas: Cita[];
+}
+const { id, antetitulo, titulo, citas } = Astro.props;
+---
+
+<section aria-labelledby={id} class="flex flex-col gap-3">
+  <p class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">{antetitulo}</p>
+  <h2 id={id} class="text-[22px] font-bold leading-tight text-v2-texto md:text-[28px]">{titulo}</h2>
+  <div class="mt-2 flex flex-col gap-3">
+    {citas.map((c) => (
+      <figure class="m-0 flex flex-col gap-2.5 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+        <blockquote class="m-0 text-base leading-6 text-v2-texto">{c.texto}</blockquote>
+        <figcaption class="flex flex-col gap-0.5">
+          <span class="text-[15px] font-bold text-v2-texto">{c.nombre}</span>
+          <span class="text-[13px] text-v2-cuerpo">{c.detalle}</span>
+          {c.servicio && <span class="text-[13px] font-semibold text-v2-accion">{c.servicio}</span>}
+        </figcaption>
+      </figure>
+    ))}
+  </div>
+</section>

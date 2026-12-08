@@ -23,8 +23,17 @@ const chips = [
   { nombre: "Rutas", href: "#banda-rutas" },
   { nombre: "Guías sueltas", href: "#banda-guias-herramientas" },
 ];
-const accesoFiltros = [
+// Filtro por camino (tablero 4B). Una guía es de un camino si es uno de sus pasos o si es de Product Management.
+const caminoDe = (r: { slug: string; area?: string }) =>
+  CAMINOS.find((c) => c.pasos.some((p) => p.slug === r.slug))?.slug ?? (r.area === "Product Management" ? "product-management" : "sin-camino");
+const caminoFiltros = [
   { valor: "todos", nombre: "Todos" },
+  ...CAMINOS.map((c) => ({ valor: c.slug, nombre: c.titulo })),
+  { valor: "sin-camino", nombre: "Sin camino" },
+];
+const filtro = "cursor-pointer border-v2-control bg-v2-fondo text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-accion aria-pressed:text-v2-accion-texto";
+const accesoFiltros = [
+  { valor: "todos", nombre: "Gratis y de pago" },
   { valor: "gratis", nombre: "Gratis" },
   { valor: "pago", nombre: "De pago" },
 ];
@@ -102,25 +111,19 @@ const hayBiblioteca = publicados().length > 0;
     }
 
     <section id="banda-guias-herramientas" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-guias">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="titulo-guias" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Guías sueltas</h2>
-          <p class="mt-1 text-base text-v2-cuerpo">Una necesidad puntual, una sola página.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por acceso">
-          {
-            accesoFiltros.map((f, i) => (
-              <button
-                type="button"
-                data-filtro-acceso={f.valor}
-                aria-pressed={i === 0 ? "true" : "false"}
-                class:list={[chip, "cursor-pointer border-v2-control bg-v2-fondo text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-accion aria-pressed:text-v2-accion-texto"]}
-              >
-                {f.nombre}
-              </button>
-            ))
-          }
-        </div>
+      <div>
+        <h2 id="titulo-guias" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Guías sueltas</h2>
+        <p class="mt-1 text-base text-v2-cuerpo">Una necesidad puntual, una sola página.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por camino">
+        {caminoFiltros.map((f, i) => (
+          <button type="button" data-filtro-camino={f.valor} aria-pressed={i === 0 ? "true" : "false"} class:list={[chip, filtro]}>{f.nombre}</button>
+        ))}
+      </div>
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por acceso">
+        {accesoFiltros.map((f, i) => (
+          <button type="button" data-filtro-acceso={f.valor} aria-pressed={i === 0 ? "true" : "false"} class:list={[chip, filtro]}>{f.nombre}</button>
+        ))}
       </div>
       <p role="status" id="conteo-guias" class="text-xs font-bold text-v2-suave">
         {guias.length} {guias.length === 1 ? "recurso" : "recursos"}
@@ -128,13 +131,16 @@ const hayBiblioteca = publicados().length > 0;
       <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {
           guias.map((r) => (
-            <li data-item data-acceso={r.acceso === "de-pago" || r.acceso === "o-con-invitaciones" ? "pago" : "gratis"}>
+            <li data-item data-camino={caminoDe(r)} data-acceso={r.acceso === "de-pago" || r.acceso === "o-con-invitaciones" ? "pago" : "gratis"}>
               <TarjetaGuia recurso={r} banda="guias-herramientas" />
             </li>
           ))
         }
       </ul>
-      <p id="sin-resultados" class="hidden py-6 text-base text-v2-cuerpo">Todavía no hay recursos de pago aquí.</p>
+      <div id="sin-resultados" class="hidden flex flex-col items-start gap-3 py-6">
+        <p class="text-base text-v2-cuerpo">No hay recursos con esos dos filtros.</p>
+        <button type="button" id="quitar-filtros" class:list={[chip, filtro]}>Quitar filtros</button>
+      </div>
     </section>
 
     <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Más formas de aprender">
@@ -185,24 +191,36 @@ const hayBiblioteca = publicados().length > 0;
 
   <script is:inline>
     (function () {
-      var botones = document.querySelectorAll("button[data-filtro-acceso]");
+      var botones = document.querySelectorAll("button[data-filtro-acceso], button[data-filtro-camino]");
       var items = document.querySelectorAll("li[data-item]");
       var conteo = document.getElementById("conteo-guias");
       var vacio = document.getElementById("sin-resultados");
+      var elegido = { acceso: "todos", camino: "todos" };
+      function aplicar() {
+        var n = 0;
+        items.forEach(function (li) {
+          var ver = ["acceso", "camino"].every(function (k) { return elegido[k] === "todos" || li.getAttribute("data-" + k) === elegido[k]; });
+          li.classList.toggle("hidden", !ver);
+          if (ver) n++;
+        });
+        conteo.textContent = n + (n === 1 ? " recurso" : " recursos");
+        vacio.classList.toggle("hidden", n > 0);
+        botones.forEach(function (b) {
+          var k = b.hasAttribute("data-filtro-camino") ? "camino" : "acceso";
+          b.setAttribute("aria-pressed", b.getAttribute("data-filtro-" + k) === elegido[k] ? "true" : "false");
+        });
+      }
       botones.forEach(function (b) {
         b.addEventListener("click", function () {
-          var v = b.getAttribute("data-filtro-acceso");
-          botones.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
-          var n = 0;
-          items.forEach(function (li) {
-            var ver = v === "todos" || li.getAttribute("data-acceso") === v;
-            li.classList.toggle("hidden", !ver);
-            if (ver) n++;
-          });
-          conteo.textContent = n + (n === 1 ? " recurso" : " recursos");
-          vacio.classList.toggle("hidden", n > 0);
-          if (window.posthog) window.posthog.capture("recursos_filtro", { filtro: "acceso", valor: v });
+          var k = b.hasAttribute("data-filtro-camino") ? "camino" : "acceso";
+          elegido[k] = b.getAttribute("data-filtro-" + k);
+          aplicar();
+          if (window.posthog) window.posthog.capture("recursos_filtro", { filtro: k, valor: elegido[k] });
         });
+      });
+      document.getElementById("quitar-filtros").addEventListener("click", function () {
+        elegido = { acceso: "todos", camino: "todos" };
+        aplicar();
       });
       var chips = document.querySelectorAll("a[data-chip-banda]");
       chips.forEach(function (c) {
