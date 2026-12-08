@@ -2,10 +2,12 @@
 import { hayBaseDeDatos, sql } from "../db.ts";
 import { aplicarEvento } from "./accesos.ts";
 import { hotmart } from "./hotmart.ts";
+import { polar } from "./polar.ts";
+import { wompi } from "./wompi.ts";
 import { PRODUCTOS } from "./productos.ts";
 import type { ProveedorPago } from "./tipos.ts";
 
-const PROVEEDORES: Record<string, ProveedorPago> = { [hotmart.id]: hotmart };
+const PROVEEDORES: Record<string, ProveedorPago> = { [hotmart.id]: hotmart, [polar.id]: polar, [wompi.id]: wompi };
 
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
