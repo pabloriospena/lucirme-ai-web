@@ -1,19 +1,18 @@
 ---
-// Camino Claude. Misma vista que los demás caminos. Debajo se conserva lo que tenía la página.
+// Ruta Claude con ejemplos (E11). Debajo se conserva lo que tenía la página.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
-import VistaCamino from "../../components/v2/VistaCamino.astro";
+import VistaRuta from "../../components/v2/VistaRuta.astro";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
 import AvisoPlanClaude from "../../components/ruta-claude/AvisoPlanClaude.astro";
 import { HERRAMIENTAS_CLAUDE, GUIA_PROMPT } from "../../data/ruta-claude";
 import { EJEMPLOS_CLAUDE } from "../../data/ruta-claude-ejemplos";
 import { CAMINO_CLAUDE } from "../../data/caminos-con-ejemplos.ts";
 
-const muestra = Astro.url.searchParams.get("muestra");
 const sesion = await leerSesion(Astro);
 ---
 
-<LayoutV2 title="Camino Claude desde cero | LuciRMe AI" description={CAMINO_CLAUDE.enfoque} noindex={Boolean(muestra)} sesion={sesion} sinAvance>
-  <VistaCamino camino={CAMINO_CLAUDE} sesion={sesion} muestra={muestra}>
+<LayoutV2 title="Ruta Claude desde cero | LuciRMe AI" description={CAMINO_CLAUDE.enfoque} sesion={sesion} sinAvance>
+  <VistaRuta ruta={CAMINO_CLAUDE}>
     <AvisoPlanClaude variante="corto" />
     <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
       <h2 class="text-[22px] font-bold text-v2-texto">Con qué se probó</h2>
@@ -39,7 +38,7 @@ const sesion = await leerSesion(Astro);
       <a href="/ruta-claude/ejemplos" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">Ver todos los ejemplos</a>
       <a href="/ruta-claude/conectores" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">Qué son los conectores, el MCP y los artefactos</a>
     </section>
-  </VistaCamino>
+  </VistaRuta>
   <script is:inline>
     window.addEventListener('load', function () { if (window.posthog) window.posthog.capture('ruta_claude_pagina_vista', { pagina: 'hub', referido: new URLSearchParams(location.search).has('ref') }); });
   </script>

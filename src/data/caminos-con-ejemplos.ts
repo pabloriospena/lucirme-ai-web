@@ -1,5 +1,5 @@
-// Camino Claude, Camino Evidencia y Camino Web (antes rutas). Decisión de Pablo, 3 dic 2026: todo se llama camino.
-// Conservan sus direcciones (/ruta-claude, /ruta-evidencia, /ruta-web) y usan la misma vista que los demás caminos.
+// Datos de las rutas con ejemplos (Claude y Evidencia) y del Camino Web. Desde el 7 dic 2026 (E5, E11) Claude y Evidencia
+// se llaman rutas, tienen su propia vista y no suman avance. Todas conservan sus direcciones.
 // No entran en CAMINOS para no cambiar el progreso por camino, el inicio ni el índice del chat.
 import type { Camino, PasoCamino } from "./caminos.ts";
 import { RUTA_CLAUDE_DATA } from "./ruta-claude.ts";
