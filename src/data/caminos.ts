@@ -129,12 +129,13 @@ export const CAMINOS: Camino[] = [
     pasos: [
       paso("cv-con-ia"),
       paso("job-prompt-ai"),
-      // Cierre por definir. Hoy el plan va gratis dentro de la guía de NotebookLM y no hay producto de pago (Pablo, 29 nov 2026).
+      // El plan irá en la guía de NotebookLM de pago (Reglas sección 3, 7 dic 2026). Sigue gratis hasta que se pueda cobrar.
+      // Se mantiene fuera de la barra y del conteo, y las tarjetas ya no anuncian un cierre por definir.
       {
         slug: "plan-carrera-8-semanas",
         tipo: "Cierre del camino",
         titulo: "Plan de carrera de 8 semanas",
-        descripcion: "Hoy va gratis dentro de la guía de NotebookLM.",
+        descripcion: "Está dentro de la guía de NotebookLM.",
         url: "/recursos/guia-notebooklm#carrera",
         acceso: "cierre-por-definir",
       },
@@ -164,22 +165,14 @@ export const textoPasosGratis = (n: number) => (n === 1 ? "1 paso gratis" : `${n
 
 export const conteoCamino = (c: Camino) => {
   const pago = c.pasos.filter(esPago).length;
-  const porDefinir = c.pasos.filter((p) => p.acceso === "cierre-por-definir").length;
-  const partes = [textoPasosGratis(pasosGratis(c).length)];
-  if (pago) partes.push(`${pago} de pago`);
-  if (porDefinir) partes.push(`${porDefinir} cierre por definir`);
-  return partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0];
+  const gratis = textoPasosGratis(pasosGratis(c).length);
+  return pago ? `${gratis} y ${pago} de pago` : gratis;
 };
 
-// Texto de cuántos pasos hay y cómo se reparten. El cierre por definir se cuenta aparte.
+// Texto de cuántos pasos hay y cómo se reparten. El cierre que todavía no tiene precio activo no se anuncia.
 export const resumenPasos = (c: Camino) => {
-  const n = c.pasos.length;
   const pago = c.pasos.filter(esPago).length;
-  const porDefinir = c.pasos.filter((p) => p.acceso === "cierre-por-definir").length;
-  const gratis = n - pago - porDefinir;
-  const partes = [`${gratis} gratis`];
-  if (pago) partes.push(`${pago} de pago`);
-  if (porDefinir) partes.push(`${porDefinir} cierre por definir`);
-  const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0];
-  return `${n} pasos, ${lista}`;
+  const gratis = pasosGratis(c).length;
+  if (!pago) return textoPasosGratis(gratis);
+  return `${gratis + pago} pasos, ${gratis} gratis y ${pago} de pago`;
 };
