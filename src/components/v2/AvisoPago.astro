@@ -1,16 +1,16 @@
 ---
-// Punto de pago con dos salidas: pagar o invitar a N personas con cuenta.
+// Punto de pago con dos salidas: pagar o canjear puntos.
 // El precio llega leído de src/data/precios.ts. Si no hay precio, el botón dice Pagar la guía sin cifra.
-import ContadorInvitaciones from "./ContadorInvitaciones.astro";
-import { ENTREGA_REFERIDOS_ACTIVA } from "../../lib/invitaciones.ts";
+import ContadorPuntos from "./ContadorPuntos.astro";
+import { canjeDisponible, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
 interface Props {
   titulo: string;
   precio?: string;
   hrefPago: string;
-  invitaciones: number;
-  invitados: number;
+  costo: number;
+  puntos: number;
 }
-const { titulo, precio, hrefPago, invitaciones, invitados } = Astro.props;
+const { titulo, precio, hrefPago, costo, puntos } = Astro.props;
 ---
 
 <div class="flex flex-col">
@@ -33,13 +33,12 @@ const { titulo, precio, hrefPago, invitaciones, invitados } = Astro.props;
 
   <div class="rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo p-[18px]">
     <p class="text-xs font-bold uppercase tracking-[0.05em] text-v2-suave">Segunda salida</p>
-    <h2 class="mb-1 mt-1.5 text-xl font-bold text-v2-texto">Invitar a {invitaciones} personas</h2>
+    <h2 class="mb-1 mt-1.5 text-xl font-bold text-v2-texto">Canjear {costo} puntos</h2>
     <p class="mb-3.5 text-sm leading-6 text-v2-cuerpo">
-      {ENTREGA_REFERIDOS_ACTIVA
-        ? `Se desbloquea cuando ${invitaciones} personas creen su cuenta con tu enlace.`
-        : `Todavía no está activo. Cuando lo esté, se desbloqueará cuando ${invitaciones} personas creen su cuenta con tu enlace.`}
+      Sumas {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace.
+      {!canjeDisponible() && " Canjear todavía no está activo."}
     </p>
-    <ContadorInvitaciones actual={invitados} total={invitaciones} />
+    <ContadorPuntos puntos={puntos} meta={costo} />
     <button
       type="button"
       data-copiar-enlace

@@ -2,7 +2,7 @@
 // POST registra que esta persona llegó con el enlace de otra (el código viene en la cookie que deja el middleware).
 import type { APIRoute } from "astro";
 import { hayBaseDeDatos } from "../../lib/db.ts";
-import { codigoDe, codigoValido, contarInvitados, COOKIE_REF, INVITACIONES_REQUERIDAS, registrarInvitacion } from "../../lib/invitaciones.ts";
+import { codigoDe, codigoValido, contarInvitados, COOKIE_REF, registrarInvitacion } from "../../lib/invitaciones.ts";
 
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -26,7 +26,6 @@ export const GET: APIRoute = async ({ locals, url }) => {
     codigo,
     enlace: `${url.origin}/?ref=${codigo}`,
     invitados: await contarInvitados(p),
-    requeridas: INVITACIONES_REQUERIDAS,
   });
 };
 

@@ -16,6 +16,8 @@ export const PRECIOS: Record<string, Precio> = {
   "atajos-ia": { valor: 5, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   "atajos-visuales": { valor: 5, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   // Ebook PM Sin Bullshit: 17 USD con el 50% de descuento que ya trae el enlace de Hotmart (Pablo, 27 nov 2026). Falta confirmar si 17 es antes o después del descuento.
+  // Pasos 5 a 7 del Camino Claude (Reglas sección 3, 7 dic 2026).
+  "ruta-claude-tramo-pago": { valor: 5, moneda: "USD", fuente: "Reglas sección 3" },
   "bot-presentaciones": { valor: 8, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   "curso-presentaciones": { valor: 35, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   "ebook-pm": { valor: 17, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },

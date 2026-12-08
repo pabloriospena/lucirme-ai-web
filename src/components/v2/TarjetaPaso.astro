@@ -7,17 +7,14 @@ import EstadoAcceso from "./EstadoAcceso.astro";
 import CasillaAplique from "./CasillaAplique.astro";
 
 export type EstadoPaso = "desbloqueada" | "abierta" | "leida" | "aplicada";
-import { ENTREGA_REFERIDOS_ACTIVA } from "../../lib/invitaciones.ts";
 
 interface Props {
   paso: PasoCamino;
   // Estado con cuenta. Sin cuenta no llega y la tarjeta solo muestra el acceso.
   estado?: EstadoPaso;
   camino: string;
-  // Solo vista previa: también se puede desbloquear invitando a este número de personas.
-  invitaciones?: number;
 }
-const { paso: p, estado, camino, invitaciones } = Astro.props;
+const { paso: p, estado, camino } = Astro.props;
 const pago = esPago(p);
 const porDefinir = p.acceso === "cierre-por-definir";
 const nombreEstado = { desbloqueada: "Desbloqueada", abierta: "Abierta", leida: "Leída", aplicada: "Aplicada" };
@@ -58,7 +55,6 @@ const posthog = (evento: string, extra = "") => `if (window.posthog) { window.po
           Comprar<span class="sr-only">&nbsp;{p.titulo}</span>
         </a>
       )}
-      {invitaciones && <p class="text-base leading-6 text-v2-cuerpo">{ENTREGA_REFERIDOS_ACTIVA ? `También puedes desbloquearlo sin pagar. Invita a ${invitaciones} personas a crear su cuenta.` : `Desbloquearlo invitando a ${invitaciones} personas todavía no está activo.`}</p>}
       <a href={p.url} class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion" onclick={posthog("camino_paso_click")}>
         Ver qué incluye<span class="sr-only">&nbsp;{p.titulo}</span><span aria-hidden="true">&nbsp;›</span>
       </a>

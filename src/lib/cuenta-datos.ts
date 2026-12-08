@@ -1,5 +1,5 @@
 // Mis datos (Cierre 4, decisión de Pablo del 7 dic 2026): casillas, descarga y borrado de la cuenta.
-// Al borrar se van el usuario y, en cascada, su avance, puntos, racha, accesos, invitaciones y casillas.
+// Al borrar se van el usuario y, en cascada, su avance, puntos, canjes, racha, accesos, invitaciones y casillas.
 // Se conservan las autorizaciones (prueba del consentimiento) y las compras (para recuperar el acceso).
 // MailerLite no se toca desde aquí. Recibe la conexión como parámetro para poder probarse con una base local.
 export type Db = (partes: TemplateStringsArray, ...valores: any[]) => Promise<any[]>;
@@ -40,6 +40,11 @@ const datosDeEquipos = async (db: Db, lista: string[]) => {
     where m.email = any(${lista}) order by e.nombre, r.entregada_at`;
 };
 
+const canjesDe = async (db: Db, clerkUserId: string) => {
+  if (!(await db`select to_regclass('canjes') is not null as hay`)[0]?.hay) return [];
+  return db`select c.contenido_slug, c.puntos_invitacion, c.puntos_aprendizaje, c.created_at from canjes c join usuarios u on u.id = c.usuario_id where u.clerk_user_id = ${clerkUserId}`;
+};
+
 // correos: solo los verificados de la cuenta, para no entregar datos de otra persona.
 export const exportarDatos = async (db: Db, clerkUserId: string, correos: string[]) => {
   const lista = correos.map((c) => c.toLowerCase());
@@ -57,6 +62,7 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     cuenta: cuenta[0] ?? null,
     progreso,
     puntos: logros,
+    canjes: await canjesDe(db, clerkUserId),
     accesos,
     personasInvitadas: (invitaciones[0]?.n as number) ?? 0,
     casillas,

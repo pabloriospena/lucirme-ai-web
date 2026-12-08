@@ -1,0 +1,15 @@
+---
+// Puntos de la persona. Con meta, una barra de 10 px llena en teal. Siempre con texto además del color.
+interface Props { puntos: number; meta?: number }
+const { puntos, meta } = Astro.props;
+const texto = meta ? `${Math.min(puntos, meta)} de ${meta} puntos` : puntos === 1 ? "Tienes 1 punto" : `Tienes ${puntos} puntos`;
+---
+
+<div>
+  {meta && (
+    <div class="h-2.5 overflow-hidden rounded-full bg-v2-barra-fondo" role="img" aria-label={texto}>
+      <div class="h-full rounded-full bg-v2-barra-relleno" style={`width:${Math.min(100, (puntos / meta) * 100)}%`}></div>
+    </div>
+  )}
+  <p class="mt-1 text-xs text-v2-cuerpo">{texto}</p>
+</div>

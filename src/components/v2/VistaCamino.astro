@@ -10,13 +10,14 @@ import FilaPaso from "./FilaPaso.astro";
 import TuAvance from "./TuAvance.astro";
 import RachaPuntos from "./RachaPuntos.astro";
 import DatoConFuente from "./DatoConFuente.astro";
-import InvitaA5 from "./InvitaA5.astro";
+import InvitaPuntos from "./InvitaPuntos.astro";
 import BarraContinuar from "./BarraContinuar.astro";
 import MapaCamino from "./MapaCamino.astro";
 import { CAMINOS, conteoCamino, esGratis, esPago, pasosGratis, resumenPasos, urlCamino, type Camino, type PasoCamino } from "../../data/caminos.ts";
-import { codigoDe, INVITACIONES_REQUERIDAS } from "../../lib/invitaciones.ts";
+import { codigoDe } from "../../lib/invitaciones.ts";
+import { costoDe, faltan, SIN_SALDO } from "../../lib/puntos.ts";
 import { hayBaseDeDatos } from "../../lib/db.ts";
-import { aplicadosEn, avanceMuestra, invitacionesRequeridas, RUTA_ENTRAR, type SesionV2 } from "../../lib/cuenta-v2.ts";
+import { aplicadosEn, avanceMuestra, RUTA_ENTRAR, type SesionV2 } from "../../lib/cuenta-v2.ts";
 import type { EstadoPaso } from "./TarjetaPaso.astro";
 
 interface Props {
@@ -74,10 +75,6 @@ const hasta = hayGrupo ? primerPagoSeguido : pasos.length;
 const ajustar = (p: PasoCamino) => ({ ...p, principal: conCuenta ? p.principal === true : false });
 const grupo = hayGrupo ? pasos.slice(primerPagoSeguido).map(ajustar) : [];
 
-// La invitación para desbloquear el curso de Presentaciones está decidida pero todavía no entrega el acceso.
-const invitaCurso = vistaPrevia && camino.slug === "presentaciones";
-const invitacionesDe = (p: PasoCamino) => (invitaCurso && p.slug === "curso-presentaciones" ? INVITACIONES_REQUERIDAS : undefined);
-
 // Paso que toca: el primero disponible que todavía no está aplicado.
 const aplicadaI = (i: number) => terminado || estados[i] === "aplicada";
 let actual = -1;
@@ -99,12 +96,9 @@ const otros = [CAMINOS[(indice + 1) % CAMINOS.length], CAMINOS[(indice + 2) % CA
 // Meta semanal y racha suave: con fechas reales si hay sesión, de muestra si es la vista de muestra.
 const avance = muestra ? avanceMuestra("mitad") : sesion.conSesion ? sesion.avance : undefined;
 
-// La invitación aparece si el camino tiene un paso que se desbloquea invitando, o en vista previa para el curso.
-const pasoInvitable = invitaCurso
-  ? camino.pasos.findIndex((p) => p.slug === "curso-presentaciones")
-  : camino.pasos.findIndex((p) => p.acceso === "o-con-invitaciones");
-const nInvitaciones = invitaCurso ? INVITACIONES_REQUERIDAS : invitacionesRequeridas();
-const mostrarInvita = !terminado && pasoInvitable >= 0 && Boolean(nInvitaciones);
+// La invitación aparece si el camino tiene un paso que se abre con puntos.
+const pasoInvitable = camino.pasos.find((p) => p.acceso === "o-con-invitaciones");
+const mostrarInvita = !terminado && Boolean(pasoInvitable);
 let enlaceInvitacion = muestra && mostrarInvita ? "https://lucirme.com/?ref=muestra" : "";
 if (mostrarInvita && !muestra && sesion.conSesion && hayBaseDeDatos()) {
   try {
@@ -114,7 +108,10 @@ if (mostrarInvita && !muestra && sesion.conSesion && hayBaseDeDatos()) {
     if (auth?.userId && email) enlaceInvitacion = `${Astro.url.origin}/?ref=${await codigoDe({ clerkUserId: auth.userId, email })}`;
   } catch {}
 }
-const invitadas = sesion.conSesion ? sesion.invitadasConCuenta : 0;
+const saldo = sesion.conSesion ? sesion.saldo : SIN_SALDO;
+const costoInvita = pasoInvitable ? costoDe(pasoInvitable.slug) : undefined;
+// Con un costo, la barra muestra solo los puntos que cuentan para ese canje.
+const puntos = costoInvita ? costoInvita - faltan(costoInvita, saldo) : saldo.total;
 const destinoCuenta = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(Astro.url.pathname)}`;
 
 const evento = `if (window.posthog) { window.posthog.capture('camino_vista', { camino: '${camino.slug}' }); }`;
@@ -180,7 +177,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
               {aparte.length > 0 && (
                 <section aria-labelledby="t-aparte" class="flex flex-col gap-3">
                   <h2 id="t-aparte" class="text-[22px] font-bold text-v2-texto">Aparte del camino gratis</h2>
-                  {aparte.map((p) => <TarjetaPaso paso={{ ...p, principal: false }} camino={camino.slug} invitaciones={invitacionesDe(p)} />)}
+                  {aparte.map((p) => <TarjetaPaso paso={{ ...p, principal: false }} camino={camino.slug} />)}
                   {aparte.some(esPago) && <p class="text-base leading-6 text-v2-cuerpo">El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo.</p>}
                 </section>
               )}
@@ -197,10 +194,10 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                 ) : i === actual ? (
                   <li id="paso-actual" class="flex scroll-mt-6 flex-col gap-2">
                     <span class="text-sm font-bold uppercase tracking-[0.5px] text-v2-suave">Paso {numeroDe(i)} de {ultimoNumero}, {conCuenta ? "el que toca" : "empieza aquí"}</span>
-                    <TarjetaPaso paso={ajustar(p)} estado={estados[i]} camino={camino.slug} invitaciones={invitacionesDe(p)} />
+                    <TarjetaPaso paso={ajustar(p)} estado={estados[i]} camino={camino.slug} />
                   </li>
                 ) : !conCuenta && esPago(p) ? (
-                  <li><TarjetaPaso paso={ajustar(p)} camino={camino.slug} invitaciones={invitacionesDe(p)} /></li>
+                  <li><TarjetaPaso paso={ajustar(p)} camino={camino.slug} /></li>
                 ) : !conCuenta || libre || camino.sinBloqueo ? (
                   <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="disponible" gratis={gratisDe(p)} />
                 ) : (
@@ -215,7 +212,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                   <section aria-labelledby="t-elige" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 sm:p-5">
                     <h3 id="t-elige" class="text-xl font-bold text-v2-texto">Elige cómo seguir</h3>
                     <div class="flex flex-wrap gap-4">
-                      {grupo.map((g) => <div class="flex min-w-[280px] flex-1"><TarjetaPaso paso={g} camino={camino.slug} invitaciones={invitacionesDe(g)} /></div>)}
+                      {grupo.map((g) => <div class="flex min-w-[280px] flex-1"><TarjetaPaso paso={g} camino={camino.slug} /></div>)}
                     </div>
                     <p class="text-base leading-6 text-v2-cuerpo">El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo.</p>
                   </section>
@@ -258,11 +255,8 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
             fuenteHref={PWC_URL}
             fuenteNombre="PwC, Barómetro Global de Empleos de IA 2025"
           />
-          {mostrarInvita && nInvitaciones && (
-            <div class="flex flex-col gap-2">
-              <InvitaA5 total={nInvitaciones} actual={Math.min(invitadas, nInvitaciones)} enlace={enlaceInvitacion || undefined} paso={numeroDe(pasoInvitable)} que={invitaCurso ? "el curso" : undefined} />
-              {invitaCurso && <p class="rounded-xl border border-dashed border-v2-control px-3 py-2 text-sm text-v2-cuerpo">Solo en vista previa. Todavía no entrega el acceso.</p>}
-            </div>
+          {mostrarInvita && pasoInvitable && (
+            <InvitaPuntos puntos={puntos} costo={costoInvita} enlace={enlaceInvitacion || undefined} />
           )}
         </aside>
       </div>

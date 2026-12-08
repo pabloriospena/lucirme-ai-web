@@ -6,7 +6,8 @@ import AvisoPlanClaude from "./AvisoPlanClaude.astro";
 import BloqueoTramo from "./BloqueoTramo.astro";
 import { pasoClaude, PRIMER_PASO_DE_PAGO, RUTA_CLAUDE_DATA, PASO_CON_PLAN_DE_CLAUDE } from "../../data/ruta-claude";
 import { leerSesion, idClerk } from "../../lib/cuenta-v2.ts";
-import { enlaceDeInvitacion, leerTramo } from "../../lib/tramo-pago.ts";
+import { enlaceDeInvitacion, leerTramo, type EstadoTramo } from "../../lib/tramo-pago.ts";
+import { SIN_SALDO } from "../../lib/puntos.ts";
 
 interface Props {
   numero: number;
@@ -17,12 +18,12 @@ const esPago = paso.acceso === "pago" && numero >= PRIMER_PASO_DE_PAGO;
 const anterior = RUTA_CLAUDE_DATA.find((p) => p.numero === numero - 1);
 
 const sesion = await leerSesion(Astro);
-let estado = { desbloqueado: false, invitadosDisponibles: 0, requeridas: 0 };
+let estado: EstadoTramo = { desbloqueado: false, saldo: SIN_SALDO };
 let enlace = "";
 if (esPago) {
   let id: string | undefined;
   try { id = idClerk(Astro.locals); } catch {}
-  estado = await leerTramo(id, sesion.conSesion ? sesion.invitadasConCuenta : 0);
+  estado = await leerTramo(id);
   if (sesion.conSesion) enlace = await enlaceDeInvitacion(Astro);
 }
 ---

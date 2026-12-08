@@ -1,11 +1,13 @@
 ---
-// Bloqueo desde el Paso 5, con dos salidas: pagar o invitar a N personas que creen su cuenta.
+// Bloqueo desde el Paso 5, con dos salidas: pagar o canjear puntos.
 // Sin precio, fecha, garantía ni preventa. El botón de pago queda inactivo hasta que exista el enlace de pago.
 import { DESBLOQUEO_ACTIVO, type EstadoTramo } from "../../lib/tramo-pago.ts";
 import { COBRO_ACTUAL } from "../../lib/pagos/productos.ts";
 import { opcionesDeCobro } from "../../lib/pagos/cobro.ts";
 import { SLUG_TRAMO_PAGO } from "../../lib/tramo-pago.ts";
-import { ENTREGA_REFERIDOS_ACTIVA } from "../../lib/invitaciones.ts";
+import { canjeDisponible, costoDe, faltan, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
+import ContadorPuntos from "../v2/ContadorPuntos.astro";
+import BotonCanje from "../v2/BotonCanje.astro";
 
 interface Props {
   conSesion: boolean;
@@ -15,7 +17,8 @@ interface Props {
   volver: string;
 }
 const { conSesion, estado, enlace, volver } = Astro.props;
-const llevan = Math.min(estado.invitadosDisponibles, estado.requeridas);
+const costo = costoDe(SLUG_TRAMO_PAGO)!;
+const alcanza = faltan(costo, estado.saldo) === 0;
 // Wompi y Polar aparecen solo cuando existan sus llaves. En producción, además, con el desbloqueo encendido.
 const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
 const opciones = DESBLOQUEO_ACTIVO || vistaPrevia ? opcionesDeCobro(SLUG_TRAMO_PAGO) : [];
@@ -80,19 +83,13 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
 
       <div class="space-y-3 rounded-[20px] border border-v2-borde bg-v2-fondo p-5">
         <p class="text-xs font-bold uppercase tracking-widest text-v2-suave">Segunda salida</p>
-        <h3 class="text-lg font-bold text-v2-texto">Invitar a {estado.requeridas} personas</h3>
+        <h3 class="text-lg font-bold text-v2-texto">Canjear {costo} puntos</h3>
         <p class="text-sm text-v2-cuerpo leading-relaxed">
-          {ENTREGA_REFERIDOS_ACTIVA
-            ? `Cuando ${estado.requeridas} personas creen su cuenta con tu enlace, se abre el tramo sin pagar.`
-            : `Todavía no está activo. Cuando lo esté, el tramo se abrirá sin pagar si ${estado.requeridas} personas crean su cuenta con tu enlace.`}
-          Cuenta cada persona que crea su cuenta.
+          Sumas {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace. Lo que ganas aprendiendo cubre hasta el 20 % del canje.
+          {!canjeDisponible() && " Canjear todavía no está activo."}
         </p>
-        <div class="flex gap-1.5" role="img" aria-label={`${llevan} de ${estado.requeridas} personas con cuenta`}>
-          {Array.from({ length: estado.requeridas }).map((_, i) => (
-            <span class:list={["h-2.5 flex-1 rounded-full", i < llevan ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"]}></span>
-          ))}
-        </div>
-        <p class="text-xs text-v2-cuerpo">{llevan} de {estado.requeridas} personas con cuenta</p>
+        <ContadorPuntos puntos={costo - faltan(costo, estado.saldo)} meta={costo} />
+        {canjeDisponible() && alcanza && <BotonCanje slug={SLUG_TRAMO_PAGO} puntos={costo} />}
         {enlace ? (
           <>
             <button
