@@ -24,7 +24,7 @@ export default defineConfig({
     '/soluciones/empresas': '/empresas',
     '/soluciones/profesionales': '/profesionales',
     '/soluciones/startups': '/empresas',
-    '/profesionales/product-managers': '/profesionales#product-managers',
+    '/profesionales/product-managers': '/profesionales',
     '/servicios': '/',
     '/educacion': '/recursos',
     '/content/sobremi': '/sobre-pablo',
