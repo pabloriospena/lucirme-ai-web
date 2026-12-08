@@ -1,12 +1,13 @@
 ---
 // Inicio de la web nueva (Web v2). Un solo trabajo: que la persona elija su camino.
-// Visitante: hero con un botón de color, los cinco caminos, Lucki que recomienda, Pablo y un bloque Próximamente.
+// Visitante (tableros 1A y 2A, 8 dic): la pregunta y los cinco caminos sin bajar, Lucki, la trayectoria de Pablo y Lo que viene.
 // Con cuenta: Continúa donde ibas arriba, Tus caminos con progreso y columna fija con Tu avance. En móvil, barra inferior.
 // La portada anterior sigue en el historial de git y en src/pages/_inicio-anterior.astro (Astro no la publica).
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
 import PersonajeFondo from "../components/v2/PersonajeFondo.astro";
 import TarjetaCamino from "../components/v2/TarjetaCamino.astro";
+import CaminosInicio from "../components/v2/CaminosInicio.astro";
 import ContinuaCamino from "../components/v2/ContinuaCamino.astro";
 import RachaPuntos from "../components/v2/RachaPuntos.astro";
 import BarraContinuar from "../components/v2/BarraContinuar.astro";
@@ -21,8 +22,15 @@ const progreso = sesion.conSesion ? sesion.progreso : {};
 const sigue = conCuenta ? siguientePaso(progreso, sesion.conSesion ? sesion.estados : undefined) : undefined;
 const hayContinuar = Boolean(sigue);
 const terminados = conCuenta && todosTerminados(progreso);
-// Hero solo si no hay un paso al que continuar. Así la página tiene un único botón de color arriba.
-const mostrarHero = !hayContinuar;
+// El visitante ve los caminos de una vez. Con cuenta y sin paso pendiente se mantiene el bloque de arriba.
+const mostrarHero = conCuenta && !hayContinuar;
+// Textos del tablero 2A. Falta que Pablo confirme los años antes de publicar.
+const trayectoria = [
+  ["13 años", "en producto en startups de Latinoamérica"],
+  ["Desde 2021", "como Product Manager en startups de IA"],
+  ["Desde 2013", "como mentor de Product Management"],
+  ["Desde 2024", "como mentor de IA aplicada al trabajo"],
+];
 const avance = sesion.conSesion ? sesion.avance : undefined;
 const hito = sigue && { titulo: sigue.camino.titulo, aplicados: aplicadosEn(sigue.camino, progreso), total: pasosGratis(sigue.camino).length };
 // Perfiles que Lucki recibe como primera pregunta (lienzo de diseño, home H1).
@@ -88,13 +96,16 @@ const proximas = BANDAS.filter((b) => b.id === "clases");
           </section>
         )}
 
-        <section id="caminos" aria-labelledby="t-caminos" class="flex scroll-mt-6 flex-col gap-4">
-          <h2 id="t-caminos" class="text-2xl font-bold text-v2-texto">{conCuenta ? "Tus caminos" : "Elige tu camino"}</h2>
-          {!conCuenta && <p class="text-base leading-6 text-v2-cuerpo">Cada camino es una serie de pasos para aplicar IA a un trabajo concreto. Empieza por el que más se parece a ti.</p>}
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {CAMINOS.map((c) => <TarjetaCamino camino={c} aplicados={conCuenta ? aplicadosEn(c, progreso) : undefined} />)}
-          </div>
-        </section>
+        {conCuenta ? (
+          <section id="caminos" aria-labelledby="t-caminos" class="flex scroll-mt-6 flex-col gap-4">
+            <h2 id="t-caminos" class="text-2xl font-bold text-v2-texto">Tus caminos</h2>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {CAMINOS.map((c) => <TarjetaCamino camino={c} aplicados={aplicadosEn(c, progreso)} />)}
+            </div>
+          </section>
+        ) : (
+          <CaminosInicio />
+        )}
 
         <section aria-labelledby="t-lucki" class="flex items-end gap-5 overflow-hidden rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-5 pt-5 sm:px-7">
           {POSES.pensando && (
@@ -122,20 +133,24 @@ const proximas = BANDAS.filter((b) => b.id === "clases");
           </div>
         </section>
 
-        <section aria-labelledby="sobre-pablo" class="flex flex-wrap items-center gap-6 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo px-5 py-5 sm:px-7">
-          <div class="flex flex-col gap-2">
-            <h2 id="sobre-pablo" class="text-2xl font-bold text-v2-texto">Detrás de LuciRMe estoy yo</h2>
-            <p class="max-w-[640px] text-base leading-6 text-v2-cuerpo">
-              Soy Pablo, ingeniero de sistemas, y llevo más de 13 años entre producto, tecnología e IA.
-            </p>
-            <a
-              href="/sobre-pablo"
-              class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion"
-              onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'conoce-mi-historia', pagina: 'inicio' }); }"
-            >
-              Conoce mi historia ›
-            </a>
-          </div>
+        <section aria-labelledby="sobre-pablo" class="flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo px-5 py-5 sm:px-7">
+          <h2 id="sobre-pablo" class="text-2xl font-bold text-v2-texto">Quién te acompaña</h2>
+          <p class="text-base font-bold leading-6 text-v2-texto">Pablo Ríos, ingeniero de sistemas y fundador de LuciRMe AI</p>
+          <ul class="grid gap-3 lg:grid-cols-4">
+            {trayectoria.map(([cifra, texto]) => (
+              <li class="flex flex-col border-t-[0.8px] border-v2-borde pt-2.5">
+                <span class="text-xl font-extrabold text-v2-accion">{cifra}</span>
+                <span class="text-sm leading-5 text-v2-cuerpo">{texto}</span>
+              </li>
+            ))}
+          </ul>
+          <a
+            href="/sobre-pablo"
+            class="inline-flex min-h-11 items-center self-start text-sm font-bold text-v2-accion"
+            onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'conoce-mi-historia', pagina: 'inicio' }); }"
+          >
+            Conoce mi historia ›
+          </a>
         </section>
 
         <section aria-labelledby="t-proximamente" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-dashed border-v2-control bg-v2-superficie px-5 py-5 sm:px-7">
