@@ -10,6 +10,7 @@ import { CAMINOS, pasosGratis, type Camino, type PasoCamino } from "../data/cami
 import { RECURSOS, type Recurso } from "../data/recursos.ts";
 import { hayBaseDeDatos, sql } from "./db.ts";
 import { calcularAvance, type Avance } from "./avance.ts";
+import { leerSaldo, SIN_SALDO, type Saldo } from "./puntos.ts";
 
 export type EstadoMuestra = "nueva" | "mitad" | "terminado" | "sin-acceso";
 export const ESTADOS_MUESTRA: EstadoMuestra[] = ["nueva", "mitad", "terminado", "sin-acceso"];
@@ -34,9 +35,9 @@ export type SesionV2 =
       // Estado guardado de cada contenido (slug → estado), para marcar la casilla Ya lo apliqué.
       estados?: Record<string, string>;
       accesos: Acceso[];
-      // Personas que crearon cuenta con la invitación de esta persona.
-      invitadasConCuenta: number;
-      // Racha diaria y puntos, de los logros guardados.
+      // Puntos disponibles por origen y personas que crearon cuenta con su invitación.
+      saldo: Saldo;
+      // Racha diaria, de los logros guardados. Sus puntos son el total disponible.
       avance?: Avance;
     };
 
@@ -123,16 +124,16 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
   }
   if (!clerkId) return SIN_SESION;
 
-  const vacia: SesionV2 = { conSesion: true, estado: "nueva", progreso: {}, accesos: [], invitadasConCuenta: 0 };
+  const vacia: SesionV2 = { conSesion: true, estado: "nueva", progreso: {}, accesos: [], saldo: SIN_SALDO };
   if (!hayBaseDeDatos()) return vacia;
 
   try {
     const db = sql();
-    const [filas, derechos, invitadas, logros] = await Promise.all([
+    const [filas, derechos, saldo, logros] = await Promise.all([
       db`select p.contenido_slug, p.estado from progreso p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkId}`,
       db`select d.contenido_slug, d.origen from derechos d join usuarios u on u.id = d.usuario_id
          where u.clerk_user_id = ${clerkId} and (d.hasta is null or d.hasta > now())`,
-      db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id where u.clerk_user_id = ${clerkId}`,
+      leerSaldo(db, clerkId).catch((e) => (console.warn("No se pudieron leer los puntos", e), SIN_SALDO)),
       // Aparte del resto: si la tabla de logros falla, el progreso se sigue viendo.
       db`select a.dia::text as dia, a.puntos, a.tipo, a.cuenta_racha from avance_eventos a join usuarios u on u.id = a.usuario_id
          where u.clerk_user_id = ${clerkId}`.catch(() => undefined),
@@ -145,6 +146,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
     );
 
     const avance = logros && calcularAvance(logros.map((l) => ({ dia: l.dia as string, puntos: l.puntos as number, tipo: l.tipo as string, cuentaRacha: l.cuenta_racha as boolean })));
+    if (avance) avance.puntos = saldo.total;
 
     const leidosSet = new Set(filas.filter((f) => f.estado === "leida" || f.estado === "aplicada").map((f) => f.contenido_slug as string));
     const leidos: ProgresoCaminos = Object.fromEntries(
@@ -168,7 +170,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
 
     const estado: EstadoMuestra = todosTerminados(progreso) ? "terminado" : hayProgreso(progreso) || accesos.length ? "mitad" : "nueva";
     const estados = Object.fromEntries(filas.map((f) => [f.contenido_slug as string, f.estado as string]));
-    return { conSesion: true, estado, progreso, leidos, estados, accesos, invitadasConCuenta: (invitadas[0]?.n as number) ?? 0, avance };
+    return { conSesion: true, estado, progreso, leidos, estados, accesos, saldo, avance };
   } catch (e) {
     console.warn("No se pudo leer la sesión de Neon", e);
     return vacia;
@@ -206,7 +208,11 @@ const progresoMuestra = (estado: EstadoMuestra): ProgresoCaminos => {
   return { [a.slug]: 1, [b.slug]: 2 };
 };
 
-const invitadasMuestra: Record<EstadoMuestra, number> = { nueva: 0, mitad: 1, terminado: 4, "sin-acceso": 1 };
+const saldoMuestra = (estado: EstadoMuestra): Saldo => {
+  const invitados = { nueva: 0, mitad: 1, terminado: 4, "sin-acceso": 1 }[estado];
+  const aprendizaje = avanceMuestra(estado).puntos;
+  return { invitados, invitacion: invitados * 100, aprendizaje, total: invitados * 100 + aprendizaje };
+};
 
 export const avanceMuestra = (estado: EstadoMuestra): Avance =>
   estado === "nueva"
@@ -218,18 +224,11 @@ export const sesionDeMuestra = (estado: EstadoMuestra): SesionV2 => ({
   estado,
   progreso: progresoMuestra(estado),
   accesos: accesosMuestra(estado),
-  invitadasConCuenta: invitadasMuestra[estado],
-  avance: avanceMuestra(estado),
+  saldo: saldoMuestra(estado),
+  avance: { ...avanceMuestra(estado), puntos: saldoMuestra(estado).total },
 });
 
 export const leerMuestra = (valor: string | null): EstadoMuestra =>
   (ESTADOS_MUESTRA as string[]).includes(valor ?? "") ? (valor as EstadoMuestra) : "mitad";
-
-// Invitaciones que desbloquean un recurso de pago, leídas de recursos.ts. Hoy ningún recurso las define,
-// porque el N de cada uno sigue abierto en el PRD. Si no hay, la página no muestra segmentos ni inventa uno.
-export const invitacionesRequeridas = (): number | undefined => {
-  const n = RECURSOS.map((r) => r.invitaciones).filter((x): x is number => typeof x === "number");
-  return n.length ? Math.max(...n) : undefined;
-};
 
 export { porSlug as recursoPorSlug };

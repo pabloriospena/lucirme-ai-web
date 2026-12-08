@@ -35,8 +35,6 @@ export interface Recurso {
   acceso?: Acceso;
   // Clave en src/data/precios.ts, solo para recursos de pago.
   precio?: string;
-  // Invitaciones que desbloquean un recurso de pago.
-  invitaciones?: number;
 }
 
 export type Dificultad = "Para empezar" | "Para avanzar";
