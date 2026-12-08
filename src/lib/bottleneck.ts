@@ -60,10 +60,10 @@ export function calculateBottleneckDiagnosis(input: BottleneckDiagnosisInput): B
   const name = input.name || '';
   const email = input.email || '';
   const empresa = input.empresa || 'Mi Empresa';
-  const tamano = input.tamano || '11-50 personas';
-  const industria = input.industria || 'Tecnología/SaaS';
-  const pais = input.pais || 'Colombia';
-  const ciudad = input.ciudad || 'Bogotá';
+  const tamano = input.tamano || '';
+  const industria = input.industria || '';
+  const pais = input.pais || '';
+  const ciudad = input.ciudad || '';
 
   // Multipliers
   let freqMultiplier = 5;
@@ -105,7 +105,7 @@ export function calculateBottleneckDiagnosis(input: BottleneckDiagnosisInput): B
     recomendacion = 'Agendar conversación estratégica de 30 minutos con Pablo Ríos para definir una intervención prioritaria.';
   }
 
-  const empresaTag = `${empresa} · ${industria} (${ciudad}, ${pais})`;
+  const empresaTag = [empresa, industria, ciudad, pais].filter(Boolean).join(' · ');
 
   return {
     proceso,

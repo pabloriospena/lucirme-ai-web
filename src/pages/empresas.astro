@@ -1,9 +1,7 @@
 ---
+// Empresas con los tableros P6 y P7. Orden: problema, cómo trabajamos, qué recibes,
+// diagnóstico y próximamente. La versión anterior queda en el historial de git.
 import LayoutV2 from "../layouts/LayoutV2.astro";
-import { LINKS } from "../lib/constants.js";
-
-const whatsappBase = LINKS.whatsapp || "https://wa.me/573053046180";
-const calendlyUrl = LINKS.calendly_empresa || "https://calendly.com/pablorios";
 
 const serviceJsonLd = {
   "@context": "https://schema.org",
@@ -17,6 +15,78 @@ const serviceJsonLd = {
   audience: { "@type": "Audience", audienceType: "Empresas y equipos" },
 };
 
+const comoTrabajamos = [
+  { t: "Entendemos el proceso", d: "Primero el proceso real, después la tecnología." },
+  { t: "Lo practicamos con tu equipo", d: "Empezamos con un taller de inmersión sobre el proceso que elegiste." },
+  { t: "Queda andando", d: "Si los números justifican seguir, armamos un ciclo de trabajo a la medida." },
+];
+
+// [valor que recibe la API, texto visible, ayuda opcional]
+type Opcion = [string, string, string?];
+const preguntas: { clave: string; multi: boolean; titulo: string; opciones: Opcion[]; otro?: string }[] = [
+  {
+    clave: "proceso", multi: true, titulo: "¿Qué proceso te gustaría mejorar en tu equipo?", otro: "Describe el proceso",
+    opciones: [
+      ["Reportes y consolidación de información", "Reportes e información"],
+      ["Atención y seguimiento de clientes", "Atención a clientes"],
+      ["Documentación", "Documentación"],
+      ["Reuniones y seguimiento", "Reuniones y actas"],
+      ["Procesos administrativos", "Procesos administrativos"],
+      ["Ventas y marketing", "Ventas y comercial"],
+      ["Otro", "Otro"],
+    ],
+  },
+  {
+    clave: "frecuencia", multi: false, titulo: "¿Con qué frecuencia se repite este proceso?",
+    opciones: ["Varias veces al día", "Todos los días", "Varias veces por semana", "Una vez por semana", "Algunas veces al mes"].map((v) => [v, v]),
+  },
+  {
+    clave: "tiempo", multi: false, titulo: "¿Cuánto tiempo toma cada vez?",
+    opciones: [
+      ["Menos de 15 minutos", "Menos de 15 minutos"],
+      ["15–30 minutos", "15 a 30 minutos"],
+      ["30–60 minutos", "30 a 60 minutos"],
+      ["1–2 horas", "1 a 2 horas"],
+      ["Más de 2 horas", "Más de 2 horas"],
+    ],
+  },
+  {
+    clave: "personas", multi: false, titulo: "¿Cuántas personas participan en este proceso?",
+    opciones: ["1 persona", "2 a 3 personas", "4 a 5 personas", "Más de 5 personas"].map((v) => [v, v]),
+  },
+  {
+    clave: "impacto", multi: true, titulo: "¿Qué pasa cuando falla o se retrasa?", otro: "Describe qué pasa",
+    opciones: [
+      ["Perdemos tiempo de trabajo", "Perdemos tiempo de trabajo"],
+      ["Tenemos que repetir tareas o corregir errores", "Repetimos tareas o corregimos errores"],
+      ["Se retrasan otros procesos", "Se retrasan otros procesos"],
+      ["Afecta la atención o satisfacción de los clientes", "Afecta a los clientes"],
+      ["Perdemos oportunidades de venta o clientes", "Perdemos ventas o clientes"],
+      ["Genera costos adicionales", "Genera costos adicionales"],
+      ["Depende demasiado de una persona", "Depende de una sola persona"],
+      ["No tenemos suficiente información para saber qué está fallando", "No sabemos qué está fallando"],
+      ["Otro", "Otro"],
+    ],
+  },
+  {
+    clave: "esfuerzo", multi: false, titulo: "¿Qué tan difícil crees que sería cambiarlo?",
+    opciones: [
+      ["Fácil", "Fácil", "Ajustar hábitos o plantillas"],
+      ["Moderado", "Moderado", "Conectar herramientas"],
+      ["Difícil", "Difícil", "Sistemas antiguos"],
+      ["No tengo idea", "No tengo idea", "Lo revisamos en el diagnóstico"],
+    ],
+  },
+];
+const total = preguntas.length + 1;
+
+const tamanos = ["1-10 personas", "11-50 personas", "51-200 personas", "+200 personas"];
+const sectores = ["Tecnología/SaaS", "Servicios/Consultoría", "Salud/Veterinaria", "Comercio/Retail", "Manufactura/Logística", "Finanzas", "Otro"];
+
+const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
+const etiqueta = "text-sm font-bold text-v2-texto";
+const bloque = "flex flex-col gap-4";
+const h2 = "text-[22px] font-bold text-v2-texto sm:text-[26px]";
 ---
 
 <LayoutV2
@@ -24,652 +94,139 @@ const serviceJsonLd = {
   description="Encuentra un cuello de botella operativo en tu empresa, mide cuánto te está costando y decide si vale la pena intervenir. Soluciones con IA, automatización y adopción autónoma por Pablo Ríos."
   jsonLd={serviceJsonLd}
 >
-
-<div class="w-full bg-v2-fondo">
-    <!-- Empresas: elección de tamaño (Web v2). Las secciones anteriores están en _empresas-anterior.astro -->
-    <section class="mx-auto flex w-full max-w-[1120px] flex-col gap-8 px-5 pb-6 pt-10 sm:px-8 sm:pt-16">
-      <div class="flex max-w-[720px] flex-col gap-3">
-        <p class="text-sm font-bold text-v2-accion">Empresas</p>
+  <div class="w-full bg-v2-fondo">
+    <div class="mx-auto flex w-full max-w-[720px] flex-col gap-12 px-5 pb-12 pt-8 sm:px-8 sm:pt-14">
+      <section class={bloque}>
+        <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Empresas</span>
         <h1 class="text-[32px] font-extrabold leading-tight text-v2-texto sm:text-[44px]">Encuentra qué frena a tu equipo y qué hacer con la IA.</h1>
-        <p class="text-base leading-7 text-v2-cuerpo">Elige el tamaño de tu empresa.</p>
-      </div>
-      <ul class="grid gap-4 md:grid-cols-2">
-        {[
-          { n: "Pymes", t: "Para equipos pequeños que quieren ordenar un proceso con IA." },
-          { n: "Enterprise", t: "Para empresas grandes que quieren adoptar IA en varios equipos." },
-        ].map((c) => (
-          <li class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-borde bg-v2-superficie p-6">
-            <div class="flex items-center justify-between gap-3">
-              <h2 class="text-[22px] font-bold text-v2-texto">{c.n}</h2>
-              <span class="rounded-full border-[0.8px] border-v2-borde bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
-            </div>
-            <p class="text-base leading-6 text-v2-cuerpo">{c.t}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
+        <p class="text-base leading-7 text-v2-cuerpo">Siete preguntas cortas y recibes tu diagnóstico.</p>
+        <a href="#diagnostico" data-accion-principal class="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover sm:w-auto sm:self-start">Empezar diagnóstico</a>
+      </section>
 
-    <!-- 3 & 4. DIAGNÓSTICO OPERATIVO (CONSOLA INTERACTIVA COMPACTA SIN SCROLL NI PRESELECCIÓN) -->
-    <section
-      class="mx-auto w-full max-w-[1120px] px-5 py-12 sm:px-8 scroll-mt-20"
-      id="diagnostico"
-    >
-      <div class="mb-8 flex max-w-[720px] flex-col gap-2">
-        <h2 class="text-[26px] font-bold text-v2-texto">Diagnóstico de 7 pasos</h2>
-        <p class="text-base leading-6 text-v2-cuerpo">Responde siete preguntas cortas y recibe tu diagnóstico.</p>
-      </div>
+      <section class={bloque}>
+        <h2 class={h2}>Cómo trabajamos</h2>
+        <ol class="flex flex-col gap-4">
+          {comoTrabajamos.map((paso, i) => (
+            <li class="flex items-start gap-3">
+              <span aria-hidden="true" class="flex h-9 w-9 flex-none items-center justify-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte text-sm font-bold text-v2-accion">{i + 1}</span>
+              <span class="flex flex-col gap-0.5">
+                <b class="text-base text-v2-texto">{paso.t}</b>
+                <span class="text-sm leading-5 text-v2-cuerpo">{paso.d}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-      <!-- Consola Interactiva Compacta -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Columna Izquierda: Wizard Paso a Paso Compacto -->
-        <div
-          class="lg:col-span-12 mx-auto w-full max-w-[720px] flex flex-col bg-v2-fondo p-5 md:p-6 rounded-2xl border border-v2-borde shadow-sm relative min-h-[380px]"
-        >
-          <!-- Header del Wizard: Barra de Progreso y Paso actual -->
-          <div class="flex flex-col gap-2 pb-4 border-b border-v2-borde">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-v2-accion animate-pulse"
-                ></span>
-                <span
-                  class="font-mono text-xs font-semibold text-v2-marca-texto uppercase"
-                  id="step-counter">Paso 1 de 7</span
-                >
-              </div>
-              <span class="text-[11px] font-mono text-v2-suave" id="step-hint"
-                >Selecciona una opción</span
-              >
-            </div>
-            <!-- Barra de progreso de 7 tramos -->
-            <div id="progress-bar" role="progressbar" aria-label="Progreso del diagnóstico" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1" class="flex gap-1.5">
-<span data-seg class="h-2 flex-1 rounded-full bg-v2-neutro"></span>
-<span data-seg class="h-2 flex-1 rounded-full bg-v2-neutro"></span>
-<span data-seg class="h-2 flex-1 rounded-full bg-v2-neutro"></span>
-<span data-seg class="h-2 flex-1 rounded-full bg-v2-neutro"></span>
-<span data-seg class="h-2 flex-1 rounded-full bg-v2-neutro"></span>
-<span data-seg class="h-2 flex-1 rounded-full bg-v2-neutro"></span>
-<span data-seg class="h-2 flex-1 rounded-full bg-v2-neutro"></span>
+      <section class={bloque}>
+        <h2 class={h2}>Qué recibes</h2>
+        <div class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+          <div class="flex flex-wrap gap-2">
+            <span class="rounded-full border-[0.8px] border-v2-neutro px-3 py-1 text-xs font-bold text-v2-cuerpo">Ejemplo</span>
+            <span class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Portal de clientes</span>
+          </div>
+          <h3 class="text-lg font-bold text-v2-texto">Proyecto de tu equipo</h3>
+          <div aria-hidden="true" class="flex gap-1.5">
+            {Array.from({ length: 9 }, (_, i) => <span class={`h-2 flex-1 rounded-full ${i < 4 ? "bg-v2-accion" : "bg-v2-neutro"}`} />)}
+          </div>
+          <p class="text-sm leading-5 text-v2-cuerpo">4 de 9 entregables. Sigue la prueba con el equipo.</p>
+          <p class="text-sm leading-5 text-v2-cuerpo">Fases, entregables y decisiones en un solo lugar.</p>
+        </div>
+      </section>
+
+      <section id="diagnostico" class="flex scroll-mt-20 flex-col gap-4">
+        <h2 class={h2}>Tu diagnóstico</h2>
+        <div class="flex flex-col rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5 sm:p-6">
+          <div class="flex flex-col gap-2">
+            <span id="step-counter" class="text-sm font-bold text-v2-cuerpo">Paso 1 de {total}</span>
+            <div id="progress-bar" role="progressbar" aria-label="Progreso del diagnóstico" aria-valuemin="1" aria-valuemax={total} aria-valuenow="1" class="flex gap-1.5">
+              {Array.from({ length: total }, (_, i) => <span data-seg class={`h-2 flex-1 rounded-full ${i === 0 ? "bg-v2-accion" : "bg-v2-neutro"}`} />)}
             </div>
           </div>
 
-          <!-- Contenedor dinámico de pasos compacto -->
-          <div
-            class="py-4 flex-1 flex flex-col justify-between"
-            id="wizard-container"
-          >
-            <!-- Paso 1: Proceso -->
-            <div class="wizard-step flex flex-col gap-3" id="step-1">
-              <div class="flex flex-col gap-1">
-                <span
-                  class="font-mono text-xs font-semibold text-v2-marca-texto uppercase"
-                  >Paso 1 · Proceso</span
-                >
-                <h3 class="text-base md:text-lg font-bold text-v2-texto">
-                  ¿Qué proceso te gustaría mejorar en tu equipo?
-                </h3>
-              </div>
-              <div class="diag-group" role="group" id="group-proceso"
-              >
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('proceso', 'Reportes y consolidación de información', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Reportes e información</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('proceso', 'Atención y seguimiento de clientes', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Atención a clientes</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('proceso', 'Documentación', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Documentación</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('proceso', 'Reuniones y seguimiento', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Reuniones y minutas</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('proceso', 'Procesos administrativos', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Procesos administrativos</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('proceso', 'Ventas y marketing', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Ventas y comercial</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('proceso', 'Otro', this); document.getElementById('otro-proceso-input').classList.toggle('hidden');"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Otro (especificar)</span></span></button>
-                <input id="otro-proceso-input" class="hidden sm:col-span-2 w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo" placeholder="Describe el proceso..." type="text" oninput="currentSelections['proceso-otro'] = this.value;" />
-              </div>
-              
-            </div>
-
-            <!-- Paso 2: Frecuencia -->
-            <div class="wizard-step hidden flex flex-col gap-3" id="step-2">
-              <div class="flex flex-col gap-1">
-                <span
-                  class="font-mono text-xs font-semibold text-v2-marca-texto uppercase"
-                  >Paso 2 · Frecuencia</span
-                >
-                <h3 class="text-base md:text-lg font-bold text-v2-texto">
-                  ¿Con qué frecuencia se repite este proceso?
-                </h3>
-              </div>
-              <div class="diag-group" role="radiogroup" id="group-frecuencia"
-              >
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('frecuencia', 'Varias veces al día', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Varias veces al día</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('frecuencia', 'Todos los días', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Todos los días</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('frecuencia', 'Varias veces por semana', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Varias veces por semana</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('frecuencia', 'Una vez por semana', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Una vez por semana</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('frecuencia', 'Algunas veces al mes', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Algunas veces al mes</span></span></button>
-              </div>
-            </div>
-
-            <!-- Paso 3: Tiempo -->
-            <div class="wizard-step hidden flex flex-col gap-3" id="step-3">
-              <div class="flex flex-col gap-1">
-                <span
-                  class="font-mono text-xs font-semibold text-v2-marca-texto uppercase"
-                  >Paso 3 · Tiempo por ejecución</span
-                >
-                <h3 class="text-base md:text-lg font-bold text-v2-texto">
-                  ¿Cuánto tiempo consume cada sesión?
-                </h3>
-              </div>
-              <div class="diag-group" role="radiogroup" id="group-tiempo"
-              >
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('tiempo', 'Menos de 15 minutos', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Menos de 15 minutos</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('tiempo', '15–30 minutos', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>15–30 minutos</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('tiempo', '30–60 minutos', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>30–60 minutos</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('tiempo', '1–2 horas', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>1–2 horas</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('tiempo', 'Más de 2 horas', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Más de 2 horas</span></span></button>
-              </div>
-            </div>
-
-            <!-- Paso 4: Equipo -->
-            <div class="wizard-step hidden flex flex-col gap-3" id="step-4">
-              <div class="flex flex-col gap-1">
-                <span
-                  class="font-mono text-xs font-semibold text-v2-marca-texto uppercase"
-                  >Paso 4 · Equipo</span
-                >
-                <h3 class="text-base md:text-lg font-bold text-v2-texto">
-                  ¿Cuántas personas participan en este proceso?
-                </h3>
-              </div>
-              <div class="diag-group" role="radiogroup" id="group-personas">
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('personas', '1 persona', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>1 persona</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('personas', '2 a 3 personas', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>2 a 3 personas</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('personas', '4 a 5 personas', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>4 a 5 personas</span></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('personas', 'Más de 5 personas', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Más de 5 personas</span></span></button>
-              </div>
-            </div>
-
-            <!-- Paso 5: Impacto -->
-            <div class="wizard-step hidden flex flex-col gap-3" id="step-5">
-              <div class="flex flex-col gap-1">
-                <span
-                  class="font-mono text-xs font-semibold text-v2-marca-texto uppercase"
-                  >Paso 5 · Impacto</span
-                >
-                <h3 class="text-base md:text-lg font-bold text-v2-texto">
-                  ¿Cuál es el impacto principal cuando falla o se retrasa?
-                </h3>
-              </div>
-              <div class="diag-group" role="group" id="group-impacto"
-              >
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('impacto', 'Perdemos tiempo de trabajo', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Perdemos tiempo de trabajo</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('impacto', 'Tenemos que repetir tareas o corregir errores', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Repetir tareas / Errores</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('impacto', 'Se retrasan otros procesos', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Retrasan otros procesos</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('impacto', 'Afecta la atención o satisfacción de los clientes', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Afecta clientes</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('impacto', 'Perdemos oportunidades de venta o clientes', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Perdemos ventas/clientes</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('impacto', 'Genera costos adicionales', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Genera costos adicionales</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('impacto', 'Depende demasiado de una persona', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Depende de una persona</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('impacto', 'No tenemos suficiente información para saber qué está fallando', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Falta información</span></span></button>
-                <button type="button" class="diag-option" data-multi="1" role="checkbox" aria-checked="false" onclick="window.selectStepOption('impacto', 'Otro', this); document.getElementById('otro-impacto-input').classList.toggle('hidden');"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><span>Otro</span></span></button>
-              </div>
-              <input
-                type="text"
-                id="otro-impacto-input"
-                class="hidden w-full mt-2 px-3 py-2 border border-v2-control rounded-xl text-sm"
-                placeholder="Especifica el impacto..."
-                oninput="recalculateAssessment()"
-              />
-              
-            </div>
-
-            <!-- Paso 6: Viabilidad -->
-            <div class="wizard-step hidden flex flex-col gap-3" id="step-6">
-              <div class="flex flex-col gap-1">
-                <span
-                  class="font-mono text-xs font-semibold text-v2-marca-texto uppercase"
-                  >Paso 6 · Viabilidad</span
-                >
-                <h3 class="text-base md:text-lg font-bold text-v2-texto">
-                  ¿Qué tan difícil crees que sería cambiarlo?
-                </h3>
-              </div>
-              <div class="diag-group" role="radiogroup" id="group-esfuerzo"
-              >
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('esfuerzo', 'Fácil', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><div>
-                    <div>Fácil</div>
-                    <div>
-                      Alinear hábitos o plantillas
-                    </div>
-                  </div></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('esfuerzo', 'Moderado', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><div>
-                    <div>Moderado</div>
-                    <div>
-                      Conectar herramientas
-                    </div>
-                  </div></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('esfuerzo', 'Difícil', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><div>
-                    <div>Difícil</div>
-                    <div>
-                      Sistemas legados
-                    </div>
-                  </div></span></button>
-                <button type="button" class="diag-option" data-multi="0" role="radio" aria-checked="false" onclick="window.selectStepOption('esfuerzo', 'No tengo idea', this)"><span class="diag-mark" aria-hidden="true"></span><span class="diag-body"><div>
-                    <div>
-                      No tengo idea
-                    </div>
-                    <div>
-                      Explorarlo en diagnóstico
-                    </div>
-                  </div></span></button>
-              </div>
-            </div>
-
-            <!-- Paso 7: Datos de la Empresa y Contacto -->
-            <div class="wizard-step hidden flex flex-col gap-3" id="step-7">
-              <div class="flex flex-col gap-1">
-                <span
-                  class="font-mono text-xs font-semibold text-v2-marca-texto uppercase"
-                  >Paso 7 · Datos de la empresa</span
-                >
-                <h3 class="text-base md:text-lg font-bold text-v2-texto">
-                  Contexto para calibrar el diagnóstico
-                </h3>
-              </div>
-              <form
-                class="flex flex-col gap-2.5 pt-1 text-xs"
-                id="company-form"
-                onsubmit="event.preventDefault(); window.submitDiagnostic();"
-              >
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div class="flex flex-col gap-1">
-                    <label
-                      class="font-semibold text-v2-cuerpo"
-                      for="nombre-input">Tu Nombre *</label
-                    >
-                    <input
-                      class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo"
-                      id="nombre-input"
-                      placeholder="Ana María Pérez"
-                      required
-                      type="text"
-                    />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label
-                      class="font-semibold text-v2-cuerpo"
-                      for="email-input">Correo Corporativo *</label
-                    >
-                    <input
-                      class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo"
-                      id="email-input"
-                      placeholder="ana@empresa.com"
-                      required
-                      type="email"
-                    />
-                  </div>
-                </div>
-
-                <div class="flex flex-col gap-1">
-                  <label
-                    class="font-semibold text-v2-cuerpo"
-                    for="empresa-input">Nombre de la Empresa *</label
-                  >
-                  <input
-                    class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo"
-                    id="empresa-input"
-                    placeholder="Nombre de tu empresa"
-                    required
-                    type="text"
-                  />
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  <div class="flex flex-col gap-1">
-                    <label class="font-semibold text-v2-cuerpo" for="costo-input">Costo estimado por hora (COP)</label>
-                    <input class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo" id="costo-input" placeholder="Ej. 25000" type="number" />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="font-semibold text-v2-cuerpo" for="retrabajo-select">Frecuencia de retrabajo</label>
-                    <select class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo" id="retrabajo-select">
-                      <option value="Nunca/Casi nunca">Nunca/Casi nunca</option>
-                      <option value="Ocasional">Ocasional</option>
-                      <option value="Frecuente">Frecuente</option>
-                      <option value="No lo sé">No lo sé</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="flex flex-col gap-1">
-                  <label class="font-semibold text-v2-cuerpo" for="consecuencia-input">Consecuencia principal de errores o demoras</label>
-                  <input class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo" id="consecuencia-input" placeholder="Ej. Pérdida de clientes, estrés, costo extra" type="text" />
-                </div>
-                
-                <div class="flex flex-col gap-1">
-                  <label class="font-semibold text-v2-cuerpo" for="resultado-input">Resultado deseado</label>
-                  <input class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo" id="resultado-input" placeholder="Ej. Reducir tiempo a la mitad, menos errores" type="text" />
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div class="flex flex-col gap-1">
-                    <label
-                      class="font-semibold text-v2-cuerpo"
-                      for="tamano-select">Tamaño</label
-                    >
-                    <select
-                      class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo"
-                      id="tamano-select"
-                      required
-                    >
-                      <option value="1-10 personas">1–10 personas</option>
-                      <option selected value="11-50 personas"
-                        >11–50 personas</option
-                      >
-                      <option value="51-200 personas">51–200 personas</option>
-                      <option value="+200 personas">+200 personas</option>
-                    </select>
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label
-                      class="font-semibold text-v2-cuerpo"
-                      for="industria-select">Sector</label
-                    >
-                    <select
-                      class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo"
-                      id="industria-select"
-                      required
-                    >
-                      <option selected value="Tecnología/SaaS"
-                        >Tecnología / SaaS</option
-                      >
-                      <option value="Servicios/Consultoría"
-                        >Servicios / Consultoría</option
-                      >
-                      <option value="Salud/Veterinaria"
-                        >Salud / Veterinaria</option
-                      >
-                      <option value="Comercio/Retail">Comercio / Retail</option>
-                      <option value="Manufactura/Logística"
-                        >Manufactura / Logística</option
-                      >
-                      <option value="Finanzas">Finanzas</option>
-                      <option value="Otro">Otro</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div class="flex flex-col gap-1">
-                    <label class="font-semibold text-v2-cuerpo" for="pais-input"
-                      >País</label
-                    >
-                    <input
-                      class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo"
-                      id="pais-input"
-                      placeholder="Ej. Colombia"
-                      required
-                      type="text"
-                      value="Colombia"
-                    />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label
-                      class="font-semibold text-v2-cuerpo"
-                      for="ciudad-input">Ciudad</label
-                    >
-                    <input
-                      class="w-full text-xs px-3 py-2 rounded-lg border border-v2-control focus:border-v2-accion outline-none bg-v2-fondo"
-                      id="ciudad-input"
-                      placeholder="Ej. Bogotá"
-                      required
-                      type="text"
-                      value="Bogotá"
-                    />
-                  </div>
-                </div>
-
-                <div class="pt-1">
-                  <button
-                    id="submit-btn"
-                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-v2-accion text-v2-accion-texto text-xs font-semibold hover:bg-v2-accion-hover transition-colors shadow-2xs cursor-pointer"
-                    type="submit"
-                  >
-                    <span>Ver diagnóstico de cuello de botella →</span>
+          {preguntas.map((p, i) => (
+            <div class={`wizard-step flex flex-col gap-3 pt-5 ${i ? "hidden" : ""}`} data-paso={i + 1} data-clave={p.clave} data-es-multiple={p.multi ? "1" : "0"}>
+              <h3 id={`pregunta-${p.clave}`} tabindex="-1" class="text-lg font-bold leading-snug text-v2-texto">{p.titulo}</h3>
+              {p.multi && <p class="text-sm text-v2-cuerpo">Puedes elegir varias.</p>}
+              <div class="diag-group" role={p.multi ? "group" : "radiogroup"} aria-labelledby={`pregunta-${p.clave}`}>
+                {p.opciones.map(([valor, texto, ayuda]) => (
+                  <button type="button" class="diag-option" data-valor={valor} data-multi={p.multi ? "1" : "0"} role={p.multi ? "checkbox" : "radio"} aria-checked="false">
+                    <span class="diag-mark" aria-hidden="true"></span>
+                    <span class="diag-body"><span>{texto}</span>{ayuda && <span class="diag-ayuda">{ayuda}</span>}</span>
                   </button>
-                </div>
-                <input type="text" name="contacto_extra" data-trampa tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
-              </form>
+                ))}
+              </div>
+              {p.otro && (
+                <input type="text" data-otro={p.clave} aria-label={p.otro} placeholder={p.otro} class={`hidden ${campo}`} />
+              )}
             </div>
+          ))}
 
-            <!-- Vista de Diagnóstico Completado -->
-            <div
-              class="wizard-step hidden flex flex-col gap-3"
-              id="step-completed"
-            >
-              <div
-                class="p-3 bg-v2-marca-tinte border border-v2-marca-borde rounded-xl flex items-start gap-2.5"
-              >
-                <span
-                  class="material-symbols-outlined text-v2-accion text-xl shrink-0"
-                  >check_circle</span
-                >
-                <div class="flex flex-col gap-0.5">
-                  <h4 class="text-xs font-bold text-v2-texto">
-                    Diagnóstico completado y registrado
-                  </h4>
-                  <p class="text-[11px] text-v2-cuerpo">
-                    Revisa la tarjeta en el lateral con el cálculo de fuga
-                    operativa y descarga tu PDF.
-                  </p>
-                </div>
-              </div>
-              <div
-                class="p-3 bg-v2-superficie border border-v2-borde rounded-xl flex flex-col gap-1"
-              >
-                <span
-                  class="font-mono text-[10px] uppercase font-semibold text-v2-suave"
-                  >Resumen procesado:</span
-                >
-                <div
-                  class="text-xs text-v2-cuerpo leading-relaxed"
-                  id="completion-summary-text"
-                >
-                  Diagnóstico listo para analizar en conversación con Pablo.
-                </div>
-              </div>
-              <div class="flex items-center gap-2 pt-1">
-                <button
-                  class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-v2-cuerpo hover:text-v2-texto border border-v2-borde rounded-lg hover:bg-v2-superficie transition-colors cursor-pointer"
-                  onclick="window.goToStep(1)"
-                  type="button"
-                >
-                  <span class="material-symbols-outlined text-[15px]"
-                    >restart_alt</span
-                  >
-                  Reiniciar diagnóstico
-                </button>
-              </div>
-            </div>
-          </div>
+          <form id="company-form" class="wizard-step hidden flex flex-col gap-4 pt-5" data-paso={total} novalidate>
+            <h3 id="pregunta-datos" tabindex="-1" class="text-lg font-bold leading-snug text-v2-texto">¿A dónde enviamos tu diagnóstico?</h3>
+            <label class="flex flex-col gap-1.5"><span class={etiqueta}>Nombre</span>
+              <input id="nombre-input" class={campo} type="text" autocomplete="name" required /></label>
+            <label class="flex flex-col gap-1.5"><span class={etiqueta}>Correo del trabajo</span>
+              <input id="email-input" class={campo} type="email" autocomplete="email" required /></label>
+            <label class="flex flex-col gap-1.5"><span class={etiqueta}>Empresa</span>
+              <input id="empresa-input" class={campo} type="text" autocomplete="organization" required /></label>
 
-          <!-- Botones de Navegación del Wizard (Web v2: Siguiente es el único botón de color; sin Atrás en el paso 1) -->
+            <details class="group rounded-[14px] border-[0.8px] border-v2-borde bg-v2-superficie p-4">
+              <summary class="flex min-h-11 cursor-pointer list-none flex-col gap-1 [&::-webkit-details-marker]:hidden">
+                <span class="flex items-center justify-between gap-3">
+                  <b class="text-base text-v2-texto">Afinar el cálculo</b>
+                  <span class="rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Opcional</span>
+                </span>
+                <span class="text-sm text-v2-cuerpo">Costo por hora, tamaño, sector y ciudad.</span>
+                <span class="text-sm font-bold text-v2-accion group-open:hidden">Abrir ›</span>
+                <span class="hidden text-sm font-bold text-v2-accion group-open:inline">Cerrar</span>
+              </summary>
+              <div class="flex flex-col gap-4 pt-4">
+                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Costo por hora en tu moneda</span>
+                  <input id="costo-input" class={campo} type="number" min="0" inputmode="numeric" /></label>
+                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Tamaño de la empresa</span>
+                  <select id="tamano-select" class={campo}>
+                    <option value="">Sin elegir</option>
+                    {tamanos.map((t) => <option value={t}>{t}</option>)}
+                  </select></label>
+                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Sector</span>
+                  <select id="industria-select" class={campo}>
+                    <option value="">Sin elegir</option>
+                    {sectores.map((s) => <option value={s}>{s.replace("/", " y ")}</option>)}
+                  </select></label>
+                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Ciudad</span>
+                  <input id="ciudad-input" class={campo} type="text" autocomplete="address-level2" /></label>
+              </div>
+            </details>
+
+            <input type="text" name="contacto_extra" data-trampa tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+          </form>
+
           <p id="diag-count" role="status" class="diag-count"></p>
           <div id="diag-error" role="alert" class="diag-error hidden">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
             <span id="diag-error-texto"></span>
           </div>
-          <div class="diag-nav" id="wizard-navigation">
-            <button class="diag-back hidden" id="btn-prev" onclick="window.prevStep()" type="button">‹ Atrás</button>
-            <button class="diag-next" id="btn-next" onclick="window.nextStep()" type="button" aria-disabled="true">Siguiente</button>
-          </div>
-          <div class="hidden" id="step-dots"></div>
-        </div>
-
-        <!-- Columna Derecha: Tarjeta Viva "Tu cuello de botella" (oculta en Web v2; el diseño es de una columna) -->
-        <div class="hidden lg:col-span-5 lg:sticky lg:top-20">
-          <div
-            class="bg-v2-fondo rounded-2xl border border-v2-borde shadow-sm p-5 md:p-6 flex flex-col gap-4"
-            id="assessment-card"
-          >
-            <div
-              class="flex items-center justify-between pb-2 border-b border-v2-borde"
-            >
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-v2-exito"></span>
-                <span
-                  class="font-mono text-xs font-semibold uppercase tracking-wider text-v2-texto"
-                  >Tu cuello de botella</span
-                >
-              </div>
-              <span class="font-mono text-[10px] text-v2-suave"
-                >Evaluación en vivo</span
-              >
-            </div>
-
-            <!-- Proceso Activo -->
-            <div
-              class="flex flex-col gap-1 bg-v2-superficie p-3 rounded-xl border border-v2-borde"
-            >
-              <span class="font-mono text-[10px] uppercase text-v2-suave"
-                >Proceso identificado:</span
-              >
-              <h3
-                class="text-sm font-bold text-v2-texto leading-snug"
-                id="card-proceso"
-              >
-                Selecciona tus respuestas...
-              </h3>
-              <span
-                class="text-[10px] text-v2-suave font-mono"
-                id="card-company-tag">Tus datos aparecerán aquí</span
-              >
-            </div>
-
-            <!-- Resumen en tiempo real -->
-            <div class="grid grid-cols-2 gap-2 text-xs">
-              <div
-                class="p-2.5 bg-v2-superficie rounded-xl border border-v2-borde flex flex-col gap-0.5"
-              >
-                <span class="font-mono text-[10px] text-v2-suave"
-                  >Frecuencia:</span
-                >
-                <span class="font-semibold text-v2-texto" id="card-frecuencia"
-                  >-</span
-                >
-              </div>
-              <div
-                class="p-2.5 bg-v2-superficie rounded-xl border border-v2-borde flex flex-col gap-0.5"
-              >
-                <span class="font-mono text-[10px] text-v2-suave"
-                  >Tiempo estimado:</span
-                >
-                <span class="font-semibold text-v2-accion" id="card-tiempo"
-                  >Por calcular</span
-                >
-              </div>
-              <div
-                class="p-2.5 bg-v2-superficie rounded-xl border border-v2-borde flex flex-col gap-0.5"
-              >
-                <span class="font-mono text-[10px] text-v2-suave"
-                  >Personas involucradas:</span
-                >
-                <span class="font-semibold text-v2-texto" id="card-personas"
-                  >-</span
-                >
-              </div>
-              <div
-                class="p-2.5 bg-v2-superficie rounded-xl border border-v2-borde flex flex-col gap-0.5"
-              >
-                <span class="font-mono text-[10px] text-v2-suave"
-                  >Esfuerzo de mejora:</span
-                >
-                <span class="font-semibold text-v2-texto" id="card-esfuerzo"
-                  >-</span
-                >
-              </div>
-            </div>
-
-            <div
-              class="p-2.5 bg-v2-superficie rounded-xl border border-v2-borde flex flex-col gap-0.5 text-xs"
-            >
-              <span class="font-mono text-[10px] text-v2-suave"
-                >Impacto principal:</span
-              >
-              <span class="font-semibold text-v2-texto" id="card-impacto"
-                >-</span
-              >
-            </div>
-
-            <!-- Indicador Prioridad -->
-            <div
-              class="p-3 bg-v2-marca-tinte border border-v2-marca-borde rounded-xl flex flex-col gap-1.5"
-            >
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-v2-marca-texto"
-                  >¿Vale la pena intervenir?</span
-                >
-                <span
-                  class="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-v2-chip text-v2-cuerpo uppercase"
-                  id="card-priority-badge">Sin selección</span
-                >
-              </div>
-              <p
-                class="text-[11px] text-v2-cuerpo leading-relaxed"
-                id="card-justification"
-              >
-                Responde las preguntas del diagnóstico a la izquierda para
-                estimar la fuga de tiempo semanal de tu equipo.
-              </p>
-            </div>
-
-            <!-- Mensaje clave de LuciRMe -->
-            <div
-              class="p-3 bg-v2-chip rounded-xl text-[11px] text-v2-cuerpo leading-relaxed border border-v2-borde"
-            >
-              <span class="font-semibold text-v2-texto">Criterio LuciRMe:</span
-              > Primero entendemos el proceso real antes de proponer tecnología o
-              IA.
-            </div>
-
-            <!-- Botón CTA WhatsApp -->
-            <a
-              class="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-v2-accion text-v2-accion-texto text-xs font-semibold hover:bg-v2-accion-hover transition-colors shadow-2xs text-center cursor-pointer"
-              href={`${whatsappBase}?text=${encodeURIComponent("Hola Pablo, quiero revisar un proceso operativo en mi empresa.")}`}
-              id="card-whatsapp-btn"
-              rel="noopener noreferrer"
-              target="_blank"
-              onclick="if (window.posthog) { window.posthog.capture('bottleneck_diagnosis_whatsapp_click', { origen: 'diagnostico_card' }); }"
-            >
-              <span class="material-symbols-outlined text-[17px]">chat</span>
-              <span>Quiero revisar este proceso con Pablo</span>
-            </a>
-
-            <div class="grid grid-cols-2 gap-2 pt-0.5 w-full">
-              <button
-                type="button"
-                onclick="window.downloadPDF()"
-                class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-v2-borde text-xs font-medium text-v2-cuerpo hover:bg-v2-superficie transition-colors shadow-2xs cursor-pointer"
-              >
-                <span
-                  class="material-symbols-outlined text-[15px] text-v2-suave"
-                  >download</span
-                >
-                <span>Descargar PDF</span>
-              </button>
-              <button
-                type="button"
-                onclick="window.shareDiagnostic()"
-                class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-v2-borde text-xs font-medium text-v2-cuerpo hover:bg-v2-superficie transition-colors shadow-2xs cursor-pointer"
-              >
-                <span
-                  class="material-symbols-outlined text-[15px] text-v2-suave"
-                  >share</span
-                >
-                <span>Compartir</span>
-              </button>
-            </div>
+          <button id="submit-btn" form="company-form" type="submit" class="mt-2 hidden min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-wait">Ver mi diagnóstico</button>
+          <div class="diag-nav">
+            <button class="diag-sec hidden" id="btn-prev" type="button">Atrás</button>
+            <button class="diag-sec diag-next" id="btn-next" type="button" aria-disabled="true">Siguiente</button>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
+      <section class={bloque}>
+        <h2 class={h2}>Próximamente</h2>
+        <div class="flex flex-col items-start gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-superficie p-5">
+          <span class="rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
+          <b class="text-lg text-v2-texto">Pymes y Enterprise</b>
+        </div>
+      </section>
+    </div>
   </div>
 
-    <style is:global>
-  #diagnostico .diag-group { display: flex; flex-direction: column; gap: 10px; max-width: 520px; padding-top: 4px; }
+  <style is:global>
+  #diagnostico .diag-group { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
   #diagnostico .diag-option { min-height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; text-align: left; border: 0.8px solid var(--color-v2-control); border-radius: 14px; background: var(--color-v2-fondo); color: var(--color-v2-texto); font-size: 16px; line-height: 24px; cursor: pointer; }
   #diagnostico .diag-option[data-sel] { border: 1.6px solid var(--color-v2-accion); background: var(--color-v2-marca-tinte); }
   #diagnostico .diag-option[data-error] { border-color: var(--color-v2-error); }
@@ -682,607 +239,180 @@ const serviceJsonLd = {
   #diagnostico .diag-option[data-sel][data-multi="1"] .diag-mark { background: var(--color-v2-accion); }
   #diagnostico .diag-option[data-sel][data-multi="1"] .diag-mark::after { content: ""; width: 6px; height: 11px; margin-top: -2px; border: solid var(--color-v2-accion-texto); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
   #diagnostico .diag-body { display: flex; flex-direction: column; font-size: 16px; line-height: 24px; }
-  #diagnostico .diag-body div:nth-child(2) { font-size: 14px; line-height: 20px; color: var(--color-v2-cuerpo); }
+  #diagnostico .diag-ayuda { font-size: 14px; line-height: 20px; color: var(--color-v2-cuerpo); }
   #diagnostico .diag-count { min-height: 20px; margin: 8px 0 0; font-size: 14px; color: var(--color-v2-cuerpo); }
-  #diagnostico .diag-error { display: flex; gap: 10px; align-items: flex-start; max-width: 520px; margin-top: 10px; padding: 12px 16px; border: 0.8px solid var(--color-v2-error); border-radius: 14px; background: var(--color-v2-fondo); color: var(--color-v2-error); font-size: 14px; line-height: 20px; font-weight: 600; }
+  #diagnostico .diag-error { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 12px 16px; border: 0.8px solid var(--color-v2-error); border-radius: 14px; background: var(--color-v2-fondo); color: var(--color-v2-error); font-size: 14px; line-height: 20px; font-weight: 600; }
   #diagnostico .diag-error.hidden { display: none; }
   #diagnostico .diag-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 0.8px solid var(--color-v2-borde); }
-  #diagnostico .diag-back { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--color-v2-accion); font-size: 16px; font-weight: 700; cursor: pointer; }
-  #diagnostico .diag-back.hidden { display: none; }
-  #diagnostico .diag-next { margin-left: auto; min-height: 52px; padding: 0 28px; border: 0; border-radius: 9999px; background: var(--color-v2-accion); color: var(--color-v2-accion-texto); font-size: 16px; font-weight: 700; cursor: pointer; }
-  #diagnostico .diag-next:hover { background: var(--color-v2-accion-hover); }
-  #diagnostico .diag-next[aria-disabled="true"] { background: var(--color-v2-borde); color: var(--color-v2-cuerpo); cursor: not-allowed; }
-  #diagnostico .diag-next.hidden { display: none; }
+  #diagnostico .diag-sec { min-height: 52px; padding: 0 28px; border: 0.8px solid var(--color-v2-control); border-radius: 9999px; background: var(--color-v2-fondo); color: var(--color-v2-texto); font-size: 16px; font-weight: 700; cursor: pointer; }
+  #diagnostico .diag-sec:hover { background: var(--color-v2-chip); }
+  #diagnostico .diag-sec.hidden { display: none; }
+  #diagnostico .diag-next { margin-left: auto; }
+  #diagnostico .diag-next[aria-disabled="true"] { color: var(--color-v2-cuerpo); border-color: var(--color-v2-borde); cursor: not-allowed; }
 </style>
 
-  <!-- 10. DEDICATED EMPRESAS FOOTER -->
-
-  <!-- Script empaquetado por Vite con import estático de pdfGenerator -->
   <script>
-    import { generateBottleneckPDF } from "../lib/pdfGenerator";
+    const raiz = document.getElementById("diagnostico")!;
+    const pasos = Array.from(raiz.querySelectorAll<HTMLElement>(".wizard-step"));
+    const total = pasos.length;
+    const anterior = document.getElementById("btn-prev")!;
+    const siguiente = document.getElementById("btn-next")!;
+    const enviar = document.getElementById("submit-btn") as HTMLButtonElement;
+    const valor = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement).value.trim();
+    const posthog = () => (window as any).posthog;
+    let actual = 1;
 
-    let currentStep = 1;
-    const totalSteps = 7;
+    const pasoActual = () => pasos[actual - 1];
+    const elegidas = (paso: HTMLElement) =>
+      Array.from(paso.querySelectorAll<HTMLElement>(".diag-option[data-sel]")).map((b) => b.dataset.valor!);
 
-    const currentSelections: Record<string, any> = {
-      proceso: [],
-      frecuencia: "",
-      tiempo: "",
-      personas: "",
-      impacto: [],
-      esfuerzo: "",
-      costoHora: "",
-      frecuenciaRetrabajo: "",
-      consecuenciaPrincipal: "",
-      resultadoDeseado: "",
-      name: "",
-      email: "",
-      empresa: "",
-      tamano: "11-50 personas",
-      industria: "Tecnología/SaaS",
-      pais: "Colombia",
-      ciudad: "Bogotá",
-    };
+    function ocultarError() {
+      document.getElementById("diag-error")!.classList.add("hidden");
+      raiz.querySelectorAll("[data-error]").forEach((el) => el.removeAttribute("data-error"));
+    }
 
-    function setSegmentos(n: number) {
-      const barra = document.getElementById("progress-bar");
-      if (!barra) return;
+    function mostrarError(texto: string) {
+      document.getElementById("diag-error-texto")!.textContent = texto;
+      document.getElementById("diag-error")!.classList.remove("hidden");
+    }
+
+    function actualizar() {
+      const paso = pasoActual();
+      const ultimo = actual === total;
+      const n = ultimo ? 0 : elegidas(paso).length;
+      siguiente.setAttribute("aria-disabled", n ? "false" : "true");
+      document.getElementById("diag-count")!.textContent =
+        paso.dataset.esMultiple === "1" && n ? `${n} ${n === 1 ? "elegida" : "elegidas"}.` : "";
+    }
+
+    function irA(n: number) {
+      actual = n;
+      const ultimo = n === total;
+      pasos.forEach((p, i) => p.classList.toggle("hidden", i !== n - 1));
+      document.getElementById("step-counter")!.textContent = `Paso ${n} de ${total}`;
+      const barra = document.getElementById("progress-bar")!;
       barra.setAttribute("aria-valuenow", String(n));
-      barra.setAttribute("aria-valuetext", `Paso ${n} de ${totalSteps}`);
       barra.querySelectorAll("[data-seg]").forEach((el, i) => {
         el.classList.toggle("bg-v2-accion", i < n);
         el.classList.toggle("bg-v2-neutro", i >= n);
       });
+      anterior.classList.toggle("hidden", n === 1);
+      siguiente.classList.toggle("hidden", ultimo);
+      enviar.classList.toggle("hidden", !ultimo);
+      enviar.classList.toggle("flex", ultimo);
+      ocultarError();
+      actualizar();
+      pasoActual().querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+      if (raiz.getBoundingClientRect().top < 0) raiz.scrollIntoView({ block: "start" });
     }
 
-    function updateProgressBar() {
-      const bar = document.getElementById("progress-bar");
-      const counter = document.getElementById("step-counter");
-      const prevBtn = document.getElementById(
-        "btn-prev",
-      ) as HTMLButtonElement | null;
-      const nextBtn = document.getElementById("btn-next");
-      const stepHint = document.getElementById("step-hint");
-      const dotsContainer = document.getElementById("step-dots");
-
-      if (!bar || !counter) return;
-
-      if (currentStep <= totalSteps) {
-        setSegmentos(currentStep);
-        counter.innerText = `Paso ${currentStep} de ${totalSteps}`;
-        if (prevBtn) prevBtn.classList.toggle("hidden", currentStep === 1);
-
-        if (currentStep === totalSteps) {
-          if (nextBtn) nextBtn.classList.add("hidden");
-          if (stepHint) stepHint.innerText = "Último paso · Datos de contacto";
-        } else {
-          if (nextBtn) nextBtn.classList.remove("hidden");
-          if (stepHint) stepHint.innerText = "Selecciona una opción";
+    raiz.querySelectorAll<HTMLElement>(".diag-option").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        const paso = boton.closest<HTMLElement>(".wizard-step")!;
+        const multiple = paso.dataset.esMultiple === "1";
+        const marcar = (b: Element, si: boolean) => {
+          b.toggleAttribute("data-sel", si);
+          b.setAttribute("aria-checked", String(si));
+        };
+        if (multiple) marcar(boton, !boton.hasAttribute("data-sel"));
+        else paso.querySelectorAll(".diag-option").forEach((b) => marcar(b, b === boton));
+        if (boton.dataset.valor === "Otro") {
+          paso.querySelector("[data-otro]")?.classList.toggle("hidden", !boton.hasAttribute("data-sel"));
         }
+        ocultarError();
+        actualizar();
+      });
+    });
 
-        if (dotsContainer) {
-          dotsContainer.innerHTML = "";
-          for (let i = 1; i <= totalSteps; i++) {
-            const dot = document.createElement("span");
-            dot.className = `h-2 rounded-full transition-all ${i === currentStep ? "bg-v2-accion w-4" : i < currentStep ? "bg-v2-marca-borde w-2" : "bg-v2-borde w-2"}`;
-            dotsContainer.appendChild(dot);
-          }
-        }
-      } else {
-        setSegmentos(totalSteps);
-        counter.innerText = "Diagnóstico Finalizado";
-        if (stepHint) stepHint.innerText = "Evaluación generada";
-        if (prevBtn) prevBtn.disabled = false;
-        if (nextBtn) nextBtn.classList.add("hidden");
-        if (dotsContainer) {
-          dotsContainer.innerHTML =
-            '<span class="text-xs font-mono text-v2-exito font-semibold">100% Completado</span>';
-        }
+    siguiente.addEventListener("click", () => {
+      const paso = pasoActual();
+      if (!elegidas(paso).length) {
+        mostrarError(paso.dataset.esMultiple === "1" ? "Elige al menos una opción para continuar." : "Elige una opción para continuar.");
+        paso.querySelectorAll(".diag-option").forEach((el) => el.setAttribute("data-error", "1"));
+        paso.querySelector<HTMLElement>(".diag-option")?.focus();
+        return;
       }
+      irA(actual + 1);
+    });
+    anterior.addEventListener("click", () => irA(actual - 1));
+
+    function respuestas() {
+      const datos: Record<string, string | string[]> = {};
+      pasos.slice(0, -1).forEach((paso) => {
+        const clave = paso.dataset.clave!;
+        const otro = paso.querySelector<HTMLInputElement>("[data-otro]")?.value.trim();
+        const lista = elegidas(paso).map((v) => (v === "Otro" && otro ? otro : v));
+        datos[clave] = paso.dataset.esMultiple === "1" ? lista : lista[0] || "";
+      });
+      return datos;
     }
 
-    function goToStep(step: number) {
-      document
-        .querySelectorAll(".wizard-step")
-        .forEach((el) => el.classList.add("hidden"));
-
-      currentStep = step;
-      if (step <= totalSteps) {
-        const targetStep = document.getElementById(`step-${step}`);
-        if (targetStep) targetStep.classList.remove("hidden");
-      } else {
-        const compStep = document.getElementById("step-completed");
-        if (compStep) compStep.classList.remove("hidden");
-      }
-
-      updateProgressBar();
-      hideError();
-      updateNav();
-    }
-
-    function nextStep() {
-      if (currentStep < totalSteps) {
-        if (!hasAnswer(currentStep)) {
-          showError();
+    document.getElementById("company-form")!.addEventListener("input", ocultarError);
+    document.getElementById("company-form")!.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (actual !== total || enviar.disabled) return;
+      ocultarError();
+      const faltan: [string, string, (v: string) => boolean][] = [
+        ["nombre-input", "Escribe tu nombre.", (v) => !!v],
+        ["email-input", "Escribe un correo válido.", (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)],
+        ["empresa-input", "Escribe el nombre de tu empresa.", (v) => !!v],
+      ];
+      for (const [id, mensaje, vale] of faltan) {
+        if (!vale(valor(id))) {
+          mostrarError(mensaje);
+          document.getElementById(id)!.focus();
           return;
         }
-        goToStep(currentStep + 1);
-      }
-    }
-
-    function prevStep() {
-      if (currentStep > 1) {
-        goToStep(currentStep - 1);
-      }
-    }
-
-    const PASOS = ["proceso", "frecuencia", "tiempo", "personas", "impacto", "esfuerzo"];
-    const MULTIPLES = ["proceso", "impacto"];
-
-    function setSel(btn: Element, on: boolean) {
-      if (on) btn.setAttribute("data-sel", "1");
-      else btn.removeAttribute("data-sel");
-      btn.setAttribute("aria-checked", on ? "true" : "false");
-    }
-
-    function hasAnswer(step: number): boolean {
-      const cat = PASOS[step - 1];
-      if (!cat) return true;
-      const v = currentSelections[cat];
-      return Array.isArray(v) ? v.length > 0 : !!v;
-    }
-
-    function hideError() {
-      document.getElementById("diag-error")?.classList.add("hidden");
-      document.querySelectorAll(".diag-option[data-error]").forEach((el) => el.removeAttribute("data-error"));
-    }
-
-    function showError() {
-      const cat = PASOS[currentStep - 1];
-      const multi = MULTIPLES.includes(cat);
-      const box = document.getElementById("diag-error");
-      const txt = document.getElementById("diag-error-texto");
-      if (txt) txt.textContent = multi ? "Elige al menos una opción para continuar." : "Elige una opción para continuar.";
-      box?.classList.remove("hidden");
-      document.querySelectorAll(`#group-${cat} .diag-option`).forEach((el) => el.setAttribute("data-error", "1"));
-      (document.querySelector(`#group-${cat} .diag-option`) as HTMLElement | null)?.focus();
-    }
-
-    function updateNav() {
-      const next = document.getElementById("btn-next");
-      if (next) next.setAttribute("aria-disabled", hasAnswer(currentStep) ? "false" : "true");
-      const cat = PASOS[currentStep - 1];
-      const count = document.getElementById("diag-count");
-      if (count) {
-        const v = currentSelections[cat];
-        count.textContent = MULTIPLES.includes(cat) && Array.isArray(v) && v.length > 0
-          ? `${v.length} ${v.length === 1 ? "elegida" : "elegidas"}.`
-          : "";
-      }
-    }
-
-    function selectStepOption(
-      category: string,
-      value: string,
-      btnElement: HTMLElement,
-    ) {
-      if (MULTIPLES.includes(category)) {
-        if (!Array.isArray(currentSelections[category])) {
-          currentSelections[category] = [];
-        }
-        const index = currentSelections[category].indexOf(value);
-        if (index > -1) currentSelections[category].splice(index, 1);
-        else currentSelections[category].push(value);
-        setSel(btnElement, index === -1);
-      } else {
-        currentSelections[category] = value;
-        btnElement.parentElement?.querySelectorAll(".diag-option").forEach((btn) => setSel(btn, btn === btnElement));
-      }
-      hideError();
-      updateNav();
-
-      recalculateAssessment();
-
-    }
-
-    function calculateEstimatedWeeklyHours() {
-      if (!currentSelections.proceso && !currentSelections.frecuencia) {
-        return 0;
       }
 
-      let freqMultiplier = 5;
-      if (currentSelections.frecuencia.includes("Varias veces al día"))
-        freqMultiplier = 15;
-      else if (currentSelections.frecuencia.includes("Todos los días"))
-        freqMultiplier = 5;
-      else if (currentSelections.frecuencia.includes("Varias veces por semana"))
-        freqMultiplier = 3;
-      else if (currentSelections.frecuencia.includes("Una vez por semana"))
-        freqMultiplier = 1;
-      else if (currentSelections.frecuencia.includes("Algunas veces al mes"))
-        freqMultiplier = 0.5;
-
-      let timeValue = 1.5;
-      if (currentSelections.tiempo.includes("Menos de 15 minutos"))
-        timeValue = 0.2;
-      else if (currentSelections.tiempo.includes("15–30 minutos"))
-        timeValue = 0.4;
-      else if (currentSelections.tiempo.includes("30–60 minutos"))
-        timeValue = 0.75;
-      else if (currentSelections.tiempo.includes("1–2 horas")) timeValue = 1.5;
-      else if (currentSelections.tiempo.includes("Más de 2 horas"))
-        timeValue = 2.5;
-
-      let personsCount = 2;
-      if (currentSelections.personas.includes("1 persona")) personsCount = 1;
-      else if (currentSelections.personas.includes("2 a 3 personas"))
-        personsCount = 2.5;
-      else if (currentSelections.personas.includes("4 a 5 personas"))
-        personsCount = 4.5;
-      else if (currentSelections.personas.includes("Más de 5 personas"))
-        personsCount = 6;
-
-      return Math.round(freqMultiplier * timeValue * personsCount * 10) / 10;
-    }
-
-    function recalculateAssessment() {
-      const hasSelections = !!currentSelections.proceso;
-
-      const elProc = document.getElementById("card-proceso");
-      if (elProc) {
-        elProc.innerText = hasSelections
-          ? (Array.isArray(currentSelections.proceso) ? currentSelections.proceso.join(', ') : currentSelections.proceso)
-          : "Selecciona tus respuestas...";
-      }
-
-      const elFreq = document.getElementById("card-frecuencia");
-      if (elFreq) {
-        elFreq.innerText = currentSelections.frecuencia || "-";
-      }
-
-      const weeklyHours = calculateEstimatedWeeklyHours();
-      const elTime = document.getElementById("card-tiempo");
-      if (elTime) {
-        elTime.innerText = hasSelections
-          ? `~${weeklyHours} h/semana`
-          : "Por calcular";
-      }
-
-      const elPers = document.getElementById("card-personas");
-      if (elPers) elPers.innerText = currentSelections.personas || "-";
-
-      const elImp = document.getElementById("card-impacto");
-      if (elImp) {
-          let impactoDisplay = Array.isArray(currentSelections.impacto) ? [...currentSelections.impacto] : [];
-          const elOtroInput = document.getElementById('otro-impacto-input') as HTMLInputElement;
-          if (elOtroInput && !elOtroInput.classList.contains('hidden') && elOtroInput.value) {
-              impactoDisplay = impactoDisplay.filter(i => i !== 'Otro');
-              impactoDisplay.push(elOtroInput.value);
-          }
-          elImp.innerText = impactoDisplay.length > 0 ? impactoDisplay.join(', ') : "-";
-      }
-
-      const elEsf = document.getElementById("card-esfuerzo");
-      if (elEsf) elEsf.innerText = currentSelections.esfuerzo || "-";
-
-      const elTag = document.getElementById("card-company-tag");
-      if (elTag) {
-        elTag.innerText = currentSelections.empresa
-          ? `${currentSelections.empresa} · ${currentSelections.industria} (${currentSelections.ciudad}, ${currentSelections.pais})`
-          : "Tus datos aparecerán aquí";
-      }
-
-      const badge = document.getElementById("card-priority-badge");
-      const justification = document.getElementById("card-justification");
-
-      if (!hasSelections) {
-        if (badge) {
-          badge.className =
-            "px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-v2-chip text-v2-cuerpo uppercase";
-          badge.innerText = "Sin selección";
-        }
-        if (justification) {
-          justification.innerHTML =
-            "Responde las preguntas del diagnóstico a la izquierda para estimar la fuga de tiempo semanal de tu equipo.";
-        }
-        return;
-      }
-
-      let prioridad: "Alta" | "Media" = "Media";
-      if (
-        weeklyHours >= 12 ||
-        currentSelections.impacto.includes("ingresos") ||
-        currentSelections.impacto.includes("varios") ||
-        currentSelections.impacto.includes("cliente")
-      ) {
-        prioridad = "Alta";
-      }
-
-      if (badge && justification) {
-        if (prioridad === "Alta") {
-          badge.className =
-            "px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-v2-pago-fondo text-v2-pago-texto uppercase";
-          badge.innerText = "Prioridad: Alta";
-          justification.innerHTML = `Este proceso genera una fuga de aproximadamente <strong class="text-v2-texto">~${weeklyHours} horas/semana</strong> combinando alta recurrencia e impacto directo en la operación.`;
-        } else {
-          badge.className =
-            "px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-v2-marca-tinte text-v2-marca-texto uppercase";
-          badge.innerText = "Prioridad: Media";
-          justification.innerHTML = `Este proceso genera cerca de <strong class="text-v2-texto">~${weeklyHours} horas/semana</strong>. Recomendamos simplificarlo o automatizar pasos clave.`;
-        }
-      }
-
-      const waBtn = document.getElementById(
-        "card-whatsapp-btn",
-      ) as HTMLAnchorElement | null;
-      if (waBtn) {
-        const encodedMsg = encodeURIComponent(
-          `Hola Pablo, completé el diagnóstico de LuciRMe AI para ${currentSelections.empresa || "mi empresa"} (${currentSelections.pais}):\n\n` +
-            `• Proceso a mejorar: ${currentSelections.proceso}\n` +
-            `• Frecuencia: ${currentSelections.frecuencia}\n` +
-            `• Tiempo por sesión: ${currentSelections.tiempo}\n` +
-            `• Fuga calculada: ~${weeklyHours} hrs/semana\n` +
-            `• Personas involucradas: ${currentSelections.personas}\n` +
-            `• Impacto principal: ${currentSelections.impacto}\n` +
-            `• Esfuerzo estimado: ${currentSelections.esfuerzo}\n\n` +
-            `Quiero revisar este proceso contigo.`,
-        );
-        waBtn.href = `https://wa.me/573053046180?text=${encodedMsg}`;
-      }
-
-      (window as any).latestDiagnosis = {
-        ...currentSelections,
-        weeklyHours,
-        prioridad,
-        prioridadBadge:
-          prioridad === "Alta"
-            ? "P1 Urgente · Alto ROI Inmediato"
-            : "P2 Recomendado · ROI Moderado",
-        justificacion: `Fuga aproximada de ~${weeklyHours} horas/semana.`,
-        recomendacion: "Revisión estratégica de 30 min con Pablo Ríos.",
-        empresaTag: `${currentSelections.empresa || "Mi Empresa"} · ${currentSelections.industria} (${currentSelections.ciudad}, ${currentSelections.pais})`,
-        empresa: currentSelections.empresa || "Mi Empresa",
-        name: currentSelections.name || "Contacto",
-        email: currentSelections.email || "contacto@empresa.com",
-        tamano: currentSelections.tamano || "11-50 personas",
-        industria: currentSelections.industria || "Tecnología/SaaS",
-        pais: currentSelections.pais || "Colombia",
-        ciudad: currentSelections.ciudad || "Bogotá",
+      const datos = {
+        ...respuestas(),
+        name: valor("nombre-input"),
+        email: valor("email-input"),
+        empresa: valor("empresa-input"),
+        costoHora: valor("costo-input"),
+        tamano: valor("tamano-select"),
+        industria: valor("industria-select"),
+        ciudad: valor("ciudad-input"),
+        website: raiz.querySelector<HTMLInputElement>("[data-trampa]")?.value || "",
       };
-    }
 
-    async function submitDiagnostic() {
-      const nombreInput = document.getElementById(
-        "nombre-input",
-      ) as HTMLInputElement | null;
-      const emailInput = document.getElementById(
-        "email-input",
-      ) as HTMLInputElement | null;
-      const empInput = document.getElementById(
-        "empresa-input",
-      ) as HTMLInputElement | null;
-      const tamSelect = document.getElementById(
-        "tamano-select",
-      ) as HTMLSelectElement | null;
-      const indSelect = document.getElementById(
-        "industria-select",
-      ) as HTMLSelectElement | null;
-      const paisInput = document.getElementById(
-        "pais-input",
-      ) as HTMLInputElement | null;
-      const cdInput = document.getElementById(
-        "ciudad-input",
-      ) as HTMLInputElement | null;
-      const submitBtn = document.getElementById(
-        "submit-btn",
-      ) as HTMLButtonElement | null;
-
-      const nameVal = (nombreInput && nombreInput.value.trim()) || "";
-      const emailVal = (emailInput && emailInput.value.trim()) || "";
-      const empVal = (empInput && empInput.value.trim()) || "Mi Empresa";
-
-      if (!emailVal || !emailVal.includes("@")) {
-        alert("Por favor ingresa un correo electrónico corporativo válido.");
-        return;
-      }
-
-      if (!nameVal) {
-        alert("Por favor ingresa tu nombre.");
-        return;
-      }
-
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.innerText = "Enviando y calculando...";
-      }
-
-      currentSelections.name = nameVal;
-      currentSelections.email = emailVal;
-      currentSelections.empresa = empVal;
-      currentSelections.tamano =
-        (tamSelect && tamSelect.value) || "11-50 personas";
-      currentSelections.industria =
-        (indSelect && indSelect.value) || "Tecnología/SaaS";
-      currentSelections.pais =
-        (paisInput && paisInput.value.trim()) || "Colombia";
-      currentSelections.ciudad = (cdInput && cdInput.value.trim()) || "Bogotá";
-      currentSelections.costoHora = (document.getElementById("costo-input") as HTMLInputElement)?.value || "";
-      currentSelections.frecuenciaRetrabajo = (document.getElementById("retrabajo-select") as HTMLSelectElement)?.value || "";
-      currentSelections.consecuenciaPrincipal = (document.getElementById("consecuencia-input") as HTMLInputElement)?.value || "";
-      currentSelections.resultadoDeseado = (document.getElementById("resultado-input") as HTMLInputElement)?.value || "";
-
-      if (currentSelections['proceso-otro']) {
-        if (!Array.isArray(currentSelections.proceso)) {
-          currentSelections.proceso = [currentSelections.proceso];
-        }
-        currentSelections.proceso.push(currentSelections['proceso-otro']);
-      }
-
-      recalculateAssessment();
-
+      enviar.disabled = true;
+      enviar.textContent = "Preparando tu diagnóstico";
       try {
-        currentSelections.website = (document.querySelector('[data-trampa]') as HTMLInputElement | null)?.value || '';
-        const response = await fetch("/api/bottleneck-diagnosis", {
+        const respuesta = await fetch("/api/bottleneck-diagnosis", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(currentSelections),
+          body: JSON.stringify(datos),
         });
-
-        const result = await response.json();
-
-        if (!response.ok && result.error) {
-          alert(result.error);
-        } else if (result.success) {
-          sessionStorage.setItem('diagnosticResult', JSON.stringify(result));
-          window.location.href = '/diagnostico-resultado';
+        const resultado = await respuesta.json();
+        if (!resultado.success) {
+          mostrarError(resultado.error || "No pudimos enviar tu diagnóstico. Inténtalo de nuevo.");
+          return;
         }
+        posthog()?.capture("bottleneck_diagnosis_completed", {
+          process: (datos as any).proceso,
+          company_size: datos.tamano || undefined,
+          industry: datos.industria || undefined,
+          estimated_hours_week: resultado.diagnosis?.weeklyHours,
+          priority: resultado.diagnosis?.prioridad,
+        });
+        posthog()?.capture("bottleneck_diagnosis_lead_submitted", {
+          company_size: datos.tamano || undefined,
+          industry: datos.industria || undefined,
+          city: datos.ciudad || undefined,
+        });
+        sessionStorage.setItem("diagnosticResult", JSON.stringify(resultado));
+        window.location.href = "/diagnostico-resultado";
       } catch (err) {
         console.error("Error enviando diagnóstico:", err);
+        mostrarError("No pudimos enviar tu diagnóstico. Inténtalo de nuevo.");
       } finally {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.innerText = "Ver diagnóstico de cuello de botella →";
-        }
-      }
-
-      const hours = calculateEstimatedWeeklyHours();
-      const sumText = document.getElementById("completion-summary-text");
-      if (sumText) {
-        sumText.innerHTML = `
-          Para <strong>${currentSelections.empresa}</strong> (${currentSelections.industria}, ${currentSelections.tamano}), el proceso <strong>"${currentSelections.proceso || "Analizado"}"</strong> representa una carga de aproximadamente <strong>~${hours} horas por semana</strong> para ${currentSelections.personas || "el equipo"}.
-        `;
-      }
-
-      if ((window as any).posthog) {
-        (window as any).posthog.capture("bottleneck_diagnosis_completed", {
-          process: currentSelections.proceso,
-          company_size: currentSelections.tamano,
-          industry: currentSelections.industria,
-          estimated_hours_week: hours,
-          priority: (window as any).latestDiagnosis?.prioridad || "Alta",
-        });
-        (window as any).posthog.capture("bottleneck_diagnosis_lead_submitted", {
-          company_size: currentSelections.tamano,
-          industry: currentSelections.industria,
-          city: currentSelections.ciudad,
-          country: currentSelections.pais,
-        });
-      }
-
-      const card = document.getElementById("assessment-card");
-      if (card) {
-        card.classList.add("ring-2", "ring-v2-exito");
-        setTimeout(() => {
-          card.classList.remove("ring-2", "ring-v2-exito");
-        }, 1500);
-      }
-
-      goToStep(totalSteps + 1);
-    }
-
-    function downloadPDF() {
-      recalculateAssessment();
-
-      const diag = (window as any).latestDiagnosis || {
-        proceso:
-          currentSelections.proceso ||
-          "Reportes y consolidación de información",
-        frecuencia: currentSelections.frecuencia || "Todos los días",
-        tiempo: currentSelections.tiempo || "1–2 horas",
-        personas: currentSelections.personas || "2 a 3 personas",
-        impacto: currentSelections.impacto || "Afecta al cliente",
-        esfuerzo: currentSelections.esfuerzo || "Moderado",
-        weeklyHours: calculateEstimatedWeeklyHours() || 18.8,
-        prioridad: "Alta",
-        prioridadBadge: "P1 Urgente · Alto ROI Inmediato",
-        justificacion: "Fuga estimada de tiempo semanal.",
-        recomendacion:
-          "Agendar revisión estratégica de 30 minutos con Pablo Ríos.",
-        empresaTag: `${currentSelections.empresa || "Mi Empresa"} · ${currentSelections.industria} (${currentSelections.ciudad}, ${currentSelections.pais})`,
-        empresa: currentSelections.empresa || "Mi Empresa",
-        name: currentSelections.name || "Contacto",
-        email: currentSelections.email || "contacto@empresa.com",
-        tamano: currentSelections.tamano || "11-50 personas",
-        industria: currentSelections.industria || "Tecnología/SaaS",
-        pais: currentSelections.pais || "Colombia",
-        ciudad: currentSelections.ciudad || "Bogotá",
-      };
-
-      try {
-        generateBottleneckPDF(diag);
-
-        if ((window as any).posthog) {
-          (window as any).posthog.capture(
-            "bottleneck_diagnosis_pdf_downloaded",
-            {
-              process: diag.proceso,
-              company: diag.empresa,
-              estimated_hours_week: diag.weeklyHours,
-            },
-          );
-        }
-      } catch (pdfErr) {
-        console.error("Error generando PDF:", pdfErr);
-        alert(
-          "Ocurrió un error al generar el PDF. Por favor inténtalo de nuevo.",
-        );
-      }
-    }
-
-    async function shareDiagnostic() {
-      recalculateAssessment();
-      const hours = calculateEstimatedWeeklyHours() || 18.8;
-      const shareData = {
-        title: "Diagnóstico de Cuello de Botella - LuciRMe AI",
-        text: `Diagnóstico operativo para ${currentSelections.empresa || "mi empresa"}: fuga estimada de ~${hours} hrs/semana en ${currentSelections.proceso || "proceso operativo"}.`,
-        url: window.location.href,
-      };
-
-      if (navigator.share) {
-        try {
-          await navigator.share(shareData);
-          if ((window as any).posthog) {
-            (window as any).posthog.capture("bottleneck_diagnosis_shared", {
-              method: "native_share",
-            });
-          }
-        } catch (err) {
-          console.log("Share cancelado o falló:", err);
-        }
-      } else if (navigator.clipboard) {
-        try {
-          await navigator.clipboard.writeText(window.location.href);
-          alert("Enlace del diagnóstico copiado al portapapeles.");
-          if ((window as any).posthog) {
-            (window as any).posthog.capture("bottleneck_diagnosis_shared", {
-              method: "clipboard",
-            });
-          }
-        } catch (clipErr) {
-          console.error("Error al copiar:", clipErr);
-        }
-      }
-    }
-
-    // Attach to window so inline onclick handlers work smoothly
-    (window as any).goToStep = goToStep;
-    (window as any).nextStep = nextStep;
-    (window as any).prevStep = prevStep;
-    (window as any).selectStepOption = selectStepOption;
-    (window as any).submitDiagnostic = submitDiagnostic;
-    (window as any).downloadPDF = downloadPDF;
-    (window as any).shareDiagnostic = shareDiagnostic;
-    (window as any).recalculateAssessment = recalculateAssessment;
-    (window as any).currentSelections = currentSelections;
-
-    document.addEventListener("DOMContentLoaded", () => {
-      updateProgressBar();
-
-      if ((window as any).posthog) {
-        (window as any).posthog.capture("bottleneck_diagnosis_started", {
-          pagina: "empresas_b2b_custom",
-        });
+        enviar.disabled = false;
+        enviar.textContent = "Ver mi diagnóstico";
       }
     });
+
+    posthog()?.capture("bottleneck_diagnosis_started", { pagina: "empresas_b2b_custom" });
   </script>
 </LayoutV2>
