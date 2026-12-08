@@ -1,0 +1,63 @@
+---
+// Página de una ruta con ejemplos (Web v2, E11, aprobada por Pablo el 7 dic 2026).
+// Un solo botón de color, los pasos numerados para abrir y la invitación a los caminos. Las rutas no suman avance.
+import type { Camino } from "../../data/caminos.ts";
+
+interface Props {
+  ruta: Camino;
+}
+const { ruta } = Astro.props;
+const base = ruta.base ?? 1;
+const primero = ruta.pasos.find((p) => !p.proximamente && p.url);
+const evento = (nombre: string, extra: string) => `if (window.posthog) { window.posthog.capture('${nombre}', { ruta: '${ruta.slug}', ${extra} }); }`;
+---
+
+<main class="px-4 pb-14 pt-5 sm:px-6">
+  <div class="mx-auto flex w-full max-w-[760px] flex-col gap-8">
+    <header class="flex flex-col gap-2">
+      <a href="/recursos#banda-rutas" class="inline-flex min-h-11 items-center text-base font-semibold text-v2-accion">‹ Contenido</a>
+      <span class="inline-flex w-fit rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-sm font-bold text-v2-accion">Ruta con ejemplos</span>
+      <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">{ruta.titulo}</h1>
+      <p class="text-base font-semibold text-v2-accion">{ruta.trayecto}</p>
+      <p class="text-lg leading-7 text-v2-cuerpo">{ruta.enfoque}</p>
+      {primero && (
+        <div class="pt-2">
+          <a href={primero.url} data-accion-principal class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={evento("ruta_empezar_click", `paso: '${primero.slug}'`)}>
+            Empezar por el primer paso
+          </a>
+        </div>
+      )}
+    </header>
+
+    <section aria-labelledby="t-pasos" class="flex flex-col gap-3">
+      <h2 id="t-pasos" class="text-[22px] font-bold text-v2-texto">Los pasos</h2>
+      <ol class="flex flex-col gap-3">
+        {ruta.pasos.map((p, i) => (
+          <li class="flex items-start gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-4">
+            <span class="flex h-9 w-9 flex-none items-center justify-center rounded-full border-[0.8px] border-v2-control text-base font-bold text-v2-texto" aria-hidden="true">{base + i}</span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              <h3 class="text-base font-bold leading-6 text-v2-texto"><span class="sr-only">Paso {base + i}. </span>{p.titulo}</h3>
+              {p.proximamente || !p.url ? (
+                <p class="text-sm text-v2-cuerpo">{p.acceso === "de-pago" ? "Próximamente. Será de pago." : "Próximamente."}</p>
+              ) : (
+                <a href={p.url} class="inline-flex min-h-11 w-fit items-center text-sm font-bold text-v2-accion" onclick={evento("ruta_paso_click", `paso: '${p.slug}'`)}>
+                  Abrir<span class="sr-only">&nbsp;{p.titulo}</span><span aria-hidden="true">&nbsp;›</span>
+                </a>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <slot />
+
+    <section aria-labelledby="t-avance" class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-superficie p-5">
+      <h2 id="t-avance" class="text-xl font-bold text-v2-texto">¿Quieres guardar tu avance?</h2>
+      <p class="text-base leading-6 text-v2-cuerpo">Elige un camino. Las rutas no suman avance.</p>
+      <div>
+        <a href="/recursos#banda-paso-a-paso" class="inline-flex h-11 items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion" onclick={evento("ruta_ver_caminos_click", "origen: 'ruta'")}>Ver los caminos</a>
+      </div>
+    </section>
+  </div>
+</main>

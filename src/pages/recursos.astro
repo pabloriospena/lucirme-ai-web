@@ -7,26 +7,21 @@ import TarjetaGuia from "../components/v2/TarjetaGuia.astro";
 import TarjetaRuta from "../components/v2/TarjetaRuta.astro";
 import TarjetaCamino from "../components/v2/TarjetaCamino.astro";
 import { CAMINOS } from "../data/caminos.ts";
-import { CAMINO_WEB } from "../data/caminos-con-ejemplos.ts";
+import { CAMINO_CLAUDE, CAMINO_EVIDENCIA, CAMINO_WEB } from "../data/caminos-con-ejemplos.ts";
 import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
 import { publicados } from "../data/biblioteca.js";
-import { RUTA_CLAUDE_DATA } from "../data/ruta-claude.ts";
-import { RUTA_EVIDENCIA_DATA } from "../data/ruta-evidencia.ts";
 
-// Tres primeros pasos de cada ruta, leídos de sus datos. Sin el prefijo Paso N.
-const pasosDe = (datos: { titulo: string }[]) => datos.slice(0, 3).map((p) => p.titulo.replace(/^Paso \d+\.\s*/, ""));
-const PASOS: Record<string, string[]> = {
-  "ruta-claude": pasosDe(RUTA_CLAUDE_DATA),
-  "ruta-evidencia": pasosDe(RUTA_EVIDENCIA_DATA),
+// Rutas con ejemplos. El texto de cada tarjeta es el trayecto de su ruta.
+const RUTAS: Record<string, string> = {
+  "ruta-claude": CAMINO_CLAUDE.trayecto,
+  "ruta-evidencia": CAMINO_EVIDENCIA.trayecto,
 };
-const rutas = recursosDeBanda("paso-a-paso").filter((r) => !r.secundaria && PASOS[r.slug]);
+const rutas = recursosDeBanda("paso-a-paso").filter((r) => !r.secundaria && RUTAS[r.slug]);
 const guias = recursosDeBanda("guias-herramientas").filter((r) => !r.secundaria);
 const chips = [
-  { nombre: "Paso a paso", href: "#banda-paso-a-paso" },
-  { nombre: "Guías y herramientas", href: "#banda-guias-herramientas" },
-  { nombre: "Clases en vivo", href: "/clases" },
-  { nombre: "Biblioteca", href: "/biblioteca" },
-  { nombre: "Prompts", href: "/recursos/prompts" },
+  { nombre: "Caminos", href: "#banda-paso-a-paso" },
+  { nombre: "Rutas", href: "#banda-rutas" },
+  { nombre: "Guías sueltas", href: "#banda-guias-herramientas" },
 ];
 const accesoFiltros = [
   { valor: "todos", nombre: "Todos" },
@@ -60,11 +55,11 @@ const hayBiblioteca = publicados().length > 0;
       <span class="text-sm font-semibold text-v2-accion">Contenido</span>
       <h1 class="text-[32px] font-extrabold leading-[1.14] tracking-[-0.8px] text-v2-texto sm:text-[40px] sm:tracking-[-1px]">Encuentra qué aprender</h1>
       <p class="max-w-2xl text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">
-        Elige una banda o filtra por tema. Todo sirve para aplicar IA hoy.
+        Tres formas de avanzar.
       </p>
     </section>
 
-    <nav aria-label="Bandas" class="flex flex-wrap gap-2">
+    <nav aria-label="Secciones" class="flex flex-wrap gap-2">
       {
         chips.map((c, i) => (
           <a
@@ -83,33 +78,34 @@ const hayBiblioteca = publicados().length > 0;
 
     <section id="banda-paso-a-paso" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-paso-a-paso">
       <div>
-        <h2 id="titulo-paso-a-paso" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Paso a paso</h2>
-        <p class="mt-1 text-base text-v2-cuerpo">Elige el camino que va del problema que tienes al resultado que quieres.</p>
+        <h2 id="titulo-paso-a-paso" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Caminos</h2>
+        <p class="mt-1 text-base text-v2-cuerpo">Vas del problema al resultado y se guarda tu avance.</p>
       </div>
-      <h3 class="text-lg font-bold text-v2-texto">Todos los caminos</h3>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CAMINOS.map((c) => <TarjetaCamino camino={c} />)}
         <TarjetaCamino camino={{ ...CAMINO_WEB, url: "/ruta-web" }} proximamente />
       </div>
-      {
-        rutas.length > 0 && (
-          <>
-            <h3 class="mt-4 text-lg font-bold text-v2-texto">Caminos con ejemplos</h3>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {rutas.map((r, i) => (
-                <TarjetaRuta numero={i + 1} slug={r.slug} url={r.url} titulo={r.titulo} pasos={PASOS[r.slug]} />
-              ))}
-            </div>
-          </>
-        )
-      }
     </section>
+
+    {
+      rutas.length > 0 && (
+        <section id="banda-rutas" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-rutas">
+          <div>
+            <h2 id="titulo-rutas" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Rutas con ejemplos</h2>
+            <p class="mt-1 text-base text-v2-cuerpo">Para aprender una herramienta a tu ritmo. No suman avance.</p>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {rutas.map((r) => <TarjetaRuta slug={r.slug} url={r.url} titulo={r.titulo} texto={RUTAS[r.slug]} />)}
+          </div>
+        </section>
+      )
+    }
 
     <section id="banda-guias-herramientas" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-guias">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="titulo-guias" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Guías y herramientas</h2>
-          <p class="mt-1 text-base text-v2-cuerpo">Para leer, aplicar o usar ya.</p>
+          <h2 id="titulo-guias" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Guías sueltas</h2>
+          <p class="mt-1 text-base text-v2-cuerpo">Una necesidad puntual, una sola página.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por acceso">
           {
