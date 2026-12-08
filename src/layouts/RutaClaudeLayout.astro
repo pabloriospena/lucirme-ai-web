@@ -2,7 +2,6 @@
 // Plantilla de las páginas internas de la Ruta Claude, con el mismo look de la vista de camino (LayoutV2).
 import LayoutV2 from "./LayoutV2.astro";
 import { leerSesion } from "../lib/cuenta-v2.ts";
-import { SLUGS_RUTA_CLAUDE } from "../data/ruta-claude";
 
 interface Props {
   title: string;
@@ -28,8 +27,6 @@ const ruta = Astro.url.pathname.replace(/\/+$/, "");
 // La barra fija de registro solo va donde hay un formulario de correo de registro.
 const mostrarBarra = !conSesion && ["/ruta-claude", "/ruta-claude/paso-0", "/ruta-claude/paso-1", "/ruta-claude/paso-2", "/ruta-claude/paso-3", "/ruta-claude/paso-4"].includes(ruta);
 const destinoRegistro = `/v2/entrar?redirect_url=${encodeURIComponent(ruta || "/ruta-claude")}`;
-// Slug de la página para guardar el progreso: ruta-claude-paso-N o ruta-claude-prompt.
-const slugPagina = SLUGS_RUTA_CLAUDE.find((s) => s === `ruta-claude-${ruta.split("/").pop()}`) ?? "";
 ---
 
 <LayoutV2
@@ -63,30 +60,10 @@ const slugPagina = SLUGS_RUTA_CLAUDE.find((s) => s === `ruta-claude-${ruta.split
           href={destinoRegistro}
           class="flex w-full items-center justify-center gap-2 min-h-[52px] rounded-full bg-v2-accion px-5 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
         >
-          <span>Guardar mi avance</span>
+          <span>Crear mi cuenta gratis</span>
           <span class="text-base leading-none">→</span>
         </a>
       </div>
-    )}
-    {conSesion && slugPagina && (
-      <script is:inline define:vars={{ slugPagina }}>
-        // Guarda el progreso de quien tiene sesión: abierta al entrar y leída al llegar casi al final.
-        // Si falla, no se avisa ni se interrumpe la lectura.
-        (function () {
-          function guardar(estado) {
-            try {
-              fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slugPagina, estado: estado }), keepalive: true }).catch(function () {});
-            } catch (e) {}
-          }
-          guardar("abierta");
-          var leida = false;
-          window.addEventListener("scroll", function () {
-            if (leida) return;
-            var h = document.documentElement;
-            if ((window.scrollY + window.innerHeight) / h.scrollHeight > 0.9) { leida = true; guardar("leida"); }
-          }, { passive: true });
-        })();
-      </script>
     )}
     <script is:inline>
       (function () {
