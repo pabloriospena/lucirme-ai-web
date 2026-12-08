@@ -1,6 +1,7 @@
 ---
 import LayoutV2 from "../../layouts/LayoutV2.astro";
-import { ARTICULOS, TEMAS } from "../../data/biblioteca.js";
+import { ARTICULOS, TEMAS, minutosDeLectura } from "../../data/biblioteca.js";
+import { CAMINOS, urlCamino } from "../../data/caminos.ts";
 
 const { slug } = Astro.params;
 const articulo = ARTICULOS.find((a) => a.slug === slug);
@@ -11,6 +12,8 @@ if (!articulo || (articulo.borrador && !verBorradores)) {
   return new Response(null, { status: 404 });
 }
 
+const camino = CAMINOS.find((c) => c.slug === articulo.camino);
+const destino = camino ? urlCamino(camino) : "/recursos#banda-paso-a-paso";
 const SITE = "https://lucirme.com";
 const url = `${SITE}/biblioteca/${articulo.slug}`;
 
@@ -61,11 +64,9 @@ const jsonLd = {
   jsonLd={jsonLd}
 >
   <div class="w-full bg-v2-fondo">
-    <article class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-5 py-10 sm:px-8 sm:py-14">
-      <nav class="flex flex-wrap items-center gap-2 text-sm text-v2-cuerpo" aria-label="Ruta">
-        <a href="/biblioteca" class="font-semibold text-v2-accion underline">Biblioteca</a>
-        <span aria-hidden="true">›</span>
-        <span>{TEMAS[articulo.tema]}</span>
+    <article class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 pb-14 pt-4 sm:px-6">
+      <nav aria-label="Ruta">
+        <a href="/biblioteca" class="inline-flex min-h-11 items-center text-base font-semibold text-v2-accion">‹ Biblioteca</a>
       </nav>
 
       {
@@ -76,19 +77,20 @@ const jsonLd = {
         )
       }
 
-      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.8px] text-v2-texto sm:text-[40px]">{articulo.titulo}</h1>
+      <header class="flex flex-col gap-3">
+        <span class="inline-flex w-fit rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">{TEMAS[articulo.tema]}</span>
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.8px] text-v2-texto sm:text-[40px]">{articulo.pregunta}</h1>
+        <p class="flex flex-wrap gap-x-3 text-sm text-v2-cuerpo">
+          {articulo.publicado && <span>{formatoFecha(articulo.actualizado || articulo.publicado)}</span>}
+          <span>{minutosDeLectura(articulo)} min de lectura</span>
+          <span>Pablo Ríos</span>
+        </p>
+      </header>
 
-      <p class="text-sm text-v2-cuerpo">
-        Por Pablo Ríos
-        {
-          articulo.publicado && (
-            <span>
-              {" "}· Publicado el {formatoFecha(articulo.publicado)}
-              {articulo.actualizado && articulo.actualizado !== articulo.publicado ? ` · Actualizado el ${formatoFecha(articulo.actualizado)}` : ""}
-            </span>
-          )
-        }
-      </p>
+      <section aria-labelledby="t-corta" class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+        <h2 id="t-corta" class="text-sm font-bold uppercase tracking-[0.5px] text-v2-accion">Respuesta corta</h2>
+        <p class="text-base leading-7 text-v2-texto">{articulo.respuestaCorta}</p>
+      </section>
 
       {
         articulo.secciones.map((s) => (
@@ -101,14 +103,17 @@ const jsonLd = {
         ))
       }
 
-      {
-        articulo.recurso && (
-          <aside class="flex flex-col items-start gap-4 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-superficie p-6">
-            <p class="text-base leading-7 text-v2-texto">{articulo.recurso.texto}</p>
-            <a href={articulo.recurso.href} class="inline-flex min-h-[52px] items-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">{articulo.recurso.etiqueta}</a>
-          </aside>
-        )
-      }
+      <aside aria-labelledby="t-aplica" class="flex flex-col items-start gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-fondo p-5">
+        <h2 id="t-aplica" class="text-sm font-bold uppercase tracking-[0.5px] text-v2-suave">Aplícalo ahora</h2>
+        <p class="text-xl font-bold text-v2-texto">{camino ? `Camino ${camino.titulo}` : "Los caminos"}</p>
+        <a href={destino} data-accion-principal class="inline-flex min-h-[52px] items-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={`if (window.posthog) { window.posthog.capture('biblioteca_camino_click', { articulo: '${articulo.slug}' }); }`}>{camino ? "Ver el camino" : "Ver los caminos"}</a>
+        {articulo.recurso && (
+          <p class="text-base leading-6 text-v2-cuerpo">
+            {articulo.recurso.texto}{" "}
+            <a href={articulo.recurso.href} class="font-semibold text-v2-accion underline">{articulo.recurso.etiqueta}</a>
+          </p>
+        )}
+      </aside>
 
       {
         articulo.relacionados?.length > 0 && (

@@ -31,6 +31,9 @@ export const ARTICULOS = [
     borrador: false,
     publicado: "2026-12-07",
     actualizado: "2026-12-07",
+    respuestaCorta:
+      "Pide una cita textual para cada tema y busca esa cita en tu nota original. Lo que no tenga cita comprobada es una hipótesis, todavía no es un hallazgo.",
+    camino: "product-management",
     secciones: [
       {
         titulo: "Qué pasa cuando le pides a la IA que resuma tus entrevistas",
@@ -89,6 +92,9 @@ export const ARTICULOS = [
     borrador: false,
     publicado: "2026-12-07",
     actualizado: "2026-12-07",
+    respuestaCorta:
+      "Sube solo las fuentes que vas a consultar, pregunta por una cosa a la vez y abre la referencia de cada dato antes de usarlo.",
+    camino: "informacion-y-sintesis",
     secciones: [
       {
         titulo: "Empieza por las fuentes",
@@ -131,6 +137,9 @@ export const ARTICULOS = [
     borrador: false,
     publicado: "2026-12-07",
     actualizado: "2026-12-07",
+    respuestaCorta:
+      "Acota la pregunta antes de investigar, ejecuta en un chat limpio y abre la fuente de las cifras que cambiarían tu decisión.",
+    camino: "informacion-y-sintesis",
     secciones: [
       {
         titulo: "Acota la pregunta antes de investigar",
@@ -172,6 +181,9 @@ export const ARTICULOS = [
     borrador: false,
     publicado: "2026-12-07",
     actualizado: "2026-12-07",
+    respuestaCorta:
+      "Escribe primero tus hechos, compáralos con la vacante y pide que reescriba usando solo eso. Después revisa que puedas sostener cada línea en una entrevista.",
+    camino: "carrera-profesional",
     secciones: [
       {
         titulo: "Reúne los hechos primero",
@@ -213,6 +225,9 @@ export const ARTICULOS = [
     borrador: false,
     publicado: "2026-12-07",
     actualizado: "2026-12-07",
+    respuestaCorta:
+      "Define quién te escucha y qué quieres que haga, pide la estructura, llena cada punto con tus datos y deja el diseño para el final.",
+    camino: "presentaciones",
     secciones: [
       {
         titulo: "Escribe qué quieres que pase al final",
@@ -252,6 +267,9 @@ export const ARTICULOS = [
     borrador: false,
     publicado: "2026-12-07",
     actualizado: "2026-12-07",
+    respuestaCorta:
+      "Parte de una foto clara, escribe qué cambia y qué se queda, haz un cambio por intento y compara el resultado con la original.",
+    camino: "imagenes-y-videos",
     secciones: [
       {
         titulo: "Parte de una buena foto",
@@ -283,5 +301,9 @@ export const ARTICULOS = [
     relacionados: [],
   },
 ];
+
+// Minutos de lectura calculados con el texto del artículo, a 200 palabras por minuto.
+export const minutosDeLectura = (a) =>
+  Math.max(1, Math.ceil([a.respuestaCorta, ...a.secciones.flatMap((s) => [s.titulo, ...s.parrafos])].join(" ").split(/\s+/).length / 200));
 
 export const publicados = () => ARTICULOS.filter((a) => !a.borrador && a.publicado);
