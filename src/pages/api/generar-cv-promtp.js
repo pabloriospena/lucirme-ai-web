@@ -1,6 +1,11 @@
 export const prerender = false;
 
+import { MODELO_GROQ, OPCIONES_GROQ, frenarAbuso } from "../../lib/ia.ts";
+
 export const POST = async (context) => {
+  const freno = await frenarAbuso(context.request, "generar-cv-promtp");
+  if (freno) return freno;
+
   try {
     const data = await context.request.json();
     const apiKey = import.meta.env.GROQ_API_KEY || process.env.GROQ_API_KEY;
@@ -16,7 +21,8 @@ export const POST = async (context) => {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
+        model: MODELO_GROQ,
+        ...OPCIONES_GROQ,
         temperature: 0.15, // Muy bajo para máxima veracidad de datos
         messages: [
           {

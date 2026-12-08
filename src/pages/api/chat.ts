@@ -4,6 +4,8 @@ import { buscar, esConsultaB2B } from "../../lib/chat-buscar.js";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
 import { avanceEnLuckiActivo, preguntaPorSuAvance, respuestaDeAvance } from "../../lib/lucki-avance.ts";
 
+import { contar } from "../../lib/limite.ts";
+
 export const prerender = false;
 
 const MAX_PREGUNTA = 500;
@@ -22,32 +24,6 @@ Reglas:
 5. Responde en español neutro, tuteando, claro y corto, en máximo 150 palabras. Usa solo puntos, comas, signos de admiración e interrogación. Sin comillas, sin dos puntos, sin paréntesis y sin guiones. Si hay pasos, escríbelos como frases numeradas con "Primero", "Después" y "Por último".
 6. Cuando un prompt del contenido sirva, puedes copiarlo completo tal como está.
 7. Cada vez que uses algo de un bloque de CONTENIDO, nombra la página y pon justo después el número del bloque entre dobles corchetes, por ejemplo Ruta Claude [[1]]. Usa solo números de bloques que existan. Termina diciendo en qué página está lo que explicaste.`;
-
-const mem = (globalThis as any).__chatLimite ??= new Map<string, { n: number; hasta: number }>();
-
-const urlRedis = () => (process.env.UPSTASH_REDIS_REST_URL || "").trim().replace(/\/$/, "");
-const tokenRedis = () => (process.env.UPSTASH_REDIS_REST_TOKEN || "").trim();
-
-async function contar(clave: string, segundos: number): Promise<number> {
-  if (urlRedis() && tokenRedis()) {
-    try {
-      const r = await fetch(`${urlRedis()}/pipeline`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${tokenRedis()}`, "Content-Type": "application/json" },
-        body: JSON.stringify([["INCR", clave], ["EXPIRE", clave, segundos, "NX"]]),
-      });
-      const d = await r.json();
-      return Number(d?.[0]?.result ?? 1);
-    } catch {
-      /* si Redis falla, cae a memoria */
-    }
-  }
-  const ahora = Date.now();
-  const v = mem.get(clave);
-  if (!v || v.hasta < ahora) { mem.set(clave, { n: 1, hasta: ahora + segundos * 1000 }); return 1; }
-  v.n += 1;
-  return v.n;
-}
 
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });

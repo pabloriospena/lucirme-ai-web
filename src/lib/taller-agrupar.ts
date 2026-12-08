@@ -4,7 +4,7 @@
 
 import type { Dolor, GrupoGuardado } from './taller-matriz';
 
-// Mismo modelo que ya responde en /api/test-groq. llama-3.3-70b-versatile ya no está disponible en esta cuenta.
+// llama-3.3-70b-versatile ya no está disponible en esta cuenta.
 const MODELO_POR_DEFECTO = 'openai/gpt-oss-120b';
 
 const PROMPT_SISTEMA = `Eres un facilitador de talleres de IA aplicada. Recibes dolores de trabajo escritos por personas de un equipo y los agrupas por el problema de fondo que comparten.

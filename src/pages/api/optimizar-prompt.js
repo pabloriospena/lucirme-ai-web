@@ -1,5 +1,7 @@
 export const prerender = false;
 
+import { MODELO_GROQ, OPCIONES_GROQ, frenarAbuso } from "../../lib/ia.ts";
+
 function buildLocalPrompt({ role, context: userContext, goal, format }) {
   return `[ROL]
 Actúa como un especialista senior en ${role || 'la materia'}.
@@ -24,6 +26,9 @@ ${format || 'Texto estructurado en Markdown con encabezados claros.'}
 }
 
 export const POST = async (context) => {
+  const freno = await frenarAbuso(context.request, "optimizar-prompt");
+  if (freno) return freno;
+
   try {
     let data = {};
     try {
@@ -46,7 +51,8 @@ export const POST = async (context) => {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            model: "llama-3.3-70b-versatile",
+            model: MODELO_GROQ,
+            ...OPCIONES_GROQ,
             temperature: 0.2,
             messages: [
               {

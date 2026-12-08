@@ -1,5 +1,7 @@
 export const prerender = false;
 
+import { MODELO_GROQ, OPCIONES_GROQ, frenarAbuso } from "../../lib/ia.ts";
+
 function buildFallbackPrompt({ role, seniority, salary, contract, timezone, english, modality, secondary }) {
   const secondaryInstruction = secondary
     ? "- Incluir fuentes secundarias (agregadores y job boards como LinkedIn, Indeed, Glassdoor) marcándolas con el icono ⚠️ en la columna 'Fuente'."
@@ -37,6 +39,9 @@ Presenta la tabla ordenada por fecha de publicación (más recientes primero) y 
 }
 
 export const POST = async (context) => {
+  const freno = await frenarAbuso(context.request, "generar-job-prompt");
+  if (freno) return freno;
+
   try {
     let data = {};
     try {
@@ -69,7 +74,8 @@ export const POST = async (context) => {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            model: "llama-3.3-70b-versatile",
+            model: MODELO_GROQ,
+            ...OPCIONES_GROQ,
             temperature: 0.2,
             messages: [
               {
