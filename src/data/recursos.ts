@@ -46,7 +46,7 @@ export type Acceso = "gratis" | "gratis-correo" | "de-pago" | "o-con-invitacione
 const PIDEN_CORREO = new Set([
   "guia-notebooklm", "guia-deepresearch", "checklistpm-vol1", "prompteador",
   "shapeup-builder", "crear-imagenes-ia", "backlog-detox", "reunion-claridad", "cv-con-ia", "job-prompt-ai",
-  "ideador-producto", "ai-solver",
+  "ideador-producto", "ai-solver", "videos-con-ia",
 ]);
 const HERRAMIENTA: Record<string, string> = {
   "guia-notebooklm": "NotebookLM", "ruta-claude": "Claude", "guia-deepresearch": "Gemini y ChatGPT",
@@ -55,7 +55,7 @@ const AREA: Record<string, string> = {
   "ruta-evidencia": "Product Management", "ruta-product": "Product Management", "checklistpm-vol1": "Product Management",
   "ebook-pm": "Product Management", "ideador-producto": "Product Management", "backlog-detox": "Product Management",
   "shapeup-builder": "Product Management", "ai-solver": "Product Management",
-  "atajos-visuales": "Multimedia", "crear-imagenes-ia": "Multimedia", "presentaciones-con-ia": "Multimedia",
+  "atajos-visuales": "Multimedia", "videos-con-ia": "Multimedia", "crear-imagenes-ia": "Multimedia", "presentaciones-con-ia": "Multimedia",
   "curso-presentaciones": "Multimedia", "bot-presentaciones": "Multimedia",
   "cv-con-ia": "Carrera", "job-prompt-ai": "Carrera", "reunion-claridad": "Carrera",
 };
@@ -236,6 +236,15 @@ export const RECURSOS: Recurso[] = [
     descripcion: "Abre una herramienta, adjunta una foto y prueba comandos sin saber de prompts. Termina en Atajos visuales.",
     banda: "guias-herramientas",
     formato: "Herramienta",
+    tema: "Imágenes y contenido visual",
+  },
+  {
+    slug: "videos-con-ia",
+    url: "/recursos/videos-con-ia",
+    titulo: "Videos con IA desde una foto",
+    descripcion: "Convierte una foto de tu producto en un video corto y vertical, con prompts para copiar.",
+    banda: "guias-herramientas",
+    formato: "Guía",
     tema: "Imágenes y contenido visual",
   },
   {
