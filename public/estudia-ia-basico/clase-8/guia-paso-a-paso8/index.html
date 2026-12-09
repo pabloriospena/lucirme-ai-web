@@ -125,6 +125,7 @@
 2026-11-13,La Pradera,agua,si
 2026-11-16,El Mirador,alumbrado,no</div>
     <p>Cuenta tú, a mano: cuántas solicitudes hay por tema, cuántas son urgentes y cuántas filas no tienen barrio. Anótalo. Es tu respuesta de referencia.</p>
+    <p><b>Haz también una copia recuperable:</b> guarda una copia del archivo como <code>solicitudes-original.csv</code> y anota el estado inicial (qué archivos hay y cuántas filas tiene). Si usas un repositorio, comprueba que ese estado inicial está guardado. Si algo sale mal, vuelves a este punto.</p>
     <div class="caja haz"><b class="t">Así sabes que quedó bien</b>Tienes tu conteo por tema, el número de urgentes y el de filas sin barrio, escritos antes de usar la IA.</div>
   </section>
 
@@ -229,6 +230,12 @@ print("Filas sin barrio:", sin_barrio)
     <p>El archivo no tiene prioridad. Mira si el agente te avisa o la inventa. Luego agrega esta regla a tu pedido y repite:</p>
     <div class="copiable" data-copy><span class="rot">Regla</span>Si falta un dato en el archivo, dilo y no lo inventes. Si algo te parece ambiguo, pregúntame antes de seguir.</div>
     <p>Anota qué hizo antes y qué hizo después de la regla.</p>
+    <h3>Segundo fallo: un código con apariencia correcta</h3>
+    <p>Antes de ejecutar, predice qué pasaría con este fragmento. Tiene dos problemas: la ruta del archivo está mal escrita y la columna «prioridad» no existe.</p>
+    <div class="copiable" data-copy><span class="rot">Fragmento para analizar</span>with open("solicitude.csv") as f:
+    for fila in csv.DictReader(f):
+        conteo[fila["prioridad"]] += 1</div>
+    <p>Escribe qué error esperas y qué revisarías primero. Luego ajusta una sola condición, vuelve a probar y compara con lo que esperabas. Un código con buena apariencia no es un código correcto.</p>
     <div class="caja haz"><b class="t">Así sabes que quedó bien</b>Tienes un fallo documentado, la regla que lo arregló y el resultado de repetir la prueba.</div>
   </section>
 
@@ -287,8 +294,11 @@ print("Filas sin barrio:", sin_barrio)
       <li><b>Tu revisión:</b> qué aceptaste, qué rechazaste y la comparación con tu conteo a mano.</li>
       <li><b>El fallo y su regla:</b> qué pasó, qué regla agregaste y qué pasó después.</li>
       <li><b>Tus permisos:</b> la tabla del paso 7.</li>
+      <li><b>Registro y respaldo:</b> qué archivos cambió el agente, el error que revisaste y cómo volver al estado inicial.</li>
+      <li><b>Instrucciones de uso:</b> en cinco líneas, qué hace tu cambio, cómo se usa y cómo continuar.</li>
       <li><b>Comprobado, simulación y pendiente:</b> lo que verificaste (el resultado contra tu conteo a mano), lo simulado (un archivo ficticio de 12 filas) y lo pendiente (datos reales, quién revisa, qué permisos).</li>
     </ul>
+    <div class="caja ojo"><b class="t">Que otra persona lo pruebe</b>Pide a un compañero que siga tus instrucciones de uso sin que le expliques nada. Anota qué información le faltó y corrígela.</div>
     <div class="caja haz"><b class="t">Tu explicación individual</b>Escribe en dos o tres líneas, con tus palabras: qué le pediste al agente, qué cambió, qué comprobaste y qué no.</div>
   </section>
 
@@ -323,7 +333,8 @@ print("Filas sin barrio:", sin_barrio)
         <li>La comparación del resultado con mi conteo.</li>
         <li>Mi revisión: qué acepté, qué rechacé y por qué.</li>
         <li>Un fallo provocado y la regla que lo arregló.</li>
-        <li>Mi tabla de permisos.</li>
+        <li>Mi tabla de permisos, mi registro de cambios y mi respaldo.</li>
+        <li>Mis instrucciones de uso, probadas por otra persona.</li>
         <li>La receta de mi chatbot.</li>
         <li>Lo comprobado, la simulación y lo pendiente, separados.</li>
       </ul>
