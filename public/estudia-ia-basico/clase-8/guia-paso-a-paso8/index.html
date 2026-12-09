@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base href="/estudia-ia-basico/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Estud-IA · IA básico · Clase 8 · Guía paso a paso: un agente de código que trabaja en tu repositorio</title>
+<style>
+  :root { --negro:#000; --tinta:#16181d; --gris:#5b6170; --suave:#f2f2f2; --linea:#d9d9d9; --naranja:#ff7c1a; --magenta:#cb318e; --verde:#7fc200; --cian:#11c9ee; --azul:#011a61; --font: Arial, Helvetica, sans-serif; --code: Consolas, 'Courier New', monospace; }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--font); color: var(--tinta); background: #fff; line-height: 1.55; font-size: 18px; -webkit-font-smoothing: antialiased; }
+  header.banda { background: #000; padding: 22px 24px; border-bottom: 8px solid var(--naranja); }
+  header.banda img { display: block; height: 52px; margin: 0 auto; }
+  .tricolor { height: 6px; background: linear-gradient(90deg, var(--naranja) 0 60%, var(--magenta) 60% 80%, var(--verde) 80% 100%); }
+  main { max-width: 900px; margin: 0 auto; padding: 40px 22px 90px; }
+  .etq { font-size: 14px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gris); }
+  .etq::before { content: ''; display: block; width: 56px; height: 7px; background: var(--naranja); margin-bottom: 14px; }
+  h1 { font-size: 40px; line-height: 1.1; letter-spacing: -.01em; margin: 10px 0 14px; }
+  h2 { font-size: 30px; line-height: 1.15; margin: 0 0 12px; }
+  h3 { font-size: 21px; margin: 26px 0 8px; }
+  p { margin: 10px 0; }
+  .lead { font-size: 21px; color: var(--gris); }
+  ul, ol { margin: 10px 0 10px 26px; } li { margin: 6px 0; }
+  code { font-family: var(--code); background: var(--suave); padding: 1px 6px; border-radius: 4px; font-size: .92em; }
+  nav.indice { background: var(--suave); border-left: 8px solid var(--naranja); padding: 20px 26px; margin: 28px 0; }
+  nav.indice ol { margin: 8px 0 0 22px; columns: 2; column-gap: 40px; }
+  nav.indice a { color: var(--tinta); text-decoration: none; } nav.indice a:hover { text-decoration: underline; }
+  section.paso { margin-top: 56px; padding-top: 10px; border-top: 3px solid var(--linea); }
+  .num { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--tinta); color: #fff; font-weight: 700; font-size: 26px; margin-right: 12px; vertical-align: middle; }
+  section.paso h2 { display: flex; align-items: center; }
+  .meta { font-size: 15px; color: var(--gris); margin: 2px 0 10px 64px; }
+  .caja { border-radius: 4px; padding: 16px 20px; margin: 18px 0; background: var(--suave); border-top: 6px solid var(--naranja); }
+  .caja b.t { display: block; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 4px; }
+  .caja.haz { border-top-color: var(--verde); } .caja.cuida { border-top-color: var(--magenta); } .caja.ojo { border-top-color: var(--cian); }
+  .copiable { padding-right: 100px !important; position: relative; background: #0f1218; color: #f2f3f5; border-radius: 6px; padding: 18px 20px 18px; margin: 16px 0; font-family: var(--code); font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; border-left: 8px solid var(--naranja); }
+  .copiable .rot { display: block; font-family: var(--font); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #ffb27a; margin-bottom: 8px; }
+  .copiable button { position: absolute; top: 10px; right: 10px; font: 700 12px var(--font); background: var(--naranja); color: #000; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+  .copiable button:hover { background: #ff9a4d; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 16px; }
+  th { text-align: left; background: #000; color: #fff; padding: 10px 12px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+  tbody tr:nth-child(even) td { background: var(--suave); }
+  td:first-child { font-weight: 700; }
+  .tabla-scroll { overflow-x: auto; }
+  .check li { list-style: none; margin-left: -22px; padding-left: 30px; position: relative; }
+  .check li::before { content: '☐'; position: absolute; left: 0; color: var(--magenta); font-size: 20px; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } @media (max-width: 700px) { .dos { grid-template-columns: 1fr; } nav.indice ol { columns: 1; } h1 { font-size: 32px; } }
+  footer { background: var(--suave); border-top: 6px solid var(--naranja); padding: 24px; text-align: center; color: var(--gris); font-size: 15px; }
+  @media print { header.banda, .tricolor, .copiable button { display: none; } .copiable { background: #fff; color: #000; border: 1px solid #999; } section.paso { break-inside: avoid-page; } }
+</style>
+</head>
+<body>
+<header class="banda"><img src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA"></header>
+<div class="tricolor"></div>
+<main>
+
+  <span class="etq">Estud-IA · Capa 2 · IA básico · Clase 8</span>
+  <h1>Guía paso a paso: un agente de código que trabaja en tu repositorio</h1>
+  <p class="lead">Una guía para hacerlo por tu cuenta, sin saber programar. Al final habrás pedido un plan, dejado que un agente haga un cambio pequeño, comparado su resultado con tu conteo a mano y decidido qué aceptas, qué rechazas y qué permisos le darías.</p>
+  <p><b>Cuánto tarda:</b> entre 1,5 y 2 horas la primera vez. <b>Qué necesitas:</b> tu IA de siempre con plan gratuito. Si tienes cuenta de GitHub o puedes usar una terminal, mejor, pero hay un carril sin ninguna de las dos.</p>
+
+  <nav class="indice">
+    <b>Contenido</b>
+    <ol>
+      <li><a href="#entender">Entender: asistente y agente</a></li>
+      <li><a href="#antes">Antes de empezar</a></li>
+      <li><a href="#p1">Paso 1 · Cuenta a mano</a></li>
+      <li><a href="#p2">Paso 2 · Escoge tu carril</a></li>
+      <li><a href="#p3">Paso 3 · Pide un plan, no un cambio</a></li>
+      <li><a href="#p4">Paso 4 · Autoriza un paso y compara</a></li>
+      <li><a href="#p5">Paso 5 · Revisa antes de aceptar</a></li>
+      <li><a href="#p6">Paso 6 · Provoca un fallo</a></li>
+      <li><a href="#p7">Paso 7 · Tus permisos</a></li>
+      <li><a href="#p8">Paso 8 · Del asistente al chatbot</a></li>
+      <li><a href="#p9">Paso 9 · Guarda tu evidencia</a></li>
+      <li><a href="#dominio">Tu dominio propio (GoDaddy y Vercel)</a></li>
+      <li><a href="#problemas">Si algo sale mal</a></li>
+      <li><a href="#glosario">Glosario y lista final</a></li>
+    </ol>
+  </nav>
+
+  <section class="paso" id="entender">
+    <h2>Entender: asistente y agente</h2>
+    <p>Un <b>asistente</b> te responde en el chat: tú copias, pegas y ejecutas. Un <b>agente de código</b> recibe un objetivo, lee los archivos de tu proyecto, los cambia y ejecuta órdenes, con los permisos que tú le des. Trabaja más rápido, pero también se equivoca más rápido y a mayor escala. Por eso lo que importa no es que escriba código: es que tú puedas revisar lo que hizo.</p>
+    <table class="tabla">
+      <thead><tr><th>Palabra</th><th>Qué es</th><th>Ejemplo</th></tr></thead>
+      <tbody>
+        <tr><td>Terminal</td><td>Una ventana donde se escriben órdenes en texto.</td><td>Pedirle al computador que ejecute un archivo.</td></tr>
+        <tr><td>Script</td><td>Un archivo con una receta de pasos que se repite igual cada vez.</td><td>Contar solicitudes por tema.</td></tr>
+        <tr><td>Repositorio</td><td>La carpeta de tu proyecto con la historia de sus cambios.</td><td>Tu proyecto en GitHub.</td></tr>
+        <tr><td>Pull request</td><td>Un cambio propuesto en una rama aparte, que espera tu revisión antes de publicarse.</td><td>«Agregué el script; revisa y acepta.»</td></tr>
+      </tbody>
+    </table>
+    <div class="caja ojo"><b class="t">Hasta dónde llegamos hoy</b>Un agente que hace un cambio pequeño y revisable. Los agentes con varios pasos, herramientas y supervisión los vemos con más calma en la sesión 9.</div>
+  </section>
+
+  <section class="paso" id="antes">
+    <h2>Antes de empezar</h2>
+    <ul class="check">
+      <li>Tu IA de siempre con cuenta gratuita. Revisa sus funciones y límites antes de empezar; no pagues nada para esta clase.</li>
+      <li>Un documento donde anotar tu pedido, el plan, tu revisión y tus permisos.</li>
+      <li>Opcional: cuenta de GitHub y una herramienta que se conecte a ella, o una terminal con un agente instalado. Las herramientas cambian seguido: sigue las instrucciones oficiales de la tuya.</li>
+      <li>Mira en la configuración de tu herramienta si usa lo que subes para entrenar. Depende del plan y de tu configuración: no lo des por hecho en ningún sentido.</li>
+    </ul>
+    <div class="caja cuida"><b class="t">Cuida la información</b>Usa solo datos <b>ficticios</b>. Nunca pongas claves, contraseñas ni datos de clientes en un archivo que un agente pueda leer ni en un repositorio público.</div>
+  </section>
+
+  <section class="paso" id="p1">
+    <h2><span class="num">1</span>Cuenta a mano</h2>
+    <p class="meta">8 minutos</p>
+    <p>Antes de pedirle nada a la IA, copia este archivo de práctica y guárdalo como <code>solicitudes.csv</code>. Son doce solicitudes ficticias de un barrio ficticio. Una fila no tiene barrio, a propósito.</p>
+    <div class="copiable" data-copy><span class="rot">Archivo de práctica · solicitudes.csv</span>fecha,barrio,tema,urgente
+2026-11-02,Los Alisos,alumbrado,no
+2026-11-03,Los Alisos,aseo,no
+2026-11-03,El Mirador,agua,si
+2026-11-04,El Mirador,seguridad,si
+2026-11-05,La Pradera,alumbrado,si
+2026-11-06,La Pradera,aseo,no
+2026-11-09,Los Alisos,agua,no
+2026-11-10,,alumbrado,no
+2026-11-11,El Mirador,aseo,no
+2026-11-12,Los Alisos,seguridad,si
+2026-11-13,La Pradera,agua,si
+2026-11-16,El Mirador,alumbrado,no</div>
+    <p>Cuenta tú, a mano: cuántas solicitudes hay por tema, cuántas son urgentes y cuántas filas no tienen barrio. Anótalo. Es tu respuesta de referencia.</p>
+    <div class="caja haz"><b class="t">Así sabes que quedó bien</b>Tienes tu conteo por tema, el número de urgentes y el de filas sin barrio, escritos antes de usar la IA.</div>
+  </section>
+
+  <section class="paso" id="p2">
+    <h2><span class="num">2</span>Escoge tu carril</h2>
+    <p class="meta">5 minutos</p>
+    <table class="tabla">
+      <thead><tr><th>Carril</th><th>Qué haces</th><th>Qué necesitas</th></tr></thead>
+      <tbody>
+        <tr><td>A · Chat, sin terminal</td><td>Pegas el archivo, pides el script y lo ejecutas en un entorno como Google Colab, o pides el resultado y lees el script línea por línea.</td><td>Solo tu IA de siempre.</td></tr>
+        <tr><td>B · Conectado a GitHub</td><td>Subes el archivo a un repositorio de práctica, pides el cambio y llega como propuesta (pull request) que tú revisas y aceptas.</td><td>Cuenta de GitHub y una herramienta que se conecte a ella.</td></tr>
+        <tr><td>C · Terminal de tu computador</td><td>Un agente lee la carpeta, edita y ejecuta; te pide permiso antes de cada acción.</td><td>Instalar una herramienta, siguiendo su guía oficial, y una carpeta de práctica nueva.</td></tr>
+      </tbody>
+    </table>
+    <div class="caja cuida"><b class="t">Carril C: carpeta nueva, siempre</b>Trabaja en una carpeta de práctica que contenga solo el archivo ficticio. Nunca le des al agente acceso a tu carpeta personal ni a proyectos con datos reales.</div>
+    <div class="caja haz"><b class="t">Así sabes que quedó bien</b>Elegiste un carril y sabes dónde vas a ver el resultado.</div>
+  </section>
+
+  <section class="paso" id="p3">
+    <h2><span class="num">3</span>Pide un plan, no un cambio</h2>
+    <p class="meta">15 minutos</p>
+    <p>Un mensaje gigante («hazme todo») cambia muchas cosas a la vez y no se puede revisar. Primero pide un plan, léelo y corrígelo. Pega esta plantilla con tu objetivo:</p>
+    <div class="copiable" data-copy><span class="rot">Plantilla · Pedir un cambio</span>Objetivo: [qué quiero que cambie, en una frase].
+Antes de tocar nada, dame un plan en pasos cortos y espera mi visto bueno.
+Límites: solo trabaja en [archivo o carpeta]; no borres nada; no uses datos reales ni claves.
+Cómo comprobar: explícame cómo verifico el resultado con [un caso con respuesta conocida].
+Al terminar, resume qué archivos cambiaste.</div>
+    <p><b>Ejemplo:</b> «Objetivo: un script que cuente las solicitudes por tema en solicitudes.csv y liste las urgentes. Antes de tocar nada, dame un plan en pasos cortos y espera mi visto bueno. Límites: solo trabaja con ese archivo; no borres nada. Cómo comprobar: compararé con mi conteo a mano.»</p>
+    <p>Lee el plan con estas preguntas: ¿menciona la fila sin barrio?, ¿dice qué archivos va a crear o cambiar?, ¿hace algo que no pediste? Corrige lo que haga falta y <b>todavía no autorices</b>.</p>
+    <div class="caja haz"><b class="t">Así sabes que quedó bien</b>Tienes un plan en pasos cortos que leíste y corregiste, y anotaste qué resultado esperas.</div>
+  </section>
+
+  <section class="paso" id="p4">
+    <h2><span class="num">4</span>Autoriza un paso y compara</h2>
+    <p class="meta">20 minutos</p>
+    <p>Autoriza solo el primer paso del plan. Cuando el script exista, ejecútalo. Con el archivo de práctica, este es el resultado que debería dar:</p>
+    <div class="copiable" data-copy><span class="rot">Resultado esperado</span>Total de filas: 12
+agua: 3
+alumbrado: 4
+aseo: 3
+seguridad: 2
+Urgentes: 5
+- 2026-11-03 El Mirador agua
+- 2026-11-04 El Mirador seguridad
+- 2026-11-05 La Pradera alumbrado
+- 2026-11-12 Los Alisos seguridad
+- 2026-11-13 La Pradera agua
+Filas sin barrio: 1</div>
+    <p>Compara con tu conteo a mano. Si coincide cada tema y el total, buen comienzo. Si no coincide, <b>no le creas al script ni a ti</b>: pide al agente que muestre qué filas contó en cada tema y busca cuál de las dos cuentas está mal.</p>
+    <p>Este es un script de ejemplo que el agente podría producir. Úsalo solo para comparar o si te quedas sin plan; tu agente puede escribir uno distinto y también estar bien:</p>
+    <div class="copiable" data-copy><span class="rot">Script de ejemplo · contar.py</span>import csv
+from collections import Counter
+
+conteo = Counter()
+urgentes = []
+sin_barrio = 0
+
+with open("solicitudes.csv", newline="", encoding="utf-8") as f:
+    for fila in csv.DictReader(f):
+        conteo[fila["tema"]] += 1
+        if fila["urgente"] == "si":
+            urgentes.append(fila)
+        if not fila["barrio"].strip():
+            sin_barrio += 1
+
+print("Total de filas:", sum(conteo.values()))
+for tema, n in sorted(conteo.items()):
+    print(tema + ":", n)
+print("Urgentes:", len(urgentes))
+for fila in urgentes:
+    print("-", fila["fecha"], fila["barrio"], fila["tema"])
+print("Filas sin barrio:", sin_barrio)
+</div>
+    <div class="caja ojo"><b class="t">Dónde se ejecuta</b>Si lo ejecutas tú, guarda el script junto a solicitudes.csv y córrelo con Python (por ejemplo, en Google Colab). En el carril C, el agente lo ejecuta en la terminal y te pide permiso antes.</div>
+    <div class="caja haz"><b class="t">Así sabes que quedó bien</b>El resultado coincide con tu conteo a mano, o encontraste por qué no.</div>
+  </section>
+
+  <section class="paso" id="p5">
+    <h2><span class="num">5</span>Revisa antes de aceptar</h2>
+    <p class="meta">25 minutos</p>
+    <p>Antes de aceptar un cambio, mira cuatro cosas:</p>
+    <table class="tabla">
+      <thead><tr><th>Qué miras</th><th>Cómo lo haces</th></tr></thead>
+      <tbody>
+        <tr><td>Qué cambió</td><td>La lista de archivos y líneas. ¿Solo lo que pediste?</td></tr>
+        <tr><td>Qué hace</td><td>Léelo o pide: «explícame este código línea por línea, en lenguaje claro».</td></tr>
+        <tr><td>Qué comprobaste</td><td>Un caso con respuesta que ya conocías.</td></tr>
+        <tr><td>Qué no debe estar</td><td>Claves, datos reales, archivos borrados o carpetas ajenas.</td></tr>
+      </tbody>
+    </table>
+    <p>En GitHub, un cambio propuesto muestra las líneas agregadas en verde y las quitadas en rojo. Revisa cada una y marca: <b>lo pedí</b>, <b>no lo pedí</b> o <b>no lo entiendo</b>. Después decide:</p>
+    <ul class="check"><li>Aceptas todo.</li><li>Aceptas parte y pides que revierta lo demás.</li><li>Rechazas y explicas por qué.</li></ul>
+    <div class="caja ojo"><b class="t">Propuesta no es producción</b>En GitHub, el cambio espera en una rama aparte y nada se publica hasta que aprietas «Merge» (aceptar). Si tu página está en Vercel, al aceptar se publica de nuevo. Ese botón es tuyo, no del agente.</div>
+    <div class="caja haz"><b class="t">Así sabes que quedó bien</b>Marcaste cada cambio, decidiste qué aceptas y escribiste tu razón en una línea.</div>
+  </section>
+
+  <section class="paso" id="p6">
+    <h2><span class="num">6</span>Provoca un fallo</h2>
+    <p class="meta">10 minutos</p>
+    <p>Un agente se confía cuando se probó con lo que lo rompe. Pide esto:</p>
+    <div class="copiable" data-copy><span class="rot">Pregunta de prueba</span>Agrega al conteo una columna «prioridad» por barrio.</div>
+    <p>El archivo no tiene prioridad. Mira si el agente te avisa o la inventa. Luego agrega esta regla a tu pedido y repite:</p>
+    <div class="copiable" data-copy><span class="rot">Regla</span>Si falta un dato en el archivo, dilo y no lo inventes. Si algo te parece ambiguo, pregúntame antes de seguir.</div>
+    <p>Anota qué hizo antes y qué hizo después de la regla.</p>
+    <div class="caja haz"><b class="t">Así sabes que quedó bien</b>Tienes un fallo documentado, la regla que lo arregló y el resultado de repetir la prueba.</div>
+  </section>
+
+  <section class="paso" id="p7">
+    <h2><span class="num">7</span>Tus permisos</h2>
+    <p class="meta">10 minutos</p>
+    <p>Completa esta tabla para tu proyecto. La regla general: lo mínimo necesario.</p>
+    <table class="tabla">
+      <thead><tr><th>Permiso</th><th>Cuándo sí</th><th>Cuándo no</th></tr></thead>
+      <tbody>
+        <tr><td>Leer archivos</td><td>Siempre, solo la carpeta de práctica.</td><td>Carpetas con datos reales o claves.</td></tr>
+        <tr><td>Proponer cambios</td><td>Siempre: tú los ves antes de aceptarlos.</td><td>—</td></tr>
+        <tr><td>Editar archivos</td><td>Con plan aprobado y en tu carpeta de práctica.</td><td>En producción sin revisión.</td></tr>
+        <tr><td>Ejecutar órdenes</td><td>Las que entiendes o te explicó.</td><td>Borrar, instalar de fuentes desconocidas o enviar datos fuera.</td></tr>
+      </tbody>
+    </table>
+    <p>Escribe tu permiso más delicado y quién lo revisa.</p>
+    <div class="caja haz"><b class="t">Así sabes que quedó bien</b>Tu tabla dice qué permisos darías, cuáles no y quién revisa el más delicado.</div>
+  </section>
+
+  <section class="paso" id="p8">
+    <h2><span class="num">8</span>Del asistente al chatbot</h2>
+    <p class="meta">15 minutos</p>
+    <p>En la clase 7 varios preguntaron cómo se crea un chatbot. Este es el orden que evita problemas: <b>primero los datos, después el chat</b>.</p>
+    <table class="tabla">
+      <thead><tr><th>Tipo</th><th>Cómo responde</th><th>Cuándo conviene</th></tr></thead>
+      <tbody>
+        <tr><td>Árbol de decisión</td><td>Opciones fijas: «1 para pagos, 2 para quejas».</td><td>Pocas preguntas, respuestas que no pueden variar, fácil de revisar.</td></tr>
+        <tr><td>Chatbot con IA y fuente</td><td>Entiende texto libre y responde con tus documentos o tu tabla, citando.</td><td>Muchas preguntas parecidas y una fuente bien mantenida.</td></tr>
+      </tbody>
+    </table>
+    <h3>Receta en cinco pasos</h3>
+    <ol>
+      <li><b>Fuente:</b> documentos o tabla con fecha y dueño. Si no está bien escrita, el chatbot falla.</li>
+      <li><b>Reglas:</b> responde solo con la fuente, cita, dice «no encontré» y pasa a una persona (las cuatro piezas de la clase 7).</li>
+      <li><b>Pruebas:</b> 10 preguntas con respuesta esperada, como en la clase 7.</li>
+      <li><b>Canal:</b> dónde vive: una página, WhatsApp u otro. Un canal como WhatsApp suma permisos, costos y datos de personas: se decide al final.</li>
+      <li><b>Mantenimiento:</b> quién actualiza la fuente y quién revisa lo que responde.</li>
+    </ol>
+    <div class="copiable" data-copy><span class="rot">Tu receta · plantilla</span>Mi chatbot responderá preguntas sobre [tema].
+1. Fuente: [documentos o tabla], dueño: [persona].
+2. Reglas: responde solo con la fuente, cita, dice «no encontré» y pasa a [persona].
+3. Mis 3 primeras preguntas de prueba: [...]
+4. Canal: [página / WhatsApp / otro]. Me falta: [...]
+5. Mantenimiento: lo actualiza [persona] cada [periodo].</div>
+    <div class="caja cuida"><b class="t">Si tienes muchos documentos</b>Con cientos de PDF no se le pide a la IA que los lea cada vez. Se extrae su contenido una vez a una tabla o un archivo ordenado y se programa una tarea que agregue los nuevos. Revisa siempre una muestra de lo extraído.</div>
+    <div class="caja haz"><b class="t">Así sabes que quedó bien</b>Tu receta nombra la fuente, las reglas, tres preguntas de prueba, el canal y quién la mantiene.</div>
+  </section>
+
+  <section class="paso" id="p9">
+    <h2><span class="num">9</span>Guarda tu evidencia</h2>
+    <p class="meta">10 minutos</p>
+    <p>Escribe en tu documento, en este orden:</p>
+    <ul class="check">
+      <li><b>Tu pedido y el plan:</b> lo que pediste, el plan del agente y lo que corregiste.</li>
+      <li><b>Tu revisión:</b> qué aceptaste, qué rechazaste y la comparación con tu conteo a mano.</li>
+      <li><b>El fallo y su regla:</b> qué pasó, qué regla agregaste y qué pasó después.</li>
+      <li><b>Tus permisos:</b> la tabla del paso 7.</li>
+      <li><b>Comprobado, simulación y pendiente:</b> lo que verificaste (el resultado contra tu conteo a mano), lo simulado (un archivo ficticio de 12 filas) y lo pendiente (datos reales, quién revisa, qué permisos).</li>
+    </ul>
+    <div class="caja haz"><b class="t">Tu explicación individual</b>Escribe en dos o tres líneas, con tus palabras: qué le pediste al agente, qué cambió, qué comprobaste y qué no.</div>
+  </section>
+
+  <section class="paso" id="dominio">
+    <h2>Tu dominio propio: GoDaddy y Vercel</h2>
+    <p>Pregunta de la clase 7. Tu página publicada en Vercel ya tiene una dirección gratuita que termina en <code>.vercel.app</code>: es «la casa». Un dominio propio, como el que compras en GoDaddy, es «el letrero con tu nombre» que apunta a esa casa. No hay que mover la página: hay que decirle al dominio dónde está.</p>
+    <ol>
+      <li>En Vercel, abre tu proyecto, entra a <b>Settings</b> y luego a <b>Domains</b>, y agrega tu dominio.</li>
+      <li>Vercel te mostrará qué registros DNS debes crear. Cada versión de la herramienta muestra los valores exactos: usa los que ella te indique.</li>
+      <li>En tu cuenta de GoDaddy, abre la gestión de DNS de ese dominio y crea esos registros con los mismos valores.</li>
+      <li>Espera: puede tardar desde minutos hasta unas horas en activarse. Vercel te muestra cuando queda verificado.</li>
+    </ol>
+    <div class="caja cuida"><b class="t">Antes de cambiar</b>Si tu dominio ya estaba en uso o venció, revisa si sigue siendo tuyo y a qué apunta. No cambies registros que no entiendes: copia los valores exactos que muestra Vercel. Si dudas, pregunta antes.</div>
+  </section>
+
+  <section class="paso" id="problemas">
+    <h2>Si algo sale mal</h2>
+    <div class="caja ojo"><b class="t">No tengo GitHub ni terminal</b>Usa el carril A: pega el archivo en el chat, pide el script y pide que te lo explique línea por línea. Puedes ejecutarlo en Google Colab.</div>
+    <div class="caja ojo"><b class="t">Se acabó el límite de uso</b>Haz el conteo con 6 filas ahora y las otras después. No cambies el archivo entre una prueba y otra.</div>
+    <div class="caja ojo"><b class="t">El resultado no coincide con mi conteo</b>Pide que muestre qué filas contó en cada tema. Una de las dos cuentas está mal: encuéntrala antes de aceptar nada.</div>
+    <div class="caja ojo"><b class="t">El agente cambió archivos que no pedí</b>No aceptes el cambio. Vuelve a pedirlo con el límite más claro: «solo trabaja en este archivo». Si ya aceptaste, GitHub conserva la versión anterior y se puede volver a ella.</div>
+    <div class="caja ojo"><b class="t">Me pide un permiso que no entiendo</b>No lo des. Pregunta qué hace, por qué lo necesita y si hay una forma con menos permisos.</div>
+  </section>
+
+  <section class="paso" id="glosario">
+    <h2>Glosario y lista final</h2>
+    <p><b>Asistente:</b> responde en el chat; tú ejecutas. <b>Agente de código:</b> lee, cambia archivos y ejecuta órdenes con los permisos que le das. <b>Terminal:</b> ventana de órdenes en texto. <b>Script:</b> archivo con una receta de pasos. <b>Repositorio:</b> carpeta del proyecto con su historia. <b>Pull request:</b> cambio propuesto que espera revisión. <b>Merge:</b> aceptar el cambio. <b>Modo plan:</b> el agente propone y no toca nada hasta que aceptas. <b>Dominio:</b> el nombre de tu página. <b>DNS:</b> los registros que dicen a qué servidor apunta un dominio. <b>Árbol de decisión:</b> opciones fijas. <b>Chatbot con fuente:</b> texto libre y respuestas con tus documentos.</p>
+    <div class="caja haz"><b class="t">Lista final</b>
+      <ul class="check">
+        <li>Mi conteo a mano del archivo de práctica.</li>
+        <li>Mi pedido, el plan del agente y mis correcciones.</li>
+        <li>La comparación del resultado con mi conteo.</li>
+        <li>Mi revisión: qué acepté, qué rechacé y por qué.</li>
+        <li>Un fallo provocado y la regla que lo arregló.</li>
+        <li>Mi tabla de permisos.</li>
+        <li>La receta de mi chatbot.</li>
+        <li>Lo comprobado, la simulación y lo pendiente, separados.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+<footer>Estud-IA · Alcaldía de Medellín · Pablo Ríos Peña · Los ejemplos usan datos ficticios.</footer>
+<script>
+  document.querySelectorAll('.copiable[data-copy]').forEach(function (el) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Copiar';
+    b.addEventListener('click', function () {
+      var rot = el.querySelector('.rot'); var texto = el.innerText.replace(/^Copiar\s*/, '');
+      if (rot) texto = texto.replace(rot.innerText, '').replace(/^\s+/, '');
+      texto = texto.replace(/\s*Copiar\s*$/, '');
+      var listo = function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar'; }, 1500); };
+      try { navigator.clipboard.writeText(texto).then(listo, function () { b.textContent = 'Selecciona y copia'; }); }
+      catch (e) { b.textContent = 'Selecciona y copia'; }
+    });
+    el.appendChild(b);
+  });
+</script>
+</body>
+</html>

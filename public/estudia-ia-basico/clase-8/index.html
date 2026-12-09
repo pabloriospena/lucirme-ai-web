@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base href="/estudia-ia-basico/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Estud-IA · Inteligencia artificial, nivel básico · Clase 8</title>
+<link rel="stylesheet" href="estudia.css">
+<link rel="stylesheet" href="estudia-nuevo.css">
+<style>
+  .agenda small { display: inline !important; margin-left: 22px; font-size: .78em; }
+  .tabla { width: 100%; border-collapse: collapse; font-size: 28px; }
+  .tabla th { text-align: left; background: #000; color: #fff; padding: 14px 22px; font-size: 24px; letter-spacing: .1em; text-transform: uppercase; }
+  .tabla td { padding: 13px 22px; border-bottom: 2px solid rgb(0 0 0 / .12); vertical-align: top; line-height: 1.25; font-weight: 400; }
+  .tabla tbody tr:nth-child(even) td { background: var(--suave); }
+  .tabla td:first-child { font-weight: 700; }
+  .tabla--datos { font-size: 24px; }
+  .tabla--datos th { padding: 9px 20px; font-size: 21px; }
+  .tabla--datos td { padding: 6px 20px; font-weight: 400 !important; }
+  .ficha-ag > div { grid-template-columns: 330px 1fr; }
+  .ficha-ag b, .ficha-ag span { font-size: 30px; }
+  .rail--5 b { font-size: 42px; }
+  .rail--5 span { font-size: 28px; }
+  .prompt-caja { background: var(--suave); border-left: 12px solid var(--naranja); padding: 30px 40px; font-family: var(--font-code); font-size: 30px; line-height: 1.4; color: var(--tinta); }
+  .prompt-caja b { color: var(--magenta); }
+  .slide--azul .prompt-caja { background: rgb(255 255 255 / .1); color: #fff; }
+  .slide--azul .prompt-caja b { color: var(--naranja); }
+  .tabla .ok { font-weight: 700; color: var(--magenta); }
+  a.enlace-guia { display: inline-block; background: var(--naranja); color: #000; font-weight: 700; padding: 16px 34px; border-radius: 10px; text-decoration: none; font-size: 38px; }
+  a.enlace-guia:hover { background: #ff9a4d; }
+  .rail--3 b { font-size: 44px; }
+  .rail--3 span { font-size: 28px; }
+  .rail--4 b { font-size: 40px; }
+  .rail--4 span { font-size: 27px; }
+</style>
+</head>
+<body>
+<div class="escenario">
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 130px">Estud-IA · Capa 2 · Nivel básico</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Inteligencia artificial</h1>
+      <p class="docente" style="font-size: 46px">Clase 8 · Un agente que trabaja en tu repositorio</p>
+      <p class="docente" style="margin-top: 6px">Pablo Ríos Peña</p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Donde quedamos</span>
+    <h2 class="titulo" style="font-size: 68px">Tu asistente responde; hoy aprende a hacer cambios</h2>
+    <div class="rail rail--3" style="--n: 3; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Lo que tienes</b><span>Un asistente con fuente, cita y regla de salida, y una ficha en GitHub.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Lo que falta</b><span>Alguien tiene que escribir y cambiar los archivos de tu proyecto.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Lo que hacemos hoy</b><span>Un agente de código hace un cambio en tu repositorio y tú lo revisas.</span></div>
+    </div>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hoy · 3 horas</span>
+    <h2 class="titulo" style="font-size: 72px">Lo que vamos a hacer</h2>
+    <div class="dividido" style="grid-template-columns: 1.25fr 1fr; gap: 90px; align-items: start; margin-top: 10px">
+      <ol class="lista lista--num agenda" style="font-size: 34px; gap: 12px; margin-top: 0">
+        <li data-paso="1"><span>Puente y la duda del dominio<small style="color: #cfd6ee">15 min</small></span></li>
+        <li data-paso="2"><span>Agente, terminal, script y repositorio<small style="color: #cfd6ee">25 min</small></span></li>
+        <li data-paso="3"><span>Demo: plan, cambio y revisión<small style="color: #cfd6ee">20 min</small></span></li>
+        <li data-paso="4"><span>Tu agente hace un cambio<small style="color: #cfd6ee">35 min</small></span></li>
+        <li data-paso="5"><span>Pausa<small style="color: #cfd6ee">15 min</small></span></li>
+        <li data-paso="6"><span>Revisar antes de aceptar<small style="color: #cfd6ee">25 min</small></span></li>
+        <li data-paso="7"><span>Datos primero: de la fuente al chatbot<small style="color: #cfd6ee">20 min</small></span></li>
+        <li data-paso="8"><span>Compartimos y cierre<small style="color: #cfd6ee">25 min</small></span></li>
+      </ol>
+      <div class="bloque bloque--tinta" data-paso="9" style="margin-top: 0">
+        <h3 style="font-size: 46px">Al terminar tendrás</h3>
+        <p>Un script o un cambio hecho por un agente en un repositorio.</p>
+        <p>El plan que le diste y lo que cambió, línea por línea.</p>
+        <p>Tu revisión: qué aceptas, qué rechazas y por qué.</p>
+        <p>Los permisos que le darías y los que no.</p>
+        <p>Una frase tuya: qué comprobaste y qué no.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Semáforo · 2 min</span>
+    <h2 class="titulo" style="font-size: 62px">¿Cómo llegas con tu proyecto?</h2>
+    <div class="tres" style="margin-top: 40px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1" style="padding: 32px 34px"><h3 style="font-size: 44px">Verde</h3><p style="font-size: 30px">Tengo repositorio en GitHub y mi página publicada.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2" style="padding: 32px 34px"><h3 style="font-size: 44px">Amarillo</h3><p style="font-size: 30px">Tengo cuenta de GitHub, pero sin repositorio de mi proyecto.</p></div>
+      <div class="bloque bloque--tinta" data-paso="3" style="padding: 32px 34px"><h3 style="font-size: 44px">Rojo</h3><p style="font-size: 30px">Todavía no tengo cuenta de GitHub.</p></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 34px; margin-top: 30px; color: var(--tinta); font-weight: 700">Escribe tu color en el chat. Hoy hay un carril para cada uno.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Una duda pendiente · 7 min</span>
+    <h2 class="titulo" style="font-size: 60px">Dominio: tu página vive en una dirección, tu nombre es otra</h2>
+    <div class="dos" style="margin-top: 30px; flex: none">
+      <div class="bloque" data-paso="1" style="border-top-color: var(--naranja)"><h3>La casa</h3><p style="font-size: 32px">Tu página publicada en Vercel. Su dirección <b>.vercel.app</b> es gratis y ya funciona.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3>La dirección con tu nombre</h3><p style="font-size: 32px">El dominio que compras en un registrador, como GoDaddy. Es un letrero que <b>apunta</b> a la casa.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 31px; margin-top: 30px; color: var(--tinta); font-weight: 700">En Vercel agregas el dominio al proyecto; en tu registrador pones los registros DNS que Vercel te indica. Puede tardar en activarse.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hacemos juntos · 5 min</span>
+    <h2 class="titulo" style="font-size: 60px">Pídele a tu IA un cambio y mira qué entrega</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 31px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Abre un chat nuevo y pega el archivo de práctica (lo pongo en el chat).</li>
+        <li data-paso="2">Pide: «cuenta cuántas solicitudes hay por tema».</li>
+        <li data-paso="3">Anota: ¿te dio un número o un programa que lo calcula? ¿Cómo sabes que es correcto?</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="300" style="font-size: 130px">5:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agente de código"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Asistente o agente</span>
+    <h2 class="titulo" style="font-size: 64px">Un asistente te dice qué hacer; un agente lo hace</h2>
+    <div class="dos" style="margin-top: 30px; flex: none">
+      <div class="bloque" data-paso="1" style="border-top-color: var(--naranja)"><h3>Asistente</h3><p style="font-size: 34px">Responde en el chat. <b>Tú</b> copias, pegas y ejecutas.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3>Agente de código</h3><p style="font-size: 34px">Recibe un objetivo, <b>lee tus archivos, los cambia y ejecuta órdenes</b>, con los permisos que le des.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 33px; margin-top: 30px; color: var(--tinta); font-weight: 700">Más autonomía exige más reglas, permisos medidos y revisión. Los agentes y su supervisión los trabajamos a fondo en la sesión 9.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agente de código"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Cuatro palabras</span>
+    <h2 class="titulo" style="font-size: 60px">Terminal, script, repositorio y cambio</h2>
+    <div class="rail rail--4" style="--n: 4; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Terminal</b><span>Una ventana donde se escriben órdenes en texto.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Script</b><span>Un archivo con una receta de pasos que el computador repite.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Repositorio</b><span>La carpeta del proyecto con su historia de cambios.</span></div>
+      <div data-paso="4" style="--c: #11c9ee"><i>4</i><b>Cambio</b><span>Lo que se modificó, visible línea por línea antes de aceptarlo.</span></div>
+    </div>
+  </section>
+
+    <p class="sub" data-paso="5" style="font-size: 32px; margin-top: auto; color: var(--tinta); font-weight: 700">No necesitas escribir código: necesitas entender qué hizo y poder comprobarlo.</p>
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agente de código"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Dónde puede vivir un agente</span>
+    <h2 class="titulo" style="font-size: 58px">Tres formas de usar un agente de código, de más fácil a más potente</h2>
+    <table class="tabla" style="margin-top: 12px; font-size: 25px">
+      <thead><tr><th style="width: 360px">Forma</th><th>Qué haces</th><th>Qué necesitas</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>En el chat, sin terminal</td><td>Pegas el archivo, pides el cambio y copias el resultado.</td><td>Solo tu IA de siempre.</td></tr>
+        <tr data-paso="2"><td>Conectado a GitHub</td><td>Pides el cambio y llega como propuesta (pull request) que tú aceptas.</td><td>Cuenta de GitHub y una herramienta que se conecte.</td></tr>
+        <tr data-paso="3"><td>En la terminal de tu computador</td><td>El agente lee la carpeta, edita y ejecuta; te pide permiso.</td><td>Instalar una herramienta y una carpeta de práctica.</td></tr>
+      </tbody>
+    </table>
+    <p class="sub" data-paso="4" style="font-size: 32px; margin-top: auto; color: var(--tinta); font-weight: 700">Hoy hay un carril para cada uno. Usa lo que tengas sin pagar y revisa sus límites.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agente de código"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Antes de pedir</span>
+    <h2 class="titulo" style="font-size: 64px">Primero el plan, después el cambio</h2>
+    <div class="dos" style="margin-top: 30px; flex: none">
+      <div class="bloque" data-paso="1" style="border-top-color: var(--naranja)"><h3>Un mensaje gigante</h3><p style="font-size: 32px">«Hazme todo el sitio.» Cambia muchas cosas a la vez y es imposible revisar.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3>Plan, luego cambio</h3><p style="font-size: 32px">Pides <b>primero un plan</b>, lo lees, lo corriges y solo entonces autorizas un paso pequeño.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 33px; margin-top: 30px; color: var(--tinta); font-weight: 700">Muchas herramientas tienen un modo plan: propone y no toca nada hasta que aceptas.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agente de código"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Plantilla · Pedir un cambio</span>
+    <h2 class="titulo" style="font-size: 60px">Un buen pedido tiene objetivo, límites y una forma de comprobar</h2>
+    <div class="prompt-caja" data-paso="1" style="margin-top: 20px; font-size: 26px"><b>Objetivo:</b> [qué quiero que cambie, en una frase]. <b>Antes de tocar nada,</b> dame un plan en pasos cortos y espera mi visto bueno. <b>Límites:</b> solo trabaja en [archivo o carpeta]; no borres nada; no uses datos reales ni claves. <b>Cómo comprobar:</b> explícame cómo verifico el resultado con [un caso con respuesta conocida]. Al terminar, resume qué archivos cambiaste.</div>
+    <p class="sub" data-paso="2" style="font-size: 32px; margin-top: auto; color: var(--tinta); font-weight: 700">Lo que va entre corchetes es tuyo. Cuatro partes: objetivo, plan, límites y comprobación.</p>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agente de código"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">La otra cara de la moneda</span>
+    <h2 class="titulo" style="font-size: 62px">Qué puede salir mal con un agente</h2>
+    <ol class="lista lista--num" style="font-size: 32px; gap: 16px; margin-top: 28px">
+      <li data-paso="1"><b>Cambia de más:</b> toca archivos que no le pediste.</li>
+      <li data-paso="2"><b>Se equivoca con seguridad:</b> el script corre, pero calcula mal.</li>
+      <li data-paso="3"><b>Guarda lo que no debe:</b> una clave o un dato real queda en el código.</li>
+      <li data-paso="4"><b>Obedece una orden escondida:</b> un archivo o una página le dice que ignore tus reglas.</li>
+    </ol>
+    <p class="sub" data-paso="5" style="font-size: 38px; margin-top: auto; color: #fff; font-weight: 700">Por eso cada cambio se revisa antes de aceptarlo.</p>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agente de código"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Lo voy a mostrar en vivo</span>
+    <h2 class="titulo" style="font-size: 62px">De un plan a un cambio revisado</h2>
+    <ol class="lista lista--num" style="font-size: 31px; gap: 14px; margin-top: 28px">
+      <li data-paso="1">Abro un repositorio de práctica con un archivo de solicitudes ficticias.</li>
+      <li data-paso="2">Le pido un script que cuente solicitudes por tema, en modo plan.</li>
+      <li data-paso="3">Leo el plan, corrijo un paso y autorizo.</li>
+      <li data-paso="4">Reviso el cambio línea por línea y lo comparo con mi conteo a mano.</li>
+    </ol>
+    <p class="sub" data-paso="5" style="font-size: 36px; margin-top: auto; color: #fff; font-weight: 700">Antes de cada paso, una predicción: ¿qué debería pasar?</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agente de código"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Permisos</span>
+    <h2 class="titulo" style="font-size: 64px">Lo mínimo que necesita el agente</h2>
+    <table class="tabla" style="margin-top: 12px; font-size: 25px">
+      <thead><tr><th style="width: 330px">Permiso</th><th>Cuándo sí</th><th>Cuándo no</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Leer archivos</td><td>Siempre, solo la carpeta de práctica.</td><td>Carpetas con datos reales o claves.</td></tr>
+        <tr data-paso="2"><td>Proponer cambios</td><td>Siempre: lo ves antes de aceptarlo.</td><td>—</td></tr>
+        <tr data-paso="3"><td>Editar archivos</td><td>Con plan aprobado y en tu carpeta de práctica.</td><td>En el proyecto de producción sin revisión.</td></tr>
+        <tr data-paso="4"><td>Ejecutar órdenes</td><td>Las que tú entiendes o te explicó.</td><td>Borrar, instalar de fuentes desconocidas o enviar datos fuera.</td></tr>
+      </tbody>
+    </table>
+    <p class="sub" data-paso="5" style="font-size: 32px; margin-top: auto; color: var(--tinta); font-weight: 700">Si el agente pide un permiso que no entiendes, no lo des: pregunta primero.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu archivo de práctica</span>
+    <h2 class="titulo" style="font-size: 62px">Doce solicitudes ficticias y una trampa</h2>
+    <div class="prompt-caja" data-paso="1" style="margin-top: 20px; font-size: 24px">fecha, barrio, tema, urgente<br>2026-11-02, Los Alisos, alumbrado, no<br>2026-11-03, Los Alisos, aseo, no<br>2026-11-03, El Mirador, agua, si<br>2026-11-04, El Mirador, seguridad, si<br>… 12 filas en total, una sin barrio.</div>
+    <p class="sub" data-paso="2" style="font-size: 32px; margin-top: 30px; color: var(--tinta); font-weight: 700">El archivo completo está en la guía. Cuenta tú a mano cuántas hay por tema antes de pedir nada.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 15 min</span>
+    <h2 class="titulo" style="font-size: 62px">Pide un plan, no un cambio</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 30px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Elige tu carril: chat, GitHub o terminal.</li>
+        <li data-paso="2">Pega la plantilla con tu objetivo: contar solicitudes por tema y listar las urgentes.</li>
+        <li data-paso="3">Lee el plan. ¿Menciona la fila sin barrio? Corrígelo si no.</li>
+        <li data-paso="4">No autorices todavía: anota qué esperas que salga.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="900" style="font-size: 130px">15:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 20 min</span>
+    <h2 class="titulo" style="font-size: 62px">Autoriza el cambio y compara con tu conteo</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 30px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Autoriza el primer paso del plan, solo uno.</li>
+        <li data-paso="2">Ejecuta el script o pide el resultado.</li>
+        <li data-paso="3">Compara con tu conteo a mano: ¿coincide cada tema y el total?</li>
+        <li data-paso="4">Anota qué cambió el agente y qué te sorprendió.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="1200" style="font-size: 130px">20:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Si te bloqueas</span>
+    <h2 class="titulo" style="font-size: 70px">Tres salidas, sin salirte de tu proyecto</h2>
+    <div class="tres" style="margin-top: 40px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1" style="padding: 32px 34px"><h3 style="font-size: 42px">No tengo GitHub ni terminal</h3><p style="font-size: 29px">Carril chat: pega el archivo y pide el script. Léelo línea por línea y pide que te explique cada una.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2" style="padding: 32px 34px"><h3 style="font-size: 42px">Se acaba el límite de uso</h3><p style="font-size: 29px">Haz el conteo con 6 filas ahora y las otras después; no cambies el archivo entre una y otra.</p></div>
+      <div class="bloque bloque--tinta" data-paso="3" style="padding: 32px 34px"><h3 style="font-size: 42px">El resultado no coincide con el mío</h3><p style="font-size: 29px">Pide que muestre qué filas contó en cada tema. Una de las dos cuentas está mal: encuéntrala.</p></div>
+    </div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente"></div>
+    <span class="etiqueta">Pausa</span>
+    <h2 class="mensaje" style="font-size: 120px; margin-top: 30px">Volvemos en 15 minutos</h2>
+    <p class="sub">Aléjate de la pantalla, estira las piernas y toma agua.</p>
+    <p class="mensaje" style="font-size: 88px; margin-top: 40px; color: #000">¿Tomamos asistencia?</p>
+    <div style="display: flex; align-items: center; gap: 40px; margin-top: auto">
+      <div class="reloj" data-segundos="900">15:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Revisar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Revisar un cambio</span>
+    <h2 class="titulo" style="font-size: 62px">Qué se mira antes de aceptar</h2>
+    <div class="rail rail--4" style="--n: 4; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Qué cambió</b><span>Lista de archivos y líneas. ¿Solo lo que pediste?</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Qué hace</b><span>Léelo o pide que te lo explique en lenguaje claro.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Qué comprobaste</b><span>Un caso con respuesta que ya conoces.</span></div>
+      <div data-paso="4" style="--c: #11c9ee"><i>4</i><b>Qué no debe estar</b><span>Claves, datos reales y borrados.</span></div>
+    </div>
+  </section>
+
+    <p class="sub" data-paso="5" style="font-size: 34px; margin-top: auto; color: var(--tinta); font-weight: 700">Aceptar sin revisar es dar el control sin saber a quién.</p>
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Revisar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">En el repositorio</span>
+    <h2 class="titulo" style="font-size: 62px">Propuesta y producción no son lo mismo</h2>
+    <ol class="lista lista--num" style="font-size: 31px; gap: 16px; margin-top: 28px">
+      <li data-paso="1"><b>Propuesta (pull request):</b> el cambio espera en una rama aparte. Nada se publica.</li>
+      <li data-paso="2"><b>Revisión:</b> miras las líneas en verde (agregadas) y en rojo (quitadas).</li>
+      <li data-paso="3"><b>Aceptar (merge):</b> el cambio pasa a producción y Vercel publica de nuevo.</li>
+      <li data-paso="4"><b>Si algo falla:</b> se puede volver a la versión anterior, porque el historial se conserva.</li>
+    </ol>
+    <p class="sub" data-paso="5" style="font-size: 36px; margin-top: auto; color: var(--tinta); font-weight: 700">El botón de aceptar es tuyo, no del agente.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Revisar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 15 min</span>
+    <h2 class="titulo" style="font-size: 60px">Revisa el cambio y decide: aceptar o rechazar</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 29px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Mira el listado de líneas cambiadas (o el script completo, en el carril chat).</li>
+        <li data-paso="2">Marca cada cambio: lo pedí, no lo pedí o no lo entiendo.</li>
+        <li data-paso="3">Pide al agente que explique lo que no entiendes.</li>
+        <li data-paso="4">Decide: aceptas todo, aceptas parte o rechazas. Escribe por qué.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="900" style="font-size: 130px">15:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Revisar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 10 min</span>
+    <h2 class="titulo" style="font-size: 62px">Provoca un fallo a propósito</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 30px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Pide al agente que ahora agregue una columna que no existe en el archivo.</li>
+        <li data-paso="2">Mira si inventa datos o te avisa que no están.</li>
+        <li data-paso="3">Agrega una regla a tu pedido: «si falta un dato, dilo; no lo inventes».</li>
+        <li data-paso="4">Repite y anota qué cambió.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="600" style="font-size: 130px">10:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Datos y chatbot"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Pregunta de la clase pasada</span>
+    <h2 class="titulo" style="font-size: 62px">Antes del chatbot, los datos</h2>
+    <div class="dos" style="margin-top: 30px; flex: none">
+      <div class="bloque" data-paso="1" style="border-top-color: var(--naranja)"><h3>Árbol de decisión</h3><p style="font-size: 31px">Respuestas fijas por opciones: «1 para pagos, 2 para quejas». Predecible, fácil de revisar.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3>Chatbot con IA</h3><p style="font-size: 31px">Entiende texto libre y responde con una <b>fuente de datos</b>. Más flexible, más difícil de controlar.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 31px; margin-top: 30px; color: var(--tinta); font-weight: 700">Un chatbot sin datos buenos improvisa. Primero la fuente, después el chat.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Datos y chatbot"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Receta · Chatbot paso a paso</span>
+    <h2 class="titulo" style="font-size: 62px">Cinco pasos, en este orden</h2>
+    <div class="rail rail--4" style="--n: 4; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Fuente</b><span>Documentos o tabla con fecha y dueño.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Reglas</b><span>Responde solo con la fuente, cita y pasa a una persona.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Pruebas</b><span>10 preguntas con respuesta esperada.</span></div>
+      <div data-paso="4" style="--c: #11c9ee"><i>4</i><b>Canal</b><span>Dónde vive: una página, WhatsApp u otro.</span></div>
+    </div>
+    <p class="sub" data-paso="5" style="font-size: 31px; margin-top: auto; color: var(--tinta); font-weight: 700">Un canal como WhatsApp suma permisos, costos y datos de personas: se decide al final, no al principio.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Datos y chatbot"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 12 min</span>
+    <h2 class="titulo" style="font-size: 62px">Escribe la receta de tu chatbot</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 30px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Tu fuente: qué documentos o tabla tendría.</li>
+        <li data-paso="2">Tus reglas: qué responde, qué no y quién recibe lo que no sabe.</li>
+        <li data-paso="3">Tus 3 primeras preguntas de prueba.</li>
+        <li data-paso="4">Tu canal y qué te falta para llegar a él.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="720" style="font-size: 130px">12:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Lo que presentas</span>
+    <h2 class="titulo" style="font-size: 66px">Separa lo que comprobaste de lo que no</h2>
+    <div class="tres" style="margin-top: 40px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1" style="padding: 32px 34px"><h3 style="font-size: 44px">Comprobado</h3><p style="font-size: 30px">El resultado del script frente a tu conteo a mano, y el fallo que provocaste.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2" style="padding: 32px 34px"><h3 style="font-size: 44px">Simulación</h3><p style="font-size: 30px">Un archivo ficticio de 12 filas: no mide cómo se portaría con miles de datos reales.</p></div>
+      <div class="bloque bloque--tinta" data-paso="3" style="padding: 32px 34px"><h3 style="font-size: 44px">Conexión pendiente</h3><p style="font-size: 30px">Datos reales, quién revisa los cambios y a qué permisos darías acceso.</p></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 34px; margin-top: auto; color: var(--tinta); font-weight: 700">Decir qué es cada cosa también es parte de tu evidencia.</p>
+  </section>
+
+  <section class="slide slide--magenta slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Compartimos · 10 min</span>
+    <h2 class="titulo titulo--sm">Muestra una decisión de tu revisión</h2>
+    <div class="preguntas" style="margin-top: 40px">
+      <div class="pregunta-g" data-paso="1" style="font-size: 46px"><b style="color: #fff">1</b>¿Qué aceptaste, qué rechazaste y por qué?</div>
+      <div class="pregunta-g" data-paso="2" style="font-size: 46px"><b style="color: #fff">2</b>¿El agente hizo algo que no pediste?</div>
+      <div class="pregunta-g" data-paso="3" style="font-size: 46px"><b style="color: #fff">3</b>¿Qué permiso no le darías y por qué?</div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 42px; margin-top: auto; color: #fff; font-weight: 700">Un agente rinde tanto como la revisión que le haces.</p>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <span class="etiqueta">Ticket de salida</span>
+    <h2 class="mensaje" style="font-size: 80px; margin-top: 30px">Escribe en el chat qué le pediste al agente, qué cambió y en dos líneas qué comprobaste y qué no</h2>
+    <p class="nota" style="color: var(--negro); margin-top: auto">No incluyas datos personales ni de clientes.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Evidencia y próximos pasos</span>
+    <h2 class="titulo" style="font-size: 80px">Tres cosas para guardar</h2>
+    <div class="camino" style="margin-top: 60px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><h3 style="font-size: 44px">Tu pedido y el plan</h3><p style="font-size: 30px">Lo que pediste, el plan del agente y tus correcciones.</p></div>
+      <div data-paso="2" style="--c: #cb318e"><i>2</i><h3 style="font-size: 44px">Tu revisión</h3><p style="font-size: 30px">Qué aceptaste, qué rechazaste y la comparación con tu conteo.</p></div>
+      <div data-paso="3" style="--c: #5c9100"><i>3</i><h3 style="font-size: 38px">Fallo y permisos</h3><p style="font-size: 28px">El caso problemático, la regla que lo arregló y tu tabla de permisos.</p></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 34px; margin-top: 30px; color: var(--tinta)"><b>Asistencia:</b> el enlace va en el chat. Sigue tu ruta en Platzi.</p>
+    <p data-paso="5" style="margin-top: auto"><a class="enlace-guia" href="clase-8/guia-paso-a-paso8/" target="_blank" rel="noopener">Guía paso a paso de la clase 8</a></p>
+  </section>
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 250px">Nos vemos en la próxima sesión</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Gracias</h1>
+      <p class="docente">Pablo Ríos Peña · <span style="user-select: all">linkedin.com/in/pabloriospena</span></p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+</div>
+<div class="progreso"></div>
+<script src="motor.js"></script>
+</body>
+</html>
