@@ -4,7 +4,7 @@
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import { PRECIOS } from "../data/precios.ts";
 import type { Db } from "./cuenta-datos.ts";
-import { revisarCanjeGrande, revisarPersona } from "./atipicos.ts";
+import { revisarPersona } from "./atipicos.ts";
 
 export const PUNTOS_POR_INVITADO = 100;
 export const PUNTOS_POR_USD = 100;
@@ -142,11 +142,11 @@ export const misCanjes = async (db: Db, clerkUserId: string) => {
   return filas as { slug: string; titulo: string }[];
 };
 
-export type ResultadoCanje = "canjeado" | "ya-lo-tienes" | "no-canjeable" | "sin-contenido" | "puntos-insuficientes" | "en-revision" | "reintentar";
+export type ResultadoCanje = "canjeado" | "ya-lo-tienes" | "no-canjeable" | "sin-contenido" | "puntos-insuficientes" | "reintentar";
 
 /**
  * Gasta los puntos y abre el acceso en una sola instrucción, a precio completo.
- * Antes revisa los atípicos: los puntos congelados no cuentan, y un canje grande después de un pico espera a Pablo. El acceso queda con origen 'invitacion'.
+ * Antes revisa los atípicos: los puntos congelados no cuentan. El acceso queda con origen 'invitacion'.
  * soloPublicado es false únicamente en vista previa, para probar con contenido sin publicar.
  */
 export const canjear = async (db: Db, usuario: { id: string; clerkUserId: string }, slug: string, soloPublicado = true): Promise<ResultadoCanje> => {
@@ -164,7 +164,6 @@ export const canjear = async (db: Db, usuario: { id: string; clerkUserId: string
   await revisarPersona(db, usuario.id);
   const reparto = repartir(costo, await leerSaldo(db, usuario.clerkUserId));
   if (!reparto) return "puntos-insuficientes";
-  if (await revisarCanjeGrande(db, usuario.id, costo)) return "en-revision";
   await db`insert into contenidos (slug, tipo) values (${slug}, 'guia') on conflict (slug) do nothing`;
   const hecho = await db`
     with canje as (

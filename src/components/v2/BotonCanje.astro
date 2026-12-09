@@ -18,16 +18,8 @@ const { slug, puntos } = Astro.props;
       const slug = b.dataset.canjear;
       b.disabled = true;
       fetch("/api/canjear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug }) })
-        .then(async (r) => {
-          if (!r.ok) {
-            const { resultado } = await r.json().catch(() => ({}));
-            if (resultado === "en-revision") {
-              b.disabled = true;
-              if (aviso) aviso.textContent = "Estamos revisando tus invitaciones recientes. Pablo te responde pronto.";
-              return;
-            }
-            throw new Error();
-          }
+        .then((r) => {
+          if (!r.ok) throw new Error();
           (window as any).posthog?.capture("puntos_canjeados", { contenido: slug });
           location.assign(`/v2/contenido/${slug}`);
         })

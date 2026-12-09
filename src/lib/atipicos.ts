@@ -5,16 +5,12 @@ import type { Db } from "./cuenta-datos.ts";
 import { PUNTOS_POR_INVITADO, saldoCrudo } from "./puntos.ts";
 
 export const LIMITES = {
-  invitacionesPorDia: 5,
   primerPasoSegundos: 30,
   // Más de esta parte de las personas invitadas, ya maduras, sin actividad después del primer paso.
   sinActividadFraccion: 0.7,
   sinActividadMinInvitados: 5,
   madurezHoras: 48,
   correosConMismoPatron: 3,
-  // Canje grande justo después de un pico: desde cuántos puntos y qué parte llegó en las últimas 24 horas.
-  canjeGrandePuntos: 1700,
-  picoFraccion: 0.3,
 } as const;
 
 type Origen = "invitacion" | "redes";
@@ -31,7 +27,6 @@ export const congelar = async (db: Db, usuarioId: string, origen: Origen, refere
   return nuevos;
 };
 
-const diaColombia = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 // ana.perez+1@x.co y ana.perez2@x.co comparten patrón: se quitan puntos, etiqueta y números.
 export const patronDeCorreo = (email: string) => email.split("@")[0].split("+")[0].toLowerCase().replace(/[.\d_-]/g, "");
 
@@ -58,10 +53,6 @@ export const revisarInvitaciones = async (db: Db, aliadoId: string) => {
   const lista = todos.filter((i) => !i.yaRevisado);
   const marcas = new Map<string, string>();
   const marcar = (ids: string[], motivo: string) => ids.forEach((id) => marcas.has(id) || marcas.set(id, motivo));
-
-  const porDia = new Map<string, Invitado[]>();
-  for (const i of todos) porDia.set(diaColombia(i.creadaEn), [...(porDia.get(diaColombia(i.creadaEn)) ?? []), i]);
-  for (const g of porDia.values()) if (g.length > LIMITES.invitacionesPorDia) marcar(g.filter((i) => lista.includes(i)).map((i) => i.id), "mas-de-5-invitaciones-en-un-dia");
 
   const porPatron = new Map<string, Invitado[]>();
   for (const i of todos) porPatron.set(patronDeCorreo(i.correo), [...(porPatron.get(patronDeCorreo(i.correo)) ?? []), i]);
@@ -101,17 +92,6 @@ export const revisarRedes = async (db: Db, usuarioId: string) => {
     }
   }
   return congeladas;
-};
-
-/**
- * Canje grande justo después de un pico de invitaciones: congela las invitaciones de las últimas 24 horas.
- * Devuelve true si congeló algo y el canje debe esperar a Pablo.
- */
-export const revisarCanjeGrande = async (db: Db, aliadoId: string, costo: number) => {
-  if (costo < LIMITES.canjeGrandePuntos) return false;
-  const recientes = (await invitadosDe(db, aliadoId)).filter((i) => !i.yaRevisado && Date.now() - i.creadaEn.getTime() < 24 * 3600 * 1000);
-  if (recientes.length * PUNTOS_POR_INVITADO < costo * LIMITES.picoFraccion) return false;
-  return (await congelar(db, aliadoId, "invitacion", recientes.map((i) => i.id), "canje-grande-despues-de-un-pico")) > 0;
 };
 
 /** Revisión completa de una persona, para correrla cuando entra algo nuevo en su saldo. */

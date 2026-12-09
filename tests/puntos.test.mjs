@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { canjear, costoDe, faltan, leerSaldo, misCanjes, puntosDe, repartir } from "../src/lib/puntos.ts";
-import { congelar, patronDeCorreo, pendientes, resolver, revisarCanjeGrande, revisarInvitaciones, revisarRedes } from "../src/lib/atipicos.ts";
+import { congelar, patronDeCorreo, pendientes, resolver, revisarInvitaciones, revisarRedes } from "../src/lib/atipicos.ts";
 import { registrarPuntosRedes } from "../src/lib/puntos-redes.ts";
 
 const NOMBRES = ["luz", "mar", "sol", "rio", "paz", "sal", "uva", "fe", "ala", "oso", "gato", "lima", "nube", "pino", "roca", "vela", "yuca", "zorro"];
@@ -140,24 +140,12 @@ test("los puntos de redes valen una sola vez por acción", async () => {
   assert.equal((await leerSaldo(db, "ana")).redes, 30);
 });
 
-test("más de 5 invitaciones en un día congelan esas invitaciones", async () => {
+test("invitar a muchas personas en un día no es atípico", async () => {
   const { db, usuario, invitar } = await base();
   const a = await usuario("ana");
-  await invitar(a, 6);
-  assert.equal(await revisarInvitaciones(db, a.id), 600);
-  const s = await leerSaldo(db, "ana");
-  assert.equal(s.invitacion, 0);
-  assert.equal(s.congelados, 600);
-  assert.equal((await pendientes(db)).length, 6);
-  assert.equal(await revisarInvitaciones(db, a.id), 0, "no se congela dos veces");
-});
-
-test("5 invitaciones en un día no son atípicas", async () => {
-  const { db, usuario, invitar } = await base();
-  const a = await usuario("ana");
-  await invitar(a, 5);
+  await invitar(a, 12);
   assert.equal(await revisarInvitaciones(db, a.id), 0);
-  assert.equal((await leerSaldo(db, "ana")).invitacion, 500);
+  assert.equal((await leerSaldo(db, "ana")).invitacion, 1200);
 });
 
 test("correos con el mismo patrón y primer paso en menos de 30 segundos", async () => {
@@ -204,15 +192,6 @@ test("un código de comentario repetido congela los puntos", async () => {
   await redes(b, "comentar-codigo", { referencia: "c9" });
   assert.equal(await revisarRedes(db, b.id), 2);
   assert.equal((await pendientes(db))[0].motivo, "codigo-de-comentario-repetido");
-});
-
-test("un canje grande justo después de un pico congela lo reciente y no gasta", async () => {
-  const { db, usuario, invitar } = await base();
-  const a = await usuario("ana");
-  await invitar(a, 6, { diasCuenta: 0, diasPaso: 0 });
-  assert.equal(await revisarCanjeGrande(db, a.id, 500), false, "un canje chico no se revisa");
-  assert.equal(await revisarCanjeGrande(db, a.id, 1700), true);
-  assert.equal((await pendientes(db))[0].motivo, "canje-grande-despues-de-un-pico");
 });
 
 test("liberar devuelve los puntos y revocar los quita", async () => {
