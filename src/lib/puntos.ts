@@ -1,74 +1,134 @@
-// Puntos y canje (Reglas LuciRMe sección 3, aprobado por Pablo el 8 dic 2026). Reemplaza el número de invitaciones.
-// Se ganan invitando (referidos) y aprendiendo (avance_eventos). Canjear gasta puntos; no se compran ni vencen.
+// Puntos y canje (Reglas LuciRMe sección 3, aprobado por Pablo el 8 dic 2026 y ajustado el 9 dic 2026).
+// Se ganan invitando (referidos que hicieron su primer paso), aprendiendo (avance_eventos) y por redes (puntos_redes).
+// Canjear gasta puntos a precio completo, sin pago parcial. Los puntos no se compran ni vencen.
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import { PRECIOS } from "../data/precios.ts";
 import type { Db } from "./cuenta-datos.ts";
+import { revisarPersona } from "./atipicos.ts";
 
 export const PUNTOS_POR_INVITADO = 100;
-const PUNTOS_POR_USD = 100;
-const USD_COMPLETOS = 5;
-const PARTE_DEL_RESTO = 0.2;
-const TOPE_APRENDIZAJE = 0.2;
+export const PUNTOS_POR_USD = 100;
+/** Máximo de cada canje que pueden cubrir los puntos de aprender y los de redes. Invitados cubren al menos el 60 %. */
+export const TOPE_APRENDIZAJE = 0.2;
+export const TOPE_REDES = 0.2;
+
+/** Puntos de redes, una sola vez por acción. Valores propuestos por Claude, ajustables (Reglas sección 3). */
+export const PUNTOS_REDES = {
+  "seguir-instagram": 20,
+  "seguir-tiktok": 20,
+  "seguir-facebook": 20,
+  "seguir-linkedin": 20,
+  "comentar-codigo": 10,
+} as const;
+export type AccionRedes = keyof typeof PUNTOS_REDES;
 
 /** Se pone en true cuando Pablo apruebe encender el canje. En vista previa no hace falta. */
 export const CANJE_ACTIVO = false;
 export const canjeDisponible = () => CANJE_ACTIVO || process.env.VERCEL_ENV === "preview";
 
-/** Lo que se puede canjear completo con puntos. Lo que cuesta más de 5 USD espera el pago parcial. */
-export const CANJEABLES = ["ruta-claude-tramo-pago", "atajos-ia", "atajos-visuales"];
+/** Lo que se puede canjear, a precio completo: guías de 5 USD, bot, ebook y curso. Los precios salen de PRECIOS. */
+export const CANJEABLES = [
+  "ruta-claude-tramo-pago",
+  "atajos-ia",
+  "atajos-visuales",
+  "bot-presentaciones",
+  "ebook-pm",
+  "curso-presentaciones",
+];
 
-/** Puntos que cubren un precio y lo que queda por pagar en dinero. En centavos para no arrastrar decimales. */
-export const cotizar = (precioUsd: number) => {
-  const precio = Math.round(precioUsd * 100);
-  const tope = USD_COMPLETOS * 100;
-  const cubre = Math.min(precio, tope) + Math.round(Math.max(0, precio - tope) * PARTE_DEL_RESTO);
-  return { puntos: Math.round((cubre * PUNTOS_POR_USD) / 100), pagaUsd: (precio - cubre) / 100 };
-};
+/** Puntos que cuesta un precio en USD, a 100 puntos por dólar. En centavos para no arrastrar decimales. */
+export const puntosDe = (precioUsd: number) => Math.round((Math.round(precioUsd * 100) * PUNTOS_POR_USD) / 100);
 
 /** Puntos que cuesta un contenido canjeable, o undefined si todavía no se puede canjear. */
-export const costoDe = (slug: string): number | undefined => {
-  if (!CANJEABLES.includes(slug) || !Object.hasOwn(PRECIOS, slug)) return undefined;
-  const c = cotizar(PRECIOS[slug].valor);
-  return c.pagaUsd === 0 ? c.puntos : undefined;
-};
+export const costoDe = (slug: string): number | undefined =>
+  CANJEABLES.includes(slug) && Object.hasOwn(PRECIOS, slug) ? puntosDe(PRECIOS[slug].valor) : undefined;
 
 export interface Saldo {
+  /** Personas que crearon su cuenta con el enlace y ya hicieron su primer paso, sin contar las congeladas. */
   invitados: number;
   invitacion: number;
   aprendizaje: number;
+  redes: number;
   total: number;
+  /** Puntos de invitación y redes que el detector congeló y esperan a Pablo. */
+  congelados: number;
 }
-export const SIN_SALDO: Saldo = { invitados: 0, invitacion: 0, aprendizaje: 0, total: 0 };
+export const SIN_SALDO: Saldo = { invitados: 0, invitacion: 0, aprendizaje: 0, redes: 0, total: 0, congelados: 0 };
 
-/** Cuánto sale de cada origen. Usa primero lo aprendido, hasta el 20 % del canje. null si no alcanza. */
-export const repartir = (costo: number, saldo: Pick<Saldo, "invitacion" | "aprendizaje">) => {
+type Origenes = Pick<Saldo, "invitacion" | "aprendizaje" | "redes">;
+
+/** Cuánto sale de cada origen. Usa primero lo aprendido y lo de redes, hasta el 20 % cada uno. null si no alcanza. */
+export const repartir = (costo: number, saldo: Origenes) => {
   const aprendizaje = Math.min(saldo.aprendizaje, Math.floor(costo * TOPE_APRENDIZAJE));
-  const invitacion = costo - aprendizaje;
-  return invitacion <= saldo.invitacion ? { invitacion, aprendizaje } : null;
+  const redes = Math.min(saldo.redes, Math.floor(costo * TOPE_REDES));
+  const invitacion = costo - aprendizaje - redes;
+  return invitacion <= saldo.invitacion ? { invitacion, aprendizaje, redes } : null;
 };
 
 /** Puntos de invitación que faltan para poder canjear. */
-export const faltan = (costo: number, saldo: Pick<Saldo, "invitacion" | "aprendizaje">) =>
-  Math.max(0, costo - Math.min(saldo.aprendizaje, Math.floor(costo * TOPE_APRENDIZAJE)) - saldo.invitacion);
+export const faltan = (costo: number, saldo: Origenes) =>
+  Math.max(
+    0,
+    costo - Math.min(saldo.aprendizaje, Math.floor(costo * TOPE_APRENDIZAJE)) - Math.min(saldo.redes, Math.floor(costo * TOPE_REDES)) - saldo.invitacion,
+  );
 
-// La tabla de canjes puede no estar todavía en una base: sin ella no se ha gastado nada.
-export const hayCanjes = async (db: Db) => (await db`select to_regclass('canjes') is not null as hay`)[0]?.hay === true;
+// Las tablas pueden no estar todavía en una base: sin ellas no se ha gastado ni congelado nada.
+const hayTabla = async (db: Db, nombre: string) => (await db`select to_regclass(${nombre}) is not null as hay`)[0]?.hay === true;
+export const hayCanjes = (db: Db) => hayTabla(db, "canjes");
+export const hayPuntosRedes = (db: Db) => hayTabla(db, "puntos_redes");
 
-export const leerSaldo = async (db: Db, clerkUserId: string): Promise<Saldo> => {
-  const [inv, apr, gas] = await Promise.all([
-    db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id where u.clerk_user_id = ${clerkUserId}`,
+/** Saldo sin recortar a cero: sirve para saber si una revocación dejó canjes sin respaldo. */
+export const saldoCrudo = async (db: Db, clerkUserId: string) => {
+  const conRedes = await hayPuntosRedes(db);
+  const [inv, apr, redes, gas, congelados] = await Promise.all([
+    // Una invitación cuenta cuando la persona creó su cuenta y hizo su primer paso (Pablo, 9 dic 2026).
+    conRedes
+      ? db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id
+           where u.clerk_user_id = ${clerkUserId}
+             and exists (select 1 from avance_eventos a where a.usuario_id = r.referido_id and a.tipo = 'paso')
+             and not exists (select 1 from puntos_congelados c where c.origen = 'invitacion' and c.referencia = r.referido_id and c.estado <> 'liberado')`
+      : db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id
+           where u.clerk_user_id = ${clerkUserId}
+             and exists (select 1 from avance_eventos a where a.usuario_id = r.referido_id and a.tipo = 'paso')`,
     db`select coalesce(sum(a.puntos), 0)::int as n from avance_eventos a join usuarios u on u.id = a.usuario_id where u.clerk_user_id = ${clerkUserId}`,
-    hayCanjes(db).then((hay) => hay
-      ? db`select coalesce(sum(c.puntos_invitacion), 0)::int as invitacion, coalesce(sum(c.puntos_aprendizaje), 0)::int as aprendizaje
-           from canjes c join usuarios u on u.id = c.usuario_id where u.clerk_user_id = ${clerkUserId}`
-      : []),
+    conRedes
+      ? db`select coalesce(sum(p.puntos), 0)::int as n from puntos_redes p join usuarios u on u.id = p.usuario_id
+           where u.clerk_user_id = ${clerkUserId}
+             and not exists (select 1 from puntos_congelados c where c.origen = 'redes' and c.referencia = p.id and c.estado <> 'liberado')`
+      : [],
+    hayCanjes(db).then((hay) => !hay ? [] : conRedes
+      ? db`select coalesce(sum(c.puntos_invitacion), 0)::int as invitacion, coalesce(sum(c.puntos_aprendizaje), 0)::int as aprendizaje, coalesce(sum(c.puntos_redes), 0)::int as redes
+           from canjes c join usuarios u on u.id = c.usuario_id where u.clerk_user_id = ${clerkUserId} and c.revocado_at is null`
+      : db`select coalesce(sum(c.puntos_invitacion), 0)::int as invitacion, coalesce(sum(c.puntos_aprendizaje), 0)::int as aprendizaje, 0 as redes
+           from canjes c join usuarios u on u.id = c.usuario_id where u.clerk_user_id = ${clerkUserId}`),
+    conRedes
+      ? db`select (select count(*) from puntos_congelados c join usuarios u on u.id = c.usuario_id
+                   where u.clerk_user_id = ${clerkUserId} and c.estado = 'congelado' and c.origen = 'invitacion')::int as invitados,
+                  (select coalesce(sum(p.puntos), 0) from puntos_congelados c join puntos_redes p on p.id = c.referencia join usuarios u on u.id = c.usuario_id
+                   where u.clerk_user_id = ${clerkUserId} and c.estado = 'congelado' and c.origen = 'redes')::int as redes`
+      : [],
   ]);
   const invitados = (inv[0]?.n as number) ?? 0;
-  // Si un invitado borra su cuenta después de un canje, el saldo no baja de cero.
-  const invitacion = Math.max(0, invitados * PUNTOS_POR_INVITADO - ((gas[0]?.invitacion as number) ?? 0));
-  const aprendizaje = Math.max(0, ((apr[0]?.n as number) ?? 0) - ((gas[0]?.aprendizaje as number) ?? 0));
-  return { invitados, invitacion, aprendizaje, total: invitacion + aprendizaje };
+  return {
+    invitados,
+    invitacion: invitados * PUNTOS_POR_INVITADO - ((gas[0]?.invitacion as number) ?? 0),
+    aprendizaje: ((apr[0]?.n as number) ?? 0) - ((gas[0]?.aprendizaje as number) ?? 0),
+    redes: ((redes[0]?.n as number) ?? 0) - ((gas[0]?.redes as number) ?? 0),
+    congelados: ((congelados[0]?.invitados as number) ?? 0) * PUNTOS_POR_INVITADO + ((congelados[0]?.redes as number) ?? 0),
+  };
 };
+
+export const leerSaldo = async (db: Db, clerkUserId: string): Promise<Saldo> => {
+  const c = await saldoCrudo(db, clerkUserId);
+  // Si un invitado borra su cuenta después de un canje, el saldo no baja de cero.
+  const invitacion = Math.max(0, c.invitacion);
+  const aprendizaje = Math.max(0, c.aprendizaje);
+  const redes = Math.max(0, c.redes);
+  return { invitados: c.invitados, invitacion, aprendizaje, redes, total: invitacion + aprendizaje + redes, congelados: c.congelados };
+};
+
+/** Cuántas personas invitadas cuentan hoy para esta persona. */
+export const contarInvitadosValidos = async (db: Db, clerkUserId: string) => (await saldoCrudo(db, clerkUserId)).invitados;
 
 export const misCanjes = async (db: Db, clerkUserId: string) => {
   if (!(await hayCanjes(db))) return [];
@@ -85,12 +145,14 @@ export const misCanjes = async (db: Db, clerkUserId: string) => {
 export type ResultadoCanje = "canjeado" | "ya-lo-tienes" | "no-canjeable" | "sin-contenido" | "puntos-insuficientes" | "reintentar";
 
 /**
- * Gasta los puntos y abre el acceso en una sola instrucción. El acceso queda con origen 'invitacion'.
+ * Gasta los puntos y abre el acceso en una sola instrucción, a precio completo.
+ * Antes revisa los atípicos: los puntos congelados no cuentan. El acceso queda con origen 'invitacion'.
  * soloPublicado es false únicamente en vista previa, para probar con contenido sin publicar.
  */
 export const canjear = async (db: Db, usuario: { id: string; clerkUserId: string }, slug: string, soloPublicado = true): Promise<ResultadoCanje> => {
   const costo = costoDe(slug);
-  if (costo === undefined) return "no-canjeable";
+  // Sin la migración 014 no hay dónde guardar de dónde salió cada punto, así que no se canjea.
+  if (costo === undefined || !(await hayPuntosRedes(db))) return "no-canjeable";
   // No se cobran puntos por algo que no se puede entregar.
   const contenido = await db`select publicado from contenido_pago where slug = ${slug}`;
   if (!contenido[0] || (soloPublicado && !contenido[0].publicado)) return "sin-contenido";
@@ -99,13 +161,14 @@ export const canjear = async (db: Db, usuario: { id: string; clerkUserId: string
   if (acceso[0]) return "ya-lo-tienes";
   // El número se lee antes que el saldo: si otro canje entra en medio, la inserción choca y no gasta.
   const previos = await db`select coalesce(max(numero), 0)::int as n from canjes where usuario_id = ${usuario.id}`;
+  await revisarPersona(db, usuario.id);
   const reparto = repartir(costo, await leerSaldo(db, usuario.clerkUserId));
   if (!reparto) return "puntos-insuficientes";
   await db`insert into contenidos (slug, tipo) values (${slug}, 'guia') on conflict (slug) do nothing`;
   const hecho = await db`
     with canje as (
-      insert into canjes (usuario_id, numero, contenido_slug, puntos_invitacion, puntos_aprendizaje)
-      values (${usuario.id}, ${(previos[0].n as number) + 1}, ${slug}, ${reparto.invitacion}, ${reparto.aprendizaje})
+      insert into canjes (usuario_id, numero, contenido_slug, puntos_invitacion, puntos_aprendizaje, puntos_redes)
+      values (${usuario.id}, ${(previos[0].n as number) + 1}, ${slug}, ${reparto.invitacion}, ${reparto.aprendizaje}, ${reparto.redes})
       on conflict do nothing
       returning usuario_id, contenido_slug
     )

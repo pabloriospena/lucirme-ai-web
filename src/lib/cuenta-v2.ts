@@ -211,7 +211,7 @@ const progresoMuestra = (estado: EstadoMuestra): ProgresoCaminos => {
 const saldoMuestra = (estado: EstadoMuestra): Saldo => {
   const invitados = { nueva: 0, mitad: 1, terminado: 4, "sin-acceso": 1 }[estado];
   const aprendizaje = avanceMuestra(estado).puntos;
-  return { invitados, invitacion: invitados * 100, aprendizaje, total: invitados * 100 + aprendizaje };
+  return { invitados, invitacion: invitados * 100, aprendizaje, redes: 0, total: invitados * 100 + aprendizaje, congelados: 0 };
 };
 
 export const avanceMuestra = (estado: EstadoMuestra): Avance =>
