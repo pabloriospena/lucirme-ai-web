@@ -7,7 +7,7 @@ import { canjear, cotizar, costoDe, faltan, leerSaldo, misCanjes, repartir } fro
 const base = async ({ conCanjes = true } = {}) => {
   const pg = new PGlite();
   for (const f of readdirSync("db").filter((f) => f.endsWith(".sql")).sort()) {
-    if (!conCanjes && f === "013_puntos.sql") continue;
+    if (!conCanjes && (f === "013_puntos.sql" || f === "014_pago_parcial.sql")) continue;
     // PGlite no trae pgcrypto y gen_random_uuid ya viene incluido.
     await pg.exec(readFileSync(`db/${f}`, "utf8").replace(/create extension[^;]*;/gi, ""));
   }
@@ -82,4 +82,68 @@ test("sin la tabla de canjes el saldo se sigue leyendo", async () => {
   await invitar(a, 1);
   assert.equal((await leerSaldo(db, "ana")).total, 100);
   assert.deepEqual(await misCanjes(db, "ana"), []);
+});
+
+// ---- Pago parcial ----
+import { aplicarEvento } from "../src/lib/pagos/accesos.ts";
+import { parcialDe, reservar, reservado } from "../src/lib/puntos.ts";
+
+const BOT = { slug: "bot-presentaciones", tipo: "herramienta" };
+const aviso = (u, referencia, monto, tipo = "aprobada") => ({ tipo, email: `${u.clerkUserId}@x.co`, transaccion: referencia + "tx", productoId: BOT.slug, referencia, montoCentavos: monto });
+
+test("el bot de 8 USD cuesta 560 puntos y 2,40 USD", () => {
+  const p = parcialDe("bot-presentaciones");
+  assert.equal(p.puntos, 560);
+  assert.equal(p.pagaUsd, 2.4);
+  assert.equal(parcialDe("atajos-ia"), undefined, "ese se paga completo con puntos");
+});
+
+test("pago parcial: reserva, pago aprobado y los puntos se gastan una sola vez", async () => {
+  const { db, usuario, invitar, aprender } = await base();
+  const a = await usuario("ana");
+  await invitar(a, 6);
+  await aprender(a, 200);
+  assert.ok(await reservar(db, a, BOT.slug, "lrm_bot-presentaciones_aa", 900000));
+  assert.equal((await reservado(db, "ana")).invitacion + (await reservado(db, "ana")).aprendizaje, 560);
+  // Con los puntos apartados no se puede gastar lo mismo en otro canje.
+  assert.equal(await canjear(db, a, "atajos-ia"), "puntos-insuficientes");
+  assert.equal(await aplicarEvento(db, "wompi", aviso(a, "lrm_bot-presentaciones_aa", 900000), BOT), "desbloqueado");
+  assert.deepEqual(await leerSaldo(db, "ana"), { invitados: 6, invitacion: 600 - 448, aprendizaje: 200 - 112, total: 240 });
+  await aplicarEvento(db, "wompi", aviso(a, "lrm_bot-presentaciones_aa", 900000), BOT);
+  assert.equal((await leerSaldo(db, "ana")).total, 240, "repetir el aviso no gasta de nuevo");
+  assert.equal((await db`select 1 from derechos where usuario_id = ${a.id} and contenido_slug = ${BOT.slug}`).length, 1);
+});
+
+test("pago parcial: si se pagó otro monto no abre nada ni gasta puntos", async () => {
+  const { db, usuario, invitar } = await base();
+  const a = await usuario("ana");
+  await invitar(a, 6);
+  await reservar(db, a, BOT.slug, "lrm_bot-presentaciones_bb", 900000);
+  assert.equal(await aplicarEvento(db, "wompi", aviso(a, "lrm_bot-presentaciones_bb", 100), BOT), "monto-distinto");
+  assert.equal((await db`select 1 from derechos where usuario_id = ${a.id}`).length, 0);
+  assert.equal((await leerSaldo(db, "ana")).total, 600);
+});
+
+test("pago parcial: una devolución regresa los puntos", async () => {
+  const { db, usuario, invitar } = await base();
+  const a = await usuario("ana");
+  await invitar(a, 6);
+  await reservar(db, a, BOT.slug, "lrm_bot-presentaciones_cc", 900000);
+  await aplicarEvento(db, "wompi", aviso(a, "lrm_bot-presentaciones_cc", 900000), BOT);
+  assert.equal((await leerSaldo(db, "ana")).total, 40);
+  await aplicarEvento(db, "wompi", aviso(a, "lrm_bot-presentaciones_cc", 900000, "revertida"), BOT);
+  assert.equal((await leerSaldo(db, "ana")).total, 600);
+});
+
+test("pago parcial: sin puntos suficientes no se reserva, y reintentar no cuenta doble", async () => {
+  const { db, usuario, invitar } = await base();
+  const a = await usuario("ana");
+  await invitar(a, 5);
+  assert.equal(await reservar(db, a, BOT.slug, "lrm_bot-presentaciones_dd", 900000), null);
+  await invitar(a, 0);
+  const b = await usuario("beto");
+  await invitar(b, 6);
+  assert.ok(await reservar(db, b, BOT.slug, "lrm_bot-presentaciones_e1", 900000));
+  assert.ok(await reservar(db, b, BOT.slug, "lrm_bot-presentaciones_e2", 900000), "el reintento cambia la reserva");
+  assert.equal((await db`select count(*)::int as n from canje_reservas where usuario_id = ${b.id}`)[0].n, 1);
 });

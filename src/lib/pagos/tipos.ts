@@ -5,6 +5,9 @@ export interface EventoPago {
   email: string;
   transaccion: string;
   productoId: string;
+  /** Solo Wompi: la referencia del cobro y lo que se pagó, en centavos. */
+  referencia?: string;
+  montoCentavos?: number;
 }
 
 export interface ProveedorPago {

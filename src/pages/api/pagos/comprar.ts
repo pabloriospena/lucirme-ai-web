@@ -1,7 +1,10 @@
 // Lleva a pagar a quien tiene sesión, con el correo de su cuenta. No cobra nada aquí.
 import type { APIRoute } from "astro";
 import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
-import { COBRO_DIRECTO_ACTIVO, urlDeCobro } from "../../../lib/pagos/cobro.ts";
+import { COBRO_DIRECTO_ACTIVO, centavosDe, nuevaReferencia, urlDeCobro } from "../../../lib/pagos/cobro.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { usuarioId } from "../../../lib/progreso-db.ts";
+import { canjeDisponible, parcialDe, reservar } from "../../../lib/puntos.ts";
 import { PRODUCTOS } from "../../../lib/pagos/productos.ts";
 import { DESBLOQUEO_ACTIVO, SLUG_TRAMO_PAGO } from "../../../lib/tramo-pago.ts";
 
@@ -17,7 +20,23 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const persona = await personaDe(locals);
   if (!persona) return new Response(null, { status: 302, headers: { Location: `/v2/entrar?redirect_url=${encodeURIComponent(volver)}` } });
 
-  const destino = urlDeCobro(url.searchParams.get("con") ?? "", slug, persona.email, new URL(volver, url.origin).href);
+  const con = url.searchParams.get("con") ?? "";
+  const destinoVuelta = new URL(volver, url.origin).href;
+  // Pago parcial: los puntos se reservan antes de mandar a pagar y se gastan cuando el pago llega aprobado.
+  if (url.searchParams.get("puntos") === "1") {
+    const parcial = parcialDe(slug);
+    const completo = centavosDe(slug);
+    if (!canjeDisponible() || con !== "wompi" || !parcial || !completo || !hayBaseDeDatos()) return json({ error: "no-disponible" }, 404);
+    const centavos = Math.round(completo * parcial.fraccion);
+    const referencia = nuevaReferencia(slug);
+    const id = await usuarioId(persona);
+    const reparto = await reservar(sql(), { id, clerkUserId: persona.clerkUserId }, slug, referencia, centavos);
+    if (!reparto) return json({ error: "puntos-insuficientes" }, 409);
+    const aqui = urlDeCobro(con, slug, persona.email, destinoVuelta, { referencia, centavos });
+    if (!aqui) return json({ error: "no-disponible" }, 404);
+    return new Response(null, { status: 302, headers: { Location: aqui, "Cache-Control": "no-store" } });
+  }
+  const destino = urlDeCobro(con, slug, persona.email, destinoVuelta);
   if (!destino) return json({ error: "no-disponible" }, 404);
   return new Response(null, { status: 302, headers: { Location: destino, "Cache-Control": "no-store" } });
 };

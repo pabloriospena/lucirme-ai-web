@@ -2,6 +2,7 @@
 // Nada se borra: una devolución cierra el acceso con la fecha en derechos.hasta.
 import type { EventoPago } from "./tipos.ts";
 import type { Producto } from "./productos.ts";
+import { consumirReserva, devolverCanje, reservaDe } from "../puntos.ts";
 
 type Db = (partes: TemplateStringsArray, ...valores: unknown[]) => Promise<any[]>;
 
@@ -22,8 +23,13 @@ export const aplicarEvento = async (db: Db, proveedor: string, evento: EventoPag
       values (${proveedor}, ${evento.transaccion}, ${producto.slug}, ${evento.email}, 'revertida')
       on conflict (proveedor, transaccion, contenido_slug) do update set estado = 'revertida', actualizada_at = now()`;
     await db`update derechos set hasta = now() where origen = 'compra' and referencia_externa = ${referencia}`;
+    if (evento.referencia) await devolverCanje(db, evento.referencia);
     return "retirado";
   }
+
+  // Pago parcial con puntos: lo pagado tiene que ser exactamente lo que se firmó al reservar los puntos.
+  const reserva = evento.referencia ? await reservaDe(db, evento.referencia) : undefined;
+  if (reserva && evento.montoCentavos !== reserva.monto_centavos) return "monto-distinto";
 
   // Un aviso de aprobación que llega tarde no revive una compra devuelta.
   const compra = await db`
@@ -36,6 +42,8 @@ export const aplicarEvento = async (db: Db, proveedor: string, evento: EventoPag
   const correo = String(compra[0]?.email ?? evento.email).toLowerCase();
   const u = await db`select id from usuarios where lower(email) = ${correo}`;
   for (const f of u) await otorgar(db, f.id as string, producto.slug, referencia);
+  // Solo gasta los puntos si la compra es de la misma persona que los reservó.
+  if (reserva && evento.referencia && u.some((f) => f.id === reserva.usuario_id)) await consumirReserva(db, evento.referencia);
   return u.length ? "desbloqueado" : "pendiente-de-cuenta";
 };
 

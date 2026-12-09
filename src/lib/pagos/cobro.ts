@@ -26,6 +26,9 @@ const enlacePolar = (slug: string) => {
   return /^https:\/\/((sandbox|buy|sandbox-api|api)\.)?polar\.sh\//.test(v) ? v : "";
 };
 
+export const centavosDe = centavos;
+export const nuevaReferencia = (slug: string) => referenciaDe(slug, randomBytes(8).toString("hex"));
+
 export const opcionesDeCobro = (slug: string): OpcionCobro[] => {
   const opciones: OpcionCobro[] = [];
   if (env("WOMPI_LLAVE_PUBLICA") && env("WOMPI_SECRETO_INTEGRIDAD") && centavos(slug)) opciones.push({ id: "wompi", etiqueta: "Pagar en pesos con Wompi" });
@@ -34,15 +37,19 @@ export const opcionesDeCobro = (slug: string): OpcionCobro[] => {
 };
 
 /** Dirección de pago ya armada, o null si ese proveedor no está listo para ese contenido. */
-export const urlDeCobro = (id: string, slug: string, email: string, volver: string): string | null => {
+export const urlDeCobro = (
+  id: string, slug: string, email: string, volver: string,
+  /** Pago parcial con puntos: la referencia ya reservada y el monto que se cobra. Solo Wompi. */
+  parcial?: { referencia: string; centavos: number },
+): string | null => {
   if (!opcionesDeCobro(slug).some((o) => o.id === id)) return null;
   if (id === "polar") {
     const u = new URL(enlacePolar(slug));
     u.searchParams.set("customer_email", email);
     return u.href;
   }
-  const referencia = referenciaDe(slug, randomBytes(8).toString("hex"));
-  const monto = String(centavos(slug));
+  const referencia = parcial?.referencia ?? nuevaReferencia(slug);
+  const monto = String(parcial?.centavos ?? centavos(slug));
   // Firma de integridad: referencia + monto + moneda + secreto.
   // https://docs.wompi.co/docs/colombia/widget-checkout-web/ (leído el 7 dic 2026).
   const firma = createHash("sha256").update(`${referencia}${monto}COP${env("WOMPI_SECRETO_INTEGRIDAD")}`).digest("hex");

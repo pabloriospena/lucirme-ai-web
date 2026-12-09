@@ -4,7 +4,8 @@
 import LayoutV2 from "../../../layouts/LayoutV2.astro";
 import { leerSesion, idClerk } from "../../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
-import { canjeDisponible, costoDe, faltan, leerSaldo } from "../../../lib/puntos.ts";
+import { canjeDisponible, costoDe, faltan, leerSaldo, parcialDe } from "../../../lib/puntos.ts";
+import { opcionesDeCobro } from "../../../lib/pagos/cobro.ts";
 import ContadorPuntos from "../../../components/v2/ContadorPuntos.astro";
 import BotonCanje from "../../../components/v2/BotonCanje.astro";
 
@@ -33,6 +34,9 @@ if (!conAcceso) {
 }
 const costo = canjeDisponible() ? costoDe(slug) : undefined;
 const saldo = !conAcceso && costo && id ? await leerSaldo(db, id) : undefined;
+// Producto que no se cubre completo con puntos: puntos más dinero, solo si Wompi está listo.
+const parcial = canjeDisponible() && !costo && opcionesDeCobro(slug).some((o) => o.id === "wompi") ? parcialDe(slug) : undefined;
+const saldoParcial = !conAcceso && parcial && id ? await leerSaldo(db, id) : undefined;
 const secciones = conAcceso ? (contenido.secciones as { titulo: string; parrafos?: string[]; prompt?: string }[]) : [];
 ---
 
@@ -52,6 +56,14 @@ const secciones = conAcceso ? (contenido.secciones as { titulo: string; parrafos
         <p class="text-base leading-7 text-v2-cuerpo">Este contenido es de pago. Entra con la cuenta que tiene el acceso.</p>
         {!sesion.conSesion && (
           <a href={`/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)}`} class="inline-flex min-h-[52px] w-fit items-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Entrar con mi cuenta</a>
+        )}
+        {saldoParcial && parcial && (
+          <div class="flex max-w-[360px] flex-col gap-2">
+            <ContadorPuntos puntos={parcial.puntos - faltan(parcial.puntos, saldoParcial)} meta={parcial.puntos} />
+            {faltan(parcial.puntos, saldoParcial) === 0
+              ? <a href={`/api/pagos/comprar?producto=${slug}&con=wompi&puntos=1&volver=${encodeURIComponent(`/v2/contenido/${slug}`)}`} class="flex min-h-[48px] items-center justify-center rounded-xl border-[1.5px] border-v2-accion px-4 text-center text-sm font-bold text-v2-accion hover:bg-v2-marca-tinte">Canjear {parcial.puntos} puntos y pagar el resto con Wompi</a>
+              : <p class="text-sm text-v2-cuerpo">Te faltan {faltan(parcial.puntos, saldoParcial)} puntos por invitaciones.</p>}
+          </div>
         )}
         {saldo && costo && (
           <div class="flex max-w-[360px] flex-col gap-2">

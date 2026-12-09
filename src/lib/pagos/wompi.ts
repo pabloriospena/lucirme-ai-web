@@ -33,6 +33,10 @@ export const wompi: ProveedorPago = {
     const productoId = slugDe(String(t?.reference ?? ""));
     const email = String(t?.customer_email ?? "").trim().toLowerCase();
     const transaccion = String(t?.id ?? "");
-    return tipo && productoId && email && transaccion ? { tipo, email, transaccion, productoId } : null;
+    const referencia = String(t?.reference ?? "");
+    const monto = Number(t?.amount_in_cents);
+    return tipo && productoId && email && transaccion
+      ? { tipo, email, transaccion, productoId, referencia, montoCentavos: Number.isInteger(monto) ? monto : undefined }
+      : null;
   },
 };
