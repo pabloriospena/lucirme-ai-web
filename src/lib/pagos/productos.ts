@@ -9,8 +9,16 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
   hotmart: {
     // "1234567": { slug: "ruta-claude-tramo-pago", tipo: "ruta" },
   },
+  // Ids de los productos creados en Polar el 9 dic 2026 (cuenta aprobada). Mismo contenido que abre Wompi.
+  // Sin línea, un producto de Polar recibe el aviso pero no abre nada: Pablo aún no dijo qué abre cada uno.
   polar: {
-    // "id del producto en Polar": { slug: "ruta-claude-tramo-pago", tipo: "ruta" },
+    "e6d88152-9ba4-4dbd-8a82-50c88a1eff71": { slug: "bot-presentaciones", tipo: "herramienta" },
+    "1d0a1f36-a8c9-48d2-819b-d0c2ea17ae1e": { slug: "curso-presentaciones", tipo: "curso" },
+    "dd9a2671-e87e-4c15-9cce-ad3cd4817f29": { slug: "atajos-ia", tipo: "guia" },
+    "e3d559fa-8f71-43e6-8c00-4623b605cfd1": { slug: "atajos-visuales", tipo: "guia" },
+    "f5921559-5599-454d-80c7-d5884873681d": { slug: "ruta-claude-tramo-pago", tipo: "ruta" },
+    // Sin contenido en la web todavía: Ebook PM, Paso 0 plantilla, Guía de NotebookLM, Kit de Evidencia,
+    // Carrera profesional (parte de pago) y Suscripción LuciRMe AI.
   },
   // Wompi no tiene ids de producto: la clave es el slug que va en la referencia del cobro.
   // Cobro directo (Pablo, 7 dic 2026): Bot, Curso, Atajos de IA, Atajos visuales y Claude 5 a 7. El ebook sigue en Hotmart.
