@@ -3,6 +3,7 @@
 // El precio llega leído de src/data/precios.ts. Si no hay precio, el botón dice Pagar la guía sin cifra.
 import ContadorPuntos from "./ContadorPuntos.astro";
 import { canjeDisponible, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
+import { enlaceDeHotmartValido } from "../../lib/pagos/disponible.ts";
 interface Props {
   titulo: string;
   precio?: string;
@@ -11,6 +12,7 @@ interface Props {
   puntos: number;
 }
 const { titulo, precio, hrefPago, costo, puntos } = Astro.props;
+const hayPago = enlaceDeHotmartValido(hrefPago);
 ---
 
 <div class="flex flex-col">
@@ -18,15 +20,19 @@ const { titulo, precio, hrefPago, costo, puntos } = Astro.props;
     <p class="text-xs font-bold uppercase tracking-[0.05em] text-v2-pago-texto">Primera salida</p>
     <h2 class="mb-1 mt-1.5 text-xl font-bold text-v2-texto">Pagar la guía</h2>
     <p class="mb-3.5 text-sm leading-6 text-v2-cuerpo">
-      Pago único{precio ? ` de ${precio}` : ""}. El pago se hace en Hotmart y desbloquea {titulo} en tu cuenta.
+      {hayPago ? `Pago único${precio ? ` de ${precio}` : ""}. El pago se hace en Hotmart y desbloquea ${titulo} en tu cuenta.` : `El pago en línea todavía no está listo para ${titulo}.`}
     </p>
-    <a
-      href={hrefPago}
-      class="flex min-h-[52px] items-center justify-center rounded-xl bg-v2-pago-boton px-4 text-base font-bold text-v2-pago-boton-texto hover:brightness-90"
-      onclick="if (window.posthog) { window.posthog.capture('hotmart_click', { posicion: 'punto-de-pago' }); }"
-    >
-      {precio ? `Pagar ${precio}` : "Pagar la guía"}
-    </a>
+    {hayPago ? (
+      <a
+        href={hrefPago}
+        class="flex min-h-[52px] items-center justify-center rounded-xl bg-v2-pago-boton px-4 text-base font-bold text-v2-pago-boton-texto hover:brightness-90"
+        onclick="if (window.posthog) { window.posthog.capture('hotmart_click', { posicion: 'punto-de-pago' }); }"
+      >
+        {precio ? `Pagar ${precio}` : "Pagar la guía"}
+      </a>
+    ) : (
+      <p class="text-base font-bold text-v2-suave">Próximamente</p>
+    )}
   </div>
 
   <p class="my-3 text-center text-sm font-bold text-v2-suave">o</p>
@@ -39,6 +45,7 @@ const { titulo, precio, hrefPago, costo, puntos } = Astro.props;
       {!canjeDisponible() && " Canjear todavía no está activo."}
     </p>
     <ContadorPuntos puntos={puntos} meta={costo} />
+    {puntos < costo && <p class="mt-2 text-sm font-semibold text-v2-texto">Te faltan {costo - puntos} puntos. Los ganas invitando a otras personas o avanzando en los caminos.</p>}
     <button
       type="button"
       data-copiar-enlace

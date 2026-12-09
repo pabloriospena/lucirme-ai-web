@@ -1,6 +1,15 @@
 ---
 // Tablero 1A del inicio. Caminos en lista en el celular y en fila en escritorio, visibles sin bajar.
-import { CAMINOS, conteoCamino, urlCamino } from "../../data/caminos.ts";
+import { CAMINOS as TODOS, conteoCamino, urlCamino } from "../../data/caminos.ts";
+import { claseAbierta } from "../../data/clase-abierta.ts";
+import { COOKIE_UTM, entradaPorUtm, utmDeCookie, utmDeParametros } from "../../lib/utm.ts";
+
+// Contenido según el primer UTM (Pablo, 9 dic 2026). Cambia solo el camino que va primero y, para algunas fuentes,
+// un aviso de la clase. Nunca el precio ni lo que se desbloquea. Sin UTM o con uno desconocido, se ve el inicio de siempre.
+const utm = utmDeParametros(Astro.url.searchParams) ?? utmDeCookie(Astro.cookies.get(COOKIE_UTM)?.value);
+const entrada = entradaPorUtm(utm, TODOS.map((c) => c.slug));
+const CAMINOS = entrada.camino ? [...TODOS].sort((a, b) => Number(b.slug === entrada.camino) - Number(a.slug === entrada.camino)) : TODOS;
+const clase = entrada.claseEnVivo ? claseAbierta() : null;
 ---
 
 <section id="caminos" aria-labelledby="t-caminos" class="flex scroll-mt-6 flex-col gap-2 pt-2">
@@ -9,6 +18,17 @@ import { CAMINOS, conteoCamino, urlCamino } from "../../data/caminos.ts";
     ¿Qué quieres lograr con IA en tu trabajo?
   </h1>
   <p class="mb-1 text-sm leading-5 text-v2-cuerpo lg:mb-3 lg:text-lg">Elige un camino y avanza paso a paso.</p>
+  {clase && (
+    <a
+      href="/clases"
+      class="mb-1 flex flex-col gap-0.5 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-3"
+      onclick="if (window.posthog) { window.posthog.capture('inicio_clase_utm_click', { clase: 'claude-14ene' }); }"
+    >
+      <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Clase en vivo</span>
+      <span class="text-base font-bold text-v2-texto">{clase.titulo}</span>
+      <span class="text-sm text-v2-cuerpo">{clase.cuando}</span>
+    </a>
+  )}
   <ul class="flex flex-col gap-2 lg:grid lg:grid-cols-5 lg:gap-3">
     {CAMINOS.map((c) => (
       <li>

@@ -3,6 +3,7 @@
 import { comprasDeCuentaNueva } from "./pagos/cuenta-nueva.ts";
 import { sql } from "./db.ts";
 import { contarInvitadosValidos } from "./puntos.ts";
+import { capturar } from "./medicion.ts";
 
 export const COOKIE_REF = "lucirme_ref";
 // La cuenta debe ser nueva para contar: solo vale si se creó en las últimas 24 horas.
@@ -31,7 +32,10 @@ const usuarioId = async (p: Persona): Promise<string> => {
     insert into usuarios (clerk_user_id, email) values (${p.clerkUserId}, ${p.email})
     on conflict (clerk_user_id) do update set email = excluded.email
     returning id, (xmax = 0) as nueva`;
-  if (f[0].nueva) await comprasDeCuentaNueva(db, f[0].id as string, p.email);
+  if (f[0].nueva) {
+    await comprasDeCuentaNueva(db, f[0].id as string, p.email);
+    await capturar("registro_cuenta", f[0].id as string, {}, p.email);
+  }
   return f[0].id as string;
 };
 

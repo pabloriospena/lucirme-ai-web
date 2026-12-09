@@ -3,6 +3,8 @@
 import type { APIRoute } from "astro";
 import { hayBaseDeDatos } from "../../lib/db.ts";
 import { codigoDe, codigoValido, contarInvitados, COOKIE_REF, registrarInvitacion } from "../../lib/invitaciones.ts";
+import { usuarioId } from "../../lib/progreso-db.ts";
+import { capturar } from "../../lib/medicion.ts";
 
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -36,6 +38,10 @@ export const POST: APIRoute = async ({ locals, cookies }) => {
   const codigo = cookies.get(COOKIE_REF)?.value;
   if (!codigoValido(codigo)) return json({ resultado: "sin-codigo" });
   const resultado = await registrarInvitacion(p, codigo);
+  if (resultado === "registrada") {
+    const id = await usuarioId(p);
+    await capturar("invitacion_con_cuenta", id, {}, p.email);
+  }
   // El código se usa una sola vez por navegador, haya contado o no.
   cookies.delete(COOKIE_REF, { path: "/" });
   return json({ resultado });
