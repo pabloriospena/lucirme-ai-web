@@ -6,6 +6,8 @@ import { SLUGS_RUTA_CLAUDE } from "../data/ruta-claude.ts";
 import { sql } from "./db.ts";
 import { comprasDeCuentaNueva } from "./pagos/cuenta-nueva.ts";
 import { hoyColombia, PUNTOS, type TipoEvento } from "./avance.ts";
+import { aliadoDe, revisarInvitaciones } from "./atipicos.ts";
+import { hayPuntosRedes } from "./puntos.ts";
 
 export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const;
 export type EstadoProgreso = (typeof ESTADOS)[number];
@@ -79,7 +81,14 @@ export const registrarLogro = async (id: string, clave: string, tipo: TipoEvento
     values (${id}, ${clave}, ${tipo}, ${slug}, ${hoyColombia()}, ${PUNTOS[tipo]})
     on conflict (usuario_id, clave) do nothing
     returning clave`;
+  // Un paso nuevo hace que la invitación cuente: se revisa a quien invitó antes de que sume puntos.
+  if (nuevas.length && tipo === "paso") await revisarAliado(db, id).catch((e) => console.warn("No se pudo revisar la invitación", e));
   return nuevas.length > 0;
+};
+
+const revisarAliado = async (db: ReturnType<typeof sql>, referidoId: string) => {
+  const aliado = await aliadoDe(db, referidoId);
+  if (aliado && (await hayPuntosRedes(db))) await revisarInvitaciones(db, aliado);
 };
 
 // Puntos del paso y, si con él quedan aplicados todos los pasos gratis de un camino, el cierre del camino.

@@ -1,0 +1,44 @@
+---
+// Puntos congelados por el detector de atípicos (Reglas LuciRMe sección 3). Solo el administrador.
+// Liberar hace que vuelvan a contar. Revocar los quita para siempre y, si ya se canjearon, retira el acceso.
+import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
+import { pendientes, resolver } from "../../lib/atipicos.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { hayPuntosRedes } from "../../lib/puntos.ts";
+import { esAdmin } from "../../lib/portal.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+import { fecha, principal, secundario, seccion, titulo } from "../../lib/portal-vista.ts";
+
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect("/equipo");
+if (!hayBaseDeDatos()) return new Response("No disponible", { status: 503 });
+const db = sql();
+if (!(await esAdmin(db, persona))) return new Response("No encontrado", { status: 404 });
+
+let aviso = "";
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const id = String(f.get("id") ?? "");
+  const decision = f.get("decision") === "revocar" ? "revocar" : "liberar";
+  const r = /^[0-9a-f-]{36}$/.test(id) ? await resolver(db, id, decision) : { ok: false as const, canjesRevocados: [] as string[] };
+  aviso = !r.ok ? "Ya estaba resuelto o no existe." : r.canjesRevocados.length ? `Revocado. Se retiró el acceso a ${r.canjesRevocados.join(", ")}.` : decision === "liberar" ? "Liberado." : "Revocado.";
+}
+const lista = (await hayPuntosRedes(db)) ? await pendientes(db) : [];
+---
+
+<LayoutEquipo titulo="Puntos congelados" inicio="/equipo">
+  <h1 class={titulo}>Puntos congelados</h1>
+  {aviso && <p role="status" class="text-v2-cuerpo">{aviso}</p>}
+  {lista.length === 0 && <p class="text-v2-cuerpo">No hay puntos esperando revisión.</p>}
+  {lista.map((c) => (
+    <section class={seccion}>
+      <h2 class="text-lg font-bold">{c.puntos} puntos de {c.origen === "redes" ? "redes" : "invitación"}</h2>
+      <p class="text-sm text-v2-cuerpo">De {c.correo}. Motivo: {c.motivo.replaceAll("-", " ")}. Congelados el {fecha(c.creadoEn)}.</p>
+      <form method="post" class="flex flex-wrap gap-3">
+        <input type="hidden" name="id" value={c.id} />
+        <button name="decision" value="liberar" class={principal}>Liberar</button>
+        <button name="decision" value="revocar" class={secundario}>Revocar</button>
+      </form>
+    </section>
+  ))}
+</LayoutEquipo>
