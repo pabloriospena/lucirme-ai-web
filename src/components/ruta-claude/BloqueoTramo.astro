@@ -63,8 +63,8 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
           </>
         ) : (
           <>
-            <h3 class="text-lg font-bold text-v2-texto">Pagar en {COBRO_ACTUAL.nombre}</h3>
-            <p class="text-sm text-v2-cuerpo leading-relaxed">El pago se hace en {COBRO_ACTUAL.nombre} y abre el tramo en tu cuenta.</p>
+            <h3 class="text-lg font-bold text-v2-texto">Pagar en línea</h3>
+            {COBRO_ACTUAL.url && DESBLOQUEO_ACTIVO && <p class="text-sm text-v2-cuerpo leading-relaxed">El pago se hace en {COBRO_ACTUAL.nombre} y abre el tramo en tu cuenta.</p>}
             {COBRO_ACTUAL.url && DESBLOQUEO_ACTIVO ? (
               <a
                 href={COBRO_ACTUAL.url}
@@ -72,10 +72,7 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
                 class="flex min-h-[48px] items-center justify-center rounded-xl bg-v2-pago-boton px-4 text-sm font-bold text-v2-pago-boton-texto"
               >Pagar en {COBRO_ACTUAL.nombre}</a>
             ) : (
-              <>
-                <button type="button" disabled aria-disabled="true" class="flex min-h-[48px] w-full cursor-not-allowed items-center justify-center rounded-xl bg-v2-barra-fondo px-4 text-sm font-bold text-v2-suave">Pagar en {COBRO_ACTUAL.nombre}</button>
-                <p class="text-xs text-v2-suave">Todavía no se puede pagar.</p>
-              </>
+              <p class="text-sm font-bold text-v2-suave">Próximamente</p>
             )}
           </>
         )}
@@ -90,6 +87,11 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
         </p>
         <ContadorPuntos puntos={costo - faltan(costo, estado.saldo)} meta={costo} />
         {canjeDisponible() && alcanza && <BotonCanje slug={SLUG_TRAMO_PAGO} puntos={costo} />}
+        {canjeDisponible() && !alcanza && (
+          <p class="text-sm font-semibold text-v2-texto">
+            Te faltan {faltan(costo, estado.saldo)} puntos. Los ganas invitando a otras personas, avanzando en los caminos o siguiendo nuestras redes.
+          </p>
+        )}
         {enlace ? (
           <>
             <button

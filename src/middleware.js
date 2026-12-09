@@ -2,6 +2,7 @@ import { clerkMiddleware } from "@clerk/astro/server";
 import { esPaginaDeCliente, puedeVerPagina } from "./lib/acceso-clientes.ts";
 import { personaPortal } from "./lib/portal-sesion.ts";
 import { sql, hayBaseDeDatos } from "./lib/db.ts";
+import { COOKIE_UTM, VIDA_COOKIE_UTM, utmACookie, utmDeParametros } from "./lib/utm.ts";
 
 // Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
 // porque en Vercel el middleware responde 404 cuando la ruta no existe.
@@ -50,6 +51,13 @@ const guardarInvitacion = (context, url) => {
   }
 };
 
+// Primer UTM de la visita: se guarda una sola vez y pasa a la cuenta al registrarse (api/cuenta/origen).
+const guardarUtm = (context, url) => {
+  if (context.cookies.get(COOKIE_UTM)) return;
+  const utm = utmDeParametros(url.searchParams);
+  if (utm) context.cookies.set(COOKIE_UTM, utmACookie(utm), { path: "/", maxAge: VIDA_COOKIE_UTM, sameSite: "lax", secure: url.protocol === "https:" });
+};
+
 const isPrivate = (pathname) =>
   PRIVATE_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
   PRIVATE_EXACT.includes(pathname);
@@ -93,6 +101,7 @@ export const onRequest = (context, next) => {
   }
 
   guardarInvitacion(context, url);
+  guardarUtm(context, url);
 
   const publishableKey = import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
   const secretKey = import.meta.env.CLERK_SECRET_KEY || process.env.CLERK_SECRET_KEY;

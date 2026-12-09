@@ -8,6 +8,7 @@ import { comprasDeCuentaNueva } from "./pagos/cuenta-nueva.ts";
 import { hoyColombia, PUNTOS, type TipoEvento } from "./avance.ts";
 import { aliadoDe, revisarInvitaciones } from "./atipicos.ts";
 import { hayPuntosRedes } from "./puntos.ts";
+import { capturar } from "./medicion.ts";
 
 export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const;
 export type EstadoProgreso = (typeof ESTADOS)[number];
@@ -39,7 +40,10 @@ export const usuarioId = async (p: DatosPersona): Promise<string> => {
     insert into usuarios (clerk_user_id, email) values (${p.clerkUserId}, ${p.email})
     on conflict (clerk_user_id) do update set email = excluded.email
     returning id, (xmax = 0) as nueva`;
-  if (filas[0].nueva) await comprasDeCuentaNueva(db, filas[0].id as string, p.email);
+  if (filas[0].nueva) {
+    await comprasDeCuentaNueva(db, filas[0].id as string, p.email);
+    await capturar("registro_cuenta", filas[0].id as string, {}, p.email);
+  }
   return filas[0].id as string;
 };
 
@@ -82,7 +86,12 @@ export const registrarLogro = async (id: string, clave: string, tipo: TipoEvento
     on conflict (usuario_id, clave) do nothing
     returning clave`;
   // Un paso nuevo hace que la invitación cuente: se revisa a quien invitó antes de que sume puntos.
-  if (nuevas.length && tipo === "paso") await revisarAliado(db, id).catch((e) => console.warn("No se pudo revisar la invitación", e));
+  if (nuevas.length && tipo === "paso") {
+    await revisarAliado(db, id).catch((e) => console.warn("No se pudo revisar la invitación", e));
+    // Primer paso de la persona: es el momento en que su invitación cuenta.
+    const pasos = await db`select count(*)::int as n from avance_eventos where usuario_id = ${id} and tipo = 'paso'`.catch(() => undefined);
+    if (pasos?.[0]?.n === 1) await capturar("primer_paso", id, { paso: slug });
+  }
   return nuevas.length > 0;
 };
 

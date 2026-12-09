@@ -1,7 +1,9 @@
 // Textos de la casilla de autorización de los formularios de la web nueva (Web LuciRMe v2).
 //
-// Textos entregados por Productos y funnel y aprobados por Pablo el 7 dic 2026. Siguen sin validación de abogado
-// (Ley 1581 de 2012). Se cambian aquí, sin tocar el diseño ni los formularios.
+// Textos entregados por Productos y funnel y aprobados por Pablo el 7 dic 2026. Pablo dijo el 9 dic 2026 que el abogado
+// los validó (Ley 1581 de 2012), junto con /privacidad y el tratamiento de pantallazos con Groq. Se cambian aquí, sin
+// tocar el diseño ni los formularios. Los textos no cambiaron el 9 dic 2026, por eso la versión sigue igual. Si el
+// abogado cambió alguna palabra, se cambia aquí y se sube la versión.
 // Cada vez que cambie un texto, cambia también AUTORIZACION_VERSION: con ella se guarda qué aceptó cada persona.
 //
 // Solo puntos, comas, signos de admiración e interrogación (Reglas LuciRMe, sección 1).

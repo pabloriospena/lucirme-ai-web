@@ -71,6 +71,11 @@ const enCamino = slugPagina
           if (document.cookie.indexOf("lucirme_ref=") === -1) return;
           try { fetch("/api/invitacion", { method: "POST", keepalive: true }).catch(function () {}); } catch (e) {}
         })();
+        // Primer UTM de la visita: pasa a la cuenta una sola vez y la cookie se borra.
+        (function () {
+          if (document.cookie.indexOf("lucirme_utm=") === -1) return;
+          try { fetch("/api/cuenta/origen", { method: "POST", keepalive: true }).catch(function () {}); } catch (e) {}
+        })();
         // Paso aplicado antes de tener cuenta (paso en pantallas cortas): pasa a la cuenta con la fecha de hoy.
         (function () {
           var clave = "lucirme-paso-sin-cuenta", slug;
@@ -87,6 +92,13 @@ const enCamino = slugPagina
       </script>
     )
   }
+  <script is:inline>
+    // Invitación enviada: clic en Copiar mi enlace, en cualquier pantalla. Solo se mide el clic, no el enlace.
+    document.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest && e.target.closest("[data-copiar-enlace]");
+      if (b && window.posthog) window.posthog.capture("invitacion_enviada", { ubicacion: location.pathname });
+    });
+  </script>
   {!foco && <FooterV2 />}
   {
     sesion.conSesion && (
