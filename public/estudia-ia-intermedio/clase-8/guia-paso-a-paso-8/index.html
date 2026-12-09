@@ -121,6 +121,15 @@
       <li><b>Todas importan igual</b>: mira el F1 macro y la peor clase, no el promedio.</li>
     </ul>
     <div class="caja haz"><b class="t">Haz</b>Escribe en una frase qué error le cuesta más a quien usa tu modelo. Esa frase va en tu ficha.</div>
+    <h3>Si tu proyecto es un chatbot o una página</h3>
+    <p>Lo que armaste en las clases 6 y 7 también se mide. En la plantilla del chatbot, <code>npm run evaluar</code> corre las preguntas de <code>preguntas.json</code> y mide la <b>búsqueda</b>, sin gastar nada:</p>
+    <div class="tabla-scroll"><table><thead><tr><th>Qué mides</th><th>Cómo</th><th>Equivale a</th></tr></thead><tbody>
+    <tr><td>Preguntas dentro</td><td>El documento esperado aparece entre los 4 primeros resultados</td><td>Exhaustividad: ¿encontró lo que existe?</td></tr>
+    <tr><td>Preguntas fuera de alcance</td><td>No debe salir ningún resultado</td><td>Precisión: ¿responde donde no hay nada?</td></tr>
+    <tr><td>Respuestas del modelo</td><td>10 preguntas revisadas a mano contra el documento</td><td>Pauta de revisión</td></tr>
+    </tbody></table></div>
+    <p>Con los documentos de ejemplo salen <b>4 de 5</b> dentro y <b>2 de 3</b> fuera bien rechazadas. Los fallos son a propósito: «cobraron» no encuentra «cobro», y «¿tienen sucursal en Madrid?» devuelve algo por una palabra suelta. Cambia una sola cosa, vuelve a correr y anota el antes y el después. Detalle en la <a href="clase-7/guia-chatbot/#medir">guía del chatbot, paso 5</a>.</p>
+    <p>Si tu proyecto es la web de la clase 6, usa el <a href="clase-6/laboratorio/" target="_blank" rel="noopener">laboratorio</a>: piso y error por versión, con tu CSV.</p>
     <h3>Si tu tarea no es clasificar texto</h3>
     <div class="tabla-scroll"><table><thead><tr><th>Tarea</th><th>Qué mirar</th><th>Cuidado</th></tr></thead><tbody>
     <tr><td>Resumir o traducir</td><td>ROUGE o BLEU: solapamiento de palabras con una referencia humana</td><td>No miden si lo dicho es cierto.</td></tr>
@@ -188,6 +197,16 @@
     <tr><td>Límites</td><td>Solo mensajes ficticios de una tienda en línea; no probado con otros canales</td></tr>
     </tbody></table></div>
     <p>Con el umbral de 0,60, en validación <b>10 de 66</b> mensajes van a revisión humana. De las 56 respuestas automáticas, 55 son correctas y 1 es un error que pasa sin revisión. El umbral es una decisión: súbelo y más mensajes irán a una persona; bájalo y pasan más errores. Anota cuál elegiste y por qué.</p>
+    <h3>El contrato de tu chatbot: <code>/api/chat</code></h3>
+    <div class="tabla-scroll"><table><thead><tr><th>Pieza</th><th>En la plantilla del chatbot</th></tr></thead><tbody>
+    <tr><td>Entrada</td><td>POST con «mensaje»: texto de 3 a 500 caracteres</td></tr>
+    <tr><td>Preparación</td><td>La búsqueda sobre tus documentos y las reglas del SISTEMA</td></tr>
+    <tr><td>Modelo</td><td>El de Groq; la clave vive solo en Vercel</td></tr>
+    <tr><td>Salida</td><td>«respuesta» y «fuentes»</td></tr>
+    <tr><td>Errores</td><td>405 si no es POST, 400 si es muy corta, 429 si preguntan seguido, 503 si falta la clave</td></tr>
+    <tr><td>Versión</td><td>El commit de tu repositorio y la fecha de tus preguntas</td></tr>
+    </tbody></table></div>
+    <p>Publicado en Vercel significa que <b>se puede consultar</b>. Operarlo (monitoreo, costos, límites de Groq, qué pasa si cae) no está hecho: anótalo como pendiente en tu ficha. Pruébalo con una pregunta normal, una difícil y una inválida (vacía), y anota qué esperabas y qué respondió.</p>
     <div class="caja haz"><b class="t">Haz</b>Prueba tu <code>predecir()</code> con tres casos: uno normal, uno difícil (que mezcle temas) y uno inválido (vacío o de más de 1.000 caracteres). Anota qué esperabas y qué pasó.</div>
   </section>
 
