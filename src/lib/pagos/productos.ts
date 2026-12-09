@@ -3,7 +3,12 @@
 export interface Producto {
   slug: string;
   tipo: "guia" | "clase" | "curso" | "ruta" | "herramienta";
+  /** "catalogo": abre todo el contenido de pago mientras la suscripción siga activa (Pablo, 9 dic 2026). */
+  incluye?: "catalogo";
 }
+
+/** Clave de la suscripción en compras. No es un contenido: no tiene página ni fila en contenidos. */
+export const SLUG_SUSCRIPCION = "suscripcion-lucirme";
 
 export const PRODUCTOS: Record<string, Record<string, Producto>> = {
   hotmart: {
@@ -17,8 +22,9 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
     "dd9a2671-e87e-4c15-9cce-ad3cd4817f29": { slug: "atajos-ia", tipo: "guia" },
     "e3d559fa-8f71-43e6-8c00-4623b605cfd1": { slug: "atajos-visuales", tipo: "guia" },
     "f5921559-5599-454d-80c7-d5884873681d": { slug: "ruta-claude-tramo-pago", tipo: "ruta" },
-    // Sin contenido en la web todavía: Ebook PM, Paso 0 plantilla, Guía de NotebookLM, Kit de Evidencia,
-    // Carrera profesional (parte de pago) y Suscripción LuciRMe AI.
+    "23b1cc76-fec4-4062-b63a-c66a8d349ef9": { slug: SLUG_SUSCRIPCION, tipo: "guia", incluye: "catalogo" },
+    // Sin contenido en la web todavía: Ebook PM, Paso 0 plantilla, Guía de NotebookLM, Kit de Evidencia
+    // y Carrera profesional (parte de pago).
   },
   // Wompi no tiene ids de producto: la clave es el slug que va en la referencia del cobro.
   // Cobro directo (Pablo, 7 dic 2026): Bot, Curso, Atajos de IA, Atajos visuales y Claude 5 a 7. El ebook sigue en Hotmart.
