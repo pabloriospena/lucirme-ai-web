@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base href="/estudia-ia-intermedio/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Estud-IA · IA intermedio · Clase 8 · Guía paso a paso: medir, registrar y consultar tu modelo</title>
+<style>
+  :root { --negro:#000; --tinta:#16181d; --gris:#5b6170; --suave:#f2f2f2; --linea:#d9d9d9; --naranja:#ff7c1a; --magenta:#cb318e; --verde:#7fc200; --cian:#11c9ee; --azul:#011a61; --font: Arial, Helvetica, sans-serif; --code: Consolas, 'Courier New', monospace; }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--font); color: var(--tinta); background: #fff; line-height: 1.55; font-size: 18px; -webkit-font-smoothing: antialiased; }
+  header.banda { background: #000; padding: 22px 24px; border-bottom: 8px solid var(--naranja); }
+  header.banda img { display: block; height: 52px; margin: 0 auto; }
+  .tricolor { height: 6px; background: linear-gradient(90deg, var(--naranja) 0 60%, var(--magenta) 60% 80%, var(--verde) 80% 100%); }
+  main { max-width: 900px; margin: 0 auto; padding: 40px 22px 90px; }
+  .etq { font-size: 14px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gris); }
+  .etq::before { content: ''; display: block; width: 56px; height: 7px; background: var(--naranja); margin-bottom: 14px; }
+  h1 { font-size: 40px; line-height: 1.1; letter-spacing: -.01em; margin: 10px 0 14px; }
+  h2 { font-size: 30px; line-height: 1.15; margin: 0 0 12px; }
+  h3 { font-size: 21px; margin: 26px 0 8px; }
+  p { margin: 10px 0; }
+  .lead { font-size: 21px; color: var(--gris); }
+  ul, ol { margin: 10px 0 10px 26px; } li { margin: 6px 0; }
+  code { font-family: var(--code); background: var(--suave); padding: 1px 6px; border-radius: 4px; font-size: .92em; }
+  nav.indice { background: var(--suave); border-left: 8px solid var(--naranja); padding: 20px 26px; margin: 28px 0; }
+  nav.indice ol { margin: 8px 0 0 22px; columns: 2; column-gap: 40px; }
+  nav.indice a { color: var(--tinta); text-decoration: none; } nav.indice a:hover { text-decoration: underline; }
+  section.paso { margin-top: 56px; padding-top: 10px; border-top: 3px solid var(--linea); }
+  .num { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--tinta); color: #fff; font-weight: 700; font-size: 26px; margin-right: 12px; vertical-align: middle; }
+  section.paso h2 { display: flex; align-items: center; }
+  .meta { font-size: 15px; color: var(--gris); margin: 2px 0 10px 64px; }
+  .caja { border-radius: 4px; padding: 16px 20px; margin: 18px 0; background: var(--suave); border-top: 6px solid var(--naranja); }
+  .caja b.t { display: block; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 4px; }
+  .caja.haz { border-top-color: var(--verde); } .caja.cuida { border-top-color: var(--magenta); } .caja.ojo { border-top-color: var(--cian); }
+  .copiable { padding-right: 100px !important; position: relative; background: #0f1218; color: #f2f3f5; border-radius: 6px; padding: 18px 20px 18px; margin: 16px 0; font-family: var(--code); font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; border-left: 8px solid var(--naranja); }
+  .copiable .rot { display: block; font-family: var(--font); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #ffb27a; margin-bottom: 8px; }
+  .copiable button { position: absolute; top: 10px; right: 10px; font: 700 12px var(--font); background: var(--naranja); color: #000; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+  .copiable button:hover { background: #ff9a4d; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 16px; }
+  th { text-align: left; background: #000; color: #fff; padding: 10px 12px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+  tbody tr:nth-child(even) td { background: var(--suave); }
+  td:first-child { font-weight: 700; }
+  .tabla-scroll { overflow-x: auto; }
+  .check li { list-style: none; margin-left: -22px; padding-left: 30px; position: relative; }
+  .check li::before { content: '☐'; position: absolute; left: 0; color: var(--magenta); font-size: 20px; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } @media (max-width: 700px) { .dos { grid-template-columns: 1fr; } nav.indice ol { columns: 1; } h1 { font-size: 32px; } }
+  footer { background: var(--suave); border-top: 6px solid var(--naranja); padding: 24px; text-align: center; color: var(--gris); font-size: 15px; }
+  @media print { header.banda, .tricolor, .copiable button { display: none; } .copiable { background: #fff; color: #000; border: 1px solid #999; } section.paso { break-inside: avoid-page; } }
+  .cuadro { background: var(--suave); border: 2px solid var(--linea); border-radius: 6px; padding: 14px 18px; margin: 14px 0; }
+  .btn-descarga { display: inline-block; background: var(--naranja); color: #000; font-weight: 700; text-decoration: none; padding: 10px 18px; border-radius: 4px; margin: 4px 8px 4px 0; }
+  .btn-descarga:hover { background: #ff9a4d; }
+  .flujo-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; text-align: center; font-size: 15px; }
+  .flujo-mini div { background: #000; color: #fff; padding: 12px 8px; border-bottom: 6px solid var(--naranja); }
+  .flujo-mini div:nth-child(2) { border-bottom-color: var(--magenta); } .flujo-mini div:nth-child(3) { border-bottom-color: var(--verde); }
+</style>
+</head>
+<body>
+<header class="banda"><img src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA"></header>
+<div class="tricolor"></div>
+<main>
+  <span class="etq">Estud-IA · Capa 2 · IA intermedio · Clase 8</span>
+  <h1>Guía paso a paso: medir, registrar y consultar tu modelo</h1>
+  <p class="lead">Hoy cierras el ciclo de tu proyecto: miras cómo mide, guardas cada versión con su único cambio y escribes cómo se consulta, sin afirmar más de lo que hiciste.</p>
+  <p><b>Cuánto tarda:</b> 3 horas (con receso). <b>Qué necesitas:</b> cuenta de Google para Colab, tu CSV liviano (o el de ejemplo) y tu carpeta de la clase 7. No necesitas saber programar. No necesitas GPU: hoy todo corre en CPU.</p>
+
+  <nav class="indice">
+    <b>Contenido</b>
+    <ol>
+      <li><a href="#inicio">Para empezar ya</a></li>
+      <li><a href="#medir">Medir bien</a></li>
+      <li><a href="#cuaderno">El cuaderno, parte por parte</a></li>
+      <li><a href="#registrar">Registrar y versionar</a></li>
+      <li><a href="#contrato">El contrato de inferencia</a></li>
+      <li><a href="#servicio">Guardar, consultar y operar</a></li>
+      <li><a href="#proyecto">Tu proyecto</a></li>
+      <li><a href="#compartir">Compartir un caso</a></li>
+      <li><a href="#ficha">Tu ficha de 4 preguntas</a></li>
+      <li><a href="#tareas">Ticket de salida y tareas</a></li>
+      <li><a href="#fallas">Si algo sale mal</a></li>
+      <li><a href="#glosario">Glosario</a></li>
+    </ol>
+  </nav>
+
+  <section class="paso" id="inicio">
+    <h2><span class="num">0</span>Para empezar ya</h2>
+    <p class="meta">10 minutos · Sin esperar a nadie</p>
+    <ol>
+      <li><b>Descarga el cuaderno</b> y ábrelo en <b>colab.research.google.com</b> (Archivo, Subir cuaderno).<br><a class="btn-descarga" href="clase-8/notebook/Clase8_Intermedio_EstudIA.ipynb" download>Descargar el cuaderno de la clase 8</a></li>
+      <li><b>Ubica tu última ejecución de la clase 7</b> (<code>ejecucion.json</code> y <code>registro_experimentos.csv</code>) y responde en una nota: ¿qué datos, qué parámetros y qué versión produjeron tu último resultado?</li>
+      <li><b>Si GitHub o Vercel se te trabaron la semana pasada</b>, anótalo: hay tiempo para resolverlo en el bloque de tu proyecto.</li>
+    </ol>
+    <div class="caja cuida"><b class="t">Cuidado</b>Datos ficticios o con permiso. Sin nombres, cédulas ni información de clientes.</div>
+  </section>
+
+  <section class="paso" id="medir">
+    <h2><span class="num">1</span>Medir bien</h2>
+    <p class="meta">30 minutos · La exactitud sola esconde cosas</p>
+    <p>En el cuaderno, la primera versión acierta <b>57 de 66</b> mensajes de validación. Suena bien, pero por clase:</p>
+    <div class="tabla-scroll"><table><thead><tr><th>Clase</th><th>Reales</th><th>Precisión</th><th>Exhaustividad</th></tr></thead><tbody>
+    <tr><td>facturación</td><td>20</td><td>0,95</td><td>0,95</td></tr>
+    <tr><td>envío</td><td>28</td><td>0,78</td><td>1,00</td></tr>
+    <tr><td>devolución</td><td>18</td><td>1,00</td><td>0,56</td></tr>
+    </tbody></table></div>
+    <p>De 18 devoluciones reales encontró 10; las otras 7 (más una a facturación) se pierden. Esa información no aparece en «57 de 66».</p>
+    <h3>Las métricas, una pregunta cada una</h3>
+    <div class="tabla-scroll"><table><thead><tr><th>Métrica</th><th>Pregunta</th><th>Cuenta</th></tr></thead><tbody>
+    <tr><td>Exactitud</td><td>¿Cuántos acertó de todos?</td><td>aciertos / total</td></tr>
+    <tr><td>Precisión de una clase</td><td>Cuando dice «devolución», ¿cuántas veces acierta?</td><td>bien dichas / veces que la dijo</td></tr>
+    <tr><td>Exhaustividad (recall)</td><td>De todas las devoluciones reales, ¿cuántas encontró?</td><td>encontradas / reales</td></tr>
+    <tr><td>F1 macro</td><td>Un número que castiga si falla la precisión o la exhaustividad de cualquier clase</td><td>promedio simple del F1 de cada clase</td></tr>
+    </tbody></table></div>
+    <h3>La matriz de confusión</h3>
+    <p>Cada fila es lo real y cada columna lo que dijo el modelo. Lo que está fuera de la diagonal son errores, y dice hacia dónde se van. Antes de cambiar el modelo, lee esos mensajes: ¿se equivoca el modelo, la etiqueta es dudosa o el texto mezcla dos temas?</p>
+    <h3>Elige la métrica según el error que más cuesta</h3>
+    <ul>
+      <li><b>Cuesta no encontrar</b> (un cliente que quiere devolver y recibe una respuesta de envío): mira la exhaustividad de esa clase.</li>
+      <li><b>Cuesta acusar de más</b>: mira la precisión de esa clase.</li>
+      <li><b>Todas importan igual</b>: mira el F1 macro y la peor clase, no el promedio.</li>
+    </ul>
+    <div class="caja haz"><b class="t">Haz</b>Escribe en una frase qué error le cuesta más a quien usa tu modelo. Esa frase va en tu ficha.</div>
+    <h3>Si tu tarea no es clasificar texto</h3>
+    <div class="tabla-scroll"><table><thead><tr><th>Tarea</th><th>Qué mirar</th><th>Cuidado</th></tr></thead><tbody>
+    <tr><td>Resumir o traducir</td><td>ROUGE o BLEU: solapamiento de palabras con una referencia humana</td><td>No miden si lo dicho es cierto.</td></tr>
+    <tr><td>Clasificar imágenes</td><td>Exactitud por clase y matriz</td><td>Fotos del mismo objeto en entrenamiento y prueba inflan el resultado.</td></tr>
+    <tr><td>Detectar objetos</td><td>IoU: superposición entre la caja predicha y la real</td><td>Un umbral de IoU distinto cambia el resultado.</td></tr>
+    <tr><td>Asistente con tus documentos</td><td>Pauta de revisión: ¿se apoya en la fuente y es correcta?</td><td>No es una exactitud de clasificación.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section class="paso" id="cuaderno">
+    <h2><span class="num">2</span>El cuaderno, parte por parte</h2>
+    <p class="meta">40 minutos · Se ejecuta en orden, con Ctrl + Enter</p>
+    <p><a class="btn-descarga" href="clase-8/notebook/Clase8_Intermedio_EstudIA.ipynb" download>Descargar el cuaderno</a></p>
+    <p>Usa un modelo de palabras (TF-IDF más regresión logística) sobre mensajes ficticios de servicio al cliente. Es pequeño a propósito: lo que se practica es el proceso, no el modelo.</p>
+    <ol>
+      <li><b>Parte 0 · Entorno.</b> Importa lo necesario y fija la semilla (1540).</li>
+      <li><b>Parte 1 · Datos y partición.</b> Salen <b>208 / 66 / 70</b> (entrenamiento, validación, prueba), igual que en las clases 5 y 7. Si no, algo cambió.</li>
+      <li><b>Parte 2 · Medir bien.</b> El piso (<b>28 de 66</b> en validación), la primera versión y la matriz de confusión.</li>
+      <li><b>Parte 3 · Registrar.</b> Cuatro versiones, un solo cambio entre cada una; cada una crea su carpeta <code>ejecuciones/vN/</code>. <a href="#registrar">Más abajo.</a></li>
+      <li><b>Parte 4 · Elegir y abrir la prueba.</b> Escribe la razón en <code>RAZON</code> antes de ejecutar; la prueba se abre una sola vez.</li>
+      <li><b>Parte 5 · Guardar y contrato.</b> El modelo y las seis piezas del contrato.</li>
+      <li><b>Parte 6 · Consultar.</b> La función <code>predecir()</code> con validación de entrada y el umbral de revisión humana.</li>
+      <li><b>Parte 7 · Repetir desde cero y dos fallas.</b> Un proceso nuevo que carga lo guardado; el orden de etiquetas y la preparación distinta.</li>
+      <li><b>Parte 8 · Servicio de ensayo.</b> Un servicio de Flask probado sin abrir ningún puerto.</li>
+      <li><b>Parte 9 · Tu proyecto.</b> Cambia <code>MIS_DATOS = "mis_datos.csv"</code> y ejecuta desde la Parte 1. Incluye una celda opcional con MLflow.</li>
+    </ol>
+    <div class="caja haz"><b class="t">Regla de la clase</b>Lo que no ejecutaste no se cuenta como resultado. Si algo no corrió, se anota como pendiente.</div>
+    <div class="caja ojo"><b class="t">Nota honesta</b>Las cifras de esta guía salen de un cuaderno ejecutado con semilla 1540 y scikit-learn 1.9.1. En tu Colab pueden variar un poco; trabaja con las tuyas.</div>
+  </section>
+
+  <section class="paso" id="registrar">
+    <h2><span class="num">3</span>Registrar y versionar</h2>
+    <p class="meta">Dentro del cuaderno · Parte 3 y Parte 4</p>
+    <h3>Qué guarda cada ejecución</h3>
+    <ul>
+      <li>Los datos y su <b>huella</b> (si cambia una fila, la huella cambia) y la partición con su semilla.</li>
+      <li>Los <b>parámetros</b> y las versiones de las bibliotecas.</li>
+      <li>Las <b>métricas</b>, con las de cada clase.</li>
+      <li>Los <b>artefactos</b> (modelo y predicciones) y <b>el único cambio</b> respecto a la versión anterior.</li>
+    </ul>
+    <h3>Un cambio a la vez</h3>
+    <div class="tabla-scroll"><table><thead><tr><th>Versión</th><th>Único cambio</th><th>Aciertos (validación)</th><th>Exhaustividad de «devolución»</th></tr></thead><tbody>
+    <tr><td>v1</td><td>primera versión: palabras sueltas, C = 1</td><td>57 de 66</td><td>0,56</td></tr>
+    <tr><td>v2</td><td>solo C: de 1 a 10</td><td>62 de 66</td><td>0,83</td></tr>
+    <tr><td>v3</td><td>solo el vocabulario: palabras y pares de palabras</td><td>61 de 66</td><td>0,78</td></tr>
+    <tr><td>v4</td><td>solo class_weight: balanced</td><td>61 de 66</td><td>0,78</td></tr>
+    </tbody></table></div>
+    <p>Con 66 mensajes, uno o dos aciertos pueden ser azar: v3 y v4 no son peores de verdad que v2. Y un cambio que no ayuda también es un resultado: se registra igual.</p>
+    <h3>Elegir y abrir la prueba</h3>
+    <p>Se elige con la validación (aquí v2) y se escribe por qué <b>antes</b> de abrir la prueba reservada. v2 acierta <b>64 de 70</b> en la prueba; el piso acierta 30 de 70. Si cambias algo y abres la prueba otra vez, ya no es una medición honesta.</p>
+    <div class="caja cuida"><b class="t">Cuidado</b>Si la prueba sale mucho peor que la validación, anótalo. No lo corrijas abriendo la prueba de nuevo.</div>
+    <h3>MLflow, Weights &amp; Biases o carpetas</h3>
+    <p>Hacen lo mismo con interfaz: guardan parámetros, métricas, archivos y el cambio. Hoy usamos carpetas y un CSV, sin cuenta. En la Parte 9 hay una celda <b>opcional</b> de MLflow que corre en local; con MLflow 3 hay que usar <code>sqlite:///mlflow.db</code>. Weights &amp; Biases requiere cuenta y conexión, y no lo exigimos.</p>
+  </section>
+
+  <section class="paso" id="contrato">
+    <h2><span class="num">4</span>El contrato de inferencia</h2>
+    <p class="meta">Dentro del cuaderno · Parte 5 y Parte 6</p>
+    <div class="tabla-scroll"><table><thead><tr><th>Pieza</th><th>En el cuaderno</th></tr></thead><tbody>
+    <tr><td>Entrada</td><td>Un texto (str), entre 1 y 1.000 caracteres</td></tr>
+    <tr><td>Preparación</td><td>La misma de la evaluación; el vocabulario TF-IDF va dentro del modelo guardado</td></tr>
+    <tr><td>Modelo</td><td><code>ejecuciones/v2/modelo.joblib</code></td></tr>
+    <tr><td>Salida</td><td>La clase más probable, la probabilidad de cada clase y <code>revisar_a_mano</code></td></tr>
+    <tr><td>Umbral</td><td>0,60: si la mayor probabilidad es menor, va a revisión humana</td></tr>
+    <tr><td>Límites</td><td>Solo mensajes ficticios de una tienda en línea; no probado con otros canales</td></tr>
+    </tbody></table></div>
+    <p>Con el umbral de 0,60, en validación <b>10 de 66</b> mensajes van a revisión humana. De las 56 respuestas automáticas, 55 son correctas y 1 es un error que pasa sin revisión. El umbral es una decisión: súbelo y más mensajes irán a una persona; bájalo y pasan más errores. Anota cuál elegiste y por qué.</p>
+    <div class="caja haz"><b class="t">Haz</b>Prueba tu <code>predecir()</code> con tres casos: uno normal, uno difícil (que mezcle temas) y uno inválido (vacío o de más de 1.000 caracteres). Anota qué esperabas y qué pasó.</div>
+  </section>
+
+  <section class="paso" id="servicio">
+    <h2><span class="num">5</span>Guardar, consultar y operar</h2>
+    <p class="meta">Dentro del cuaderno · Parte 7 y Parte 8</p>
+    <div class="tabla-scroll"><table><thead><tr><th>Qué</th><th>Qué es</th><th>Hoy</th></tr></thead><tbody>
+    <tr><td>Guardar</td><td>Un archivo con el modelo y la carpeta de su ejecución</td><td>Sí</td></tr>
+    <tr><td>Poder consultarlo</td><td>Una función o un servicio de ensayo con entrada y salida definidas</td><td>Sí</td></tr>
+    <tr><td>Operar un servicio</td><td>Disponibilidad, seguridad, límites de uso, monitoreo y costos</td><td>No, y no se afirma</td></tr>
+    </tbody></table></div>
+    <p>El servicio de ensayo tiene dos rutas: <code>/salud</code> y <code>/predecir</code>. Responde 200 con el contrato y 400 si la entrada no cumple. Se prueba con el cliente de pruebas de Flask, sin abrir ningún puerto. Comprueba el contrato; no atiende usuarios reales.</p>
+    <h3>Dos fallas que no hacen ruido</h3>
+    <ul>
+      <li><b>El orden de las etiquetas.</b> El modelo guarda sus clases en orden alfabético (<code>classes_</code>). Si lees las probabilidades con una lista escrita a mano en otro orden, aciertas <b>29 de 66</b> en lugar de <b>62 de 66</b>, y el programa no avisa.</li>
+      <li><b>La preparación distinta.</b> Si al consultar pasas todo a minúsculas y quitas los acentos, pero en la evaluación no se hizo, la respuesta cambia en <b>5 de 66</b> mensajes.</li>
+    </ul>
+    <p>Por eso el cuaderno repite la consulta desde un proceso nuevo y la compara con las predicciones guardadas: <b>66 de 66</b> iguales.</p>
+  </section>
+
+  <section class="paso" id="proyecto">
+    <h2><span class="num">6</span>Tu proyecto</h2>
+    <p class="meta">55 minutos · Cada quien con lo suyo</p>
+    <div class="tabla-scroll"><table><thead><tr><th>Si tu proyecto es…</th><th>Versión</th><th>Contrato</th><th>Registro</th></tr></thead><tbody>
+    <tr><td>Un modelo de palabras, como el cuaderno</td><td>La carpeta de <code>ejecuciones/</code></td><td><code>predecir()</code> con validación de entrada</td><td><code>registro_experimentos.csv</code></td></tr>
+    <tr><td>El adaptador LoRA de la clase 7</td><td>Su <code>ejecucion.json</code> y el modelo base</td><td>La misma forma de <code>predecir()</code>, con tu clasificador adentro</td><td>Tu registro de la clase 7</td></tr>
+    <tr><td>El asistente con tus datos (API con Groq)</td><td>El commit de tu repositorio</td><td>El JSON que recibe y devuelve tu ruta <code>/api/chat</code></td><td>Tabla de preguntas de prueba, con fecha</td></tr>
+    <tr><td>Un pronóstico con números</td><td>El laboratorio de la clase 6 y tu CSV</td><td>Qué entra (columnas) y qué sale (valor)</td><td>El error contra el piso, por versión</td></tr>
+    </tbody></table></div>
+    <h3>El reloj</h3>
+    <ul class="check">
+      <li><b>Min 0 a 10 · Tu mejor versión</b> y su carpeta de ejecución.</li>
+      <li><b>Min 10 a 25 · Tu contrato:</b> entrada, preparación, modelo y salida.</li>
+      <li><b>Min 25 a 40 · Tu consulta</b> con casos normales, difíciles e inválidos.</li>
+      <li><b>Min 40 a 50 · Repetir desde cero</b> y comparar con lo guardado.</li>
+      <li><b>Min 50 a 55 · Tu ficha.</b></li>
+    </ul>
+    <h3>Con tus datos en el cuaderno</h3>
+    <p>En la Parte 1 cambia <code>MIS_DATOS = "mis_datos.csv"</code>. En las Partes 2 a 8 el código no cambia, salvo <code>ELEGIDA</code> y <code>RAZON</code> (Parte 4) y las frases de ejemplo de la Parte 6, que debes reemplazar por frases de <b>tu</b> tarea. Cada etiqueta necesita al menos 10 ejemplos.</p>
+    <p><a class="btn-descarga" href="clase-8/datos/plantilla_datos.csv" download>Descargar plantilla_datos.csv</a><a class="btn-descarga" href="clase-8/datos/mensajes_servicio.csv" download>Descargar el CSV de ejemplo</a></p>
+    <div class="caja haz"><b class="t">Si te quedaste con GitHub o Vercel</b>Este es el momento de resolverlo: pide ayuda en el chat con el mensaje de error completo (sin claves ni datos personales).</div>
+    <div class="caja cuida"><b class="t">Cuidado</b>Si tu proyecto es un asistente, lo que se prueba aquí es lo que entra y lo que sale; no se afirma que está en producción si solo lo probaste tú.</div>
+  </section>
+
+  <section class="paso" id="compartir">
+    <h2><span class="num">7</span>Compartir un caso</h2>
+    <p class="meta">15 minutos · Dos personas muestran; todo el grupo escucha</p>
+    <p>Quien muestra su trabajo responde estas tres preguntas en vivo:</p>
+    <ol>
+      <li>¿Qué versión produjo esta predicción? (localiza la carpeta y dice datos, parámetros y cambio)</li>
+      <li>¿Qué le pasa a una entrada inválida? (se prueba con una vacía o muy larga)</li>
+      <li>¿Qué no comprobaste? (lo ejecutado, lo comprobado con una muestra y lo pendiente, por separado)</li>
+    </ol>
+    <p>El grupo escribe en el chat una pregunta; quien presenta elige una y la responde.</p>
+  </section>
+
+  <section class="paso" id="ficha">
+    <h2><span class="num">8</span>Tu ficha de 4 preguntas</h2>
+    <p class="meta">Las mismas del formulario de entrega del proyecto</p>
+    <div class="tabla-scroll"><table><thead><tr><th>Pregunta</th><th>Qué debe tener</th></tr></thead><tbody>
+    <tr><td>1 · ¿Qué tarea hace tu modelo o tu sistema?</td><td>Una frase: qué entra y qué sale, y qué error le cuesta más a quien lo usa.</td></tr>
+    <tr><td>2 · ¿Qué datos usaste y de dónde salen?</td><td>Origen, cuántas filas, si son ficticios o con permiso y cuántas etiquetas revisaste a mano.</td></tr>
+    <tr><td>3 · ¿Qué lograste y cómo lo comprobaste?</td><td>«k de N» en validación contra el piso, la peor clase, tu versión y tu prueba abierta una sola vez.</td></tr>
+    <tr><td>4 · ¿Qué no funcionó o no pudiste comprobar?</td><td>Errores que persisten, lo que no corrió y lo que falta (por ejemplo, que el servicio es solo un ensayo local).</td></tr>
+    </tbody></table></div>
+    <p><a class="btn-descarga" href="entrega-proyecto/" target="_blank" rel="noopener">Ir al formulario de entrega</a></p>
+  </section>
+
+  <section class="paso" id="tareas">
+    <h2><span class="num">·</span>Ticket de salida y tareas</h2>
+    <p class="meta">10 minutos</p>
+    <h3>Ticket de salida</h3>
+    <p>Escribe en el chat tu versión, tu resultado en «k de N», qué haría fallar tu consulta y lo que no pudiste comprobar. Sin datos personales ni de clientes.</p>
+    <div class="copiable" data-copy><span class="rot">Ejemplo</span>Versión v2 (palabras, C = 10), carpeta ejecuciones/v2. 62 de 66 en validación, piso 28; la clase peor atendida es devolución, 15 de 18. Una lista de etiquetas en otro orden la daña. El servicio es solo un ensayo local.</div>
+    <h3>Tareas</h3>
+    <ol>
+      <li><b>Pauta de reproducción:</b> un README corto con entorno, datos, modelo, ejecución y resultados.</li>
+      <li><b>Tres pruebas</b> de tu consulta: un caso normal, uno difícil y uno inválido, con el resultado esperado.</li>
+      <li><b>Ordena tu repositorio:</b> carpeta de ejecución, contrato y lo pendiente dicho con claridad.</li>
+    </ol>
+    <p>No hay tarea extensa: es cerrar y ordenar lo que empezaste hoy. Las fechas de las clases siguientes son las de la programación oficial de EAFIT.</p>
+  </section>
+
+  <section class="paso" id="fallas">
+    <h2><span class="num">·</span>Si algo sale mal</h2>
+    <p class="meta"></p>
+    <ul>
+      <li><b>«Tu CSV necesita las columnas texto y etiqueta».</b> Revisa que la primera fila tenga exactamente esos nombres.</li>
+      <li><b>«Cada etiqueta necesita al menos 10 ejemplos».</b> Agrega ejemplos o une la etiqueta más corta con otra.</li>
+      <li><b>Las cifras no coinciden con las de la guía.</b> Revisa la semilla, el tamaño de la partición y la versión de scikit-learn; con otros datos las cifras serán otras.</li>
+      <li><b>La prueba salió mucho peor que la validación.</b> Ajustaste de más a la validación; anótalo, no abras la prueba otra vez.</li>
+      <li><b>MLflow da error con la carpeta.</b> Usa <code>sqlite:///mlflow.db</code> como dirección de seguimiento; es opcional.</li>
+      <li><b>Falta memoria o algo quedó a medias.</b> Reinicia el entorno de ejecución y ejecuta desde la Parte 0.</li>
+      <li><b>No puedo usar Colab.</b> Trabaja con el laboratorio de la clase 6 y entrega la misma ficha.</li>
+    </ul>
+  </section>
+
+  <section class="paso" id="glosario">
+    <h2><span class="num">·</span>Glosario</h2>
+    <p class="meta"></p>
+    <ul>
+      <li><b>Exactitud:</b> aciertos sobre el total.</li>
+      <li><b>Precisión:</b> de lo que el modelo dijo que era una clase, cuánto lo era.</li>
+      <li><b>Exhaustividad (recall):</b> de lo que realmente era una clase, cuánto encontró el modelo.</li>
+      <li><b>F1 macro:</b> promedio simple del F1 de cada clase; no deja que una clase grande tape a una pequeña.</li>
+      <li><b>Matriz de confusión:</b> tabla de lo real contra lo que dijo el modelo.</li>
+      <li><b>Piso:</b> lo que acierta algo sin IA, como decir siempre la clase más común.</li>
+      <li><b>Huella de los datos:</b> un código que cambia si cambia cualquier fila del archivo.</li>
+      <li><b>Contrato de inferencia:</b> qué entra, cómo se prepara, qué modelo responde y qué sale.</li>
+      <li><b>Umbral de revisión humana:</b> probabilidad mínima para responder sin que una persona lo revise.</li>
+      <li><b>Servicio de ensayo:</b> un servicio local que prueba el contrato; no es un servicio operado.</li>
+    </ul>
+  </section>
+
+</main>
+<footer>Estud-IA · Alcaldía de Medellín · Pablo Ríos Peña · Los ejemplos usan datos ficticios.</footer>
+<script>
+  document.querySelectorAll('.copiable[data-copy]').forEach(function (el) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Copiar';
+    b.addEventListener('click', function () {
+      var rot = el.querySelector('.rot'); var texto = el.innerText.replace(/^Copiar\s*/, '');
+      if (rot) texto = texto.replace(rot.innerText, '').replace(/^\s+/, '');
+      texto = texto.replace(/\s*Copiar\s*$/, '');
+      var listo = function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar'; }, 1500); };
+      try { navigator.clipboard.writeText(texto).then(listo, function () { b.textContent = 'Selecciona y copia'; }); }
+      catch (e) { b.textContent = 'Selecciona y copia'; }
+    });
+    el.appendChild(b);
+  });
+</script>
+</body>
+</html>
