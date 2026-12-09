@@ -23,6 +23,9 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
     "e3d559fa-8f71-43e6-8c00-4623b605cfd1": { slug: "atajos-visuales", tipo: "guia" },
     "f5921559-5599-454d-80c7-d5884873681d": { slug: "ruta-claude-tramo-pago", tipo: "ruta" },
     "23b1cc76-fec4-4062-b63a-c66a8d349ef9": { slug: SLUG_SUSCRIPCION, tipo: "guia", incluye: "catalogo" },
+    // SOLO PRUEBA, sandbox.polar.sh. Esta rama no se mezcla con main.
+    "c326744b-a503-4dc0-968e-e161456d8ee0": { slug: "atajos-ia", tipo: "guia" },
+    "77afda58-8791-4ee9-ae99-f1b22641cbce": { slug: SLUG_SUSCRIPCION, tipo: "guia", incluye: "catalogo" },
     // Sin contenido en la web todavía: Ebook PM, Paso 0 plantilla, Guía de NotebookLM, Kit de Evidencia
     // y Carrera profesional (parte de pago).
   },
