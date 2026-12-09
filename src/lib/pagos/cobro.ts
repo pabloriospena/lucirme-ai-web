@@ -5,8 +5,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { referenciaDe } from "./wompi.ts";
 
-/** Se pone en true cuando una compra de prueba abra el acceso. En vista previa no hace falta. */
-export const COBRO_DIRECTO_ACTIVO = false;
+/** En true desde el 9 dic 2026: la compra de prueba en el sandbox de Polar llegó y quedó guardada. En vista previa no hace falta. */
+export const COBRO_DIRECTO_ACTIVO = true;
 
 export type IdCobro = "wompi" | "polar";
 export interface OpcionCobro { id: IdCobro; etiqueta: string }
