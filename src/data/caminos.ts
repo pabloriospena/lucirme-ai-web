@@ -158,21 +158,22 @@ export const CAMINOS: Camino[] = [
     enfoque: "Define tu objetivo, mejora tu CV y tu LinkedIn, busca vacantes que encajan, escribe a quien contrata y prepara la entrevista. Cierra con un plan de 8 semanas.",
     pasos: [
       // Ocho pasos (Notion, Camino completo. Carrera profesional, 8 pasos corregido, 9 dic 2026). Los Pasos 2 y 4 son las
-      // herramientas que ya existían. El Paso 8 es de pago, dentro de la guía completa de NotebookLM.
+      // herramientas que ya existían. El Paso 8 es el plan de 8 semanas, dentro de la guía de NotebookLM.
       ...[1, 2, 3, 4, 5, 6, 7].map((n): PasoCamino => {
         if (n === 2) return paso("cv-con-ia");
         if (n === 4) return paso("job-prompt-ai");
         const d = PASOS_CARRERA.find((x) => x.numero === n)!;
         return { slug: d.slug, tipo: d.laboratorio ? "Laboratorio" : "Guía", titulo: d.titulo, descripcion: d.lograr, url: urlPasoCarrera(n), acceso: "gratis" };
       }),
+      // Hoy el plan se lee gratis dentro de la guía de NotebookLM (Notion, Mapa de caminos, 10 dic 2026). Mientras no se
+      // pueda comprar, se muestra como paso gratis, sin precio ni Hotmart. El precio de 5 USD sigue en precios.ts.
       {
         slug: SLUG_PLAN_CARRERA,
         tipo: "Plan",
         titulo: "Tu plan de carrera de 8 semanas",
-        descripcion: "Una meta por semana con lo que te falta en todas tus vacantes guardadas. Está dentro de la guía completa de NotebookLM.",
+        descripcion: "Una meta por semana con lo que te falta en todas tus vacantes guardadas. Está dentro de la guía de NotebookLM.",
         url: urlPasoCarrera(8),
-        acceso: "de-pago",
-        precio: textoPrecio(SLUG_PLAN_CARRERA),
+        acceso: "gratis",
       },
     ],
   },

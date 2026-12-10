@@ -10,8 +10,9 @@ import { CAMINOS } from "../data/caminos.ts";
 import { CAMINO_CLAUDE, CAMINO_EVIDENCIA, CAMINO_WEB } from "../data/caminos-con-ejemplos.ts";
 import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
 import { publicados } from "../data/biblioteca.js";
+import { claseAbierta } from "../data/clase-abierta.ts";
 
-// Rutas con ejemplos. El texto de cada tarjeta es el trayecto de su ruta.
+// Caminos con ejemplos (Notion, Copies corregidos, 10 dic 2026). El texto de cada tarjeta es el trayecto de su camino.
 const RUTAS: Record<string, string> = {
   "ruta-claude": CAMINO_CLAUDE.trayecto,
   "ruta-evidencia": CAMINO_EVIDENCIA.trayecto,
@@ -20,7 +21,7 @@ const rutas = recursosDeBanda("paso-a-paso").filter((r) => !r.secundaria && RUTA
 const guias = recursosDeBanda("guias-herramientas").filter((r) => !r.secundaria);
 const chips = [
   { nombre: "Caminos", href: "#banda-paso-a-paso" },
-  { nombre: "Rutas", href: "#banda-rutas" },
+  { nombre: "Caminos con ejemplos", href: "#banda-rutas" },
   { nombre: "Guías sueltas", href: "#banda-guias-herramientas" },
 ];
 // Filtro por camino (tablero 4B). Una guía es de un camino si es uno de sus pasos o si es de Product Management.
@@ -52,6 +53,7 @@ const jsonLd = {
   })),
 };
 const hayBiblioteca = publicados().length > 0;
+const clase = claseAbierta();
 ---
 
 <LayoutV2
@@ -100,8 +102,8 @@ const hayBiblioteca = publicados().length > 0;
       rutas.length > 0 && (
         <section id="banda-rutas" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-rutas">
           <div>
-            <h2 id="titulo-rutas" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Rutas con ejemplos</h2>
-            <p class="mt-1 text-base text-v2-cuerpo">Para aprender una herramienta a tu ritmo. No suman avance.</p>
+            <h2 id="titulo-rutas" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Caminos con ejemplos</h2>
+            <p class="mt-1 text-base text-v2-cuerpo">Para aprender una herramienta a tu ritmo, con un ejemplo que avanza en cada paso. Con tu cuenta guardas tu avance.</p>
           </div>
           <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {rutas.map((r) => <TarjetaRuta slug={r.slug} url={r.url} titulo={r.titulo} texto={RUTAS[r.slug]} />)}
@@ -146,15 +148,24 @@ const hayBiblioteca = publicados().length > 0;
     <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Más formas de aprender">
       <a
         href="/clases"
-        class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-dashed border-v2-control bg-v2-superficie p-5"
+        class:list={["flex flex-col gap-2 rounded-[20px] border-[0.8px] p-5", clase ? "border-v2-borde bg-v2-fondo" : "border-dashed border-v2-control bg-v2-superficie"]}
         onclick="if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'clases' }); }"
       >
         <span class="flex items-center justify-between gap-2">
           <span class="text-xl font-bold text-v2-texto">Clases en vivo</span>
-          <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
+          {!clase && <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>}
         </span>
-        <span class="text-sm leading-5 text-v2-cuerpo">Clases con Pablo que quedan grabadas. Deja tu correo y te avisamos.</span>
-        <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Ir a la lista de espera ›</span>
+        {clase ? (
+          <>
+            <span class="text-sm leading-5 text-v2-cuerpo">Clase gratis. {clase.titulo}. {clase.cuando} Queda grabada para quienes se anoten.</span>
+            <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Anotarme a la clase ›</span>
+          </>
+        ) : (
+          <>
+            <span class="text-sm leading-5 text-v2-cuerpo">Clases con Pablo que quedan grabadas. Deja tu correo y te avisamos.</span>
+            <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Ir a la lista de espera ›</span>
+          </>
+        )}
       </a>
       <a
         href="/recursos/prompts"

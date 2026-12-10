@@ -13,6 +13,7 @@ import DatoConFuente from "./DatoConFuente.astro";
 import InvitaPuntos from "./InvitaPuntos.astro";
 import BarraContinuar from "./BarraContinuar.astro";
 import MapaCamino from "./MapaCamino.astro";
+import { CAMINOS_VISIBLES } from "../../data/caminos-con-ejemplos.ts";
 import { CAMINOS, conteoCamino, esGratis, esPago, pasosGratis, resumenPasos, urlCamino, type Camino, type PasoCamino } from "../../data/caminos.ts";
 import { codigoDe } from "../../lib/invitaciones.ts";
 import { costoDe, faltan, SIN_SALDO } from "../../lib/puntos.ts";
@@ -90,8 +91,9 @@ const apoyoActual = tocaGrupo ? "Ya aplicaste lo gratis. Elige cómo seguir con 
 const hayContinuar = !libre && conCuenta && !terminado && (tocaGrupo || Boolean(pasoActual));
 const alDia = !libre && conCuenta && !terminado && !hayContinuar && hayPendientes && abiertos.length > 0;
 
-const indice = CAMINOS.findIndex((c) => c.slug === camino.slug);
-const otros = [CAMINOS[(indice + 1) % CAMINOS.length], CAMINOS[(indice + 2) % CAMINOS.length]];
+// Sigue con otro camino ofrece los dos que vienen después en los siete visibles, Claude y Evidencia incluidos.
+const indice = CAMINOS_VISIBLES.findIndex((c) => c.slug === camino.slug);
+const otros = [1, 2, 3].map((n) => CAMINOS_VISIBLES[(indice + n) % CAMINOS_VISIBLES.length]).filter((c) => c.slug !== camino.slug).slice(0, 2);
 
 // Meta semanal y racha suave: con fechas reales si hay sesión, de muestra si es la vista de muestra.
 const avance = muestra ? avanceMuestra("mitad") : sesion.conSesion ? sesion.avance : undefined;

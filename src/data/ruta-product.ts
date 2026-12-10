@@ -107,11 +107,12 @@ export const RUTA_PRODUCTO_DATA: PasoRuta[] = [
         url: "/ruta-product/paso-1/ejemplo-discovery"
       },
       {
+        // El Kit de Discovery pasó a llamarse Kit de Evidencia y vive en el camino Evidencia (Pablo, 10 dic 2026).
         id: "rec-p1-kit",
-        titulo: "Kit de Discovery",
+        titulo: "Kit de Evidencia",
         descripcion: "Base de Notion, guion de entrevista y prompts para pasar de entrevistas a decisiones.",
-        tipo: "pago-proximamente",
-        url: "/ruta-product/paso-1"
+        tipo: "pago",
+        url: "/ruta-evidencia/kit"
       }
     ]
   },

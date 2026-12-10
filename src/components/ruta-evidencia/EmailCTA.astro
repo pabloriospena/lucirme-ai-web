@@ -1,4 +1,6 @@
 ---
+import { KIT_EVIDENCIA_ABIERTO } from "../../data/oferta-caminos.ts";
+
 interface Props {
   ubicacion?: string;
   titulo?: string;
@@ -11,7 +13,8 @@ interface Props {
 const {
   ubicacion = "hub",
   titulo = "Desbloquea el Paso 1",
-  texto = "Deja tu correo y se desbloquea el Paso 1 con su prompt para que lo uses con tu próxima entrevista. Te aviso el día que abra el kit.",
+  // El kit se abre con puntos desde el 10 dic 2026. Mientras esté abierto no se promete avisar cuando abra.
+  texto = `Deja tu correo y se desbloquea el Paso 1 con su prompt para que lo uses con tu próxima entrevista. ${KIT_EVIDENCIA_ABIERTO ? "El kit ya se abre desde su página." : "Te aviso el día que abra el kit."}`,
   boton = "Desbloquear el Paso 1",
   secundario = false,
 } = Astro.props;
@@ -35,6 +38,7 @@ const btnId = `btn-evidencia-${ubicacion}`;
 
   <form
     id={formId}
+    data-listo={KIT_EVIDENCIA_ABIERTO ? "Listo. Ya puedes abrir el kit desde su página." : "Listo. Te aviso el día que abra el kit."}
     onsubmit={`handleEvidenciaSubmit(event, '${ubicacion}', '${feedbackId}', '${btnId}')`}
     class="max-w-md mx-auto space-y-3 text-left"
   >
@@ -120,7 +124,7 @@ const btnId = `btn-evidencia-${ubicacion}`;
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.ok) {
-        mostrar('Listo. Te aviso el día que abra el kit.', true);
+        mostrar(form.getAttribute('data-listo') || 'Listo.', true);
         try {
           // Su código personal: desde ahora sus botones de compartir usan su enlace.
           if (data.ref) window.localStorage.setItem('ruta_evidencia_ref', data.ref);
