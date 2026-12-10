@@ -22,13 +22,18 @@ export const PUNTOS_REDES = {
 } as const;
 export type AccionRedes = keyof typeof PUNTOS_REDES;
 
-/** Se pone en true cuando Pablo apruebe encender el canje. En vista previa no hace falta. */
-export const CANJE_ACTIVO = false;
-export const canjeDisponible = () => CANJE_ACTIVO || process.env.VERCEL_ENV === "preview";
+/** Encendido el 10 dic 2026 por decisión de Pablo, solo para lo que ya tiene contenido cargado. En vista previa no hace falta. */
+export const CANJE_ACTIVO = true;
+/** Lo que se puede canjear hoy en producción: Pasos 5 a 7 de Claude y Kit de Evidencia. El resto sigue apagado hasta tener contenido. */
+export const CANJE_ENCENDIDOS = ["ruta-claude-tramo-pago", "kit-evidencia"];
+/** Sin slug responde por el canje en general. Con slug responde por ese contenido. */
+export const canjeDisponible = (slug?: string) =>
+  process.env.VERCEL_ENV === "preview" || (CANJE_ACTIVO && (slug === undefined || CANJE_ENCENDIDOS.includes(slug)));
 
 /** Lo que se puede canjear, a precio completo: guías de 5 USD, bot, ebook y curso. Los precios salen de PRECIOS. */
 export const CANJEABLES = [
   "ruta-claude-tramo-pago",
+  "kit-evidencia",
   "atajos-ia",
   "atajos-visuales",
   "bot-presentaciones",

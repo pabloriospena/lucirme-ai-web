@@ -1,9 +1,23 @@
 ---
 import RutaEvidenciaLayout from "../../layouts/RutaEvidenciaLayout.astro";
-import EmailCTA from "../../components/ruta-evidencia/EmailCTA.astro";
 import Compartir from "../../components/ruta-evidencia/Compartir.astro";
 import BloqueCuenta from "../../components/v2/BloqueCuenta.astro";
+import BloqueoTramo from "../../components/ruta-claude/BloqueoTramo.astro";
 import { ofertaDe, precioDe, puntosDeSlug, SLUG_KIT_EVIDENCIA, KIT_EVIDENCIA_ABIERTO } from "../../data/oferta-caminos.ts";
+import { leerSesion, idClerk } from "../../lib/cuenta-v2.ts";
+import { enlaceDeInvitacion, leerTramo, type EstadoTramo } from "../../lib/tramo-pago.ts";
+import { SIN_SALDO } from "../../lib/puntos.ts";
+
+const sesion = await leerSesion(Astro);
+// El bloque de pago o canje solo se arma cuando el kit está abierto. Con todo apagado no se consulta nada.
+let estado: EstadoTramo = { desbloqueado: false, saldo: SIN_SALDO };
+let enlace = "";
+if (KIT_EVIDENCIA_ABIERTO) {
+  let id: string | undefined;
+  try { id = idClerk(Astro.locals); } catch {}
+  estado = await leerTramo(id, SLUG_KIT_EVIDENCIA);
+  if (sesion.conSesion) enlace = await enlaceDeInvitacion(Astro);
+}
 
 const oferta = ofertaDe(SLUG_KIT_EVIDENCIA);
 
@@ -57,12 +71,11 @@ const preguntas = [
       <p class="text-base sm:text-lg text-v2-cuerpo max-w-2xl leading-relaxed">
         Un kit para product leads, PMs y POs que usan Claude con sus entrevistas y quieren que cada afirmación lleve una cita. Incluye seis prompts, una estructura para guardar tus fuentes y una base de Notion lista para duplicar. Los Pasos 0 y 1 son gratis y el kit son los Pasos 2, 3 y 4.
       </p>
-      {!KIT_EVIDENCIA_ABIERTO && <p class="text-sm text-v2-suave">Abre pronto. Deja tu correo y te aviso el día que abra.</p>}
       <a
-        href="#avisame"
+        href="#abrir"
         class="inline-flex items-center justify-center gap-2 font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3.5 px-6 transition text-sm"
       >
-        <span>Avísame</span>
+        <span>Abrir el kit</span>
         <span class="text-base leading-none">↓</span>
       </a>
     </section>
@@ -123,11 +136,24 @@ const preguntas = [
       </p>
     </section>
 
-    <section class="space-y-4 px-2">
-      <h2 class="text-xl sm:text-2xl font-bold text-v2-texto tracking-tight">Cómo se abre</h2>
-      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">
-        Pagas {precioDe(SLUG_KIT_EVIDENCIA)} o lo abres con {puntosDeSlug(SLUG_KIT_EVIDENCIA)}. El contenido queda en tu cuenta apenas lo abres.
-      </p>
+    <section id="abrir" class="space-y-4">
+      <div class="space-y-4 px-2">
+        <h2 class="text-xl sm:text-2xl font-bold text-v2-texto tracking-tight">Cómo se abre</h2>
+        <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">
+          Pagas {precioDe(SLUG_KIT_EVIDENCIA)} o lo abres con {puntosDeSlug(SLUG_KIT_EVIDENCIA)}. El contenido queda en tu cuenta apenas lo abres.
+        </p>
+      </div>
+      {KIT_EVIDENCIA_ABIERTO && (
+        <BloqueoTramo
+          conSesion={sesion.conSesion}
+          estado={estado}
+          enlace={enlace}
+          volver="/ruta-evidencia/kit"
+          slug={SLUG_KIT_EVIDENCIA}
+          titulo="Abre el Kit de Evidencia"
+          nombre="el Kit de Evidencia"
+        />
+      )}
     </section>
 
     <section class="space-y-4">
@@ -141,15 +167,6 @@ const preguntas = [
         ))}
       </div>
     </section>
-
-    <div id="avisame">
-      <EmailCTA
-        ubicacion="kit"
-        titulo="Avísame cuando abra"
-        texto="Deja tu correo y te aviso el día que abra."
-        boton="Avísame"
-      />
-    </div>
 
     <Compartir ubicacion="kit" />
     <BloqueCuenta ubicacion="kit" evento="ruta_evidencia_registro_click" siguienteHref="/ruta-evidencia/kit" />

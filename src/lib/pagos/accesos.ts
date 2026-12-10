@@ -22,6 +22,7 @@ const TIPO_DE_FORMATO: Record<Recurso["formato"], "guia" | "clase" | "curso" | "
 export const contenidoDePago = (): { slug: string; tipo: "guia" | "clase" | "curso" | "ruta" | "herramienta" }[] => [
   ...RECURSOS.filter((r) => r.acceso === "de-pago").map((r) => ({ slug: r.slug, tipo: TIPO_DE_FORMATO[r.formato] })),
   { slug: "ruta-claude-tramo-pago", tipo: "ruta" },
+  { slug: "kit-evidencia", tipo: "guia" },
 ];
 
 const otorgarSuscripcion = async (db: Db, usuario: string, referencia: string) => {
