@@ -2,7 +2,7 @@
 import type { APIRoute } from "astro";
 import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
 import { COBRO_DIRECTO_ACTIVO, urlDeCobro } from "../../../lib/pagos/cobro.ts";
-import { PRODUCTOS } from "../../../lib/pagos/productos.ts";
+import { PRODUCTOS, SLUG_SUSCRIPCION } from "../../../lib/pagos/productos.ts";
 import { DESBLOQUEO_ACTIVO, SLUG_TRAMO_PAGO } from "../../../lib/tramo-pago.ts";
 
 export const GET: APIRoute = async ({ url, locals }) => {
@@ -10,7 +10,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
   const slug = url.searchParams.get("producto") ?? "";
   const activo = slug === SLUG_TRAMO_PAGO ? DESBLOQUEO_ACTIVO : COBRO_DIRECTO_ACTIVO;
-  if (!Object.hasOwn(PRODUCTOS.wompi, slug) || !(activo || vistaPrevia)) return json({ error: "no-disponible" }, 404);
+  if (!(Object.hasOwn(PRODUCTOS.wompi, slug) || slug === SLUG_SUSCRIPCION) || !(activo || vistaPrevia)) return json({ error: "no-disponible" }, 404);
 
   const pedida = url.searchParams.get("volver") ?? "";
   const volver = /^\/(?![\/\\])[a-z0-9\-\/]*$/i.test(pedida) ? pedida : "/v2/mi-cuenta";
