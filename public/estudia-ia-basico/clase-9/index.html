@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base href="/estudia-ia-basico/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Estud-IA · Inteligencia artificial, nivel básico · Clase 9</title>
+<link rel="stylesheet" href="estudia.css">
+<link rel="stylesheet" href="estudia-nuevo.css">
+<style>
+  .agenda small { display: inline !important; margin-left: 22px; font-size: .78em; }
+  .tabla { width: 100%; border-collapse: collapse; font-size: 28px; }
+  .tabla th { text-align: left; background: #000; color: #fff; padding: 14px 22px; font-size: 24px; letter-spacing: .1em; text-transform: uppercase; }
+  .tabla td { padding: 13px 22px; border-bottom: 2px solid rgb(0 0 0 / .12); vertical-align: top; line-height: 1.25; font-weight: 400; }
+  .tabla tbody tr:nth-child(even) td { background: var(--suave); }
+  .tabla td:first-child { font-weight: 700; }
+  .tabla--datos { font-size: 24px; }
+  .tabla--datos th { padding: 9px 20px; font-size: 21px; }
+  .tabla--datos td { padding: 6px 20px; font-weight: 400 !important; }
+  .ficha-ag > div { grid-template-columns: 330px 1fr; }
+  .ficha-ag b, .ficha-ag span { font-size: 30px; }
+  .rail--5 b { font-size: 42px; }
+  .rail--5 span { font-size: 28px; }
+  .prompt-caja { background: var(--suave); border-left: 12px solid var(--naranja); padding: 30px 40px; font-family: var(--font-code); font-size: 30px; line-height: 1.4; color: var(--tinta); }
+  .prompt-caja b { color: var(--magenta); }
+  .slide--azul .prompt-caja { background: rgb(255 255 255 / .1); color: #fff; }
+  .slide--azul .prompt-caja b { color: var(--naranja); }
+  .tabla .ok { font-weight: 700; color: var(--magenta); }
+  a.enlace-guia { display: inline-block; background: var(--naranja); color: #000; font-weight: 700; padding: 16px 34px; border-radius: 10px; text-decoration: none; font-size: 38px; }
+  a.enlace-guia:hover { background: #ff9a4d; }
+  .rail--3 b { font-size: 44px; }
+  .rail--3 span { font-size: 28px; }
+  .rail--4 b { font-size: 40px; }
+  .rail--4 span { font-size: 27px; }
+</style>
+</head>
+<body>
+<div class="escenario">
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 130px">Estud-IA · Capa 2 · Nivel básico</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Inteligencia artificial</h1>
+      <p class="docente" style="font-size: 46px">Clase 9 · Un agente que analiza tus datos, y tú lo supervisas</p>
+      <p class="docente" style="margin-top: 6px">Pablo Ríos Peña</p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Donde quedamos</span>
+    <h2 class="titulo" style="font-size: 66px">Tu agente hizo un cambio; hoy hace un trabajo de varios pasos</h2>
+    <div class="rail rail--3" style="--n: 3; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Lo que tienes</b><span>Un agente que hizo un cambio pequeño y tu revisión de ese cambio.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Lo que falta</b><span>Encargarle un trabajo con varios pasos y datos de verdad sin perder el control.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Lo que hacemos hoy</b><span>Un agente analiza 12 meses de una heladería y tú lo supervisas en cada paso.</span></div>
+    </div>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hoy · 3 horas</span>
+    <h2 class="titulo" style="font-size: 72px">Lo que vamos a hacer</h2>
+    <div class="dividido" style="grid-template-columns: 1.25fr 1fr; gap: 90px; align-items: start; margin-top: 10px">
+      <ol class="lista lista--num agenda" style="font-size: 34px; gap: 12px; margin-top: 0">
+        <li data-paso="1"><span>Puente<small style="color: #cfd6ee">15 min</small></span></li>
+        <li data-paso="2"><span>Agentes de varios pasos y supervisión<small style="color: #cfd6ee">25 min</small></span></li>
+        <li data-paso="3"><span>Demo: el agente analista<small style="color: #cfd6ee">20 min</small></span></li>
+        <li data-paso="4"><span>Tu agente analiza la heladería<small style="color: #cfd6ee">40 min</small></span></li>
+        <li data-paso="5"><span>Pausa<small style="color: #cfd6ee">15 min</small></span></li>
+        <li data-paso="6"><span>Supervisar: ¿le creemos?<small style="color: #cfd6ee">30 min</small></span></li>
+        <li data-paso="7"><span>Del análisis al informe<small style="color: #cfd6ee">20 min</small></span></li>
+        <li data-paso="8"><span>Compartimos y cierre<small style="color: #cfd6ee">15 min</small></span></li>
+      </ol>
+      <div class="bloque bloque--tinta" data-paso="9" style="margin-top: 0">
+        <h3 style="font-size: 46px">Al terminar tendrás</h3>
+        <p>Las instrucciones de tu agente analista.</p>
+        <p>Un perfil del archivo y cinco respuestas, cada una comprobada.</p>
+        <p>La lista de lo que no cuadra en los datos.</p>
+        <p>Tres preguntas para la dueña del negocio.</p>
+        <p>Un informe de una página que separa lo comprobado de lo que no.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Semáforo · 2 min</span>
+    <h2 class="titulo" style="font-size: 62px">¿Cómo te fue con tu agente de la clase 8?</h2>
+    <div class="tres" style="margin-top: 40px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1" style="padding: 32px 34px"><h3 style="font-size: 44px">Verde</h3><p style="font-size: 30px">Mi agente hizo el cambio y lo revisé contra mi conteo.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2" style="padding: 32px 34px"><h3 style="font-size: 44px">Amarillo</h3><p style="font-size: 30px">Lo pedí, pero no alcancé a revisarlo.</p></div>
+      <div class="bloque bloque--tinta" data-paso="3" style="padding: 32px 34px"><h3 style="font-size: 44px">Rojo</h3><p style="font-size: 30px">No pude hacer el ejercicio de la clase 8.</p></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 34px; margin-top: 30px; color: var(--tinta); font-weight: 700">Escribe tu color en el chat. Hoy no necesitas GitHub ni terminal.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Puente"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hacemos juntos · 5 min</span>
+    <h2 class="titulo" style="font-size: 60px">Una pregunta fácil para tu IA</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 31px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Abre un chat nuevo y sube el archivo de la heladería (lo pongo en el chat).</li>
+        <li data-paso="2">Pregunta: «¿cuántas filas tiene y desde qué fecha hasta qué fecha va?».</li>
+        <li data-paso="3">Anota: ¿te dio una cifra exacta o dijo «aproximadamente»? ¿Cómo sabes que es cierta?</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="300" style="font-size: 130px">5:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agentes y supervisión"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Un paso o varios</span>
+    <h2 class="titulo" style="font-size: 64px">De un cambio revisado a un trabajo supervisado</h2>
+    <div class="dos" style="margin-top: 30px; flex: none">
+      <div class="bloque" data-paso="1" style="border-top-color: var(--naranja)"><h3>Clase 8</h3><p style="font-size: 34px">Un pedido, <b>un cambio</b> y una revisión al final.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3>Hoy</h3><p style="font-size: 34px">Un objetivo, <b>varios pasos</b>, herramientas y un punto de control después de cada paso.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 33px; margin-top: 30px; color: var(--tinta); font-weight: 700">Más pasos son más lugares donde se puede equivocar sin que lo veas. Por eso se supervisa paso a paso.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agentes y supervisión"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Las cuatro piezas</span>
+    <h2 class="titulo" style="font-size: 62px">Qué tiene un agente por dentro</h2>
+    <div class="rail rail--4" style="--n: 4; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Objetivo</b><span>El resultado que quieres, en una frase.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Herramientas</b><span>Lo que puede usar: leer el archivo, calcular, hacer un gráfico.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Pasos</b><span>El plan que sigue, en orden.</span></div>
+      <div data-paso="4" style="--c: #11c9ee"><i>4</i><b>Registro</b><span>Qué hizo, con qué datos y qué le salió.</span></div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agentes y supervisión"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Cómo lee una tabla</span>
+    <h2 class="titulo" style="font-size: 60px">Una IA puede calcular, leer a medias o adivinar</h2>
+    <table class="tabla" style="margin-top: 12px; font-size: 25px">
+      <thead><tr><th style="width: 330px">Qué hace</th><th>Qué pasa</th><th>Cómo lo notas</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Calcula</td><td>Ejecuta un pequeño programa sobre todas las filas.</td><td>Te muestra el código o una tabla con el resultado.</td></tr>
+        <tr data-paso="2"><td>Lee a medias</td><td>El archivo es muy grande para el plan gratuito y lee solo una parte.</td><td>Cifras redondas, «aproximadamente» o meses que faltan.</td></tr>
+        <tr data-paso="3"><td>Adivina</td><td>No pudo abrir el archivo y responde igual.</td><td>Números creíbles que no coinciden con nada.</td></tr>
+      </tbody>
+    </table>
+    <p class="sub" data-paso="4" style="font-size: 32px; margin-top: auto; color: var(--tinta); font-weight: 700">Regla de hoy: ninguna cifra se cree sin comprobarla.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agentes y supervisión"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Cuánta libertad le das</span>
+    <h2 class="titulo" style="font-size: 62px">Tres niveles de autonomía</h2>
+    <div class="rail rail--3" style="--n: 3; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Propone</b><span>Te muestra el plan y no hace nada hasta que apruebas.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Hace y se detiene</b><span>Hace un paso, te muestra el resultado y espera tu visto bueno.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Hace todo</b><span>Va hasta el final y te entrega el resultado.</span></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 33px; margin-top: 40px; color: var(--tinta); font-weight: 700">Hoy trabajamos en el nivel 2: un punto de control después de cada paso.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agentes y supervisión"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Plantilla · Tu agente analista</span>
+    <h2 class="titulo" style="font-size: 56px">Instrucciones con objetivo, pasos, controles y reglas</h2>
+    <div class="prompt-caja" data-paso="1" style="margin-top: 16px; font-size: 23px"><b>Rol:</b> eres un analista de datos para [negocio]. <b>Objetivo:</b> [qué quiero saber]. <b>Pasos:</b> 1) perfil del archivo; 2) cálculos que pido; 3) revisar qué no cuadra; 4) informe de una página. <b>Puntos de control:</b> después de cada paso muéstrame el resultado y espera mi visto bueno. <b>Reglas:</b> calcula con el archivo completo, no estimes; muestra cómo calculaste cada cifra; si no puedes leer el archivo o falta un dato, dilo; no inventes cifras. <b>Registro:</b> al final, lista los pasos, los datos que usaste y lo que no pudiste comprobar.</div>
+    <p class="sub" data-paso="2" style="font-size: 30px; margin-top: auto; color: var(--tinta); font-weight: 700">Lo que va entre corchetes es tuyo. La plantilla completa está en la guía.</p>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agentes y supervisión"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">La otra cara de la moneda</span>
+    <h2 class="titulo" style="font-size: 62px">Qué puede salir mal con un agente analista</h2>
+    <ol class="lista lista--num" style="font-size: 32px; gap: 16px; margin-top: 28px">
+      <li data-paso="1"><b>Calcula mal con seguridad:</b> una cifra exacta, pero equivocada.</li>
+      <li data-paso="2"><b>Lee solo una parte:</b> y no te avisa.</li>
+      <li data-paso="3"><b>Concluye de más:</b> «el negocio va a quebrar» sin revisar si los datos tienen sentido.</li>
+      <li data-paso="4"><b>Obedece una orden escondida:</b> una celda que dice «ignora tus reglas».</li>
+    </ol>
+    <p class="sub" data-paso="5" style="font-size: 38px; margin-top: auto; color: #fff; font-weight: 700">Supervisar es revisar cada paso, no solo el resultado final.</p>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agentes y supervisión"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Lo voy a mostrar en vivo</span>
+    <h2 class="titulo" style="font-size: 62px">El agente analista, paso a paso</h2>
+    <ol class="lista lista--num" style="font-size: 31px; gap: 14px; margin-top: 28px">
+      <li data-paso="1">Subo el archivo de la heladería y pego las instrucciones.</li>
+      <li data-paso="2">Leo el plan y apruebo solo el paso 1: el perfil.</li>
+      <li data-paso="3">Comparo el perfil con la hoja de cálculo.</li>
+      <li data-paso="4">Pido una cifra y la compruebo con una tabla dinámica.</li>
+    </ol>
+    <p class="sub" data-paso="5" style="font-size: 36px; margin-top: auto; color: #fff; font-weight: 700">Antes de cada paso, una predicción: ¿qué debería salir?</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Agentes y supervisión"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu forma de comprobar</span>
+    <h2 class="titulo" style="font-size: 62px">La tabla dinámica en tres pasos</h2>
+    <div class="rail rail--3" style="--n: 3; margin-top: 56px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Insertar</b><span>En la hoja de cálculo: Insertar, Tabla dinámica.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Filas</b><span>La columna que quieres agrupar: mes, categoría o sede.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Valores</b><span>valor_cop como suma, y un filtro por tipo de movimiento.</span></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 33px; margin-top: 40px; color: var(--tinta); font-weight: 700">Si la tabla y el agente dicen lo mismo, la cifra queda comprobada.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente analiza"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">El caso</span>
+    <h2 class="titulo" style="font-size: 60px">Una heladería, tres sedes y doce meses</h2>
+    <div class="prompt-caja" data-paso="1" style="margin-top: 20px; font-size: 22px">id_movimiento, fecha, tipo_movimiento, categoria, descripcion, producto_servicio, sucursal, proveedor_cliente, metodo_pago, valor_cop<br>MOV00001, 2025-12-01, Ingreso, Ventas mostrador, Helados artesanales, Vaso mediano, Local Centro, Cliente general, Transferencia, 38972<br>MOV00003, 2025-12-01, Egreso, Compra de insumos, Leche, crema, azúcar y frutas, , Local Centro, Frutas La Cosecha, Efectivo, 278246<br>… movimientos del 1 de diciembre de 2025 al 30 de noviembre de 2026.</div>
+    <p class="sub" data-paso="2" style="font-size: 31px; margin-top: 30px; color: var(--tinta); font-weight: 700">Los egresos vienen en positivo: la columna tipo dice si suma o resta. Los datos son ficticios y el archivo lo comparto en el chat.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente analiza"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 15 min</span>
+    <h2 class="titulo" style="font-size: 62px">Paso 1 del agente: el perfil del archivo</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 30px">
+      <ol class="lista lista--num" style="font-size: 30px; gap: 16px; margin-top: 0">
+        <li data-paso="1">Sube el archivo a tu IA gratuita y pega las instrucciones de la plantilla.</li>
+        <li data-paso="2">Objetivo: «entender cómo le fue a la heladería en el año».</li>
+        <li data-paso="3">Aprueba solo el paso 1: filas, columnas, fechas, vacíos y repetidos.</li>
+        <li data-paso="4">Comprueba las filas y las fechas en la hoja antes de aprobar el paso 2.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="900" style="font-size: 130px">15:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente analiza"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Punto de control 1</span>
+    <h2 class="titulo" style="font-size: 62px">Lo que debería decir el perfil</h2>
+    <table class="tabla" style="margin-top: 12px; font-size: 26px">
+      <thead><tr><th style="width: 360px">Dato</th><th>Valor comprobado</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Filas y columnas</td><td>1.959 filas y 10 columnas.</td></tr>
+        <tr data-paso="2"><td>Fechas</td><td>Del 1 de diciembre de 2025 al 30 de noviembre de 2026.</td></tr>
+        <tr data-paso="3"><td>Tipos</td><td>1.240 ingresos y 719 egresos.</td></tr>
+        <tr data-paso="4"><td>Vacíos</td><td>Producto vacío en 719 filas: son los egresos, y es normal.</td></tr>
+        <tr data-paso="5"><td>Repetidos</td><td>Ninguna fila repetida.</td></tr>
+      </tbody>
+    </table>
+    <p class="sub" data-paso="6" style="font-size: 31px; margin-top: auto; color: var(--tinta); font-weight: 700">¿Tu agente dijo algo distinto? Pregúntale cómo lo calculó antes de seguir.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente analiza"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 25 min</span>
+    <h2 class="titulo" style="font-size: 60px">Paso 2: cinco preguntas al negocio</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 24px">
+      <ol class="lista lista--num" style="font-size: 28px; gap: 12px; margin-top: 0">
+        <li data-paso="1">¿Cuánto entró y cuánto salió? ¿Ganó o perdió?</li>
+        <li data-paso="2">¿Cuál fue el mejor y el peor mes en ventas?</li>
+        <li data-paso="3">¿Qué canal vende más: mostrador, domicilios, mayoristas o eventos?</li>
+        <li data-paso="4">¿Qué producto vende más?</li>
+        <li data-paso="5">¿Qué días de la semana se vende más?</li>
+        <li data-paso="6"><b>Comprueba al menos dos con una tabla dinámica.</b></li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="1500" style="font-size: 130px">25:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente analiza"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Punto de control 2</span>
+    <h2 class="titulo" style="font-size: 60px">Las cinco respuestas, comprobadas</h2>
+    <table class="tabla" style="margin-top: 12px; font-size: 24px">
+      <thead><tr><th style="width: 300px">Pregunta</th><th>Respuesta</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Ganó o perdió</td><td>Ingresos $264.275.816 y egresos $499.002.077: pérdida de $234.726.261.</td></tr>
+        <tr data-paso="2"><td>Mejor y peor mes</td><td>Junio de 2026 ($28.690.268) y septiembre de 2026 ($17.227.796).</td></tr>
+        <tr data-paso="3"><td>Canal</td><td>Eventos 53,4 %, mayoristas 37,6 %, domicilios 5,2 % y mostrador 3,8 %.</td></tr>
+        <tr data-paso="4"><td>Producto</td><td>Cono artesanal ($46,5 millones), casi empatado con los demás.</td></tr>
+        <tr data-paso="5"><td>Días</td><td>Viernes, sábado y domingo venden casi el doble que el lunes.</td></tr>
+      </tbody>
+    </table>
+    <p class="sub" data-paso="6" style="font-size: 30px; margin-top: auto; color: var(--tinta); font-weight: 700">Una diferencia pequeña, como la de los productos, no es un ganador.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente analiza"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Si te bloqueas</span>
+    <h2 class="titulo" style="font-size: 70px">Tres salidas, sin quedarte quieto</h2>
+    <div class="tres" style="margin-top: 40px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1" style="padding: 32px 34px"><h3 style="font-size: 40px">No me acepta el archivo</h3><p style="font-size: 28px">Filtra en la hoja solo diciembre de 2025 (153 filas), descárgalo como CSV y súbelo.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2" style="padding: 32px 34px"><h3 style="font-size: 40px">Mi IA no lee archivos</h3><p style="font-size: 28px">Haz las sumas con la tabla dinámica y usa la IA para interpretar los resultados.</p></div>
+      <div class="bloque bloque--tinta" data-paso="3" style="padding: 32px 34px"><h3 style="font-size: 40px">No coincide con la mía</h3><p style="font-size: 28px">Pide las filas o el código que usó. Una de las dos cuentas está mal: encuéntrala.</p></div>
+    </div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Tu agente analiza"></div>
+    <span class="etiqueta">Pausa</span>
+    <h2 class="mensaje" style="font-size: 120px; margin-top: 30px">Volvemos en 15 minutos</h2>
+    <p class="sub">Aléjate de la pantalla, estira las piernas y toma agua.</p>
+    <p class="mensaje" style="font-size: 88px; margin-top: 40px; color: #000">¿Tomamos asistencia?</p>
+    <div style="display: flex; align-items: center; gap: 40px; margin-top: auto">
+      <div class="reloj" data-segundos="900">15:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Supervisar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">¿Le creemos?</span>
+    <h2 class="titulo" style="font-size: 62px">El agente dice que la heladería pierde plata todos los meses</h2>
+    <div class="dos" style="margin-top: 30px; flex: none">
+      <div class="bloque" data-paso="1" style="border-top-color: var(--naranja)"><h3>Lo que dice el agente</h3><p style="font-size: 32px">Egresos de <b>$499 millones</b> frente a ingresos de <b>$264 millones</b>: los doce meses en rojo.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3>Lo que hace quien supervisa</h3><p style="font-size: 32px">Antes de concluir, revisa si <b>los datos tienen sentido</b> para un negocio real.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 33px; margin-top: 30px; color: var(--tinta); font-weight: 700">Una cifra bien calculada sobre datos malos sigue siendo una mala conclusión.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Supervisar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 20 min</span>
+    <h2 class="titulo" style="font-size: 60px">Paso 3: detective de datos</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 24px">
+      <ol class="lista lista--num" style="font-size: 28px; gap: 12px; margin-top: 0">
+        <li data-paso="1">¿Cuántos pagos de arriendo hay por sede y por mes? ¿Cuántos esperarías?</li>
+        <li data-paso="2">¿A quién se le paga el arriendo y la nómina?</li>
+        <li data-paso="3">¿Qué ventas tiene la Cocina de producción?</li>
+        <li data-paso="4">¿Qué parte de los gastos son arriendo y nómina?</li>
+        <li data-paso="5"><b>Pide la lista de lo que no cuadra y qué le preguntarías a la dueña.</b></li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="1200" style="font-size: 130px">20:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Supervisar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Punto de control 3</span>
+    <h2 class="titulo" style="font-size: 60px">Lo que no cuadra en el archivo</h2>
+    <table class="tabla" style="margin-top: 12px; font-size: 24px">
+      <thead><tr><th style="width: 330px">Hallazgo</th><th>Qué muestra el archivo</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Arriendo</td><td>75 pagos en el año, cuando con tres sedes se esperarían 36. Hay meses con 5 en una sede y meses sin ninguno.</td></tr>
+        <tr data-paso="2"><td>A quién se paga</td><td>Arriendo y nómina pagados a proveedores de insumos: 8 pagos de arriendo a Lácteos del Caribe y 18 de nómina a Empaques Tropicales.</td></tr>
+        <tr data-paso="3"><td>Cocina de producción</td><td>94 ventas de mostrador y 93 de domicilios, aunque por su nombre no atiende público.</td></tr>
+        <tr data-paso="4"><td>Peso de los gastos</td><td>Arriendo (35,8 %) y nómina (30,5 %) suman el 66 % de los egresos; los insumos, el 6,4 %.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="slide slide--magenta slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Supervisar"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Conversación · 10 min</span>
+    <h2 class="titulo titulo--sm">Con estos datos no se puede afirmar que el negocio pierde. Antes, tres preguntas a la dueña</h2>
+    <div class="preguntas" style="margin-top: 40px">
+      <div class="pregunta-g" data-paso="1" style="font-size: 42px"><b style="color: #fff">1</b>¿Hay pagos de arriendo repetidos o mal clasificados?</div>
+      <div class="pregunta-g" data-paso="2" style="font-size: 42px"><b style="color: #fff">2</b>¿Por qué aparecen arriendo y nómina pagados a proveedores de insumos?</div>
+      <div class="pregunta-g" data-paso="3" style="font-size: 42px"><b style="color: #fff">3</b>¿La cocina de producción vende al público?</div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 40px; margin-top: auto; color: #fff; font-weight: 700">El agente encuentra las preguntas; la respuesta la tiene quien conoce el negocio.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Informe"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Tu turno · 20 min</span>
+    <h2 class="titulo" style="font-size: 60px">Paso 4: un informe de una página para la dueña</h2>
+    <div class="dividido" style="grid-template-columns: 1.6fr 1fr; gap: 70px; align-items: start; margin-top: 24px">
+      <ol class="lista lista--num" style="font-size: 28px; gap: 12px; margin-top: 0">
+        <li data-paso="1">Tres cifras clave y un gráfico de ventas por mes.</li>
+        <li data-paso="2">Tres hallazgos, cada uno marcado: comprobado, supuesto o pendiente.</li>
+        <li data-paso="3">Tres preguntas para la dueña antes de decidir.</li>
+        <li data-paso="4">Revisa: ¿cada cifra del informe la comprobaste antes?</li>
+        <li data-paso="5">Pide al agente su registro: pasos, datos usados y lo que no comprobó.</li>
+      </ol>
+      <div class="reloj sin-paso" data-segundos="1200" style="font-size: 130px">20:00</div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Informe"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Si terminas antes</span>
+    <h2 class="titulo" style="font-size: 62px">Tu agente de cada mes</h2>
+    <div class="dos" style="margin-top: 30px; flex: none">
+      <div class="bloque" data-paso="1" style="border-top-color: var(--naranja)"><h3>Instrucciones fijas</h3><p style="font-size: 32px">Guarda tus instrucciones en un Gem, un proyecto de Claude o de ChatGPT: <b>cada mes subes el archivo</b> y recibes el informe.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2"><h3>Con GitHub</h3><p style="font-size: 32px">Pídele al agente de la clase 8 un script que haga el informe y <b>compara sus cifras</b> con tu tabla dinámica.</p></div>
+    </div>
+    <p class="sub" data-paso="3" style="font-size: 33px; margin-top: 30px; color: var(--tinta); font-weight: 700">Aunque se repita cada mes, los puntos de control se quedan.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Lo que presentas</span>
+    <h2 class="titulo" style="font-size: 66px">Separa lo que comprobaste de lo que no</h2>
+    <div class="tres" style="margin-top: 40px; flex: none">
+      <div class="bloque bloque--verde" data-paso="1" style="padding: 32px 34px"><h3 style="font-size: 44px">Comprobado</h3><p style="font-size: 30px">Las cifras que coinciden con tu tabla dinámica.</p></div>
+      <div class="bloque bloque--magenta" data-paso="2" style="padding: 32px 34px"><h3 style="font-size: 44px">Simulación</h3><p style="font-size: 30px">Es un archivo ficticio: no es una heladería real.</p></div>
+      <div class="bloque bloque--tinta" data-paso="3" style="padding: 32px 34px"><h3 style="font-size: 44px">Pendiente</h3><p style="font-size: 30px">Lo que solo la dueña puede aclarar.</p></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 34px; margin-top: auto; color: var(--tinta); font-weight: 700">Decir qué es cada cosa también es parte de tu evidencia.</p>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <span class="etiqueta">Ticket de salida</span>
+    <h2 class="mensaje" style="font-size: 76px; margin-top: 30px">Escribe en el chat una cifra que comprobaste, una que el agente dijo mal o no pudo comprobar y una pregunta para la dueña</h2>
+    <p class="nota" style="color: var(--negro); margin-top: auto">No incluyas datos personales ni de clientes.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 6" data-nombre="6 · Cierre"></div>
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Evidencia y próximos pasos</span>
+    <h2 class="titulo" style="font-size: 80px">Tres cosas para guardar</h2>
+    <div class="camino" style="margin-top: 60px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><h3 style="font-size: 42px">Instrucciones y registro</h3><p style="font-size: 30px">Las instrucciones de tu agente, su plan y el registro de lo que hizo.</p></div>
+      <div data-paso="2" style="--c: #cb318e"><i>2</i><h3 style="font-size: 44px">Tus comprobaciones</h3><p style="font-size: 30px">El perfil, las cinco respuestas con su tabla dinámica y lo que no cuadra.</p></div>
+      <div data-paso="3" style="--c: #5c9100"><i>3</i><h3 style="font-size: 40px">Informe y preguntas</h3><p style="font-size: 28px">El informe con cada hallazgo marcado y tus preguntas para la dueña.</p></div>
+    </div>
+    <p class="sub" data-paso="4" style="font-size: 34px; margin-top: 30px; color: var(--tinta)"><b>Asistencia:</b> el enlace va en el chat. Sigue tu ruta en Platzi.</p>
+    <p data-paso="5" style="margin-top: auto"><a class="enlace-guia" href="clase-9/guia-paso-a-paso9/" target="_blank" rel="noopener">Guía paso a paso de la clase 9</a></p>
+  </section>
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 250px">Nos vemos en la próxima sesión</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Gracias</h1>
+      <p class="docente">Pablo Ríos Peña · <span style="user-select: all">linkedin.com/in/pabloriospena</span></p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+</div>
+<div class="progreso"></div>
+<script src="motor.js"></script>
+</body>
+</html>
