@@ -1,0 +1,85 @@
+---
+// Formulario de aviso del camino Claude. Se muestra en lugar del botón de abrir mientras el canje y el cobro sigan apagados.
+// Usa el mismo registro de correo del camino (/api/ruta-claude-registro). Texto de Copies corregidos, 10 dic 2026.
+interface Props {
+  ubicacion?: string;
+  texto?: string;
+  boton?: string;
+}
+
+const {
+  ubicacion = "kit",
+  texto = "Abren pronto. Deja tu correo y te aviso el día que abran.",
+  boton = "Avísame",
+} = Astro.props;
+const formId = `form-aviso-claude-${ubicacion}`;
+const feedbackId = `feedback-aviso-claude-${ubicacion}`;
+---
+
+<div class="flex flex-col gap-3">
+  <p class="text-base leading-6 text-v2-cuerpo">{texto}</p>
+  <form id={formId} data-form-aviso-claude data-ubicacion={ubicacion} data-feedback={feedbackId} class="flex max-w-md flex-col gap-3">
+    <label class="text-sm font-medium text-v2-cuerpo" for={`email-${formId}`}>Correo electrónico</label>
+    <input
+      id={`email-${formId}`}
+      type="email"
+      name="email"
+      required
+      autocomplete="email"
+      placeholder="tu.correo@empresa.com"
+      class="min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto"
+    />
+    <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" />
+    <button
+      type="submit"
+      data-texto={boton}
+      class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+    >{boton}</button>
+    <p class="text-sm leading-normal text-v2-cuerpo">
+      Al dejar tu correo aceptas recibir mensajes de LuciRMe AI. Consulta la
+      <a href="/privacidad" target="_blank" class="text-v2-accion underline hover:text-v2-accion-hover">política de privacidad</a>.
+    </p>
+    <p id={feedbackId} role="status" class="hidden text-sm font-semibold"></p>
+  </form>
+</div>
+
+<script is:inline>
+  (function () {
+    document.querySelectorAll('[data-form-aviso-claude]').forEach(function (form) {
+      if (form.dataset.listo) return;
+      form.dataset.listo = '1';
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var email = form.querySelector('input[name="email"]');
+        var trampa = form.querySelector('input[name="website"]');
+        var btn = form.querySelector('button[type="submit"]');
+        var feedback = document.getElementById(form.dataset.feedback);
+        if (!email || !email.value) return;
+        var mostrar = function (texto, ok) {
+          if (!feedback) return;
+          feedback.textContent = texto;
+          feedback.className = ok ? 'text-sm font-semibold text-v2-exito' : 'text-sm font-semibold text-v2-error';
+        };
+        if (btn) { btn.disabled = true; btn.textContent = 'Procesando...'; }
+        try {
+          var res = await fetch('/api/ruta-claude-registro', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email.value.trim(), honeypot: trampa ? trampa.value : '' }),
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (res.ok && data.ok) {
+            mostrar('Listo. Te aviso el día que abran.', true);
+            form.reset();
+            if (window.posthog) window.posthog.capture('ruta_claude_aviso_registro', { ubicacion: form.dataset.ubicacion });
+          } else {
+            mostrar(data.error || 'No pudimos registrar tu correo. Intenta de nuevo.', false);
+          }
+        } catch (err) {
+          mostrar('No pudimos registrar tu correo. Intenta de nuevo.', false);
+        }
+        if (btn) { btn.disabled = false; btn.textContent = btn.dataset.texto || 'Avísame'; }
+      });
+    });
+  })();
+</script>

@@ -2,6 +2,8 @@
 import EmailCTA from "./EmailCTA.astro";
 import Compartir from "./Compartir.astro";
 import { LANDING_KIT_URL } from "../../data/ruta-evidencia";
+import { ofertaDe, SLUG_KIT_EVIDENCIA, KIT_EVIDENCIA_ABIERTO } from "../../data/oferta-caminos.ts";
+import BloqueCuenta from "../v2/BloqueCuenta.astro";
 
 interface Props {
   numero: string;
@@ -14,11 +16,12 @@ interface Props {
 }
 
 const { numero, titulo, resumen, recibes, limites, anterior, siguiente } = Astro.props;
+const oferta = ofertaDe(SLUG_KIT_EVIDENCIA);
 ---
 
 <div class="space-y-12 pb-16">
   <nav class="flex flex-wrap items-center gap-x-1 px-2 text-sm text-v2-suave [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-semibold [&_a]:text-v2-accion">
-    <a href="/ruta-evidencia" class="hover:text-v2-accion-hover underline-offset-2 hover:underline">Ruta Evidencia</a>
+    <a href="/ruta-evidencia" class="hover:text-v2-accion-hover underline-offset-2 hover:underline">Camino Evidencia</a>
     <span aria-hidden="true" class="mx-2 inline-block h-1 w-1 rounded-full bg-v2-barra-fondo align-middle"></span>
     <span class="text-v2-cuerpo">Paso {Number(numero)}</span>
   </nav>
@@ -42,10 +45,10 @@ const { numero, titulo, resumen, recibes, limites, anterior, siguiente } = Astro
       El kit es un conjunto de seis prompts para Claude, una estructura para guardar tus fuentes y una base de Notion lista para duplicar. Con él llevas tus entrevistas a una decisión de producto, con cada afirmación atada a una cita.
     </p>
     <p class="text-sm text-v2-cuerpo leading-relaxed">
-      Todavía no se puede comprar. Abre en preventa con cupos limitados y la compra se hará en la página del kit. Mientras tanto puedes ver todo lo que incluye y dejar tu correo para que te avise primero.
+      El kit vale {oferta}. Puedes ver todo lo que incluye en la página del kit.{!KIT_EVIDENCIA_ABIERTO && " Abre pronto. Deja tu correo y te aviso el día que abra."}
     </p>
     {LANDING_KIT_URL && (
-      <a href={LANDING_KIT_URL} class="inline-flex text-sm font-semibold text-v2-accion underline hover:text-v2-accion-hover">Ver qué incluye el kit y qué ganas</a>
+      <a href={LANDING_KIT_URL} class="inline-flex text-sm font-semibold text-v2-accion underline hover:text-v2-accion-hover">Ver el kit</a>
     )}
   </section>
 
@@ -76,7 +79,7 @@ const { numero, titulo, resumen, recibes, limites, anterior, siguiente } = Astro
         onclick={`if (window.posthog) { window.posthog.capture('ruta_evidencia_landing_click', { paso: '${Number(numero)}' }); }`}
         class="inline-flex items-center justify-center gap-2 font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3.5 px-6 transition text-sm"
       >
-        <span>Ver el kit completo</span>
+        <span>Ver el kit</span>
         <span class="text-base leading-none">→</span>
       </a>
     </div>
@@ -90,9 +93,10 @@ const { numero, titulo, resumen, recibes, limites, anterior, siguiente } = Astro
   <EmailCTA
     ubicacion={`paso-${Number(numero)}`}
     titulo="Avísame cuando abra el kit"
-    texto="Deja tu correo y te aviso cuando abra la preventa, con el precio y la fecha de entrega."
+    texto="Deja tu correo y te aviso el día que abra."
     boton="Avísame"
   />
 
   <Compartir ubicacion={`paso-${Number(numero)}`} />
+  <BloqueCuenta ubicacion={`paso-${Number(numero)}`} evento="ruta_evidencia_registro_click" siguienteHref={`/ruta-evidencia/paso-${Number(numero)}`} />
 </div>

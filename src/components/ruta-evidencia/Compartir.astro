@@ -1,9 +1,15 @@
 ---
+import { idClerk } from "../../lib/cuenta-v2.ts";
+
 interface Props {
   ubicacion?: string;
 }
 
 const { ubicacion = "hub" } = Astro.props;
+let conSesion = false;
+try {
+  conSesion = Boolean(idClerk(Astro.locals));
+} catch {}
 const id = `compartir-${ubicacion}`;
 ---
 
@@ -16,14 +22,16 @@ const id = `compartir-${ubicacion}`;
     Compartir
   </span>
   <h3 class="text-xl sm:text-2xl font-extrabold text-v2-texto tracking-tight">
-    Comparte la ruta con alguien
+    Comparte el camino con alguien
   </h3>
   <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-xl">
-    Si conoces a alguien de producto que trabaje con entrevistas, mándale la ruta.
+    Si conoces a alguien de producto que trabaje con entrevistas, mándale el camino.
   </p>
-  <p class="compartir-aviso text-xs text-v2-suave hidden">
-    Para que te contemos a quiénes trajiste, deja tu correo en el formulario de abajo y vuelve a compartir. Tu enlace será personal.
-  </p>
+  {conSesion && (
+    <p class="text-sm text-v2-cuerpo leading-relaxed max-w-xl">
+      Tu enlace es personal. Cuando alguien crea su cuenta con él y hace su primer paso, sumas 100 puntos.
+    </p>
+  )}
 
   <div class="flex flex-wrap gap-3">
     <button type="button" data-canal="whatsapp" class="compartir-btn inline-flex items-center font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3 px-5 transition text-sm cursor-pointer">
@@ -66,10 +74,6 @@ const id = `compartir-${ubicacion}`;
       if (bloque.dataset.listo) return;
       bloque.dataset.listo = '1';
       var feedback = bloque.querySelector('.compartir-feedback');
-      var aviso = bloque.querySelector('.compartir-aviso');
-      try {
-        if (aviso && !window.localStorage.getItem('ruta_evidencia_ref')) aviso.classList.remove('hidden');
-      } catch (e) {}
 
       bloque.querySelectorAll('.compartir-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -94,7 +98,7 @@ const id = `compartir-${ubicacion}`;
           } else if (canal === 'correo') {
             window.location.href =
               'mailto:?subject=' +
-              encodeURIComponent('Ruta Evidencia, para entrevistas de producto') +
+              encodeURIComponent('Camino Evidencia, para entrevistas de producto') +
               '&body=' +
               encodeURIComponent(TEXTO + '\n\n' + url);
           } else {

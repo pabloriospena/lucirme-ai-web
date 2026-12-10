@@ -10,7 +10,6 @@ export default defineConfig({
   output: 'server',
   redirects: {
     '/whatsapp': 'https://wa.me/573053046180',
-    '/ruta-claude/kit': '/ruta-claude',
     '/propuestas/serna-echeverry': '/propuestas/serna-echeverri',
     '/sasa': '/presentaciones/sasa/aportar',
     '/cm': '/presentaciones/cm/aportar',

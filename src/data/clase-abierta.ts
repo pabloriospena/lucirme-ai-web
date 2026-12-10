@@ -6,6 +6,7 @@ export interface ClaseEnVivo {
   titulo: string;
   inicio: string; // ISO con zona horaria
   cuando: string; // texto que lee la persona
+  cuandoCompleto?: string; // versión con el año, para los bloques de los caminos
 }
 
 export const CLASE: ClaseEnVivo | null = {
@@ -13,6 +14,7 @@ export const CLASE: ClaseEnVivo | null = {
   titulo: "Claude para tu trabajo",
   inicio: "2027-01-14T19:00:00-05:00",
   cuando: "Jueves 14 de enero, 7 p. m. hora de Colombia.",
+  cuandoCompleto: "Jueves 14 de enero de 2027, 7 p. m. hora Colombia.",
 };
 
 export function claseAbierta(ahora: Date = new Date()): ClaseEnVivo | null {

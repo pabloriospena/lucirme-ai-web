@@ -1,8 +1,9 @@
-// Ruta Claude, ocho pasos (Pasos 0 a 7). Fuente: Notion, página Plan. Ruta Claude mejorada, sección 2.
-// Hasta el Paso 4 es gratis con registro. Desde el Paso 5 es de pago o se desbloquea invitando.
-// Aquí no hay precios ni fechas. Los precios se leen de Reglas sección 3 o de Hotmart.
-// Pablo aprobó los Pasos 1 y 3 el 5 dic 2026. Los Pasos 5, 6 y 7 solo llevan título y van como Próximamente.
-export type EstadoPasoClaude = "disponible" | "proximamente";
+// Camino Claude, ocho pasos (Pasos 0 a 7). Fuente: Notion, página Plan. Ruta Claude mejorada, sección 2,
+// y Copies corregidos. Caminos Claude y Evidencia, para Web v2 (10 dic 2026).
+// Hasta el Paso 4 es gratis. Desde el Paso 5 es de pago, 5 USD o 500 puntos por los tres.
+// Aquí no hay precios escritos a mano. Se leen de oferta-caminos.ts, que sale de precios.ts y de Reglas sección 3.
+// Los Pasos 5 a 7 solo llevan una vista previa. El contenido completo es de pago y no va al repositorio.
+export type EstadoPasoClaude = "disponible" | "vista-previa";
 export type AccesoPasoClaude = "gratis" | "pago";
 
 export interface PasoClaude {
@@ -15,6 +16,15 @@ export interface PasoClaude {
   acceso: AccesoPasoClaude;
   estado: EstadoPasoClaude;
   href: string;
+  /** Solo los pasos de pago. Es lo único del paso que se publica. */
+  vistaPrevia?: VistaPreviaClaude;
+}
+
+export interface VistaPreviaClaude {
+  subtitulo: string;
+  idea: string;
+  ejemplo: string;
+  nota?: string;
 }
 
 /** Herramientas. "probado" solo se marca cuando se probó de punta a punta. */
@@ -92,8 +102,14 @@ export const RUTA_CLAUDE_DATA: PasoClaude[] = [
     titulo: "Contexto con conectores",
     etiqueta: "Claude actúa",
     acceso: "pago",
-    estado: "proximamente",
+    estado: "vista-previa",
     href: "/ruta-claude/paso-5",
+    vistaPrevia: {
+      subtitulo: "Conectas una herramienta que ya usas para que Claude lea tus documentos sin que los pegues cada vez.",
+      idea: "Un conector es un permiso para que Claude lea, y a veces escriba, en las herramientas donde ya vive tu trabajo. Sin conector, Claude solo ve lo que le pegas o le subes.",
+      ejemplo: "Camila conecta su carpeta de Drive. Ya no pega las notas. Claude las lee y arma el resumen con las tres partes. Es un caso inventado.",
+      nota: "Los conectores están en todos los planes de Claude. El modo de investigación de este paso pide un plan de pago.",
+    },
   },
   {
     numero: 6,
@@ -101,8 +117,13 @@ export const RUTA_CLAUDE_DATA: PasoClaude[] = [
     titulo: "Artefactos",
     etiqueta: "Claude actúa",
     acceso: "pago",
-    estado: "proximamente",
+    estado: "vista-previa",
     href: "/ruta-claude/paso-6",
+    vistaPrevia: {
+      subtitulo: "Conviertes una respuesta en un entregable que puedes editar, compartir y volver a abrir.",
+      idea: "Un artefacto es algo que Claude hace para ti y que podrías poner delante de otra persona. Un documento, una presentación, un tablero o una herramienta pequeña.",
+      ejemplo: "Camila pide el resumen como documento, le cambia un título y lo comparte con su socia. Es un caso inventado.",
+    },
   },
   {
     numero: 7,
@@ -110,11 +131,17 @@ export const RUTA_CLAUDE_DATA: PasoClaude[] = [
     titulo: "Tareas programadas",
     etiqueta: "Claude actúa",
     acceso: "pago",
-    estado: "proximamente",
+    estado: "vista-previa",
     href: "/ruta-claude/paso-7",
+    vistaPrevia: {
+      subtitulo: "Dejas escrita una tarea que repites cada semana para que Claude la haga igual cada vez y te la entregue lista.",
+      idea: "Hasta aquí Claude respondía cuando le escribías. Con una tarea programada, Claude trabaja a la hora que le dices, aunque tú no estés.",
+      ejemplo: "Camila programa su resumen para los viernes y el borrador la espera cuando termina la semana. Es un caso inventado.",
+      nota: "Este paso pide un plan de pago de Claude.",
+    },
   },
 ];
 
 export const pasoClaude = (n: number) => RUTA_CLAUDE_DATA.find((p) => p.numero === n)!;
-/** Slugs válidos para guardar progreso de esta ruta. */
+/** Slugs válidos para guardar progreso de este camino. */
 export const SLUGS_RUTA_CLAUDE = [...RUTA_CLAUDE_DATA.map((p) => p.slug), GUIA_PROMPT.slug];

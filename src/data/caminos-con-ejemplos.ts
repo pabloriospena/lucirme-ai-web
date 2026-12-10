@@ -1,10 +1,12 @@
-// Datos de las rutas con ejemplos (Claude y Evidencia) y del Camino Web. Desde el 7 dic 2026 (E5, E11) Claude y Evidencia
-// se llaman rutas, tienen su propia vista y no suman avance. Todas conservan sus direcciones.
+// Datos de los caminos con ejemplos (Claude y Evidencia) y del Camino Web. Desde el 7 dic 2026 (E5, E11) Claude y Evidencia
+// tienen su propia vista. Desde el 10 dic 2026 se escriben camino, no ruta. Todas conservan sus direcciones.
 // No entran en CAMINOS para no cambiar el progreso por camino, el inicio ni el índice del chat.
 import type { Camino, PasoCamino } from "./caminos.ts";
 import { RUTA_CLAUDE_DATA } from "./ruta-claude.ts";
 import { RUTA_EVIDENCIA_DATA } from "./ruta-evidencia";
 import { PASOS_RUTA_WEB } from "./ruta-web.ts";
+import { ofertaDe, SLUG_PASOS_5_A_7_CLAUDE, SLUG_KIT_EVIDENCIA } from "./oferta-caminos.ts";
+import { PASO_CON_PLAN_DE_CLAUDE } from "./ruta-claude.ts";
 
 const pendiente = (acceso: "gratis" | "pago") => (acceso === "pago" ? "Será de pago." : "Estamos preparando este paso.");
 
@@ -21,7 +23,11 @@ export const CAMINO_CLAUDE: Camino = {
     descripcion: p.descripcion ?? pendiente(p.acceso),
     url: p.href,
     acceso: p.acceso === "pago" ? "de-pago" : "gratis",
-    proximamente: p.estado !== "disponible",
+    // Los pasos de pago no se abren aquí. Solo llevan su vista previa.
+    proximamente: false,
+    etiqueta: p.acceso === "pago" ? `De pago, ${ofertaDe(SLUG_PASOS_5_A_7_CLAUDE)} por los tres` : "Gratis",
+    nota: p.numero === PASO_CON_PLAN_DE_CLAUDE ? `Paso ${PASO_CON_PLAN_DE_CLAUDE}. Pide un plan de pago de Claude.` : undefined,
+    vistaPrevia: p.estado === "vista-previa" ? p.href : undefined,
   })),
 };
 
@@ -38,7 +44,9 @@ export const CAMINO_EVIDENCIA: Camino = {
     descripcion: p.descripcion,
     url: p.href ?? "",
     acceso: p.acceso === "pago" ? "de-pago" : "gratis",
-    proximamente: p.estado !== "disponible",
+    proximamente: false,
+    etiqueta: p.acceso === "pago" ? `En el Kit de Evidencia, ${ofertaDe(SLUG_KIT_EVIDENCIA)}` : "Gratis",
+    vistaPrevia: p.acceso === "pago" ? p.href : undefined,
   })),
 };
 

@@ -2,7 +2,10 @@
 import RutaEvidenciaLayout from "../../layouts/RutaEvidenciaLayout.astro";
 import EmailCTA from "../../components/ruta-evidencia/EmailCTA.astro";
 import Compartir from "../../components/ruta-evidencia/Compartir.astro";
-import { HOTMART_KIT_URL } from "../../data/ruta-evidencia";
+import BloqueCuenta from "../../components/v2/BloqueCuenta.astro";
+import { ofertaDe, precioDe, puntosDeSlug, SLUG_KIT_EVIDENCIA, KIT_EVIDENCIA_ABIERTO } from "../../data/oferta-caminos.ts";
+
+const oferta = ofertaDe(SLUG_KIT_EVIDENCIA);
 
 const incluye = [
   "Seis prompts para Claude. Traer tus fuentes, procesar una entrevista, juntarlas por feature, apoyarte para decidir, armar la hoja para stakeholders y preparar borradores para tu gestor de tareas.",
@@ -41,38 +44,27 @@ const preguntas = [
 >
   <div class="space-y-14 pb-16">
     <nav class="flex flex-wrap items-center gap-x-1 px-2 text-sm text-v2-suave [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-semibold [&_a]:text-v2-accion">
-      <a href="/ruta-evidencia" class="hover:text-v2-accion-hover underline-offset-2 hover:underline">Ruta Evidencia</a>
+      <a href="/ruta-evidencia" class="hover:text-v2-accion-hover underline-offset-2 hover:underline">Camino Evidencia</a>
       <span aria-hidden="true" class="mx-2 inline-block h-1 w-1 rounded-full bg-v2-barra-fondo align-middle"></span>
       <span class="text-v2-cuerpo">El kit</span>
     </nav>
 
     <section class="space-y-5 bg-v2-fondo rounded-[20px] border border-v2-borde p-8 sm:p-10">
-      <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border bg-v2-pago-fondo text-v2-pago-texto border-v2-pago-borde">En preventa, se está terminando de probar</span>
+      <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border bg-v2-pago-fondo text-v2-pago-texto border-v2-pago-borde">Kit de Evidencia. {oferta}</span>
       <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">
         De tus entrevistas a una decisión de producto
       </h1>
       <p class="text-base sm:text-lg text-v2-cuerpo max-w-2xl leading-relaxed">
         Un kit para product leads, PMs y POs que usan Claude con sus entrevistas y quieren que cada afirmación lleve una cita. Incluye seis prompts, una estructura para guardar tus fuentes y una base de Notion lista para duplicar. Los Pasos 0 y 1 son gratis y el kit son los Pasos 2, 3 y 4.
       </p>
-      <p class="text-sm text-v2-suave">Todavía no se puede comprar. Deja tu correo y te aviso cuando abra la preventa.</p>
-      {HOTMART_KIT_URL ? (
-        <a
-          href={HOTMART_KIT_URL}
-          onclick="if (window.posthog) { window.posthog.capture('ruta_evidencia_kit_comprar_click', { ubicacion: 'hero' }); }"
-          class="inline-flex items-center justify-center gap-2 font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3.5 px-6 transition text-sm"
-        >
-          <span>Reservar mi cupo</span>
-          <span class="text-base leading-none">→</span>
-        </a>
-      ) : (
-        <a
-          href="#avisame"
-          class="inline-flex items-center justify-center gap-2 font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3.5 px-6 transition text-sm"
-        >
-          <span>Avísame cuando abra</span>
-          <span class="text-base leading-none">↓</span>
-        </a>
-      )}
+      {!KIT_EVIDENCIA_ABIERTO && <p class="text-sm text-v2-suave">Abre pronto. Deja tu correo y te aviso el día que abra.</p>}
+      <a
+        href="#avisame"
+        class="inline-flex items-center justify-center gap-2 font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3.5 px-6 transition text-sm"
+      >
+        <span>Avísame</span>
+        <span class="text-base leading-none">↓</span>
+      </a>
     </section>
 
     <section class="space-y-4">
@@ -132,18 +124,9 @@ const preguntas = [
     </section>
 
     <section class="space-y-4 px-2">
-      <h2 class="text-xl sm:text-2xl font-bold text-v2-texto tracking-tight">Dónde se compra</h2>
+      <h2 class="text-xl sm:text-2xl font-bold text-v2-texto tracking-tight">Cómo se abre</h2>
       <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">
-        {HOTMART_KIT_URL
-          ? "Se compra desde el botón Reservar mi cupo de esta misma página, y el contenido de pago llega a tu área de miembros."
-          : "Todavía no se puede comprar. Cuando abra la preventa, el botón de compra aparece en esta misma página y el contenido de pago llega a tu área de miembros. Si dejas tu correo abajo, te aviso el día que abra."}
-      </p>
-    </section>
-
-    <section class="space-y-4 px-2">
-      <h2 class="text-xl sm:text-2xl font-bold text-v2-texto tracking-tight">Cómo funciona la preventa</h2>
-      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">
-        Hay cupos limitados para quienes entren primero. El kit se termina de armar y de probar con ellos, y cada comprador de preventa me cuenta qué falló y qué faltó. El precio, la fecha de entrega y la garantía se publican cuando abra la preventa. Deja tu correo y te aviso antes que a nadie.
+        Pagas {precioDe(SLUG_KIT_EVIDENCIA)} o lo abres con {puntosDeSlug(SLUG_KIT_EVIDENCIA)}. El contenido queda en tu cuenta apenas lo abres.
       </p>
     </section>
 
@@ -162,12 +145,13 @@ const preguntas = [
     <div id="avisame">
       <EmailCTA
         ubicacion="kit"
-        titulo="Avísame cuando abra la preventa"
-        texto="Deja tu correo y te aviso cuando abra, con el precio, la fecha de entrega y la garantía."
+        titulo="Avísame cuando abra"
+        texto="Deja tu correo y te aviso el día que abra."
         boton="Avísame"
       />
     </div>
 
     <Compartir ubicacion="kit" />
+    <BloqueCuenta ubicacion="kit" evento="ruta_evidencia_registro_click" siguienteHref="/ruta-evidencia/kit" />
   </div>
 </RutaEvidenciaLayout>

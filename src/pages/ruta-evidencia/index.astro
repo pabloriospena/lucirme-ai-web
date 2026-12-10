@@ -1,23 +1,25 @@
 ---
-// Ruta Evidencia con ejemplos (E11). Debajo se conserva lo que tenía la página.
+// Camino Evidencia con ejemplos (E11). Debajo se conserva lo que tenía la página.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import VistaRuta from "../../components/v2/VistaRuta.astro";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
 import EmailCTA from "../../components/ruta-evidencia/EmailCTA.astro";
+import Compartir from "../../components/ruta-evidencia/Compartir.astro";
 import { FUENTES_EVIDENCIA } from "../../data/ruta-evidencia";
 import { CAMINO_EVIDENCIA } from "../../data/caminos-con-ejemplos.ts";
 
 const sesion = await leerSesion(Astro);
 ---
 
-<LayoutV2 title="Ruta Evidencia | LuciRMe AI" description={CAMINO_EVIDENCIA.enfoque} sesion={sesion} sinAvance>
+<LayoutV2 title="Camino Evidencia | LuciRMe AI" description={CAMINO_EVIDENCIA.enfoque} sesion={sesion} sinAvance>
   <VistaRuta ruta={CAMINO_EVIDENCIA}>
     <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
       <h2 class="text-[22px] font-bold text-v2-texto">Con qué se probó</h2>
       <p class="text-base leading-6 text-v2-cuerpo"><b class="text-v2-texto">Probado con</b> {FUENTES_EVIDENCIA.probado.join(", ")}. <b class="text-v2-texto">Misma lógica, sin probar con</b> {FUENTES_EVIDENCIA.mismaLogicaSinProbar.join(", ")}.</p>
       <a href="/ruta-evidencia/kit" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion" onclick="if (window.posthog) { window.posthog.capture('ruta_evidencia_landing_click', { origen: 'hub' }); }">Ver el kit completo</a>
     </section>
-    <EmailCTA ubicacion="hub" titulo="Recibe los avisos de esta ruta" texto="Los pasos 0 y 1 ya están abiertos y son gratis. Deja tu correo y te cuento cuándo abre el kit." boton="Quiero los avisos" secundario />
+    <EmailCTA ubicacion="hub" secundario />
+    <Compartir ubicacion="portada" />
   </VistaRuta>
   <script is:inline>
     window.addEventListener('load', function () { if (window.posthog) window.posthog.capture('ruta_evidencia_pagina_vista', { pagina: 'hub', referido: new URLSearchParams(location.search).has('ref') }); });

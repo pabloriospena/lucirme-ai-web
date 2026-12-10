@@ -1,67 +1,21 @@
 ---
-// Registro con cuenta. Las rutas no suman avance, así que el texto no lo promete (decisión de Pablo, 1 dic 2026: login de producción solo con Google).
-// Mantiene el nombre y las props del formulario de correo que tenía para no tocar las páginas que lo usan.
-// Quien ya tiene sesión no lo ve. La cuenta se crea en /v2/entrar y vuelve al paso que sigue.
-import { idClerk } from "../../lib/cuenta-v2.ts";
+// Bloque de cuenta del camino Claude. Mantiene el nombre y las props del formulario de correo que tenía para no tocar las páginas que lo usan.
+// El texto y el botón son los de BloqueCuenta, el mismo en todas las páginas (Copies corregidos, 10 dic 2026).
+import BloqueCuenta from "../v2/BloqueCuenta.astro";
 
 interface Props {
-  /** Dónde está el bloque. Viaja en el evento ruta_claude_registro_click. */
   ubicacion?: string;
+  siguienteHref?: string;
+  /** Props heredadas. Ya no se usan. */
   titulo?: string;
   texto?: string;
   boton?: string;
-  /** hero: sin tarjeta. bloque: tarjeta completa. */
   variante?: "hero" | "bloque";
-  /** Página a la que vuelve la persona después de crear su cuenta. */
-  siguienteHref?: string;
-  /** Props heredadas del formulario de correo. Ya no se usan. */
   siguienteTexto?: string;
   preguntarSegmento?: boolean;
 }
 
-const {
-  ubicacion = "hub",
-  titulo = "Crea tu cuenta gratis",
-  texto = "Entra con Google. Con tu cuenta puedes seguir los caminos y guardar su avance.",
-  boton = "Crear mi cuenta con Google",
-  variante = "bloque",
-  siguienteHref = "/ruta-claude/paso-0",
-} = Astro.props;
-
-let conSesion = false;
-try {
-  conSesion = Boolean(idClerk(Astro.locals));
-} catch {}
-const destino = `/v2/entrar?redirect_url=${encodeURIComponent(siguienteHref)}`;
-const esHero = variante === "hero";
+const { ubicacion = "hub", siguienteHref = "/ruta-claude/paso-0" } = Astro.props;
 ---
 
-{!conSesion && (
-  <div
-    id={`registro-${ubicacion}`}
-    data-registro
-    data-ubicacion-registro={ubicacion}
-    class={esHero
-      ? "space-y-3"
-      : "bg-v2-fondo rounded-[20px] border border-v2-borde p-8 sm:p-12 text-center space-y-5 my-14"}
-  >
-    {!esHero && (
-      <>
-        <h3 class="text-2xl sm:text-3xl font-extrabold text-v2-texto tracking-tight">{titulo}</h3>
-        <p class="text-sm sm:text-base text-v2-cuerpo max-w-xl mx-auto leading-relaxed">{texto}</p>
-      </>
-    )}
-    <a
-      href={destino}
-      onclick={`if (window.posthog) { window.posthog.capture('ruta_claude_registro_click', { ubicacion: '${ubicacion}' }); }`}
-      class="inline-flex items-center justify-center gap-2 font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3.5 px-6 transition text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-v2-foco"
-    >
-      <span>{boton}</span>
-      <span class="text-base leading-none">→</span>
-    </a>
-    <p class={`text-sm text-v2-cuerpo leading-normal ${esHero ? "" : "text-center"}`}>
-      Las guías gratis las puedes leer sin cuenta. Consulta la
-      <a href="/privacidad" target="_blank" class="text-v2-accion underline hover:text-v2-accion-hover">política de privacidad</a>.
-    </p>
-  </div>
-)}
+<BloqueCuenta ubicacion={ubicacion} siguienteHref={siguienteHref} evento="ruta_claude_registro_click" />

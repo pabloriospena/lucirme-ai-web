@@ -1,0 +1,27 @@
+---
+// Bloque de la clase gratis en vivo. Solo se ve mientras haya una clase con inscripción abierta (clase-abierta.ts).
+// El botón va a /clases, que es donde la persona se anota. Texto de Copies corregidos, 10 dic 2026.
+import { claseAbierta } from "../../data/clase-abierta.ts";
+
+interface Props {
+  ubicacion?: string;
+}
+const { ubicacion = "portada" } = Astro.props;
+const clase = claseAbierta();
+---
+
+{clase && (
+  <section aria-labelledby={`t-clase-${ubicacion}`} class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+    <h2 id={`t-clase-${ubicacion}`} class="text-xl font-bold text-v2-texto">Clase gratis en vivo. {clase.titulo}</h2>
+    <p class="text-base leading-6 text-v2-cuerpo">{clase.cuandoCompleto ?? clase.cuando} Queda grabada para quienes se anoten.</p>
+    <div>
+      <a
+        href="/clases"
+        class="inline-flex min-h-11 items-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+        onclick={`if (window.posthog) { window.posthog.capture('ruta_claude_clase_click', { ubicacion: '${ubicacion}' }); }`}
+      >
+        Anotarme
+      </a>
+    </div>
+  </section>
+)}

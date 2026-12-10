@@ -1,9 +1,10 @@
 ---
-// Ruta Claude con ejemplos (E11). Debajo se conserva lo que tenía la página.
+// Camino Claude con ejemplos (E11). Debajo se conserva lo que tenía la página.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import VistaRuta from "../../components/v2/VistaRuta.astro";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
-import AvisoPlanClaude from "../../components/ruta-claude/AvisoPlanClaude.astro";
+import Compartir from "../../components/ruta-claude/Compartir.astro";
+import BloqueClase from "../../components/ruta-claude/BloqueClase.astro";
 import { HERRAMIENTAS_CLAUDE, GUIA_PROMPT } from "../../data/ruta-claude";
 import { EJEMPLOS_CLAUDE } from "../../data/ruta-claude-ejemplos";
 import { CAMINO_CLAUDE } from "../../data/caminos-con-ejemplos.ts";
@@ -11,9 +12,15 @@ import { CAMINO_CLAUDE } from "../../data/caminos-con-ejemplos.ts";
 const sesion = await leerSesion(Astro);
 ---
 
-<LayoutV2 title="Ruta Claude desde cero | LuciRMe AI" description={CAMINO_CLAUDE.enfoque} sesion={sesion} sinAvance>
+<LayoutV2 title="Camino Claude desde cero | LuciRMe AI" description={CAMINO_CLAUDE.enfoque} sesion={sesion} sinAvance>
   <VistaRuta ruta={CAMINO_CLAUDE}>
-    <AvisoPlanClaude variante="corto" />
+    <section aria-labelledby="t-pasos-5-7" class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+      <h2 id="t-pasos-5-7" class="text-[22px] font-bold text-v2-texto">Pasos 5 a 7. Que Claude trabaje con tus herramientas</h2>
+      <p class="text-base leading-6 text-v2-cuerpo">Hasta el Paso 4 Claude te ayuda a pensar y a escribir. Desde el Paso 5 lee las herramientas donde ya vive tu trabajo, te entrega documentos que puedes editar y hace tareas a la hora que le digas.</p>
+      <div>
+        <a href="/ruta-claude/kit" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion underline" onclick="if (window.posthog) { window.posthog.capture('ruta_claude_landing_click', { ubicacion: 'hub_pasos_5_7' }); }">Ver qué incluyen</a>
+      </div>
+    </section>
     <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
       <h2 class="text-[22px] font-bold text-v2-texto">Con qué se probó</h2>
       <p class="text-base leading-6 text-v2-cuerpo"><b class="text-v2-texto">Probado con</b> {HERRAMIENTAS_CLAUDE.probado.join(", ")}. <b class="text-v2-texto">Misma lógica, sin probar con</b> {HERRAMIENTAS_CLAUDE.mismaLogicaSinProbar.join(", ")}.</p>
@@ -23,6 +30,7 @@ const sesion = await leerSesion(Astro);
       <p class="text-base leading-6 text-v2-cuerpo">Cómo pedirle a Claude con situación, tarea, material, formato y límites, y cómo darle una sola fuente para que no invente.</p>
       <a href={GUIA_PROMPT.href} class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion" onclick="if (window.posthog) { window.posthog.capture('ruta_claude_landing_click', { ubicacion: 'hub_guia_prompt' }); }">{GUIA_PROMPT.titulo}</a>
     </section>
+    <BloqueClase ubicacion="portada" />
     <section class="flex flex-col gap-3">
       <h2 class="text-[22px] font-bold text-v2-texto">Ejemplos gratis</h2>
       <p class="text-base leading-6 text-v2-cuerpo">Tres casos inventados con su prompt para copiar. Elige el que se parezca a tu trabajo.</p>
@@ -38,6 +46,7 @@ const sesion = await leerSesion(Astro);
       <a href="/ruta-claude/ejemplos" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">Ver todos los ejemplos</a>
       <a href="/ruta-claude/conectores" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">Qué son los conectores, el MCP y los artefactos</a>
     </section>
+    <Compartir ubicacion="portada" />
   </VistaRuta>
   <script is:inline>
     window.addEventListener('load', function () { if (window.posthog) window.posthog.capture('ruta_claude_pagina_vista', { pagina: 'hub', referido: new URLSearchParams(location.search).has('ref') }); });

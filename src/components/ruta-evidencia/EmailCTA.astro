@@ -10,9 +10,9 @@ interface Props {
 
 const {
   ubicacion = "hub",
-  titulo = "Entra al camino",
-  texto = "Los pasos 0 y 1 ya están abiertos y son gratis. Deja tu correo y te cuento cuándo abre el kit.",
-  boton = "Quiero entrar",
+  titulo = "Recibe el camino en tu correo",
+  texto = "Te mando el Paso 1 con su prompt para que lo uses con tu próxima entrevista, y te aviso el día que abra el kit.",
+  boton = "Quiero recibirlo",
   secundario = false,
 } = Astro.props;
 const formId = `form-evidencia-${ubicacion}`;
@@ -24,7 +24,7 @@ const btnId = `btn-evidencia-${ubicacion}`;
   <div class="absolute bottom-0 right-0 w-48 h-48 bg-v2-exito-fondo rounded-full blur-3xl -z-10 translate-x-10 translate-y-10"></div>
 
   <span class="text-xs font-bold text-v2-suave uppercase tracking-widest block bg-v2-superficie py-1 px-3 rounded-full w-fit mx-auto border border-v2-borde">
-    Ruta Evidencia
+    Camino Evidencia
   </span>
   <h3 class="text-2xl sm:text-3xl font-extrabold text-v2-texto tracking-tight">
     {titulo}
@@ -120,7 +120,7 @@ const btnId = `btn-evidencia-${ubicacion}`;
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.ok) {
-        mostrar('Listo. Te escribo cuando abra el kit.', true);
+        mostrar('Listo. Te aviso el día que abra el kit.', true);
         try {
           // Su código personal: desde ahora sus botones de compartir usan su enlace.
           if (data.ref) window.localStorage.setItem('ruta_evidencia_ref', data.ref);
@@ -140,7 +140,7 @@ const btnId = `btn-evidencia-${ubicacion}`;
     if (feedback) feedback.classList.remove('hidden');
     if (btn) {
       btn.disabled = false;
-      btn.textContent = btn.dataset.texto || 'Quiero entrar';
+      btn.textContent = btn.dataset.texto || 'Quiero recibirlo';
     }
   };
 </script>

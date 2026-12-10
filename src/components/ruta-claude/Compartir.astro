@@ -1,9 +1,15 @@
 ---
+import { idClerk } from "../../lib/cuenta-v2.ts";
+
 interface Props {
   ubicacion?: string;
 }
 
 const { ubicacion = "hub" } = Astro.props;
+let conSesion = false;
+try {
+  conSesion = Boolean(idClerk(Astro.locals));
+} catch {}
 const id = `compartir-${ubicacion}`;
 ---
 
@@ -16,11 +22,16 @@ const id = `compartir-${ubicacion}`;
     Compartir
   </span>
   <h3 class="text-xl sm:text-2xl font-extrabold text-v2-texto tracking-tight">
-    Comparte la ruta con alguien
+    Comparte el camino con alguien
   </h3>
   <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-xl">
-    Si conoces a alguien que quiera aprender a trabajar con Claude, mándale la ruta.
+    Si conoces a alguien que quiera aprender a trabajar con Claude, mándale el camino.
   </p>
+  {conSesion && (
+    <p class="text-sm text-v2-cuerpo leading-relaxed max-w-xl">
+      Tu enlace es personal. Cuando alguien crea su cuenta con él y hace su primer paso, sumas 100 puntos.
+    </p>
+  )}
 
   <div class="flex flex-wrap gap-3">
     <button type="button" data-canal="whatsapp" class="compartir-btn inline-flex items-center font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3 px-5 transition text-sm cursor-pointer">
@@ -87,7 +98,7 @@ const id = `compartir-${ubicacion}`;
           } else if (canal === 'correo') {
             window.location.href =
               'mailto:?subject=' +
-              encodeURIComponent('Ruta Claude desde cero, gratis') +
+              encodeURIComponent('Camino Claude desde cero, gratis') +
               '&body=' +
               encodeURIComponent(TEXTO + '\n\n' + url);
           } else {

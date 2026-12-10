@@ -1,7 +1,8 @@
 ---
-// Página de una ruta con ejemplos (Web v2, E11, aprobada por Pablo el 7 dic 2026).
-// Un solo botón de color, los pasos numerados para abrir y la invitación a los caminos. Las rutas no suman avance.
+// Página de un camino con ejemplos (Web v2, E11, aprobada por Pablo el 7 dic 2026).
+// Un solo botón de color, los pasos numerados con su etiqueta y el bloque de cuenta. Desde el 10 dic 2026 se dice camino, no ruta.
 import type { Camino } from "../../data/caminos.ts";
+import BloqueCuenta from "./BloqueCuenta.astro";
 
 interface Props {
   ruta: Camino;
@@ -16,7 +17,7 @@ const evento = (nombre: string, extra: string) => `if (window.posthog) { window.
   <div class="mx-auto flex w-full max-w-[760px] flex-col gap-8">
     <header class="flex flex-col gap-2">
       <a href="/recursos#banda-rutas" class="inline-flex min-h-11 items-center text-base font-semibold text-v2-accion">‹ Contenido</a>
-      <span class="inline-flex w-fit rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-sm font-bold text-v2-accion">Ruta con ejemplos</span>
+      <span class="inline-flex w-fit rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-sm font-bold text-v2-accion">Camino con ejemplos</span>
       <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">{ruta.titulo}</h1>
       <p class="text-base font-semibold text-v2-accion">{ruta.trayecto}</p>
       <p class="text-lg leading-7 text-v2-cuerpo">{ruta.enfoque}</p>
@@ -37,7 +38,15 @@ const evento = (nombre: string, extra: string) => `if (window.posthog) { window.
             <span class="flex h-9 w-9 flex-none items-center justify-center rounded-full border-[0.8px] border-v2-control text-base font-bold text-v2-texto" aria-hidden="true">{base + i}</span>
             <div class="flex min-w-0 flex-1 flex-col gap-1">
               <h3 class="text-base font-bold leading-6 text-v2-texto"><span class="sr-only">Paso {base + i}. </span>{p.titulo}</h3>
-              {p.proximamente || !p.url ? (
+              {p.etiqueta && (
+                <span class={`inline-flex w-fit rounded-full border-[0.8px] px-3 py-0.5 text-sm font-bold ${p.acceso === "de-pago" ? "border-v2-pago-borde bg-v2-pago-fondo text-v2-pago-texto" : "border-v2-borde bg-v2-superficie text-v2-cuerpo"}`}>{p.etiqueta}</span>
+              )}
+              {p.nota && <p class="text-sm text-v2-cuerpo">{p.nota}</p>}
+              {p.vistaPrevia ? (
+                <a href={p.vistaPrevia} class="inline-flex min-h-11 w-fit items-center text-sm font-bold text-v2-accion" onclick={evento("ruta_vista_previa_click", `paso: '${p.slug}'`)}>
+                  Ver vista previa<span class="sr-only">&nbsp;de {p.titulo}</span><span aria-hidden="true">&nbsp;›</span>
+                </a>
+              ) : p.proximamente || !p.url ? (
                 <p class="text-sm text-v2-cuerpo">{p.acceso === "de-pago" ? "Próximamente. Será de pago." : "Próximamente."}</p>
               ) : (
                 <a href={p.url} class="inline-flex min-h-11 w-fit items-center text-sm font-bold text-v2-accion" onclick={evento("ruta_paso_click", `paso: '${p.slug}'`)}>
@@ -52,12 +61,6 @@ const evento = (nombre: string, extra: string) => `if (window.posthog) { window.
 
     <slot />
 
-    <section aria-labelledby="t-avance" class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-superficie p-5">
-      <h2 id="t-avance" class="text-xl font-bold text-v2-texto">¿Quieres guardar tu avance?</h2>
-      <p class="text-base leading-6 text-v2-cuerpo">Elige un camino. Las rutas no suman avance.</p>
-      <div>
-        <a href="/recursos#banda-paso-a-paso" class="inline-flex h-11 items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion" onclick={evento("ruta_ver_caminos_click", "origen: 'ruta'")}>Ver los caminos</a>
-      </div>
-    </section>
+    <BloqueCuenta margen={false} ubicacion="portada" evento={ruta.slug === "evidencia" ? "ruta_evidencia_registro_click" : "ruta_claude_registro_click"} siguienteHref={ruta.slug === "evidencia" ? "/ruta-evidencia/paso-0" : "/ruta-claude/paso-0"} />
   </div>
 </main>

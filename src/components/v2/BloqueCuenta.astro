@@ -1,0 +1,49 @@
+---
+// Bloque de cuenta de los caminos Claude y Evidencia. Es el mismo en todas las páginas y lleva un solo botón.
+// Texto de Copies corregidos. Caminos Claude y Evidencia, para Web v2 (10 dic 2026). Quien ya tiene sesión no lo ve.
+import { idClerk } from "../../lib/cuenta-v2.ts";
+
+interface Props {
+  /** Dónde está el bloque. Viaja en el evento de registro. */
+  ubicacion?: string;
+  /** Nombre del evento de PostHog. */
+  evento?: string;
+  /** Página a la que vuelve la persona después de crear su cuenta. */
+  siguienteHref?: string;
+  /** false cuando el contenedor ya separa sus bloques, como en la portada. */
+  margen?: boolean;
+}
+
+const { ubicacion = "hub", evento = "ruta_claude_registro_click", siguienteHref = "/ruta-claude/paso-0", margen = true } = Astro.props;
+
+let conSesion = false;
+try {
+  conSesion = Boolean(idClerk(Astro.locals));
+} catch {}
+const destino = `/v2/entrar?redirect_url=${encodeURIComponent(siguienteHref)}`;
+---
+
+{!conSesion && (
+  <section
+    id={`registro-${ubicacion}`}
+    data-registro
+    data-ubicacion-registro={ubicacion}
+    aria-labelledby={`t-cuenta-${ubicacion}`}
+    class={`flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-superficie p-5 ${margen ? "my-8" : ""}`}
+  >
+    <h2 id={`t-cuenta-${ubicacion}`} class="text-xl font-bold text-v2-texto">Guarda tu avance</h2>
+    <p class="text-base leading-6 text-v2-cuerpo">Puedes leer todo sin cuenta. Con tu cuenta guardas los pasos que aplicas y sumas puntos para abrir lo de pago.</p>
+    <div>
+      <a
+        href={destino}
+        onclick={`if (window.posthog) { window.posthog.capture('${evento}', { ubicacion: '${ubicacion}' }); }`}
+        class="inline-flex min-h-11 items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-v2-foco"
+      >
+        Crear mi cuenta
+      </a>
+    </div>
+    <p class="text-sm leading-normal text-v2-cuerpo">
+      Consulta la <a href="/privacidad" target="_blank" class="text-v2-accion underline hover:text-v2-accion-hover">política de privacidad</a>.
+    </p>
+  </section>
+)}

@@ -1,5 +1,5 @@
 ---
-// Plantilla de las páginas internas de la Ruta Claude, con el mismo look de la vista de camino (LayoutV2).
+// Plantilla de las páginas internas del camino Claude, con el mismo look de la vista de camino (LayoutV2).
 import LayoutV2 from "./LayoutV2.astro";
 import { leerSesion } from "../lib/cuenta-v2.ts";
 
@@ -20,13 +20,8 @@ const {
   sesion: sesionProp,
 } = Astro.props;
 const sesion = sesionProp ?? (await leerSesion(Astro));
-const conSesion = sesion.conSesion;
 
 const fullTitle = `${title} | LuciRMe AI`;
-const ruta = Astro.url.pathname.replace(/\/+$/, "");
-// La barra fija de registro solo va donde hay un formulario de correo de registro.
-const mostrarBarra = !conSesion && ["/ruta-claude", "/ruta-claude/paso-0", "/ruta-claude/paso-1", "/ruta-claude/paso-2", "/ruta-claude/paso-3", "/ruta-claude/paso-4"].includes(ruta);
-const destinoRegistro = `/v2/entrar?redirect_url=${encodeURIComponent(ruta || "/ruta-claude")}`;
 ---
 
 <LayoutV2
@@ -37,34 +32,9 @@ const destinoRegistro = `/v2/entrar?redirect_url=${encodeURIComponent(ruta || "/
   sesion={sesion}
   sinAvance
 >
-  <style is:global>
-    [data-oculto="1"] { display: none !important; }
-    [data-ruta-claude-registrado="1"] [data-solo-sin-registro] { display: none; }
-    /* Con la barra de registro visible en móvil, el botón de Lucki sube para no taparla. */
-    @media (max-width: 639px) {
-      body:has(#barra-registro:not([data-oculto])) .chat-c { --chat-sube: 76px !important; }
-      /* El pie queda visible por encima de la barra. */
-      body:has(#barra-registro) footer { padding-bottom: 88px; }
-    }
-  </style>
-  <div class={`mx-auto w-full max-w-[760px] px-4 py-6 sm:px-6 ${mostrarBarra ? "pb-28 sm:pb-8" : ""}`}>
+  <div class="mx-auto w-full max-w-[760px] px-4 py-6 sm:px-6">
     <slot />
   </div>
-    {mostrarBarra && (
-      <div
-        id="barra-registro"
-        class="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t-[0.8px] border-v2-borde bg-v2-fondo px-4 py-3"
-      >
-        <a
-          id="barra-registro-cta"
-          href={destinoRegistro}
-          class="flex w-full items-center justify-center gap-2 min-h-[52px] rounded-full bg-v2-accion px-5 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
-        >
-          <span>Crear mi cuenta gratis</span>
-          <span class="text-base leading-none">→</span>
-        </a>
-      </div>
-    )}
     <script is:inline>
       (function () {
         var ruta = 'ruta_claude';
@@ -87,35 +57,6 @@ const destinoRegistro = `/v2/entrar?redirect_url=${encodeURIComponent(ruta || "/
             enviar(ruta + '_scroll_75', { pagina: pagina });
           }
         }, { passive: true });
-        // Barra fija y botón del encabezado: un solo botón de registro por pantalla.
-        var barraCta = document.getElementById('barra-registro-cta');
-        var barra = document.getElementById('barra-registro');
-        var headerCta = null;
-        var formularios = document.querySelectorAll('[data-registro]');
-        var registro = null;
-        try { registro = window.localStorage.getItem('ruta_claude_registrado') === '1'; } catch (e) {}
-        var primero = formularios.length ? formularios[0] : null;
-        if (barraCta && primero) barraCta.setAttribute('href', '#' + primero.id);
-        if (registro) {
-          if (barra) barra.setAttribute('data-oculto', '1');
-          if (headerCta) headerCta.setAttribute('data-oculto', '1');
-        } else if (formularios.length && 'IntersectionObserver' in window) {
-          var visibles = 0;
-          var io = new IntersectionObserver(function (items) {
-            items.forEach(function (it) { visibles += it.isIntersecting ? 1 : -1; });
-            var ocultar = visibles > 0 ? '1' : '';
-            [barra, headerCta].forEach(function (el) {
-              if (!el) return;
-              if (ocultar) el.setAttribute('data-oculto', '1'); else el.removeAttribute('data-oculto');
-            });
-          }, { threshold: 0.2 });
-          formularios.forEach(function (f) { io.observe(f); });
-        }
-        if (barraCta) {
-          barraCta.addEventListener('click', function () {
-            enviar(ruta + '_sticky_click', { ubicacion: 'sticky', pagina: pagina });
-          });
-        }
         document.addEventListener('click', function (e) {
           var a = e.target && e.target.closest ? e.target.closest('a[href="#avisame"]') : null;
           if (a) enviar(ruta + '_avisame_click', { pagina: pagina });

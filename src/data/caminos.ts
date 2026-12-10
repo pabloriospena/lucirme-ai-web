@@ -25,6 +25,12 @@ export interface PasoCamino {
   principal?: boolean;
   // Paso que todavía no se publica. Se ve como Próximamente y no cuenta como pendiente.
   proximamente?: boolean;
+  // Etiqueta corta que se muestra junto al paso, por ejemplo Gratis o De pago. Solo la usan los caminos con ejemplos.
+  etiqueta?: string;
+  // Línea corta bajo el título del paso, por ejemplo el plan de Claude que pide.
+  nota?: string;
+  // Dirección de la vista previa de un paso de pago. Es lo único que se publica de ese paso.
+  vistaPrevia?: string;
 }
 
 export interface Camino {
