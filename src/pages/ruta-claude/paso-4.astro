@@ -7,6 +7,9 @@
 import PasoContenido from "../../components/ruta-claude/PasoContenido.astro";
 import BloquePrompt from "../../components/ruta-claude/BloquePrompt.astro";
 import { GUIA_PROMPT } from "../../data/ruta-claude";
+import { claseAbierta } from "../../data/clase-abierta";
+
+const clase = claseAbierta();
 
 const entrevista = `Voy a crear un proyecto en Claude para MI TRABAJO. Quiero que me hagas las preguntas necesarias, de a una, para escribir las instrucciones de ese proyecto. Pregúntame quién soy y qué hago, para quién trabajo, qué tareas se repiten, qué formato me sirve, qué errores no quiero que cometas y qué datos no debes usar. Cuando tengas suficiente, escribe las instrucciones en un solo bloque que yo pueda copiar. Si algo no te lo dije, no lo inventes, déjalo marcado para que lo complete.`;
 const velas = `Eres mi asistente para mi tienda de velas hechas a mano. Me ayudas a responder mensajes de clientes, a escribir descripciones de producto y a preparar el texto de mis historias. Responde en español, con tono cercano y máximo 100 palabras. Nunca prometas fechas de entrega ni descuentos. Si falta el producto o la ciudad del cliente, pregunta antes de responder. Usa solo el documento de políticas del proyecto. Si algo no está ahí, dilo.`;
@@ -140,5 +143,29 @@ const ilus = "inline-flex items-center px-3 py-1 rounded-full text-xs font-semib
     <p class={p}>
       Si te descubres corrigiendo lo mismo por tercera vez, esa corrección va a las instrucciones. Si lo que corriges es un dato, va al contexto.
     </p>
+  </section>
+
+  <section slot="cierre" class="space-y-3 px-2">
+    <h2 class={h2}>Terminaste la parte gratis</h2>
+    <p class={p}>
+      Ya tienes un proyecto con instrucciones y contexto. Desde el Paso 5 Claude lee tus herramientas, te entrega documentos que puedes editar y hace tareas a la hora que le digas. Los Pasos 5 a 7 valen 5 USD o 500 puntos por los tres.
+    </p>
+    <a
+      href="/ruta-claude/kit"
+      data-accion-principal
+      onclick="if (window.posthog) { window.posthog.capture('ruta_claude_kit_click', { origen: 'paso-4' }); }"
+      class="inline-flex items-center justify-center gap-2 font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3 px-5 transition text-sm"
+    >
+      <span>Ver los Pasos 5 a 7</span>
+    </a>
+    {clase && (
+      <div>
+        <a
+          href="/clases"
+          onclick="if (window.posthog) { window.posthog.capture('ruta_claude_clase_click', { ubicacion: 'paso-4' }); }"
+          class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline underline-offset-2 hover:text-v2-accion-hover"
+        >Anotarme a la clase gratis del 14 de enero</a>
+      </div>
+    )}
   </section>
 </PasoContenido>
