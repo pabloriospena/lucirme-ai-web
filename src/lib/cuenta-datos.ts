@@ -1,3 +1,4 @@
+import { AUTORIZACION } from "../data/autorizacion.ts";
 // Mis datos (Cierre 4, decisión de Pablo del 7 dic 2026): casillas, descarga y borrado de la cuenta.
 // Al borrar se van el usuario y, en cascada, su avance, puntos, canjes, racha, accesos, invitaciones y casillas.
 // Se conservan las autorizaciones (prueba del consentimiento) y las compras (para recuperar el acceso).
@@ -11,7 +12,8 @@ export const REDES = [
   { clave: "sigue-linkedin", texto: "Sigo a Pablo en LinkedIn" },
 ];
 export const NOMBRE_AL_INVITAR = { clave: "nombre-al-invitar", texto: "Mostrar mi nombre cuando invite a otras personas" };
-export const CORREOS = { clave: "correos-contenido", texto: "Recibir correos con contenido nuevo" };
+// El texto de la casilla de correos es el de autorización (src/data/autorizacion.ts). Marcarla lleva a MailerLite (mailerlite-camino.ts).
+export const CORREOS = { clave: "correos-contenido", texto: AUTORIZACION.correos };
 export const CLAVES = [...REDES, NOMBRE_AL_INVITAR, CORREOS].map((c) => c.clave);
 
 export const leerPreferencias = async (db: Db, clerkUserId: string): Promise<Record<string, boolean>> => {

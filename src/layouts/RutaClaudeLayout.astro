@@ -2,6 +2,7 @@
 // Plantilla de las páginas internas del camino Claude, con el mismo look de la vista de camino (LayoutV2).
 import LayoutV2 from "./LayoutV2.astro";
 import { leerSesion } from "../lib/cuenta-v2.ts";
+import { pasoGratisDe } from "../lib/mailerlite-camino.ts";
 
 interface Props {
   title: string;
@@ -22,6 +23,8 @@ const {
 const sesion = sesionProp ?? (await leerSesion(Astro));
 
 const fullTitle = `${title} | LuciRMe AI`;
+// Paso gratis abierto por alguien con sesión: se guarda como abierto (10 dic 2026, Canal growth).
+const slugPasoGratis = sesion.conSesion ? (pasoGratisDe(Astro.url.pathname) ?? "") : "";
 ---
 
 <LayoutV2
@@ -35,6 +38,15 @@ const fullTitle = `${title} | LuciRMe AI`;
   <div class="mx-auto w-full max-w-[760px] px-4 py-6 sm:px-6">
     <slot />
   </div>
+  {slugPasoGratis && (
+    <script is:inline define:vars={{ slugPasoGratis }}>
+      // Quien tiene sesión y abre un paso gratis guarda que lo abrió. Con eso, si marcó la casilla de correos,
+      // entra al grupo de su camino en MailerLite (mailerlite-camino.ts). Si falla, la lectura sigue igual.
+      try {
+        fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slugPasoGratis, estado: "abierta" }), keepalive: true }).catch(function () {});
+      } catch (e) {}
+    </script>
+  )}
     <script is:inline>
       (function () {
         var ruta = 'ruta_claude';

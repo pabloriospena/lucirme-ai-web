@@ -1,4 +1,5 @@
 ---
+import CasillaAutorizacion from "../v2/CasillaAutorizacion.astro";
 interface Props {
   ubicacion?: string;
   titulo?: string;
@@ -60,10 +61,7 @@ const btnId = `btn-evidencia-${ubicacion}`;
     >
       {boton}
     </button>
-    <p class="text-[11px] text-v2-suave text-center leading-normal">
-      Al dejar tu correo aceptas recibir mensajes de LuciRMe AI. Consulta la
-      <a href="/privacidad" target="_blank" class="text-v2-accion underline hover:text-v2-accion-hover">política de privacidad</a>.
-    </p>
+    <CasillaAutorizacion id={`autorizo-${formId}`} clave="caminoEvidencia" />
     <p id={feedbackId} class="hidden text-center text-xs font-semibold pt-1"></p>
   </form>
 </div>
@@ -107,6 +105,8 @@ const btnId = `btn-evidencia-${ubicacion}`;
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: emailInput.value.trim(),
+          autorizo: true,
+          paso: ubicacion,
           honeypot: trampa ? trampa.value : '',
           ref: (function () {
             try {

@@ -1,4 +1,5 @@
 ---
+import CasillaAutorizacion from "../v2/CasillaAutorizacion.astro";
 // Formulario de aviso del camino Claude. Se muestra en lugar del botón de abrir mientras el canje y el cobro sigan apagados.
 // Usa el mismo registro de correo del camino (/api/ruta-claude-registro). Texto de Copies corregidos, 10 dic 2026.
 interface Props {
@@ -35,10 +36,7 @@ const feedbackId = `feedback-aviso-claude-${ubicacion}`;
       data-texto={boton}
       class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
     >{boton}</button>
-    <p class="text-sm leading-normal text-v2-cuerpo">
-      Al dejar tu correo aceptas recibir mensajes de LuciRMe AI. Consulta la
-      <a href="/privacidad" target="_blank" class="text-v2-accion underline hover:text-v2-accion-hover">política de privacidad</a>.
-    </p>
+    <CasillaAutorizacion id={`autorizo-${formId}`} clave="avisoClaude" />
     <p id={feedbackId} role="status" class="hidden text-sm font-semibold"></p>
   </form>
 </div>
@@ -65,7 +63,7 @@ const feedbackId = `feedback-aviso-claude-${ubicacion}`;
           var res = await fetch('/api/ruta-claude-registro', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: email.value.trim(), honeypot: trampa ? trampa.value : '' }),
+            body: JSON.stringify({ email: email.value.trim(), honeypot: trampa ? trampa.value : '', autorizo: true }),
           });
           var data = await res.json().catch(function () { return {}; });
           if (res.ok && data.ok) {
