@@ -6,6 +6,7 @@ import { RUTA_PRODUCTO_DATA } from "./ruta-product.ts";
 import { RECURSOS, type Acceso } from "./recursos.ts";
 import { textoPrecio } from "./precios.ts";
 import { LINKS } from "../lib/constants.js";
+import { PASOS_PRESENTACIONES, urlPasoPresentaciones } from "./presentaciones-camino.ts";
 
 export type AccesoPaso = Acceso | "cierre-por-definir";
 
@@ -86,9 +87,18 @@ export const CAMINOS: Camino[] = [
     slug: "presentaciones",
     titulo: "Presentaciones",
     trayecto: "De ideas sueltas a una presentación clara",
-    enfoque: "Empieza con un método corto y sigue con el bot que ordena tus ideas o con el curso completo.",
+    enfoque: "Siete pasos para armar una presentación clara. Si quieres ir más a fondo, el bot ordena tus ideas y el curso te da el método completo.",
     pasos: [
       paso("presentaciones-con-ia"),
+      // Pasos 2 a 7 (Notion, Camino completo. Presentaciones, 7 pasos, 9 dic 2026). El Paso 3 es el laboratorio.
+      ...PASOS_PRESENTACIONES.map((p): PasoCamino => ({
+        slug: p.slug,
+        tipo: p.laboratorio ? "Laboratorio" : "Guía",
+        titulo: p.titulo,
+        descripcion: p.lograr,
+        url: urlPasoPresentaciones(p.numero),
+        acceso: "gratis",
+      })),
       // Decisión de Pablo, 29 nov 2026: el camino de Presentaciones lleva el botón de color al curso y el bot va con botón secundario.
       paso("bot-presentaciones", { hrefPago: LINKS.bot_presentaciones }),
       paso("curso-presentaciones", { tipo: "Curso", hrefPago: LINKS.curso_presentaciones, principal: true }),

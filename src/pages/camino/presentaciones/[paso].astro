@@ -1,0 +1,155 @@
+---
+// Pasos 2 a 7 del camino Presentaciones (Web v2). Texto en src/data/presentaciones-camino.ts, tomado de Notion,
+// Camino completo. Presentaciones, 7 pasos. Un solo botón de color por pantalla: el paso que sigue.
+import LayoutV2 from "../../../layouts/LayoutV2.astro";
+import { leerSesion } from "../../../lib/cuenta-v2.ts";
+import { pasoPresentaciones, urlPasoPresentaciones, PRESENTACIONES_PORTADA } from "../../../data/presentaciones-camino.ts";
+import { precioDe } from "../../../data/oferta-caminos.ts";
+import { PRECIOS } from "../../../data/precios.ts";
+import { puntosDe } from "../../../lib/puntos.ts";
+
+const numero = Number(/^paso-(\d)$/.exec(Astro.params.paso ?? "")?.[1]);
+const paso = pasoPresentaciones(numero);
+if (!paso) return new Response(null, { status: 404 });
+
+const sesion = await leerSesion(Astro);
+const miles = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const oferta = (slug: string) => `${precioDe(slug)} u ${miles(puntosDe(PRECIOS[slug].valor))} puntos`;
+const siguiente = numero < 7 ? numero + 1 : undefined;
+
+const h2 = "text-xl font-bold text-v2-texto tracking-tight";
+const p = "text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl";
+const secundario =
+  "inline-flex items-center justify-center gap-2 font-semibold bg-v2-fondo border border-v2-borde hover:border-v2-accion text-v2-texto rounded-full py-3 px-5 transition text-sm";
+---
+
+<LayoutV2
+  title={`Paso ${numero}. ${paso.titulo} | Camino Presentaciones | LuciRMe AI`}
+  description={paso.lograr}
+  sesion={sesion}
+>
+  <div class="mx-auto w-full max-w-[760px] space-y-10 px-4 py-6 pb-16 sm:px-6">
+    <section class="space-y-4 px-2">
+      <span class="text-xs font-bold text-v2-suave uppercase tracking-widest">Paso {numero}</span>
+      <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">{paso.titulo}</h1>
+      {numero === 2 && <p class={p}>{PRESENTACIONES_PORTADA.ejemplo}</p>}
+    </section>
+
+    <section class="space-y-3 bg-v2-marca-tinte rounded-[20px] border border-v2-marca-borde p-6">
+      <h2 class="text-base font-bold text-v2-texto">Qué vas a lograr</h2>
+      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">{paso.lograr}</p>
+      {paso.porque && <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">{paso.porque}</p>}
+    </section>
+
+    {paso.laboratorio && (
+      <section class="space-y-2 rounded-[20px] border border-v2-borde bg-v2-superficie p-6">
+        <h2 class="text-base font-bold text-v2-texto">Laboratorio. {paso.laboratorio}</h2>
+        <p class={p}>El laboratorio abre pronto.</p>
+      </section>
+    )}
+
+    {paso.secciones.map((s) => (
+      <section class="space-y-3 px-2">
+        {s.titulo && <h2 class={h2}>{s.titulo}</h2>}
+        {s.parrafos?.map((t) => <p class={p}>{t}</p>)}
+        {s.lista && (
+          <ol class="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-v2-suave">
+            {s.lista.map((t) => <li class={p}>{t}</li>)}
+          </ol>
+        )}
+        {s.tabla && (
+          <div class="overflow-x-auto rounded-[16px] border border-v2-borde">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-v2-superficie text-v2-texto">
+                <tr>{s.tabla.cabeceras.map((c) => <th class="px-4 py-3 font-semibold">{c}</th>)}</tr>
+              </thead>
+              <tbody class="text-v2-cuerpo">
+                {s.tabla.filas.map((f) => (
+                  <tr class="border-t border-v2-borde">
+                    {f.map((c, i) => <td class:list={["px-4 py-3 align-top", i === 0 && "font-semibold text-v2-texto"]}>{c}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {s.prompt && (
+          <div class="space-y-3 rounded-[16px] border border-v2-borde bg-v2-superficie p-5">
+            <pre id={s.prompt.id} class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-v2-texto">{s.prompt.texto}</pre>
+            <button type="button" data-copiar-prompt={s.prompt.id} class={secundario}>Copiar prompt</button>
+          </div>
+        )}
+      </section>
+    ))}
+
+    {paso.ejemplo && (
+      <section class="space-y-2 px-2">
+        <h2 class={h2}>El ejemplo avanza</h2>
+        <p class={p}>Ejemplo inventado. {paso.ejemplo}</p>
+      </section>
+    )}
+
+    <section class="space-y-2 px-2">
+      <h2 class={h2}>Comprobación</h2>
+      <p class={p}>{paso.comprobacion}</p>
+    </section>
+
+    {numero === 7 && (
+      <section class="space-y-2 rounded-[20px] border border-v2-marca-borde bg-v2-marca-tinte p-6">
+        <h2 class="text-base font-bold text-v2-texto">Terminaste el camino</h2>
+        <p class={p}>Tu presentación está lista. Sumas 50 puntos por completar el camino.</p>
+      </section>
+    )}
+
+    {paso.pedido === "bot" && (
+      <section class="space-y-3 px-2">
+        <h2 class={h2}>Bot de presentaciones</h2>
+        <p class={p}>Si tus ideas siguen muy dispersas, el bot las ordena contigo antes de armar las diapositivas.</p>
+        <p class="text-sm text-v2-suave">{oferta("bot-presentaciones")}</p>
+        <a href="/recursos/bot-presentaciones" class={secundario}>Ver el bot de presentaciones</a>
+      </section>
+    )}
+
+    {paso.pedido === "curso" && (
+      <section class="space-y-3 px-2">
+        <h2 class={h2}>Curso de presentaciones con IA</h2>
+        <p class={p}>Si presentas seguido, el curso te da el método completo de 5 pasos para que cada presentación sea verificable.</p>
+        <p class="text-sm text-v2-suave">{oferta("curso-presentaciones")}</p>
+        <a href="/recursos/curso-presentaciones" class={secundario}>Ver el curso</a>
+      </section>
+    )}
+
+    {siguiente && (
+      <section class="space-y-3 px-2">
+        <h2 class={h2}>Continúa con el camino</h2>
+        <a
+          href={urlPasoPresentaciones(siguiente)}
+          data-accion-principal
+          class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+        >
+          <span>Ir al Paso {siguiente}</span>
+          <span class="text-base leading-none">→</span>
+        </a>
+      </section>
+    )}
+  </div>
+</LayoutV2>
+
+<script is:inline>
+  (function () {
+    document.querySelectorAll('[data-copiar-prompt]').forEach(function (boton) {
+      var original = boton.textContent;
+      boton.addEventListener('click', function () {
+        var el = document.getElementById(boton.getAttribute('data-copiar-prompt'));
+        if (!el) return;
+        var texto = el.textContent || '';
+        var listo = function () {
+          boton.textContent = 'Copiado';
+          if (window.posthog) window.posthog.capture('prompt_copiado', { recurso: 'presentaciones', prompt: boton.getAttribute('data-copiar-prompt') });
+          setTimeout(function () { boton.textContent = original; }, 2000);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(listo).catch(function () {});
+      });
+    });
+  })();
+</script>
