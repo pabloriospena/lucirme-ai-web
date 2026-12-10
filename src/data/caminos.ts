@@ -20,6 +20,8 @@ export interface PasoCamino {
   acceso: AccesoPaso;
   // Texto del precio leído de precios.ts. Solo en pasos de pago.
   precio?: string;
+  // Línea que reemplaza a Próximamente en un paso de pago que aún no abre. Ej. De pago, 5 USD o 500 puntos por los tres.
+  notaPago?: string;
   hrefPago?: string;
   // En un grupo de pago con dos productos, el que lleva el botón de color. El otro lleva botón secundario.
   principal?: boolean;

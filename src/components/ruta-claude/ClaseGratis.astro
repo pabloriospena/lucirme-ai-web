@@ -1,0 +1,25 @@
+---
+// Bloque de la clase gratis en vivo. Solo se muestra si /clases tiene una clase abierta (src/data/clase-abierta.ts).
+// Copy de Notion, Rutas, Copies corregidos (10 dic 2026). La fecha sale del dato de la clase, no se escribe aquí.
+import { claseAbierta } from "../../data/clase-abierta";
+
+interface Props {
+  ubicacion: string;
+}
+const { ubicacion } = Astro.props;
+const clase = claseAbierta();
+---
+
+{clase && (
+  <section aria-labelledby={`t-clase-${ubicacion}`} class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+    <h2 id={`t-clase-${ubicacion}`} class="text-[22px] font-bold text-v2-texto">Clase gratis en vivo. {clase.titulo}</h2>
+    <p class="text-base leading-6 text-v2-cuerpo">{clase.cuando} Queda grabada para quienes se anoten.</p>
+    <div>
+      <a
+        href="/clases"
+        class="inline-flex min-h-11 items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion"
+        onclick={`if (window.posthog) { window.posthog.capture('ruta_claude_clase_click', { ubicacion: '${ubicacion}' }); }`}
+      >Anotarme</a>
+    </div>
+  </section>
+)}

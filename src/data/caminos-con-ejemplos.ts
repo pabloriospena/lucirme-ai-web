@@ -5,6 +5,12 @@ import type { Camino, PasoCamino } from "./caminos.ts";
 import { RUTA_CLAUDE_DATA } from "./ruta-claude.ts";
 import { RUTA_EVIDENCIA_DATA } from "./ruta-evidencia";
 import { PASOS_RUTA_WEB } from "./ruta-web.ts";
+import { costoDe } from "../lib/puntos.ts";
+import { SLUG_TRAMO_PAGO } from "../lib/tramo-pago.ts";
+import { PRECIOS } from "./precios.ts";
+
+// Precio de los Pasos 5 a 7 de Claude, leído de precios.ts y puntos.ts, sin escribirlo a mano.
+const notaTramoClaude = `De pago, ${PRECIOS[SLUG_TRAMO_PAGO].valor} USD o ${costoDe(SLUG_TRAMO_PAGO)} puntos por los tres.`;
 
 const pendiente = (acceso: "gratis" | "pago") => (acceso === "pago" ? "Será de pago." : "Estamos preparando este paso.");
 
@@ -22,6 +28,7 @@ export const CAMINO_CLAUDE: Camino = {
     url: p.href,
     acceso: p.acceso === "pago" ? "de-pago" : "gratis",
     proximamente: p.estado !== "disponible",
+    notaPago: p.acceso === "pago" ? notaTramoClaude : undefined,
   })),
 };
 

@@ -9,6 +9,7 @@ import { hoyColombia, PUNTOS, type TipoEvento } from "./avance.ts";
 import { aliadoDe, revisarInvitaciones } from "./atipicos.ts";
 import { hayPuntosRedes } from "./puntos.ts";
 import { capturar } from "./medicion.ts";
+import { sincronizarCamino } from "./mailerlite-camino.ts";
 
 export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const;
 export type EstadoProgreso = (typeof ESTADOS)[number];
@@ -69,6 +70,8 @@ export const guardarProgreso = async (p: DatosPersona, slug: string, estado: Est
            > array_position(array['desbloqueada','abierta','leida','aplicada'], progreso.estado)
         then excluded.estado else progreso.estado end,
       actualizado_at = now()`;
+  // Quien empieza un camino entra a su grupo de MailerLite, solo con la casilla de correos y con el envío encendido.
+  await sincronizarCamino(db, { usuarioId: id, email: p.email, slug }).catch((e) => console.warn("No se pudo enviar a MailerLite", e));
   let celebrar = false;
   if (estado === "aplicada") {
     // Si los logros fallan, el progreso ya quedó guardado.

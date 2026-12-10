@@ -1,0 +1,54 @@
+---
+// Cómo se abren los Pasos 5 a 7. Un solo bloque para el kit y para el final de cada paso.
+// Mientras el canje y el cobro estén apagados muestra el aviso por correo. Cuando se enciendan, muestra las dos salidas.
+// El precio y los puntos salen de precios.ts y puntos.ts. El contenido de pago no está en este repositorio.
+import AvisoCorreo from "./AvisoCorreo.astro";
+import BloqueoTramo from "./BloqueoTramo.astro";
+import { DESBLOQUEO_ACTIVO, SLUG_TRAMO_PAGO, enlaceDeInvitacion, leerTramo, type EstadoTramo } from "../../lib/tramo-pago.ts";
+import { CANJE_ACTIVO, SIN_SALDO, costoDe } from "../../lib/puntos.ts";
+import { PRECIOS } from "../../data/precios.ts";
+import { leerSesion, idClerk } from "../../lib/cuenta-v2.ts";
+
+interface Props {
+  ubicacion: string;
+  /** Página a la que vuelve la persona después de crear su cuenta. */
+  volver: string;
+  titulo?: string;
+  /** Enlace secundario a la página del kit. */
+  enlaceKit?: boolean;
+}
+const { ubicacion, volver, titulo = "Este paso es parte de los Pasos 5 a 7", enlaceKit = true } = Astro.props;
+
+const encendido = DESBLOQUEO_ACTIVO || CANJE_ACTIVO;
+const usd = PRECIOS[SLUG_TRAMO_PAGO].valor;
+const puntos = costoDe(SLUG_TRAMO_PAGO);
+
+const sesion = await leerSesion(Astro);
+let estado: EstadoTramo = { desbloqueado: false, saldo: SIN_SALDO };
+let enlace = "";
+if (encendido) {
+  let id: string | undefined;
+  try { id = idClerk(Astro.locals); } catch {}
+  estado = await leerTramo(id);
+  if (sesion.conSesion) enlace = await enlaceDeInvitacion(Astro);
+}
+---
+
+<section aria-labelledby={`t-apertura-${ubicacion}`} class="space-y-4 rounded-[20px] border border-v2-borde bg-v2-fondo p-8">
+  <h2 id={`t-apertura-${ubicacion}`} class="text-xl sm:text-2xl font-bold text-v2-texto tracking-tight">{titulo}</h2>
+  {encendido ? (
+    <>
+      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">Los tres valen {usd} USD, o los abres con {puntos} puntos.</p>
+      <BloqueoTramo conSesion={sesion.conSesion} estado={estado} enlace={enlace} volver={volver} />
+    </>
+  ) : (
+    <AvisoCorreo ubicacion={ubicacion} />
+  )}
+  {enlaceKit && (
+    <a
+      href="/ruta-claude/kit"
+      onclick={`if (window.posthog) { window.posthog.capture('ruta_claude_kit_click', { origen: '${ubicacion}' }); }`}
+      class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline underline-offset-2 hover:text-v2-accion-hover"
+    >Ver qué incluyen</a>
+  )}
+</section>
