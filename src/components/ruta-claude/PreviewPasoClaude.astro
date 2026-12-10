@@ -1,0 +1,58 @@
+---
+// Vista previa de un paso de pago (5 a 7). Solo muestra la idea, el ejemplo de Camila y la nota del plan.
+// El contenido completo es de pago y no va a este repositorio. Textos de Notion, Rutas, Copies corregidos (10 dic 2026).
+// Los ejemplos de Camila son un caso inventado.
+import RutaClaudeLayout from "../../layouts/RutaClaudeLayout.astro";
+import AperturaPasos5a7 from "./AperturaPasos5a7.astro";
+import Compartir from "./Compartir.astro";
+import { pasoClaude } from "../../data/ruta-claude";
+
+interface Props {
+  numero: number;
+  subtitulo: string;
+  idea: string;
+  ejemplo: string;
+  nota?: string;
+}
+const { numero, subtitulo, idea, ejemplo, nota } = Astro.props;
+const paso = pasoClaude(numero);
+---
+
+<RutaClaudeLayout
+  title={`Paso ${numero}. ${paso.titulo}`}
+  description={`Paso ${numero} del camino Claude, ${paso.titulo.toLowerCase()}. Vista previa de un paso de pago.`}
+>
+  <div class="space-y-12 pb-16">
+    <nav class="flex flex-wrap items-center gap-x-1 px-2 text-sm text-v2-suave [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-semibold [&_a]:text-v2-accion">
+      <a href="/ruta-claude" class="hover:text-v2-accion-hover underline-offset-2 hover:underline">Camino Claude</a>
+      <span aria-hidden="true" class="mx-2 inline-block h-1 w-1 rounded-full bg-v2-barra-fondo align-middle"></span>
+      <span class="text-v2-cuerpo">Paso {numero}</span>
+    </nav>
+
+    <section class="space-y-4 px-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-v2-suave uppercase tracking-widest">Paso {numero}</span>
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border bg-v2-pago-boton text-v2-pago-boton-texto border-v2-pago-boton">De pago</span>
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border bg-v2-chip text-v2-cuerpo border-v2-borde">Vista previa</span>
+      </div>
+      <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">{paso.titulo}</h1>
+      <p class="text-base sm:text-lg text-v2-cuerpo max-w-2xl leading-relaxed">{subtitulo}</p>
+    </section>
+
+    <section class="space-y-3 bg-v2-marca-tinte rounded-[20px] border border-v2-marca-borde p-6">
+      <h2 class="text-base font-bold text-v2-texto">Una idea para llevarte</h2>
+      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">{idea}</p>
+    </section>
+
+    <section class="space-y-3 px-2">
+      <h2 class="text-xl font-bold text-v2-texto tracking-tight">El ejemplo avanza</h2>
+      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">{ejemplo}</p>
+    </section>
+
+    {nota && <p class="px-2 text-sm text-v2-cuerpo leading-relaxed max-w-2xl"><strong class="text-v2-texto">Nota.</strong> {nota}</p>}
+
+    <AperturaPasos5a7 ubicacion={`paso-${numero}`} volver={paso.href} />
+
+    <Compartir ubicacion={`paso-${numero}`} />
+  </div>
+</RutaClaudeLayout>

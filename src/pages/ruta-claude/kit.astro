@@ -1,0 +1,122 @@
+---
+// Página de producto de los Pasos 5 a 7 del camino Claude. Copy de Notion, Rutas, Copies corregidos (10 dic 2026).
+// Falta la sección Garantía: Pablo no ha dado el dato y no se publica hasta tenerlo.
+// El precio y los puntos salen de precios.ts y puntos.ts. El contenido de pago no está en este repositorio.
+import RutaClaudeLayout from "../../layouts/RutaClaudeLayout.astro";
+import AperturaPasos5a7 from "../../components/ruta-claude/AperturaPasos5a7.astro";
+import Compartir from "../../components/ruta-claude/Compartir.astro";
+import { SLUG_TRAMO_PAGO } from "../../lib/tramo-pago.ts";
+import { costoDe } from "../../lib/puntos.ts";
+import { PRECIOS } from "../../data/precios.ts";
+
+const usd = PRECIOS[SLUG_TRAMO_PAGO].valor;
+const puntos = costoDe(SLUG_TRAMO_PAGO);
+
+const ganas = [
+  "Dejas de pegar tus documentos en cada conversación, porque Claude los lee donde ya están.",
+  "Recibes un documento que editas y vuelves a abrir, no un texto suelto en un chat.",
+  "Una tarea que repites cada semana queda hecha y te espera como borrador.",
+];
+
+const pasos = [
+  { href: "/ruta-claude/paso-5", titulo: "Paso 5. Contexto con conectores", texto: "Conectas una herramienta que ya usas, empezando solo con lectura." },
+  { href: "/ruta-claude/paso-6", titulo: "Paso 6. Artefactos", texto: "Conviertes el resumen en un documento que compartes." },
+  { href: "/ruta-claude/paso-7", titulo: "Paso 7. Tareas programadas", texto: "Dejas el resumen corriendo cada semana." },
+];
+
+const preguntas = [
+  { p: "¿Necesito programar?", r: "No. Todo se hace escribiendo y conectando desde la configuración de Claude." },
+  { p: "¿Qué pasa con mis datos?", r: "Claude ve lo que tú ves en la herramienta que conectas. Empieza solo con lectura y aplica la regla de los datos del Paso 0. Puedes desconectar cuando quieras." },
+  { p: "¿Y si no tengo plan de pago de Claude?", r: "Puedes hacer los Pasos 5 y 6. El Paso 7 te queda listo para cuando lo tengas." },
+];
+
+const h2 = "text-xl sm:text-2xl font-bold text-v2-texto tracking-tight";
+const p = "text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl";
+---
+
+<RutaClaudeLayout
+  title="Pasos 5 a 7 del camino Claude. Que Claude trabaje con tus herramientas"
+  description="Tres pasos para que Claude lea tus documentos, te entregue algo que puedes editar y haga tareas solo. Los Pasos 0 a 4 son gratis."
+>
+  <div class="space-y-14 pb-16">
+    <nav class="flex flex-wrap items-center gap-x-1 px-2 text-sm text-v2-suave [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-semibold [&_a]:text-v2-accion">
+      <a href="/ruta-claude" class="hover:text-v2-accion-hover underline-offset-2 hover:underline">Camino Claude</a>
+      <span aria-hidden="true" class="mx-2 inline-block h-1 w-1 rounded-full bg-v2-barra-fondo align-middle"></span>
+      <span class="text-v2-cuerpo">Pasos 5 a 7</span>
+    </nav>
+
+    <section class="space-y-5 bg-v2-fondo rounded-[20px] border border-v2-borde p-8 sm:p-10">
+      <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border bg-v2-pago-fondo text-v2-pago-texto border-v2-pago-borde">Pasos 5 a 7 del camino Claude</span>
+      <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">Que Claude trabaje con tus herramientas</h1>
+      <p class="text-base sm:text-lg text-v2-cuerpo max-w-2xl leading-relaxed">
+        Tres pasos para que Claude lea tus documentos, te entregue algo que puedes editar y haga tareas solo. Los Pasos 0 a 4 son gratis y estos tres valen {usd} USD o {puntos} puntos.
+      </p>
+      <a
+        href="#abrir"
+        data-accion-principal
+        onclick="if (window.posthog) { window.posthog.capture('ruta_claude_kit_click', { origen: 'kit-hero' }); }"
+        class="inline-flex items-center justify-center gap-2 font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3.5 px-6 transition text-sm"
+      >
+        <span>Cómo se abren</span>
+        <span class="text-base leading-none">↓</span>
+      </a>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class={`${h2} px-2`}>Qué ganas</h2>
+      <ul class="bg-v2-fondo rounded-[20px] border border-v2-borde p-6 space-y-3 text-sm sm:text-base text-v2-cuerpo leading-relaxed">
+        {ganas.map((g) => (
+          <li class="flex gap-3"><span aria-hidden="true" class="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-v2-accion"></span><span>{g}</span></li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="space-y-4 px-2">
+      <h2 class={h2}>Qué recibes en cada paso</h2>
+      <p class={p}>Una idea para llevarte, qué es y dónde se activa, un prompt para copiar, el ejemplo de Camila que avanza y una revisión antes de confiar.</p>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class={`${h2} px-2`}>Los tres pasos</h2>
+      <div class="grid gap-4 sm:grid-cols-3">
+        {pasos.map((x) => (
+          <a href={x.href} class="bg-v2-fondo rounded-[20px] border border-v2-borde p-6 space-y-2 hover:border-v2-accion transition">
+            <h3 class="font-bold text-v2-texto">{x.titulo}</h3>
+            <p class="text-sm text-v2-cuerpo leading-relaxed">{x.texto}</p>
+            <span class="text-xs font-semibold text-v2-accion">Ver vista previa →</span>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <section class="space-y-4 px-2">
+      <h2 class={h2}>Qué necesitas</h2>
+      <p class={p}>Haber hecho los Pasos 0 a 4 o tener ya un proyecto en Claude. Los Pasos 5 y 6 funcionan con el plan gratis de Claude. El Paso 7 y el modo de investigación piden un plan de pago de Claude.</p>
+    </section>
+
+    <section class="space-y-4 px-2">
+      <h2 class={h2}>Un ejemplo honesto</h2>
+      <p class={p}>El ejemplo de Camila es inventado. Todavía no tengo resultados de personas que hayan hecho estos pasos, y por eso no los muestro.</p>
+    </section>
+
+    <section id="abrir" class="space-y-4">
+      <h2 class={`${h2} px-2`}>Cómo se abre</h2>
+      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl px-2">Pagas {usd} USD o los abres con {puntos} puntos. Quedan en tu cuenta apenas los abres.</p>
+      <AperturaPasos5a7 ubicacion="kit" volver="/ruta-claude/kit" titulo="Abrir los Pasos 5 a 7" enlaceKit={false} />
+    </section>
+
+    <section class="space-y-4">
+      <h2 class={`${h2} px-2`}>Preguntas frecuentes</h2>
+      <div class="space-y-4">
+        {preguntas.map((q) => (
+          <div class="bg-v2-fondo rounded-[20px] border border-v2-borde p-6 space-y-2">
+            <h3 class="font-bold text-v2-texto">{q.p}</h3>
+            <p class="text-sm text-v2-cuerpo leading-relaxed">{q.r}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <Compartir ubicacion="kit" />
+  </div>
+</RutaClaudeLayout>

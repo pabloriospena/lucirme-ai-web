@@ -8,9 +8,9 @@ export const POST: APIRoute = async ({ request }) => {
     const body = await request.json().catch(() => ({}));
     const { email, paso, interes } = body;
 
-    // 1. Validar paso permitido: "1", "3", "4" o "comunidad" (el paso 2 ya tiene contenido y no usa aviso)
+    // 1. Validar paso permitido: "1", "3", "4", "comunidad" o "claude-kit" (el paso 2 ya tiene contenido y no usa aviso)
     const pasoStr = String(paso ?? '').trim();
-    if (pasoStr !== '1' && pasoStr !== '3' && pasoStr !== '4' && pasoStr !== 'comunidad') {
+    if (pasoStr !== '1' && pasoStr !== '3' && pasoStr !== '4' && pasoStr !== 'comunidad' && pasoStr !== 'claude-kit') {
       return new Response(
         JSON.stringify({ ok: false, error: 'Paso no válido.' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -34,6 +34,8 @@ export const POST: APIRoute = async ({ request }) => {
       '3': process.env.MAILERLITE_GROUP_AVISO_PASO_3,
       '4': process.env.MAILERLITE_GROUP_AVISO_PASO_4,
       'comunidad': process.env.MAILERLITE_GROUP_COMUNIDAD,
+      // Aviso de apertura de los Pasos 5 a 7 del camino Claude. Falta crear el grupo en MailerLite (lo aprueba Pablo).
+      'claude-kit': process.env.MAILERLITE_GROUP_AVISO_CLAUDE_KIT,
     };
     const groupId = (groupEnvByPaso[pasoStr] || '').trim();
 

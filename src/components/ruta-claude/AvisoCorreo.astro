@@ -1,0 +1,86 @@
+---
+// Formulario de aviso por correo de los Pasos 5 a 7. Va a /api/aviso-paso con paso "claude-kit".
+// Copy de Notion, Rutas, Copies corregidos (10 dic 2026).
+interface Props {
+  ubicacion: string;
+  texto?: string;
+  boton?: string;
+}
+const {
+  ubicacion,
+  texto = "Abren pronto. Deja tu correo y te aviso el día que abran.",
+  boton = "Avísame",
+} = Astro.props;
+const formId = `form-aviso-claude-${ubicacion}`;
+const feedbackId = `feedback-aviso-claude-${ubicacion}`;
+const btnId = `btn-aviso-claude-${ubicacion}`;
+---
+
+<div class="space-y-3">
+  <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">{texto}</p>
+  <form id={formId} data-aviso-claude data-feedback={feedbackId} data-btn={btnId} data-ubicacion={ubicacion} class="max-w-md space-y-3">
+    <label class="block text-xs font-medium text-v2-cuerpo" for={`email-${formId}`}>Correo electrónico</label>
+    <input
+      id={`email-${formId}`}
+      type="email"
+      name="email"
+      required
+      autocomplete="email"
+      placeholder="tu.correo@empresa.com"
+      class="w-full min-h-[52px] px-4 py-3 rounded-xl bg-v2-superficie border border-v2-borde text-v2-texto text-base focus:outline-none focus:bg-v2-fondo focus:border-v2-accion transition"
+    />
+    <button
+      id={btnId}
+      data-texto={boton}
+      type="submit"
+      class="w-full inline-flex items-center justify-center font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full min-h-[52px] py-3 px-6 transition text-sm cursor-pointer"
+    >{boton}</button>
+    <p class="text-xs text-v2-suave leading-normal">
+      Al dejar tu correo aceptas recibir mensajes de LuciRMe AI. Consulta la
+      <a href="/privacidad" target="_blank" class="text-v2-accion underline hover:text-v2-accion-hover">política de privacidad</a>.
+    </p>
+    <p id={feedbackId} role="status" class="hidden text-xs font-semibold pt-1"></p>
+  </form>
+</div>
+
+<script is:inline>
+  (function () {
+    document.querySelectorAll('form[data-aviso-claude]').forEach(function (form) {
+      if (form.dataset.listo) return;
+      form.dataset.listo = '1';
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var input = form.querySelector('input[name="email"]');
+        var feedback = document.getElementById(form.dataset.feedback);
+        var btn = document.getElementById(form.dataset.btn);
+        if (!input || !input.value) return;
+        var texto = btn ? btn.dataset.texto : '';
+        if (feedback) { feedback.classList.add('hidden'); feedback.textContent = ''; }
+        if (btn) { btn.disabled = true; btn.textContent = 'Enviando'; }
+        var mostrar = function (mensaje, ok) {
+          if (!feedback) return;
+          feedback.textContent = mensaje;
+          feedback.className = 'text-xs font-semibold pt-1 ' + (ok ? 'text-v2-exito' : 'text-v2-error');
+        };
+        try {
+          var res = await fetch('/api/aviso-paso', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: input.value.trim(), paso: 'claude-kit' }),
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (res.ok && data.ok) {
+            mostrar('Listo. Te aviso el día que abran.', true);
+            if (window.posthog) window.posthog.capture('aviso_paso_registrado', { paso: 'claude-kit', ubicacion: form.dataset.ubicacion });
+            form.reset();
+          } else {
+            mostrar(data.error || 'No pudimos registrar tu correo. Intenta de nuevo.', false);
+          }
+        } catch (err) {
+          mostrar('No pudimos registrar tu correo. Intenta de nuevo.', false);
+        }
+        if (btn) { btn.disabled = false; btn.textContent = texto; }
+      });
+    });
+  })();
+</script>
