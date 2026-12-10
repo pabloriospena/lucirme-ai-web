@@ -1,0 +1,23 @@
+---
+// Pasos nuevos del camino Información y síntesis (Web v2). Texto en src/data/informacion-camino.ts, tomado de Notion (9 dic 2026).
+import PasoGuiado from "../../../components/v2/PasoGuiado.astro";
+import { leerSesion } from "../../../lib/cuenta-v2.ts";
+import { pasoInformacion, urlPasoInformacion, INFORMACION_PORTADA } from "../../../data/informacion-camino.ts";
+
+const numero = Number(/^paso-(\d)$/.exec(Astro.params.paso ?? "")?.[1]);
+const paso = pasoInformacion(numero);
+if (!paso) return new Response(null, { status: 404 });
+
+const sesion = await leerSesion(Astro);
+const siguiente = numero < 6 ? { numero: numero + 1, href: urlPasoInformacion(numero + 1) } : undefined;
+const p = "text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl";
+---
+
+<PasoGuiado paso={paso} caminoTitulo="Información y síntesis" sesion={sesion} siguiente={siguiente} intro={undefined}>
+  {numero === 6 && (
+    <section slot="fin" class="space-y-2 rounded-[20px] border border-v2-marca-borde bg-v2-marca-tinte p-6">
+      <h2 class="text-base font-bold text-v2-texto">Terminaste el camino</h2>
+      <p class={p}>Sumas 50 puntos por completar el camino.</p>
+    </section>
+  )}
+</PasoGuiado>

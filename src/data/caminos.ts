@@ -7,6 +7,8 @@ import { RECURSOS, type Acceso } from "./recursos.ts";
 import { textoPrecio } from "./precios.ts";
 import { LINKS } from "../lib/constants.js";
 import { PASOS_PRESENTACIONES, urlPasoPresentaciones } from "./presentaciones-camino.ts";
+import { PASOS_IMAGENES, urlPasoImagenes } from "./imagenes-camino.ts";
+import { PASOS_INFORMACION, urlPasoInformacion } from "./informacion-camino.ts";
 import { PASOS_CARRERA, urlPasoCarrera, SLUG_PLAN_CARRERA } from "./carrera-camino.ts";
 
 export type AccesoPaso = Acceso | "cierre-por-definir";
@@ -109,10 +111,19 @@ export const CAMINOS: Camino[] = [
     slug: "informacion-y-sintesis",
     titulo: "Información y síntesis",
     trayecto: "De mucha información a una síntesis útil",
-    enfoque: "Estudia e investiga con tus propios documentos, y cierra con prompts listos para el día a día.",
+    enfoque: "Estudia e investiga con tus propios documentos, convierte reuniones en decisiones, compara fuentes y cierra con prompts listos para el día a día.",
     pasos: [
       paso("guia-notebooklm"),
       paso("guia-deepresearch"),
+      paso("reunion-claridad", { tipo: "Laboratorio" }),
+      ...PASOS_INFORMACION.map((p): PasoCamino => ({
+        slug: p.slug,
+        tipo: p.laboratorio ? "Laboratorio" : "Guía",
+        titulo: p.titulo,
+        descripcion: p.lograr,
+        url: urlPasoInformacion(p.numero),
+        acceso: "gratis",
+      })),
       paso("atajos-ia", { hrefPago: LINKS.atajos_ia }),
     ],
   },
@@ -167,10 +178,18 @@ export const CAMINOS: Camino[] = [
     slug: "imagenes-y-videos",
     titulo: "Imágenes y videos",
     trayecto: "De cero a tus primeras imágenes con IA",
-    enfoque: "Crea tu primera imagen y sigue con comandos listos para imágenes y video.",
+    enfoque: "Crea tu primera imagen, arma tu estilo, haz un carrusel y un video con voz, y sigue con comandos listos para imágenes y video.",
     pasos: [
       paso("crear-imagenes-ia", { urlCorta: "/v2/paso/crear-imagenes-ia?desde=camino" }),
       paso("videos-con-ia", { tipo: "Guía" }),
+      ...PASOS_IMAGENES.map((p): PasoCamino => ({
+        slug: p.slug,
+        tipo: p.laboratorio ? "Laboratorio" : "Guía",
+        titulo: p.titulo,
+        descripcion: p.lograr,
+        url: urlPasoImagenes(p.numero),
+        acceso: "gratis",
+      })),
       paso("atajos-visuales", { tipo: "Guía", hrefPago: LINKS.atajos_visuales }),
     ],
   },
