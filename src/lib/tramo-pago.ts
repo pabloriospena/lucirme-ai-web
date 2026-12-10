@@ -10,8 +10,8 @@ import { leerSaldo, SIN_SALDO, type Saldo } from "./puntos.ts";
 /** Slug del derecho que abre los Pasos 5 a 7. En pagos/productos.ts el producto apunta a este slug. */
 export const SLUG_TRAMO_PAGO = "ruta-claude-tramo-pago";
 
-/** Se pone en true cuando una compra de prueba abra el acceso. */
-export const DESBLOQUEO_ACTIVO = false;
+/** Encendido el 10 dic 2026 por decisión de Pablo, antes de la compra de prueba. Pablo la hace en producción. */
+export const DESBLOQUEO_ACTIVO = true;
 
 export interface EstadoTramo {
   /** La persona tiene un derecho vigente sobre el tramo de pago. */
@@ -20,14 +20,14 @@ export interface EstadoTramo {
 }
 
 /** Lee el derecho y los puntos de la persona. Solo lectura. */
-export const leerTramo = async (clerkUserId: string | undefined): Promise<EstadoTramo> => {
+export const leerTramo = async (clerkUserId: string | undefined, slug: string = SLUG_TRAMO_PAGO): Promise<EstadoTramo> => {
   const base: EstadoTramo = { desbloqueado: false, saldo: SIN_SALDO };
   if (!clerkUserId || !hayBaseDeDatos()) return base;
   try {
     const db = sql();
     const [filas, saldo] = await Promise.all([
       db`select 1 from derechos d join usuarios u on u.id = d.usuario_id
-         where u.clerk_user_id = ${clerkUserId} and d.contenido_slug = ${SLUG_TRAMO_PAGO} and (d.hasta is null or d.hasta > now()) limit 1`,
+         where u.clerk_user_id = ${clerkUserId} and d.contenido_slug = ${slug} and (d.hasta is null or d.hasta > now()) limit 1`,
       leerSaldo(db, clerkUserId),
     ]);
     return { desbloqueado: filas.length > 0, saldo };

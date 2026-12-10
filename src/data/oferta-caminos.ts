@@ -1,7 +1,7 @@
 // Lo que cuestan los pasos de pago de los caminos Claude y Evidencia, leído de precios.ts y de las reglas de puntos.
 // Aquí no se escribe ningún precio a mano: si cambia en Reglas sección 3, cambia en precios.ts y se ve en todas las páginas.
 import { PRECIOS } from "./precios.ts";
-import { CANJE_ACTIVO, puntosDe } from "../lib/puntos.ts";
+import { CANJE_ACTIVO, CANJE_ENCENDIDOS, puntosDe } from "../lib/puntos.ts";
 import { DESBLOQUEO_ACTIVO } from "../lib/tramo-pago.ts";
 
 export const SLUG_PASOS_5_A_7_CLAUDE = "ruta-claude-tramo-pago";
@@ -27,7 +27,7 @@ export const ofertaDe = (slug: string) => `${precioDe(slug)} o ${puntosDeSlug(sl
 export const PASOS_5_A_7_ABIERTOS = DESBLOQUEO_ACTIVO || CANJE_ACTIVO;
 
 /**
- * El Kit de Evidencia todavía no tiene un producto de pago ni de canje conectado en la web. Hasta que Productos y funnel
- * lo cree, las páginas muestran el aviso de apertura y no el botón de abrir, aunque el canje o el cobro de Claude se enciendan.
+ * El Kit de Evidencia se abre con el canje de puntos desde el 10 dic 2026. El cobro con dinero se suma cuando exista su producto
+ * en Polar o su precio en Wompi. Mientras tanto, la salida de pago muestra Próximamente.
  */
-export const KIT_EVIDENCIA_ABIERTO = false;
+export const KIT_EVIDENCIA_ABIERTO = CANJE_ACTIVO && CANJE_ENCENDIDOS.includes(SLUG_KIT_EVIDENCIA);

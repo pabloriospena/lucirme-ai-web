@@ -13,6 +13,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   if (!p) return json({ error: "sin-sesion" }, 401);
   const cuerpo = await request.json().catch(() => ({}));
   const slug = typeof cuerpo.slug === "string" ? cuerpo.slug : "";
+  if (!canjeDisponible(slug)) return json({ error: "no-disponible" }, 404);
   const id = await usuarioId(p);
   const resultado = await canjear(sql(), { id, clerkUserId: p.clerkUserId }, slug, process.env.VERCEL_ENV !== "preview");
   if (resultado === "canjeado") await capturar("canje_hecho", id, { contenido: slug }, p.email);

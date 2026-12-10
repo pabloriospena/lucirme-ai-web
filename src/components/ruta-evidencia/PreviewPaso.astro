@@ -1,8 +1,7 @@
 ---
-import EmailCTA from "./EmailCTA.astro";
 import Compartir from "./Compartir.astro";
 import { LANDING_KIT_URL } from "../../data/ruta-evidencia";
-import { ofertaDe, SLUG_KIT_EVIDENCIA, KIT_EVIDENCIA_ABIERTO } from "../../data/oferta-caminos.ts";
+import { ofertaDe, SLUG_KIT_EVIDENCIA } from "../../data/oferta-caminos.ts";
 import BloqueCuenta from "../v2/BloqueCuenta.astro";
 
 interface Props {
@@ -45,7 +44,7 @@ const oferta = ofertaDe(SLUG_KIT_EVIDENCIA);
       El kit es un conjunto de seis prompts para Claude, una estructura para guardar tus fuentes y una base de Notion lista para duplicar. Con él llevas tus entrevistas a una decisión de producto, con cada afirmación atada a una cita.
     </p>
     <p class="text-sm text-v2-cuerpo leading-relaxed">
-      El kit vale {oferta}. Puedes ver todo lo que incluye en la página del kit.{!KIT_EVIDENCIA_ABIERTO && " Abre pronto. Deja tu correo y te aviso el día que abra."}
+      El kit vale {oferta}. Puedes ver todo lo que incluye en la página del kit y abrirlo desde ahí.
     </p>
     {LANDING_KIT_URL && (
       <a href={LANDING_KIT_URL} class="inline-flex text-sm font-semibold text-v2-accion underline hover:text-v2-accion-hover">Ver el kit</a>
@@ -89,13 +88,6 @@ const oferta = ofertaDe(SLUG_KIT_EVIDENCIA);
     <a href={anterior.href} class="text-v2-accion underline hover:text-v2-accion-hover">← {anterior.texto}</a>
     {siguiente && <a href={siguiente.href} class="text-v2-accion underline hover:text-v2-accion-hover">{siguiente.texto} →</a>}
   </div>
-
-  <EmailCTA
-    ubicacion={`paso-${Number(numero)}`}
-    titulo="Avísame cuando abra el kit"
-    texto="Deja tu correo y te aviso el día que abra."
-    boton="Avísame"
-  />
 
   <Compartir ubicacion={`paso-${Number(numero)}`} />
   <BloqueCuenta ubicacion={`paso-${Number(numero)}`} evento="ruta_evidencia_registro_click" siguienteHref={`/ruta-evidencia/paso-${Number(numero)}`} />

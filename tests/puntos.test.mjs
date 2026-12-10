@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { canjear, costoDe, faltan, leerSaldo, misCanjes, puntosDe, repartir } from "../src/lib/puntos.ts";
+import { canjear, canjeDisponible, costoDe, faltan, leerSaldo, misCanjes, puntosDe, repartir } from "../src/lib/puntos.ts";
 import { congelar, patronDeCorreo, pendientes, resolver, revisarInvitaciones, revisarRedes } from "../src/lib/atipicos.ts";
 import { registrarPuntosRedes } from "../src/lib/puntos-redes.ts";
 
@@ -56,6 +56,20 @@ test("los precios de Reglas dan los puntos de Reglas, a precio completo", () => 
   assert.equal(costoDe("ebook-pm"), 1700);
   assert.equal(costoDe("curso-presentaciones"), 3500);
   assert.equal(costoDe("ruta-product-paso-0"), undefined, "no está entre los canjeables de Reglas");
+  assert.equal(costoDe("kit-evidencia"), 500);
+});
+
+test("en producción el canje solo está encendido para los Pasos 5 a 7 de Claude y el Kit de Evidencia", () => {
+  const antes = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = "production";
+  try {
+    assert.equal(canjeDisponible("ruta-claude-tramo-pago"), true);
+    assert.equal(canjeDisponible("kit-evidencia"), true);
+    assert.equal(canjeDisponible("atajos-ia"), false, "sin contenido cargado no se ofrece");
+    assert.equal(canjeDisponible("curso-presentaciones"), false);
+  } finally {
+    if (antes === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = antes;
+  }
 });
 
 test("cada canje: aprender máximo 20 %, redes máximo 20 %, invitados al menos 60 %", () => {

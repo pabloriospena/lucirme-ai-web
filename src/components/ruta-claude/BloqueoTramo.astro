@@ -15,23 +15,28 @@ interface Props {
   enlace: string;
   /** Página a la que vuelve la persona después de crear su cuenta. */
   volver: string;
+  /** Contenido que se abre. Por defecto, los Pasos 5 a 7 de Claude. */
+  slug?: string;
+  titulo?: string;
+  /** Cómo se llama lo que se abre, para el aviso de acceso. */
+  nombre?: string;
 }
-const { conSesion, estado, enlace, volver } = Astro.props;
-const costo = costoDe(SLUG_TRAMO_PAGO)!;
+const { conSesion, estado, enlace, volver, slug = SLUG_TRAMO_PAGO, titulo = "Este paso es de pago", nombre = "este tramo" } = Astro.props;
+const costo = costoDe(slug)!;
 const alcanza = faltan(costo, estado.saldo) === 0;
 // Wompi y Polar aparecen solo cuando existan sus llaves. En producción, además, con el desbloqueo encendido.
 const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
-const opciones = DESBLOQUEO_ACTIVO || vistaPrevia ? opcionesDeCobro(SLUG_TRAMO_PAGO) : [];
+const opciones = DESBLOQUEO_ACTIVO || vistaPrevia ? opcionesDeCobro(slug) : [];
 const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
 ---
 
 <section aria-labelledby="t-bloqueo" class="space-y-5 rounded-[20px] border border-v2-borde bg-v2-fondo p-8">
-  <h2 id="t-bloqueo" class="text-xl sm:text-2xl font-bold text-v2-texto tracking-tight">Este paso es de pago</h2>
+  <h2 id="t-bloqueo" class="text-xl sm:text-2xl font-bold text-v2-texto tracking-tight">{titulo}</h2>
 
   {!conSesion ? (
     <>
       <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">
-        Crea tu cuenta con Google y verás las dos formas de abrirlo. Los pasos 0 a 4 son gratis.
+        Crea tu cuenta con Google y verás las dos formas de abrirlo. Los pasos gratis siguen abiertos.
       </p>
       <a
         href={destino}
@@ -43,7 +48,13 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
       </a>
     </>
   ) : estado.desbloqueado ? (
-    <p class="text-sm sm:text-base font-semibold text-v2-exito">Tienes acceso a este tramo.</p>
+    <div class="space-y-3">
+      <p class="text-sm sm:text-base font-semibold text-v2-exito">Tienes acceso a {nombre}.</p>
+      <a
+        href={`/v2/contenido/${slug}`}
+        class="inline-flex min-h-[48px] items-center justify-center rounded-full bg-v2-accion px-6 text-sm font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+      >Leer el contenido</a>
+    </div>
   ) : (
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="space-y-3 rounded-[20px] border border-v2-borde bg-v2-superficie p-5">
@@ -54,7 +65,7 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
             <p class="text-sm text-v2-cuerpo leading-relaxed">Elige cómo pagar. El tramo se abre en tu cuenta cuando se confirme el pago.</p>
             {opciones.map((o) => (
               <a
-                href={`/api/pagos/comprar?producto=${SLUG_TRAMO_PAGO}&con=${o.id}&volver=${encodeURIComponent(volver)}`}
+                href={`/api/pagos/comprar?producto=${slug}&con=${o.id}&volver=${encodeURIComponent(volver)}`}
                 data-con={o.id}
                 onclick="if (window.posthog) { window.posthog.capture('ruta_claude_bloqueo_pagar_click', { ubicacion: 'bloqueo', con: this.dataset.con }); }"
                 class="flex min-h-[48px] items-center justify-center rounded-xl bg-v2-pago-boton px-4 text-center text-sm font-bold text-v2-pago-boton-texto"
@@ -83,11 +94,11 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
         <h3 class="text-lg font-bold text-v2-texto">Canjear {costo} puntos</h3>
         <p class="text-sm text-v2-cuerpo leading-relaxed">
           Sumas {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace y hace su primer paso. Lo que ganas aprendiendo y por redes cubre hasta el 20 % del canje cada uno.
-          {!canjeDisponible() && " Canjear todavía no está activo."}
+          {!canjeDisponible(slug) && " Canjear todavía no está activo."}
         </p>
         <ContadorPuntos puntos={costo - faltan(costo, estado.saldo)} meta={costo} />
-        {canjeDisponible() && alcanza && <BotonCanje slug={SLUG_TRAMO_PAGO} puntos={costo} />}
-        {canjeDisponible() && !alcanza && (
+        {canjeDisponible(slug) && alcanza && <BotonCanje slug={slug} puntos={costo} />}
+        {canjeDisponible(slug) && !alcanza && (
           <p class="text-sm font-semibold text-v2-texto">
             Te faltan {faltan(costo, estado.saldo)} puntos. Los ganas invitando a otras personas, avanzando en los caminos o siguiendo nuestras redes.
           </p>
