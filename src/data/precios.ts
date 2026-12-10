@@ -20,6 +20,8 @@ export const PRECIOS: Record<string, Precio> = {
   "ruta-claude-tramo-pago": { valor: 5, moneda: "USD", fuente: "Reglas sección 3" },
   // Kit de Evidencia, Pasos 2 a 4 (Reglas sección 3, 7 dic 2026). Todavía no se puede canjear ni cobrar en la web.
   "kit-evidencia": { valor: 5, moneda: "USD", fuente: "Reglas sección 3" },
+  // Plan de carrera de 8 semanas, Paso 8 de Carrera profesional. Notion, Camino completo. Carrera profesional, 9 dic 2026.
+  "plan-carrera-8-semanas": { valor: 5, moneda: "USD", fuente: "Notion, Carrera profesional 8 pasos, 9 dic 2026" },
   "bot-presentaciones": { valor: 8, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   "curso-presentaciones": { valor: 35, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   "ebook-pm": { valor: 17, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },

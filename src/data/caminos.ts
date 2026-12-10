@@ -7,6 +7,7 @@ import { RECURSOS, type Acceso } from "./recursos.ts";
 import { textoPrecio } from "./precios.ts";
 import { LINKS } from "../lib/constants.js";
 import { PASOS_PRESENTACIONES, urlPasoPresentaciones } from "./presentaciones-camino.ts";
+import { PASOS_CARRERA, urlPasoCarrera, SLUG_PLAN_CARRERA } from "./carrera-camino.ts";
 
 export type AccesoPaso = Acceso | "cierre-por-definir";
 
@@ -141,19 +142,24 @@ export const CAMINOS: Camino[] = [
     slug: "carrera-profesional",
     titulo: "Carrera profesional",
     trayecto: "De tu CV actual a una búsqueda con plan",
-    enfoque: "Mejora tu CV, busca vacantes con un prompt y cierra con un plan de carrera de 8 semanas.",
+    enfoque: "Define tu objetivo, mejora tu CV y tu LinkedIn, busca vacantes que encajan, escribe a quien contrata y prepara la entrevista. Cierra con un plan de 8 semanas.",
     pasos: [
-      paso("cv-con-ia"),
-      paso("job-prompt-ai"),
-      // El plan irá en la guía de NotebookLM de pago (Reglas sección 3, 7 dic 2026). Sigue gratis hasta que se pueda cobrar.
-      // Se mantiene fuera de la barra y del conteo, y las tarjetas ya no anuncian un cierre por definir.
+      // Ocho pasos (Notion, Camino completo. Carrera profesional, 8 pasos corregido, 9 dic 2026). Los Pasos 2 y 4 son las
+      // herramientas que ya existían. El Paso 8 es de pago, dentro de la guía completa de NotebookLM.
+      ...[1, 2, 3, 4, 5, 6, 7].map((n): PasoCamino => {
+        if (n === 2) return paso("cv-con-ia");
+        if (n === 4) return paso("job-prompt-ai");
+        const d = PASOS_CARRERA.find((x) => x.numero === n)!;
+        return { slug: d.slug, tipo: d.laboratorio ? "Laboratorio" : "Guía", titulo: d.titulo, descripcion: d.lograr, url: urlPasoCarrera(n), acceso: "gratis" };
+      }),
       {
-        slug: "plan-carrera-8-semanas",
-        tipo: "Cierre del camino",
-        titulo: "Plan de carrera de 8 semanas",
-        descripcion: "Está dentro de la guía de NotebookLM.",
-        url: "/recursos/guia-notebooklm#carrera",
-        acceso: "cierre-por-definir",
+        slug: SLUG_PLAN_CARRERA,
+        tipo: "Plan",
+        titulo: "Tu plan de carrera de 8 semanas",
+        descripcion: "Una meta por semana con lo que te falta en todas tus vacantes guardadas. Está dentro de la guía completa de NotebookLM.",
+        url: urlPasoCarrera(8),
+        acceso: "de-pago",
+        precio: textoPrecio(SLUG_PLAN_CARRERA),
       },
     ],
   },

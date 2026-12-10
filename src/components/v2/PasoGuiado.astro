@@ -1,0 +1,132 @@
+---
+// Página de un paso escrito en datos para los caminos nuevos (Web v2). Una página, un trabajo, un solo botón de color:
+// el paso que sigue. Lo de pago va en el slot pedidos, con botón secundario.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import type { PasoGuiadoDatos } from "../../data/paso-guiado.ts";
+
+interface Props {
+  paso: PasoGuiadoDatos;
+  caminoTitulo: string;
+  sesion: any;
+  siguiente?: { numero: number; href: string };
+  /** Frase bajo el título, por ejemplo el ejemplo que avanza. */
+  intro?: string;
+}
+const { paso, caminoTitulo, sesion, siguiente, intro } = Astro.props;
+
+const h2 = "text-xl font-bold text-v2-texto tracking-tight";
+const p = "text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl";
+const secundario =
+  "inline-flex items-center justify-center gap-2 font-semibold bg-v2-fondo border border-v2-borde hover:border-v2-accion text-v2-texto rounded-full py-3 px-5 transition text-sm";
+---
+
+<LayoutV2
+  title={`Paso ${paso.numero}. ${paso.titulo} | Camino ${caminoTitulo} | LuciRMe AI`}
+  description={paso.lograr}
+  sesion={sesion}
+>
+  <div class="mx-auto w-full max-w-[760px] space-y-10 px-4 py-6 pb-16 sm:px-6">
+    <section class="space-y-4 px-2">
+      <span class="text-xs font-bold text-v2-suave uppercase tracking-widest">Paso {paso.numero}</span>
+      <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">{paso.titulo}</h1>
+      {intro && <p class={p}>{intro}</p>}
+    </section>
+
+    <section class="space-y-3 bg-v2-marca-tinte rounded-[20px] border border-v2-marca-borde p-6">
+      <h2 class="text-base font-bold text-v2-texto">Qué vas a lograr</h2>
+      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">{paso.lograr}</p>
+      {paso.porque && <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">{paso.porque}</p>}
+    </section>
+
+    {paso.laboratorio && (
+      <section class="space-y-2 rounded-[20px] border border-v2-borde bg-v2-superficie p-6">
+        <h2 class="text-base font-bold text-v2-texto">Laboratorio. {paso.laboratorio}</h2>
+        <p class={p}>El laboratorio abre pronto.</p>
+      </section>
+    )}
+
+    {paso.secciones.map((s) => (
+      <section class="space-y-3 px-2">
+        {s.titulo && <h2 class={h2}>{s.titulo}</h2>}
+        {s.parrafos?.map((t) => <p class={p}>{t}</p>)}
+        {s.lista && (
+          <ol class="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-v2-suave">
+            {s.lista.map((t) => <li class={p}>{t}</li>)}
+          </ol>
+        )}
+        {s.tabla && (
+          <div class="overflow-x-auto rounded-[16px] border border-v2-borde">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-v2-superficie text-v2-texto">
+                <tr>{s.tabla.cabeceras.map((c) => <th class="px-4 py-3 font-semibold">{c}</th>)}</tr>
+              </thead>
+              <tbody class="text-v2-cuerpo">
+                {s.tabla.filas.map((f) => (
+                  <tr class="border-t border-v2-borde">
+                    {f.map((c, i) => <td class:list={["px-4 py-3 align-top", i === 0 && "font-semibold text-v2-texto"]}>{c}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {s.prompt && (
+          <div class="space-y-3 rounded-[16px] border border-v2-borde bg-v2-superficie p-5">
+            <pre id={s.prompt.id} class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-v2-texto">{s.prompt.texto}</pre>
+            <button type="button" data-copiar-prompt={s.prompt.id} class={secundario}>Copiar prompt</button>
+          </div>
+        )}
+      </section>
+    ))}
+
+    {paso.ejemplo && (
+      <section class="space-y-2 px-2">
+        <h2 class={h2}>El ejemplo avanza</h2>
+        <p class={p}>Ejemplo inventado. {paso.ejemplo}</p>
+      </section>
+    )}
+
+    {paso.comprobacion && (
+      <section class="space-y-2 px-2">
+        <h2 class={h2}>Comprobación</h2>
+        <p class={p}>{paso.comprobacion}</p>
+      </section>
+    )}
+
+    <slot name="fin" />
+    <slot name="pedidos" />
+
+    {siguiente && (
+      <section class="space-y-3 px-2">
+        <h2 class={h2}>Continúa con el camino</h2>
+        <a
+          href={siguiente.href}
+          data-accion-principal
+          class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+        >
+          <span>Ir al Paso {siguiente.numero}</span>
+          <span class="text-base leading-none">→</span>
+        </a>
+      </section>
+    )}
+  </div>
+</LayoutV2>
+
+<script is:inline>
+  (function () {
+    document.querySelectorAll('[data-copiar-prompt]').forEach(function (boton) {
+      var original = boton.textContent;
+      boton.addEventListener('click', function () {
+        var el = document.getElementById(boton.getAttribute('data-copiar-prompt'));
+        if (!el) return;
+        var texto = el.textContent || '';
+        var listo = function () {
+          boton.textContent = 'Copiado';
+          if (window.posthog) window.posthog.capture('prompt_copiado', { recurso: 'camino', prompt: boton.getAttribute('data-copiar-prompt') });
+          setTimeout(function () { boton.textContent = original; }, 2000);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(listo).catch(function () {});
+      });
+    });
+  })();
+</script>

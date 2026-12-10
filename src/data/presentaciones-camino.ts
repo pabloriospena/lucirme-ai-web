@@ -3,39 +3,13 @@
 // Los ejemplos son inventados y están marcados. Los precios no se escriben aquí, se leen de precios.ts en la página.
 // Textos en tú y solo con puntos, comas y signos de admiración e interrogación.
 
-export interface Prompt {
-  id: string;
-  texto: string;
-}
-
-export interface Tabla {
-  cabeceras: string[];
-  filas: string[][];
-}
-
-export interface Seccion {
-  titulo?: string;
-  parrafos?: string[];
-  lista?: string[];
-  prompt?: Prompt;
-  tabla?: Tabla;
-}
+import type { PasoGuiadoDatos } from "./paso-guiado.ts";
 
 export type Pedido = "bot" | "curso";
 
-export interface PasoPresentaciones {
-  numero: number;
-  slug: string;
-  titulo: string;
-  lograr: string;
-  porque?: string;
-  secciones: Seccion[];
-  ejemplo?: string;
-  comprobacion: string;
+export interface PasoPresentaciones extends PasoGuiadoDatos {
   /** Dónde se pide algo de pago al final del paso. */
   pedido?: Pedido;
-  /** El laboratorio de este paso se construye en la tarea de laboratorios. Mientras tanto se avisa que abre pronto. */
-  laboratorio?: string;
 }
 
 const base = "/camino/presentaciones";
