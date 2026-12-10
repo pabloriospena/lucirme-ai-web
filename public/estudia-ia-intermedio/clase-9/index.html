@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base href="/estudia-ia-intermedio/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Estud-IA · Inteligencia artificial, nivel intermedio · Clase 9</title>
+<link rel="stylesheet" href="estudia.css">
+<style>
+  .tabla td.c,.tabla th.c{text-align:center}
+  .agenda small { display: inline !important; margin-left: 22px; font-size: .78em; }
+  .ruta-tag { display: inline-block; font-size: 30px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 6px 22px; border-radius: 8px; color: #fff; }
+  .ruta-tag--gen { background: var(--naranja); color: #000; }
+  .ruta-tag--ml { background: var(--magenta); }
+  .tabla { width: 100%; border-collapse: collapse; font-size: 30px; }
+  .tabla th { text-align: left; background: #000; color: #fff; padding: 14px 22px; font-size: 24px; letter-spacing: .1em; text-transform: uppercase; }
+  .tabla td { padding: 13px 22px; border-bottom: 2px solid rgb(0 0 0 / .12); vertical-align: top; line-height: 1.25; }
+  .tabla tbody tr:nth-child(even) td { background: var(--suave); }
+  .tabla td:first-child { font-weight: 700; }
+  .tabla .ok { color: #3d7a00; font-weight: 700; }
+  .tabla .mal { color: var(--magenta); font-weight: 700; }
+  .matriz { display: grid; grid-template-columns: repeat(5, 82px); gap: 6px; }
+  .matriz span { height: 82px; display: grid; place-items: center; font: 700 30px var(--font-code); }
+  .matriz .n { background: #000; color: #fff; }
+  .matriz .b { background: #fff; color: #000; outline: 3px solid #000; outline-offset: -3px; }
+  .codigo { margin: 0; padding: 24px 32px; background: var(--tinta); color: #e6e7ea; font: 24px/1.36 var(--font-code); border-top: 12px solid var(--naranja); white-space: pre; }
+  .codigo b { color: var(--naranja); font-weight: 400; }
+  .rail--c { margin-top: 20px !important; }
+  .rail--c b { font-size: 38px; margin-top: 16px; }
+  .rail--c span { font-size: 27px; margin-top: 6px; }
+  .tabla--c td { padding: 9px 18px; }
+  .tabla--c th { padding: 11px 18px; }
+  .cierre-linea { font-size: 38px; font-weight: 700; color: var(--tinta); margin-top: 26px; line-height: 1.25; }
+  a.enlace-guia { display: inline-block; background: var(--naranja); color: #000; font-weight: 700; padding: 16px 34px; border-radius: 10px; text-decoration: none; font-size: 38px; }
+  a.enlace-guia:hover { background: #ff9a4d; }
+  .cm td.ok { background: #e4f2c2; text-align: center; font-weight: 700; }
+  .cm td.mal { background: #f6cfe3; text-align: center; font-weight: 700; }
+  .cm td.cero { text-align: center; color: #8a8f9c; }
+  .cm th.c { text-align: center; }
+  .slide--ruta table.tabla { font-size: 33px !important; }
+  .slide--ruta table.tabla.denso { font-size: 27px !important; }
+  .slide--ruta .nota { font-size: 32px !important; }
+  .slide--ruta .bloque p { font-size: 30px !important; }
+  .slide--ruta .dividido .bloque p { font-size: 27px !important; }
+</style>
+</head>
+<body>
+<div class="escenario">
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 130px">Estud-IA · Capa 2 · Nivel intermedio</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Inteligencia artificial</h1>
+      <p class="docente" style="font-size: 46px">Clase 9 · Validación final y documentación de portafolio</p>
+      <p class="docente" style="margin-top: 6px">Pablo Ríos Peña</p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hoy</span>
+    <h2 class="titulo" style="font-size: 76px">Objetivos de esta sesión</h2>
+    <div class="rail rail--c" style="--n: 3; margin-top: 60px">
+      <div data-paso="1" style="--c: #ff7c1a"><i>1</i><b>Repetir</b><span>Volver a sacar el número de tu ficha desde cero, solo con lo que está escrito.</span></div>
+      <div data-paso="2" style="--c: #e0509e"><i>2</i><b>Probar</b><span>Escribir casos con su respuesta esperada, mirar por grupo y leer cada error.</span></div>
+      <div data-paso="3" style="--c: #7fc200"><i>3</i><b>Documentar</b><span>Dejar un portafolio que otra persona repite sin ti, con lo que hace, lo que no y sus límites.</span></div>
+    </div>
+  </section>
+
+  <section class="slide slide--azul slide--ruta">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Hoy · 3 horas</span>
+    <h2 class="titulo" style="font-size: 72px">Lo que vamos a hacer</h2>
+    <div class="dividido" style="grid-template-columns: 1.4fr 1fr; gap: 70px; align-items: start; margin-top: 6px">
+      <ol class="lista lista--num agenda" style="font-size: 30px; gap: 8px; margin-top: 0"><li data-paso="1"><span>Retomamos: ¿tu número se puede repetir?<small style="color: #cfd6ee">15 min</small></span></li><li data-paso="2"><span>A · Validación final<small style="color: #cfd6ee">30 min</small></span></li><li data-paso="3"><span>B · Cuaderno: comprobar y empaquetar<small style="color: #cfd6ee">40 min</small></span></li><li data-paso="4"><span>Receso<small style="color: #cfd6ee">15 min</small></span></li><li data-paso="5"><span>C · Tu portafolio, con tu proyecto<small style="color: #cfd6ee">50 min</small></span></li><li data-paso="6"><span>La prueba de la persona desconocida<small style="color: #cfd6ee">20 min</small></span></li><li data-paso="7"><span>Ticket de salida y defensa<small style="color: #cfd6ee">10 min</small></span></li></ol>
+      <div class="bloque bloque--tinta" data-paso="8" style="margin-top: 0">
+        <h3 style="font-size: 46px">Al terminar tendremos</h3>
+        <p>Un paquete de portafolio que otra persona puede repetir sin preguntarte.</p>
+        <p>Una tarjeta de tu modelo con lo que hace, para qué no sirve y sus límites.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Retoma"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Retomamos la clase 8</span>
+    <h2 class="titulo" style="font-size: 66px">Qué traemos de la clase 8</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 40px">Tu README</h3><p style="font-size: 29px">La pauta de reproducción: entorno, datos, modelo, ejecución y resultados.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 40px">Tus tres pruebas</h3><p style="font-size: 29px">Un caso normal, uno difícil y uno inválido, con la respuesta esperada.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 40px">Tu repositorio</h3><p style="font-size: 29px">Con la carpeta de ejecución, el contrato y lo pendiente dicho con claridad.</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">Si no alcanzaste alguna, no pasa nada: el bloque C de hoy es para eso.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#inicio" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Para empezar ya →</a></div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 1" data-nombre="1 · Retoma"></div>
+    <span class="etiqueta">Para empezar</span>
+    <h2 class="mensaje" style="font-size: 78px; margin-top: 30px">Si hoy se borrara tu Colab, ¿podrías volver a sacar tu número solo con lo que está en tu repositorio?</h2>
+    <p class="sub">Escribe en el chat: sí, no o a medias, y qué faltaría.</p>
+    <p class="nota" style="color: var(--negro); font-size: 34px; margin-top: 18px">Eso que falta es lo primero que vamos a resolver hoy.</p>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Validar"></div>
+    <div class="seccion-num" style="color: var(--negro)">A</div>
+    <div class="seccion-info">
+      <h2 class="titulo" style="font-size: 100px">Validación final</h2>
+      <p class="sub" style="font-size: 40px">Que el número exista, aguante y se entienda.</p>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Validar"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · Cuatro preguntas</span>
+    <h2 class="titulo" style="font-size: 56px">Validar no es volver a medir: son cuatro preguntas</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 27px"><thead><tr><th style="width: 420px">Pregunta</th><th style="width: 980px">Cómo se responde</th><th style="width: 300px">Va a</th></tr></thead><tbody><tr><td>¿Se repite?</td><td style="font-weight: 400">Construir tu versión desde cero, con lo que dice tu ficha, y comparar</td><td style="font-weight: 400">README</td></tr><tr><td>¿Aguanta?</td><td style="font-weight: 400">Pruebas de comportamiento: casos que tú escribes, con la respuesta esperada antes de ejecutar</td><td style="font-weight: 400">pruebas.csv</td></tr><tr><td>¿Es parejo?</td><td style="font-weight: 400">El resultado por grupo: canal, fuente, tipo de imagen, mes</td><td style="font-weight: 400">Tarjeta</td></tr><tr><td>¿Por qué falla?</td><td style="font-weight: 400">Leer cada error de la prueba y decir si es el modelo o la etiqueta</td><td style="font-weight: 400">Tarjeta</td></tr></tbody></table><p class="nota" data-paso="2" style="font-size: 28px; margin-top: 18px; font-weight: 400">Hoy no se cambia el modelo. Si cambias algo, es otra versión y hay que medir todo otra vez.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#validar" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Validación final →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Validar"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · ¿Se repite?</span>
+    <h2 class="titulo" style="font-size: 62px">El mismo número, desde cero</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 30px"><thead><tr><th style="width: 460px">Medición</th><th style="width: 480px">En la ficha de la clase 8</th><th style="width: 420px">Hoy, desde cero</th><th style="width: 340px">¿Se repite?</th></tr></thead><tbody><tr><td>Validación</td><td style="font-weight: 400">62 de 66</td><td style="font-weight: 400">62 de 66</td><td style="font-weight: 400"><b class="ok">sí</b></td></tr><tr><td>Prueba reservada</td><td style="font-weight: 400">64 de 70</td><td style="font-weight: 400">64 de 70</td><td style="font-weight: 400"><b class="ok">sí</b></td></tr><tr><td>Piso en prueba</td><td style="font-weight: 400">30 de 70</td><td style="font-weight: 400">30 de 70</td><td style="font-weight: 400"><b class="ok">sí</b></td></tr></tbody></table><p class="nota" data-paso="2" style="font-size: 28px; margin-top: 18px; font-weight: 400">Si no se repite, casi siempre es una de tres: otros datos (mira la huella), otra partición (la semilla) u otra versión de la biblioteca.</p><p class="nota" data-paso="3" style="font-size: 24px; margin-top: 8px; font-weight: 400">Versión v2 del cuaderno, semilla 1540, ejecutado de nuevo con scikit-learn 1.10. No es elegir otra vez: es la misma versión, sin cambios.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#repetir" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Repetir tu número →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Validar"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · Pruebas de comportamiento</span>
+    <h2 class="titulo" style="font-size: 54px">Casos que tú escribes, con la respuesta esperada antes</h2>
+    <table class="tabla tabla--c denso" data-paso="1" style="margin-top: 22px; font-size: 26px"><thead><tr><th style="width: 400px">Tipo</th><th style="width: 760px">Pregunta</th><th style="width: 540px">En el cuaderno</th></tr></thead><tbody><tr><td>Mínimo funcional</td><td style="font-weight: 400">¿Acierta lo obvio?</td><td style="font-weight: 400"><b>12 de 12</b></td></tr><tr><td>Casos difíciles</td><td style="font-weight: 400">¿Lee la intención cuando hay negación o dos temas?</td><td style="font-weight: 400"><b>6 de 6</b>, pero 2 con confianza menor que 0,60: irían a una persona</td></tr><tr><td>Fuera de alcance</td><td style="font-weight: 400">¿Qué hace con algo que no es de ninguna clase?</td><td style="font-weight: 400"><b class="mal">4 de 6</b> van a revisión humana</td></tr><tr><td>No debe cambiar</td><td style="font-weight: 400">¿Cambia por un saludo, tildes o mayúsculas?</td><td style="font-weight: 400">Siguiente diapositiva</td></tr></tbody></table><p class="nota" data-paso="2" style="font-size: 28px; margin-top: 18px; font-weight: 400">Un «64 de 70» dice cuánto acierta con mensajes parecidos a los de entrenamiento. Estas pruebas dicen dónde se rompe.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#pruebas" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Escribir pruebas →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Validar"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · No debe cambiar</span>
+    <h2 class="titulo" style="font-size: 56px">Cambios que no deberían cambiar la respuesta</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 28px"><thead><tr><th style="width: 840px">Cambio en los 70 mensajes de prueba</th><th style="width: 480px">Misma respuesta</th><th style="width: 380px">Cambia</th></tr></thead><tbody><tr><td>Saludo al inicio («Buenas tardes, …»)</td><td style="font-weight: 400">69 de 70</td><td style="font-weight: 400">1</td></tr><tr><td>Todo en mayúsculas</td><td style="font-weight: 400">70 de 70</td><td style="font-weight: 400">0</td></tr><tr><td>Sin tildes</td><td style="font-weight: 400">69 de 70</td><td style="font-weight: 400">1</td></tr><tr><td>Otro número de pedido</td><td style="font-weight: 400">70 de 70</td><td style="font-weight: 400">0</td></tr><tr><td>Errores de tipeo (dos letras cambiadas)</td><td style="font-weight: 400">66 de 70</td><td style="font-weight: 400"><b class="mal">4</b></td></tr></tbody></table><p class="nota" data-paso="2" style="font-size: 28px; margin-top: 18px; font-weight: 400">Los errores de tipeo crean palabras que el modelo nunca vio. Es un límite conocido: va a la tarjeta, no se arregla hoy.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#pruebas" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · No debe cambiar →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Validar"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · Lo que más enseña</span>
+    <h2 class="titulo" style="font-size: 58px">Responde con seguridad algo que no entiende</h2>
+    <div class="dividido" style="grid-template-columns: 1fr 1fr; gap: 50px; align-items: start; margin-top: 26px"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 38px">«¿Cuál es la clave del wifi?»</h3><p style="font-size: 30px">El modelo dijo <b>facturación</b> con <b>0,92</b> de confianza. No pasa a revisión humana.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 38px">«¿Tienen tienda física en Medellín?»</h3><p style="font-size: 30px">El modelo dijo <b>envío</b> con <b>0,82</b>. Tampoco pasa a revisión.</p></div></div><p class="nota" data-paso="3" style="font-size: 28px; margin-top: 24px; font-weight: 400">Un modelo de tres clases siempre responde una de las tres. Confianza alta no es lo mismo que entender. Se documenta como límite; agregar una clase «otro» o una regla previa sería otra versión.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#pruebas" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Fuera de alcance →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Validar"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · Por grupo</span>
+    <h2 class="titulo" style="font-size: 62px">El total puede esconder un grupo</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 30px"><thead><tr><th style="width: 700px">Canal (prueba reservada)</th><th style="width: 500px">Aciertos</th><th style="width: 500px">Errores</th></tr></thead><tbody><tr><td>Correo</td><td style="font-weight: 400">22 de 26</td><td style="font-weight: 400">4</td></tr><tr><td>WhatsApp</td><td style="font-weight: 400">33 de 35</td><td style="font-weight: 400">2</td></tr><tr><td>Web</td><td style="font-weight: 400">9 de 9</td><td style="font-weight: 400">0</td></tr></tbody></table><p class="nota" data-paso="2" style="font-size: 28px; margin-top: 18px; font-weight: 400">Con 9 a 35 mensajes por canal, dos aciertos de diferencia pueden ser azar. Se dice como algo a vigilar («el correo concentra 4 de los 6 errores»), no como conclusión.</p><p class="nota" data-paso="3" style="font-size: 24px; margin-top: 8px; font-weight: 400">En tu proyecto el grupo puede ser la fuente, el tipo de foto, el mes o el barrio.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#grupos" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Por grupo →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 2" data-nombre="2 · Validar"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">A · Leer los errores</span>
+    <h2 class="titulo" style="font-size: 62px">Los 6 errores, uno por uno</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 27px"><thead><tr><th style="width: 420px">Causa</th><th style="width: 260px">Cuántos</th><th style="width: 1020px">Ejemplo</th></tr></thead><tbody><tr><td>Error del modelo</td><td style="font-weight: 400">3 de 6</td><td style="font-weight: 400">«…cuántos días tengo para devolver la camiseta? lo recibí desde hace 6» → dijo envío</td></tr><tr><td>Etiqueta dudosa</td><td style="font-weight: 400">3 de 6</td><td style="font-weight: 400">«El descuento no se aplicó y por eso quiero devolver todo»: la segunda persona puso devolución</td></tr></tbody></table><p class="nota" data-paso="2" style="font-size: 28px; margin-top: 18px; font-weight: 400">Las dos personas que etiquetaron la prueba coinciden en 65 de 70. Ese acuerdo es un techo razonable: ningún modelo acierta de forma confiable lo que dos personas no acuerdan.</p><p class="nota" data-paso="3" style="font-size: 24px; margin-top: 8px; font-weight: 400">Para cada error del modelo escribe una línea: vocabulario nuevo, dos temas en un mensaje o pocos ejemplos parecidos.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#errores" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Leer los errores →</a></div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div>
+    <div class="seccion-num" style="color: var(--negro)">B</div>
+    <div class="seccion-info">
+      <h2 class="titulo" style="font-size: 100px">Cuaderno guiado</h2>
+      <p class="sub" style="font-size: 40px">Comprobar y empaquetar, en tu Colab.</p>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">B · El cuaderno</span>
+    <h2 class="titulo" style="font-size: 66px">Cinco pasos, sin cambiar el modelo</h2>
+    <div class="camino" style="margin-top: 34px"><div data-paso="1" style="--c: #ff7c1a"><i>1</i><h3 style="font-size: 32px">Repetir</h3><p style="font-size: 24px">Tu versión desde cero, contra tu ficha.</p></div><div data-paso="2" style="--c: #cb318e"><i>2</i><h3 style="font-size: 32px">Probar</h3><p style="font-size: 24px">Mínimo, difíciles, fuera de alcance y no debe cambiar.</p></div><div data-paso="3" style="--c: #5c9100"><i>3</i><h3 style="font-size: 32px">Agrupar</h3><p style="font-size: 24px">El resultado por grupo.</p></div><div data-paso="4" style="--c: #ff7c1a"><i>4</i><h3 style="font-size: 32px">Leer errores</h3><p style="font-size: 24px">Modelo o etiqueta, con una línea cada uno.</p></div><div data-paso="5" style="--c: #cb318e"><i>5</i><h3 style="font-size: 32px">Empaquetar</h3><p style="font-size: 24px">README, tarjeta, pruebas y verificar.py.</p></div></div>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/notebook/Clase9_Intermedio_EstudIA.ipynb" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Descargar el cuaderno →</a><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#cuaderno" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Cuaderno →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">B · La tarjeta del modelo</span>
+    <h2 class="titulo" style="font-size: 58px">Lo que cualquiera pregunta antes de usarlo</h2>
+    <table class="tabla tabla--c denso" data-paso="1" style="margin-top: 22px; font-size: 26px"><thead><tr><th style="width: 600px">Sección</th><th style="width: 1100px">Qué responde</th></tr></thead><tbody><tr><td>Para qué sirve</td><td style="font-weight: 400">La tarea, en una frase, y quién la usa</td></tr><tr><td>Para qué no se debe usar</td><td style="font-weight: 400">Lo que nadie debería hacer con este modelo</td></tr><tr><td>Datos</td><td style="font-weight: 400">Origen, huella, partición y si son ficticios o con permiso</td></tr><tr><td>Resultados</td><td style="font-weight: 400">Validación y prueba en «k de N», siempre con el piso al lado</td></tr><tr><td>Pruebas de comportamiento</td><td style="font-weight: 400">Cuántas pasan de cada tipo</td></tr><tr><td>Errores conocidos y límites</td><td style="font-weight: 400">Los errores leídos, el umbral y lo que no está hecho</td></tr></tbody></table><p class="nota" data-paso="2" style="font-size: 28px; margin-top: 18px; font-weight: 400">El cuaderno llena los números. El uso previsto y para qué no se debe usar los escribes tú.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#tarjeta" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · La tarjeta →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 3" data-nombre="3 · Cuaderno"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">B · La prueba de la persona desconocida</span>
+    <h2 class="titulo" style="font-size: 56px">Un proceso nuevo, solo con la carpeta</h2>
+    <pre class="codigo" data-paso="1" style="margin-top: 22px; font-size: 25px; white-space: pre-wrap">$ cd portafolio
+$ python verificar.py
+PASA  | mínimo funcional | esperada: facturación     | dijo: facturación (0.80)
+PASA  | caso difícil     | esperada: envío           | dijo: envío (0.91)
+<b>FALLA</b> | fuera de alcance | esperada: revisión humana | dijo: facturación (0.92)
+...
+<b>Pasan 22 de 24 pruebas · versión v2</b></pre><p class="nota" data-paso="2" style="font-size: 29px; margin-top: 20px; font-weight: 400">Sin nada en memoria. Si pasa aquí, pasa en otro computador con las mismas versiones de <b>requirements.txt</b>. Las 2 que fallan quedan escritas como límite: no se borran para que dé 24 de 24.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#paquete" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · El paquete →</a></div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Portafolio"></div>
+    <div class="seccion-num" style="color: var(--negro)">C</div>
+    <div class="seccion-info">
+      <h2 class="titulo" style="font-size: 100px">Tu portafolio</h2>
+      <p class="sub" style="font-size: 40px">Que alguien lo repita y lo entienda en cinco minutos.</p>
+    </div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Portafolio"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">C · Qué es un portafolio</span>
+    <h2 class="titulo" style="font-size: 62px">«Subí mi código» no es un portafolio</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 38px">Se repite</h3><p style="font-size: 28px">README con tres pasos y requirements.txt con versiones exactas.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 38px">Se entiende</h3><p style="font-size: 28px">Tarjeta con para qué sirve, para qué no y sus límites.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 38px">Se comprueba</h3><p style="font-size: 28px">Pruebas con su respuesta esperada y un verificar que dice cuántas pasan.</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">Quien lo abre debería saber en cinco minutos qué hace, qué número esperar y qué no hiciste.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#paquete" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Portafolio →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Portafolio"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">C · El README</span>
+    <h2 class="titulo" style="font-size: 62px">Cinco secciones, en este orden</h2>
+    <table class="tabla tabla--c" data-paso="1" style="margin-top: 22px; font-size: 28px"><thead><tr><th style="width: 560px">Sección</th><th style="width: 1140px">Qué lleva</th></tr></thead><tbody><tr><td>Qué es</td><td style="font-weight: 400">Una frase: qué entra, qué sale y con qué datos</td></tr><tr><td>Resultado esperado</td><td style="font-weight: 400">Tu «k de N» con el piso, y la última línea que debe dar verificar</td></tr><tr><td>Cómo repetirlo</td><td style="font-weight: 400">Tres pasos que alguien sigue sin preguntarte</td></tr><tr><td>Qué hay aquí</td><td style="font-weight: 400">Una línea por carpeta</td></tr><tr><td>Lo que no está hecho</td><td style="font-weight: 400">Lo pendiente, dicho con claridad</td></tr></tbody></table><p class="nota" data-paso="2" style="font-size: 28px; margin-top: 18px; font-weight: 400">Si el resultado esperado no está escrito, nadie puede saber si lo repitió bien.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#readme" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Plantilla de README →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Portafolio"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">C · Según tu proyecto</span>
+    <h2 class="titulo" style="font-size: 56px">Las mismas tres piezas, según lo que tengas</h2>
+    <table class="tabla tabla--c denso" data-paso="1" style="margin-top: 22px; font-size: 23px"><thead><tr><th style="width: 470px">Si tu proyecto es…</th><th style="width: 440px">Tus pruebas</th><th style="width: 380px">Tu verificar</th><th style="width: 410px">Tu tarjeta lleva</th></tr></thead><tbody><tr><td>Un modelo de palabras, como el cuaderno</td><td style="font-weight: 400">pruebas.csv con los cuatro tipos</td><td style="font-weight: 400">verificar.py</td><td style="font-weight: 400">Parámetros, huella y versiones</td></tr><tr><td>El adaptador LoRA de la clase 7</td><td style="font-weight: 400">Las mismas, con tu clasificar()</td><td style="font-weight: 400">verificar.py con tu modelo base</td><td style="font-weight: 400">La base, el adaptador y lo que no se repite sin GPU</td></tr><tr><td>El asistente con tus datos (Groq)</td><td style="font-weight: 400">Preguntas dentro, difíciles y fuera de alcance</td><td style="font-weight: 400">npm run evaluar</td><td style="font-weight: 400">El commit, los documentos y el modelo de Groq</td></tr><tr><td>Un pronóstico con números</td><td style="font-weight: 400">Casos con el valor esperado y un margen</td><td style="font-weight: 400">El laboratorio de la clase 6</td><td style="font-weight: 400">El error contra el piso, por versión</td></tr></tbody></table>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#proyecto" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Mi proyecto →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Portafolio"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">C · Lo que no hiciste</span>
+    <h2 class="titulo" style="font-size: 60px">Decir lo pendiente también es evidencia</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 36px">Hecho</h3><p style="font-size: 28px">Lo que corrió y repetiste: «64 de 70 en prueba, repetido desde cero».</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 36px">Comprobado con una muestra</h3><p style="font-size: 28px">Lo que miraste a mano: «revisé los 6 errores de la prueba».</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 36px">Pendiente</h3><p style="font-size: 28px">Lo que no está: «sin servicio operado», «no probado con mensajes reales».</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">En la defensa, lo pendiente dicho con claridad te protege. Lo que se calla es lo que más preguntan.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#tarjeta" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Tarjeta →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Portafolio"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">C · El reloj de la hora</span>
+    <h2 class="titulo" style="font-size: 66px">Cinco hitos, 50 minutos</h2>
+    <div class="camino" style="margin-top: 34px"><div data-paso="1" style="--c: #ff7c1a"><i>1</i><h3 style="font-size: 30px">Min 0 a 10</h3><p style="font-size: 24px">Repetir tu número desde cero.</p></div><div data-paso="2" style="--c: #cb318e"><i>2</i><h3 style="font-size: 30px">Min 10 a 25</h3><p style="font-size: 24px">Tus pruebas: 3 por clase, 3 difíciles, 3 fuera de alcance.</p></div><div data-paso="3" style="--c: #5c9100"><i>3</i><h3 style="font-size: 30px">Min 25 a 35</h3><p style="font-size: 24px">Tu tarjeta del modelo.</p></div><div data-paso="4" style="--c: #ff7c1a"><i>4</i><h3 style="font-size: 30px">Min 35 a 45</h3><p style="font-size: 24px">README y paquete en tu repositorio.</p></div><div data-paso="5" style="--c: #cb318e"><i>5</i><h3 style="font-size: 30px">Min 45 a 50</h3><p style="font-size: 24px">Tu ficha y el formulario de entrega.</p></div></div>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#proyecto" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Mi proyecto →</a><a class="enlace-guia" href="entrega-proyecto/" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Formulario de entrega →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 4" data-nombre="4 · Portafolio"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Compartimos</span>
+    <h2 class="titulo" style="font-size: 58px">La prueba de la persona desconocida, en vivo</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 34px">¿Lo repito sin preguntarte?</h3><p style="font-size: 28px">Seguimos tu README paso a paso, en pantalla, sin pedirte ayuda.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 34px">¿Qué número debo esperar?</h3><p style="font-size: 28px">Buscamos el resultado esperado y lo comparamos con lo que sale.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 34px">¿Para qué no se usa?</h3><p style="font-size: 28px">Leemos tu tarjeta: ¿dice sus límites y lo pendiente?</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">Dos voluntarios. Todo el grupo escribe en el chat el primer paso en el que se perdería.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#compartir" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Compartir →</a></div>
+  </section>
+
+  <section class="slide slide--naranja slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Cierre"></div>
+    <span class="etiqueta">Ticket de salida</span>
+    <h2 class="mensaje" style="font-size: 78px; margin-top: 30px">Escribe en el chat si tu número se repitió y la prueba que más te enseñó</h2>
+    <p class="sub">Y una cosa que dejaste como pendiente.</p>
+    <p class="nota" style="color: var(--negro); font-size: 34px; margin-top: 18px">Ejemplo: «v2 se repitió: 64 de 70 en prueba, piso 30. La que más enseñó: “¿cuál es la clave del wifi?” salió facturación con 0,92. Pendiente: no hay servicio operado.»</p>
+    <p class="nota" style="color: var(--negro); margin-top: auto">No incluyas datos personales ni de clientes.</p>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Cierre"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Para el encuentro 10</span>
+    <h2 class="titulo" style="font-size: 70px">Tres tareas para tu defensa</h2>
+    <div class="camino" style="margin-top: 34px"><div data-paso="1" style="--c: #ff7c1a"><i>1</i><h3 style="font-size: 34px">Tu defensa en 3 minutos</h3><p style="font-size: 26px">Una decisión, su evidencia y qué cambiaría si cambia el tipo de entrada.</p></div><div data-paso="2" style="--c: #cb318e"><i>2</i><h3 style="font-size: 34px">Tu portafolio en tu repositorio</h3><p style="font-size: 26px">README, tarjeta, pruebas y verificar, con lo pendiente dicho.</p></div><div data-paso="3" style="--c: #5c9100"><i>3</i><h3 style="font-size: 34px">Tu entrega</h3><p style="font-size: 26px">El formulario, con el enlace a tu repositorio.</p></div></div><p class="sub" data-paso="4" style="font-size: 32px; margin-top: 28px; color: var(--tinta)"><b>Sin código nuevo:</b> es ordenar y ensayar lo que ya tienes.</p>
+    <div class="sin-paso" style="margin-top: auto; display: flex; gap: 18px"><a class="enlace-guia" href="clase-9/guia-paso-a-paso-9/#tareas" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Guía · Tareas →</a><a class="enlace-guia" href="entrega-proyecto/" target="_blank" rel="noopener" download style="font-size: 26px; padding: 10px 24px">Formulario de entrega →</a></div>
+  </section>
+
+  <section class="slide slide--ruta">
+    <div class="ruta-cap" style="--c: 5" data-nombre="5 · Cierre"></div><img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="">
+    <span class="etiqueta">Próxima clase</span>
+    <h2 class="titulo" style="font-size: 70px">Lo que sigue</h2>
+    <div class="tres" style="margin-top: 30px; gap: 30px; flex: none"><div class="bloque" data-paso="1" style="padding: 26px 30px"><h3 style="font-size: 38px">Encuentro 10</h3><p style="font-size: 28px">Defensa de tu adaptación, según la programación oficial de EAFIT.</p></div><div class="bloque bloque--magenta" data-paso="2" style="padding: 26px 30px"><h3 style="font-size: 38px">Qué traer</h3><p style="font-size: 28px">Tu repositorio abierto, tu tarjeta y tus 3 minutos ensayados.</p></div><div class="bloque bloque--tinta" data-paso="3" style="padding: 26px 30px"><h3 style="font-size: 38px">Cómo prepararla</h3><p style="font-size: 28px">Elige una sola decisión de tu proyecto y la evidencia que la sostiene.</p></div></div><p class="nota" data-paso="4" style="font-size: 28px; margin-top: 16px; font-weight: 400">Certificación: mínimo 80 % en todos los componentes (Platzi, presenciales y sesiones por Zoom), según EAFIT.</p>
+    
+  </section>
+
+  <section class="slide slide--portada">
+    <img class="marca" src="estudia/img/logo-estudia-nuevo.png" alt="Estud-IA">
+    <span class="etiqueta" style="margin-top: 250px">Nos vemos en la próxima sesión</span>
+    <div class="portada-titulo" style="margin-top: 26px">
+      <h1 class="titulo" style="font-size: 150px; line-height: 1">Gracias</h1>
+      <p class="docente">Pablo Ríos Peña · <span style="user-select: all">linkedin.com/in/pabloriospena</span></p>
+    </div>
+    <div class="pie-blanco"><img src="estudia/img/logos-institucionales.png" alt="Opera: Corpogem. Apoya: Nodo y Universidad EAFIT. Organiza: Alcaldía de Medellín"></div>
+  </section>
+
+</div>
+<div class="progreso"></div>
+<script src="motor.js"></script>
+</body>
+</html>
