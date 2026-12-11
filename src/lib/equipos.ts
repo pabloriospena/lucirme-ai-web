@@ -180,6 +180,13 @@ export const iniciarProyecto = async (db: Db, p: Persona, equipoId: string, slug
   return f ? { ok: true, id: f.id as string } : no("no-encontrado");
 };
 
+// Plantillas publicadas que quien administra puede iniciar en un equipo. Un equipo puede llevar varias.
+export const plantillasPublicadas = async (db: Db, p: Persona) => {
+  if (!(await esAdmin(db, p))) return undefined;
+  const f = await db`select slug, titulo from equipo_plantillas where publicada order by slug`;
+  return f.map((x) => ({ slug: x.slug as string, titulo: x.titulo as string }));
+};
+
 // El proyecto siempre se busca junto con el equipo: un id de otro equipo no existe.
 const leerProyecto = async (db: Db, equipoId: string, proyectoId: string) => {
   if (!ID.test(proyectoId)) return undefined;
@@ -369,7 +376,7 @@ export const avanceDeEquipos = async (db: Db, p: Persona) => {
            (select count(*)::int from equipo_miembros m where m.equipo_id = e.id and m.archivado_at is null) as personas
     from equipos e where archivado_at is null order by created_at`;
   return Promise.all(equipos.map(async (e) => {
-    const proyectos = await db`select id, titulo, tareas from equipo_proyectos where equipo_id = ${e.id} order by created_at`;
+    const proyectos = await db`select id, plantilla_slug, titulo, tareas from equipo_proyectos where equipo_id = ${e.id} order by created_at`;
     return {
       id: e.id as string, nombre: e.nombre as string, hasta: e.hasta as string, personas: e.personas as number,
       proyectos: await Promise.all(proyectos.map(async (x) => {
@@ -378,7 +385,7 @@ export const avanceDeEquipos = async (db: Db, p: Persona) => {
         const listas = tareas.filter((t) => estadoDe(
           t, responsables(t, miembros, asignado.get(t.clave)), respuestas.filter((r) => r.tarea_clave === t.clave),
         ) === "lista").length;
-        return { titulo: x.titulo as string, listas, total: tareas.length };
+        return { slug: x.plantilla_slug as string, titulo: x.titulo as string, listas, total: tareas.length };
       })),
     };
   }));
