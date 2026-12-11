@@ -129,7 +129,7 @@ test("cada rol hace lo suyo y quien administra no ve respuestas", async () => {
   assert.equal(await E.verProyecto(db, PABLO, a, pa), undefined);
   const panel = await E.avanceDeEquipos(db, PABLO);
   assert.ok(!JSON.stringify(panel).includes("secreto"));
-  assert.deepEqual(panel[0].proyectos[0], { titulo: "Base", listas: 1, total: 6 });
+  assert.deepEqual(panel[0].proyectos[0], { slug: "base", titulo: "Base", listas: 1, total: 6 });
 
   // El líder puede asignar una tarea compartida; entonces es solo de esa persona.
   assert.ok((await E.asignar(db, LIA, a, pa, "contexto", await id(a, RAUL))).ok);
@@ -178,4 +178,36 @@ test("una respuesta que cabe en el campo no se corta por los saltos de línea", 
   assert.equal(enCampo.length, 2000);
   await E.entregar(db, LIA, a, pa, "elegir", { trabajo: enCampo.replace(/\n/g, "\r\n"), resultado: "ok" });
   assert.equal((await E.verProyecto(db, LIA, a, pa)).tareas[0].respuestas[0].datos.trabajo, enCampo);
+});
+
+test("un equipo lleva varios proyectos guiados, cada uno con su avance y sin mezclarse", async () => {
+  const { db, a, b, pa } = await preparar();
+  const OTRAS = [t("leer", "lider", "una", { campos: [campo("nota")] }), t("usar", "integrante", "cada-uno", { quienes: "integrantes" })];
+  await db`insert into equipo_plantillas (slug, titulo, tareas, publicada) values ('segundo', 'Segundo', ${JSON.stringify(OTRAS)}::jsonb, true)`;
+  await db`insert into equipo_plantillas (slug, titulo, tareas, publicada) values ('borrador', 'Borrador', ${JSON.stringify(OTRAS)}::jsonb, false)`;
+
+  // Solo quien administra ve la lista, y solo las publicadas.
+  assert.deepEqual((await E.plantillasPublicadas(db, PABLO)).map((x) => x.slug), ["base", "segundo"]);
+  assert.equal(await E.plantillasPublicadas(db, LIA), undefined);
+
+  const p2 = (await E.iniciarProyecto(db, PABLO, a, "segundo")).id;
+  assert.notEqual(p2, pa);
+  assert.equal((await E.iniciarProyecto(db, PABLO, a, "segundo")).id, p2); // iniciarlo dos veces no lo duplica
+  assert.deepEqual(await E.iniciarProyecto(db, PABLO, a, "borrador"), { ok: false, error: "no-encontrado" });
+  assert.deepEqual(await E.iniciarProyecto(db, INES, a, "segundo"), { ok: false, error: "sin-permiso" });
+  assert.deepEqual((await E.verEquipo(db, RAUL, a)).proyectos.map((x) => x.titulo), ["Base", "Segundo"]);
+
+  // Lo que se hace en uno no mueve el otro.
+  await E.entregar(db, LIA, a, p2, "leer", { nota: "hecho" });
+  assert.equal((await E.verProyecto(db, LIA, a, p2)).progreso.listas, 1);
+  assert.equal((await E.verProyecto(db, LIA, a, pa)).progreso.listas, 0);
+  assert.equal((await E.verProyecto(db, LIA, a, pa)).siguiente, "elegir");
+
+  // El otro equipo no lo ve ni lo puede abrir.
+  assert.equal(await E.verProyecto(db, OTRA, b, p2), undefined);
+  assert.equal(await E.verProyecto(db, OTRA, a, p2), undefined);
+  assert.equal((await E.verEquipo(db, OTRA, b)).proyectos.length, 1);
+
+  const panel = await E.avanceDeEquipos(db, PABLO);
+  assert.deepEqual(panel.find((x) => x.id === a).proyectos.map((x) => [x.slug, x.listas, x.total]), [["base", 0, 6], ["segundo", 1, 2]]);
 });

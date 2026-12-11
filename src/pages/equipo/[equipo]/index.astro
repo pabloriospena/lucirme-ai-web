@@ -23,11 +23,15 @@ if (e && Astro.request.method === "POST") {
   return Astro.redirect(r.ok ? base : `${base}?error=1`, 303);
 }
 
-const proyecto = e?.proyectos[0] ? await verProyecto(db!, persona!, e.id, e.proyectos[0].id) : undefined;
-const siguiente = proyecto?.tareas.find((t) => t.clave === proyecto.siguiente);
+// Un equipo puede llevar varios proyectos guiados. Lo siguiente sale del primero que tenga algo para ti.
+const proyectos = e
+  ? (await Promise.all(e.proyectos.map((x) => verProyecto(db!, persona!, e.id, x.id)))).filter((x) => x !== undefined)
+  : [];
+const conSiguiente = proyectos.find((x) => x.siguiente);
+const siguiente = conSiguiente?.tareas.find((t) => t.clave === conSiguiente.siguiente);
 const porVencer = e ? diasPara(e.hasta) <= DIAS_AVISO : false;
 const lider = e?.rol === "lider";
-const ruta = proyecto ? `${base}/${proyecto.id}` : "";
+const varios = proyectos.length > 1;
 ---
 
 {!persona ? <Entrar destino={base} /> : !e ? <SinAcceso correo={persona.email} destino={base} /> : (
@@ -50,33 +54,34 @@ const ruta = proyecto ? `${base}/${proyecto.id}` : "";
       </section>
     )}
 
-    {!proyecto ? (
+    {proyectos.length === 0 ? (
       <section class={seccion}>
         <h2 class="text-[22px] font-bold">Todavía no hay un proyecto</h2>
         {lider && !e.vencido ? (
           <form method="post"><button class={principal}>Empezar el proyecto guiado</button></form>
         ) : <p>Cuando tu líder lo empiece, aparece aquí.</p>}
       </section>
-    ) : e.vencido ? (
+    ) : e.vencido ? proyectos.map((proyecto) => (
       <section class={seccion}>
-        <h2 class="text-[22px] font-bold">Lo que hicieron, solo lectura</h2>
+        <h2 class="text-[22px] font-bold">{varios ? proyecto.titulo : "Lo que hicieron"}, solo lectura</h2>
         {proyecto.tareas.map((t, i) => (
           <div class="flex flex-col gap-1.5 border-b border-v2-borde pb-3">
-            <a href={`${ruta}/${t.clave}`} class={`${enlace} text-base`}>{i + 1}. {t.titulo}</a>
+            <a href={`${base}/${proyecto.id}/${t.clave}`} class={`${enlace} text-base`}>{i + 1}. {t.titulo}</a>
             <Estado estado={t.estado} />
             {t.respuestas.flatMap((r) => Object.values(r.datos)).map((v) => <p class="whitespace-pre-wrap break-words text-sm text-v2-cuerpo">{v}</p>)}
           </div>
         ))}
       </section>
-    ) : (
+    )) : (
       <>
         <section class={seccion}>
           {siguiente ? (
             <>
               <p class="text-sm font-semibold text-v2-accion">{siguiente.puedoRevisar ? "Te toca revisar" : "Tu siguiente tarea"}</p>
               <h2 class="text-[22px] font-bold">{siguiente.titulo}</h2>
+              {varios && <p class="text-sm text-v2-cuerpo">{conSiguiente!.titulo}</p>}
               {!siguiente.puedoRevisar && siguiente.revision && <p class="text-sm text-v2-cuerpo">Cuando la envíes, tu líder la revisa.</p>}
-              <a href={`${ruta}/${siguiente.clave}`} class={principal}>{siguiente.puedoRevisar ? "Revisar ahora" : "Abrir tarea"}</a>
+              <a href={`${base}/${conSiguiente!.id}/${siguiente.clave}`} class={principal}>{siguiente.puedoRevisar ? "Revisar ahora" : "Abrir tarea"}</a>
             </>
           ) : (
             <>
@@ -85,16 +90,19 @@ const ruta = proyecto ? `${base}/${proyecto.id}` : "";
             </>
           )}
         </section>
-        <section class={seccion}>
-          <p class="font-semibold">Proyecto guiado, {proyecto.progreso.listas} de {proyecto.progreso.total} tareas listas</p>
-          <a href={ruta} class={secundario}>Ver las {proyecto.progreso.total} tareas</a>
-        </section>
+        {proyectos.map((proyecto) => (
+          <section class={seccion}>
+            {varios && <h2 class="text-base font-bold">{proyecto.titulo}</h2>}
+            <p class="font-semibold">Proyecto guiado, {proyecto.progreso.listas} de {proyecto.progreso.total} tareas listas</p>
+            <a href={`${base}/${proyecto.id}`} class={secundario}>Ver las {proyecto.progreso.total} tareas</a>
+          </section>
+        ))}
       </>
     )}
 
     {lider && (
       <nav class="flex flex-wrap gap-4" aria-label="Del líder">
-        {proyecto && <a href={`${base}/avance`} class={enlace}>Avance del equipo</a>}
+        {proyectos.length > 0 && <a href={`${base}/avance`} class={enlace}>Avance del equipo</a>}
         <a href={`${base}/personas`} class={enlace}>Equipo y roles</a>
       </nav>
     )}
