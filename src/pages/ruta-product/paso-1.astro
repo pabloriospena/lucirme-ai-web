@@ -7,7 +7,7 @@ const paso1 = RUTA_PRODUCTO_DATA[1];
 
 <RutaProductLayout
   title="Discovery: decide qué problema vale la pena resolver"
-  description="Paso 2 de la camino de Product Management con IA: Validación del problema y descubrimiento guiado."
+  description="Paso 2 del camino de Product Management con IA: Validación del problema y descubrimiento guiado."
 >
   <div class="space-y-10">
     <!-- Migas de pan -->
@@ -75,7 +75,8 @@ const paso1 = RUTA_PRODUCTO_DATA[1];
       <div class="space-y-4">
         {paso1.recursos?.map((rec) => {
           const isPago = rec.tipo === "pago-proximamente";
-          const tipoLabel = isPago ? "Próximamente" : "Gratis";
+          const dePago = rec.tipo === "pago";
+          const tipoLabel = isPago ? "Próximamente" : dePago ? "De pago" : "Gratis";
 
           return (
             <div class="p-4 rounded-xl border border-v2-borde bg-v2-superficie flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -83,7 +84,7 @@ const paso1 = RUTA_PRODUCTO_DATA[1];
                 <div class="flex items-center gap-2">
                   <h4 class="text-sm font-bold text-v2-texto">{rec.titulo}</h4>
                   <span class={`text-[10px] px-2 py-0.5 rounded font-semibold uppercase border ${
-                    isPago ? 'bg-v2-pago-fondo text-v2-pago-texto border-v2-pago-borde' : 'bg-v2-exito-fondo text-v2-exito border-v2-exito-borde'
+                    isPago || dePago ? 'bg-v2-pago-fondo text-v2-pago-texto border-v2-pago-borde' : 'bg-v2-exito-fondo text-v2-exito border-v2-exito-borde'
                   }`}>
                     {tipoLabel}
                   </span>
@@ -105,7 +106,7 @@ const paso1 = RUTA_PRODUCTO_DATA[1];
                   onclick={`if (window.posthog) { window.posthog.capture('ruta_product_resource_click', { recurso: '${rec.titulo}', paso: '1' }); }`}
                   class="inline-flex items-center justify-center font-medium bg-v2-fondo border border-v2-borde hover:bg-v2-chip text-v2-texto rounded-xl py-2 px-4 transition text-xs shrink-0"
                 >
-                  Acceder →
+                  {dePago ? "Ver el kit" : "Acceder"} →
                 </a>
               )}
             </div>
@@ -126,6 +127,10 @@ const paso1 = RUTA_PRODUCTO_DATA[1];
         Identifica la iniciativa que estás a punto de priorizar sin métricas de validación y úsala como caso base.
       </p>
     </div>
+
+    <a href="/ruta-product/paso-2" onclick="if (window.posthog) { window.posthog.capture('ruta_product_step_click', { paso: '2', origen: 'paso-1-siguiente' }); }" class="inline-flex min-h-11 items-center gap-2 font-semibold text-sm text-v2-accion hover:text-v2-accion-hover transition-colors">
+      Siguiente, Paso 3 · Ejecución →
+    </a>
 
   </div>
 </RutaProductLayout>

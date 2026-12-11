@@ -3,6 +3,7 @@ import clerk from '@clerk/astro';
 import node from '@astrojs/node';
 import vercel from '@astrojs/vercel';
 import { esES } from '@clerk/localizations';
+import { tuteoClerk } from './src/lib/clerk-es.mjs';
 
 const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
 
@@ -47,7 +48,7 @@ export default defineConfig({
   },
   integrations: [
     clerk({
-      localization: esES
+      localization: tuteoClerk(esES)
     })
   ],
   devToolbar: {

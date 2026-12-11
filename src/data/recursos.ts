@@ -97,7 +97,7 @@ export const RECURSOS: Recurso[] = [
   {
     slug: "ruta-claude",
     url: "/ruta-claude",
-    titulo: "Ruta Claude",
+    titulo: "Camino Claude",
     descripcion: "Ocho pasos para usar Claude en tu trabajo real, con ejemplos para emprendedores y empleados.",
     banda: "paso-a-paso",
     formato: "Camino",
@@ -106,7 +106,7 @@ export const RECURSOS: Recurso[] = [
   {
     slug: "ruta-evidencia",
     url: "/ruta-evidencia",
-    titulo: "Ruta Evidencia",
+    titulo: "Camino Evidencia",
     descripcion: "Cinco pasos para convertir entrevistas en una decisión de producto, con cada afirmación atada a una cita.",
     banda: "paso-a-paso",
     formato: "Camino",
@@ -115,8 +115,8 @@ export const RECURSOS: Recurso[] = [
   {
     slug: "ruta-product",
     url: "/ruta-product",
-    titulo: "Ruta Product Management con IA",
-    descripcion: "Ruta para Product Managers.",
+    titulo: "Camino Product Management con IA",
+    descripcion: "Camino para Product Managers.",
     banda: "paso-a-paso",
     formato: "Camino",
     tema: "Producto y decisiones con evidencia",

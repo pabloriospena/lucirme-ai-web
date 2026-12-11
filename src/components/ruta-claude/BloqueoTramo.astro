@@ -3,7 +3,7 @@
 // Sin precio, fecha, garantía ni preventa. El botón de pago queda inactivo hasta que exista el enlace de pago.
 import { DESBLOQUEO_ACTIVO, type EstadoTramo } from "../../lib/tramo-pago.ts";
 import { COBRO_ACTUAL } from "../../lib/pagos/productos.ts";
-import { opcionesDeCobro } from "../../lib/pagos/cobro.ts";
+import { cobrosDe, nombreCobro } from "../../lib/pagos/formas.ts";
 import { SLUG_TRAMO_PAGO } from "../../lib/tramo-pago.ts";
 import { canjeDisponible, costoDe, faltan, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
 import ContadorPuntos from "../v2/ContadorPuntos.astro";
@@ -24,9 +24,10 @@ interface Props {
 const { conSesion, estado, enlace, volver, slug = SLUG_TRAMO_PAGO, titulo = "Este paso es de pago", nombre = "este tramo" } = Astro.props;
 const costo = costoDe(slug)!;
 const alcanza = faltan(costo, estado.saldo) === 0;
-// Wompi y Polar aparecen solo cuando existan sus llaves. En producción, además, con el desbloqueo encendido.
-const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
-const opciones = DESBLOQUEO_ACTIVO || vistaPrevia ? opcionesDeCobro(slug) : [];
+// Wompi y Polar aparecen solo cuando existan sus llaves y /api/pagos/comprar acepte el producto.
+const opciones = cobrosDe(slug);
+const canje = canjeDisponible(slug);
+const formas = [...opciones.map((o) => nombreCobro[o.id] ?? o.etiqueta), ...(canje ? [`Con ${costo} puntos, que ganas invitando, avanzando en los caminos o siguiendo las redes.`] : [])];
 const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
 ---
 
@@ -35,9 +36,17 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
 
   {!conSesion ? (
     <>
-      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">
-        Crea tu cuenta con Google y verás las dos formas de abrirlo. Los pasos gratis siguen abiertos.
-      </p>
+      {formas.length ? (
+        <>
+          <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">{formas.length === 1 ? "Hoy se abre de una forma." : `Hoy se abre de ${formas.length} formas.`}</p>
+          <ul class="list-disc space-y-1 pl-5 text-sm sm:text-base text-v2-cuerpo leading-relaxed">
+            {formas.map((f) => <li>{f}</li>)}
+          </ul>
+          <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">Para {opciones.length && canje ? "pagar o canjear" : canje ? "canjear" : "pagar"} necesitas tu cuenta, que creas con Google. Lo que abres queda guardado en ella. Los pasos gratis siguen abiertos.</p>
+        </>
+      ) : (
+        <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">Todavía no se puede abrir. Crea tu cuenta con Google y guardas tu avance mientras tanto. Los pasos gratis siguen abiertos.</p>
+      )}
       <a
         href={destino}
         onclick="if (window.posthog) { window.posthog.capture('ruta_claude_bloqueo_registro_click', { ubicacion: 'bloqueo' }); }"

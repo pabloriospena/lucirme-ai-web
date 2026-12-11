@@ -78,7 +78,7 @@ export const ARTICULOS = [
       href: "/ruta-product/paso-1/ejemplo-discovery",
     },
     relacionados: [
-      { texto: "Ruta Product Management con IA", href: "/ruta-product" },
+      { texto: "Camino Product Management con IA", href: "/ruta-product" },
       { texto: "Acompañamiento 1-1 para Product Managers", href: "/ruta-product" },
     ],
   },

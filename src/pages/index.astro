@@ -14,6 +14,7 @@ import BarraContinuar from "../components/v2/BarraContinuar.astro";
 import { BANDAS } from "../data/recursos.ts";
 import { CAMINOS, pasosGratis } from "../data/caminos.ts";
 import { POSES } from "../data/personaje.ts";
+import { claseAbierta } from "../data/clase-abierta.ts";
 import { aplicadosEn, hayProgreso, leerSesion, siguientePaso, todosTerminados } from "../lib/cuenta-v2.ts";
 
 const sesion = await leerSesion(Astro);
@@ -36,6 +37,8 @@ const hito = sigue && { titulo: sigue.camino.titulo, aplicados: aplicadosEn(sigu
 // Perfiles que Lucki recibe como primera pregunta (lienzo de diseño, home H1).
 const perfiles = ["Soy emprendedor", "Trabajo en una empresa", "Trabajo en producto"];
 const proximas = BANDAS.filter((b) => b.id === "clases");
+// Con una clase abierta, el bloque la anuncia con su fecha en lugar de Próximamente (10 dic 2026).
+const clase = claseAbierta();
 ---
 
 <LayoutV2
@@ -153,26 +156,43 @@ const proximas = BANDAS.filter((b) => b.id === "clases");
           </a>
         </section>
 
-        <section aria-labelledby="t-proximamente" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-dashed border-v2-control bg-v2-superficie px-5 py-5 sm:px-7">
-          <div class="flex flex-wrap items-center gap-3">
-            <h2 id="t-proximamente" class="text-xl font-bold text-v2-texto">Lo que viene</h2>
-            <span class="rounded-full border-[0.8px] border-v2-neutro bg-v2-chip px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
-          </div>
-          <ul class="flex flex-col gap-2">
-            {proximas.map((b) => (
-              <li class="text-base leading-6 text-v2-cuerpo"><b class="text-v2-texto">{b.nombre}.</b> {b.descripcion}</li>
-            ))}
-          </ul>
-          <div>
-            <a
-              href="/clases"
-              class="inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion"
-              onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'avisarme', pagina: 'inicio' }); }"
-            >
-              Avisarme<span class="sr-only">&nbsp;de la próxima clase</span>
-            </a>
-          </div>
-        </section>
+        {clase ? (
+          <section aria-labelledby="t-proximamente" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-5 py-5 sm:px-7">
+            <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Clase gratis en vivo</span>
+            <h2 id="t-proximamente" class="text-xl font-bold text-v2-texto">{clase.titulo}</h2>
+            <p class="text-base leading-6 text-v2-cuerpo">{clase.cuando} Queda grabada para quienes se anoten.</p>
+            <div>
+              <a
+                href="/clases"
+                class="inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion"
+                onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'anotarme-clase', pagina: 'inicio' }); }"
+              >
+                Anotarme<span class="sr-only">&nbsp;a la clase {clase.titulo}</span>
+              </a>
+            </div>
+          </section>
+        ) : (
+          <section aria-labelledby="t-proximamente" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-dashed border-v2-control bg-v2-superficie px-5 py-5 sm:px-7">
+            <div class="flex flex-wrap items-center gap-3">
+              <h2 id="t-proximamente" class="text-xl font-bold text-v2-texto">Lo que viene</h2>
+              <span class="rounded-full border-[0.8px] border-v2-neutro bg-v2-chip px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
+            </div>
+            <ul class="flex flex-col gap-2">
+              {proximas.map((b) => (
+                <li class="text-base leading-6 text-v2-cuerpo"><b class="text-v2-texto">{b.nombre}.</b> {b.descripcion}</li>
+              ))}
+            </ul>
+            <div>
+              <a
+                href="/clases"
+                class="inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion"
+                onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'avisarme', pagina: 'inicio' }); }"
+              >
+                Avisarme<span class="sr-only">&nbsp;de la próxima clase</span>
+              </a>
+            </div>
+          </section>
+        )}
 
         <SigueEnRedes posicion="inicio" />
       </div>

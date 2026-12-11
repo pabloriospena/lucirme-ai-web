@@ -1,116 +1,20 @@
 ---
-// Aviso del kit de Discovery. Mismo formulario, textos y endpoint que tenía la tarjeta del Paso 1.
-const formId = "form-paso-01";
-const feedbackId = "feedback-paso-01";
-const btnId = "btn-paso-01";
-const modalId = "aviso-kit";
+// Kit del camino Product. Antes era un aviso del Kit de Discovery. Ese kit ahora se llama Kit de Evidencia y ya se abre
+// en su página (Pablo, 10 dic 2026), así que el bloque lleva allá en lugar de pedir el correo.
+import { ofertaDe, SLUG_KIT_EVIDENCIA } from "../../data/oferta-caminos.ts";
 ---
 
-<section id={modalId + "-bloque"} aria-labelledby="t-aviso-kit" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
-  <h2 id="t-aviso-kit" class="text-[22px] font-bold text-v2-texto">Avísame cuando esté el kit</h2>
-  <p class="text-base leading-6 text-v2-cuerpo">Deja tu correo y te aviso cuando salga.</p>
-  <div id={modalId}>
-      <form id={formId} onsubmit={`handleAvisoSubmit(event, '1', '${feedbackId}', '${btnId}', '${modalId}')`} class="space-y-4">
-        <div>
-          <label class="block text-xs font-medium text-v2-cuerpo mb-1">
-            Correo electrónico
-          </label>
-          <input 
-            type="email" 
-            name="email"
-            required
-            placeholder="tu.correo@empresa.com"
-            class="w-full min-h-[52px] px-3 py-2 rounded-xl bg-v2-superficie border border-v2-borde text-v2-texto text-base focus:outline-none focus:bg-v2-fondo focus:border-v2-accion transition"
-          />
-        </div>
-        <button 
-          id={btnId}
-          type="submit"
-          class="w-full inline-flex items-center justify-center font-semibold border-[0.8px] border-v2-control bg-v2-fondo hover:bg-v2-chip text-v2-texto rounded-full min-h-[52px] py-2.5 text-base transition cursor-pointer"
-        >
-          Avisarme
-        </button>
-        <p class="text-xs text-v2-suave text-center leading-normal">
-          Al suscribirte aceptas recibir correos de LuciRMe AI. Consulta nuestra <a href="/privacidad" target="_blank" class="text-v2-accion underline hover:text-v2-accion-hover">Política de privacidad</a>.
-        </p>
-        <p id={feedbackId} class="hidden text-center text-xs font-semibold pt-1"></p>
-      </form>
+<section aria-labelledby="t-aviso-kit" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+  <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-suave">Para seguir después del Paso 2</span>
+  <h2 id="t-aviso-kit" class="text-[22px] font-bold text-v2-texto">Kit de Evidencia</h2>
+  <p class="text-base leading-6 text-v2-cuerpo">Base de Notion, guion de entrevista y prompts para pasar de tus entrevistas a una decisión con citas. Vale {ofertaDe(SLUG_KIT_EVIDENCIA)}.</p>
+  <div>
+    <a
+      href="/ruta-evidencia/kit"
+      onclick="if (window.posthog) { window.posthog.capture('ruta_product_kit_click', { origen: 'camino' }); }"
+      class="inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion"
+    >
+      Ver el Kit de Evidencia
+    </a>
   </div>
 </section>
-
-<script is:inline>
-  window.handleAvisoSubmit = async function(e, pasoNum, feedbackId, btnId, modalId) {
-    e.preventDefault();
-    const form = e.target;
-    const emailInput = form.querySelector('input[name="email"]');
-    const feedback = document.getElementById(feedbackId);
-    const btn = document.getElementById(btnId);
-
-    if (!emailInput || !emailInput.value) return;
-
-    if (feedback) {
-      feedback.classList.add("hidden");
-      feedback.textContent = "";
-    }
-
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = "Procesando...";
-    }
-
-    try {
-      const res = await fetch('/api/aviso-paso', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: emailInput.value.trim(),
-          paso: String(pasoNum)
-        })
-      });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (res.ok && data.ok) {
-        if (feedback) {
-          feedback.textContent = "Listo. Te avisamos cuando esté lista esta etapa.";
-          feedback.className = "text-center text-xs text-emerald-600 font-semibold pt-1";
-          feedback.classList.remove("hidden");
-        }
-        if (window.posthog) {
-          window.posthog.capture('aviso_paso_registrado', { paso: String(pasoNum) });
-        }
-        setTimeout(() => {
-          
-          form.reset();
-          if (feedback) feedback.classList.add("hidden");
-          if (btn) {
-            btn.disabled = false;
-            btn.textContent = "Avisarme";
-          }
-        }, 2000);
-      } else {
-        const errorMsg = data.error || "No pudimos registrar tu correo. Intenta de nuevo.";
-        if (feedback) {
-          feedback.textContent = errorMsg;
-          feedback.className = "text-center text-xs text-red-600 font-semibold pt-1";
-          feedback.classList.remove("hidden");
-        }
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Avisarme";
-        }
-      }
-    } catch (err) {
-      console.error('[aviso-paso]', err);
-      if (feedback) {
-        feedback.textContent = "No pudimos registrar tu correo. Intenta de nuevo.";
-        feedback.className = "text-center text-xs text-red-600 font-semibold pt-1";
-        feedback.classList.remove("hidden");
-      }
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = "Avisarme";
-      }
-    }
-  };
-</script>
