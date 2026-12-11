@@ -1,4 +1,5 @@
 ---
+import CasillaAutorizacion from "../v2/CasillaAutorizacion.astro";
 // Formulario de aviso por correo de los Pasos 5 a 7. Va a /api/aviso-paso con paso "claude-kit".
 // Copy de Notion, Rutas, Copies corregidos (10 dic 2026).
 interface Props {
@@ -35,10 +36,7 @@ const btnId = `btn-aviso-claude-${ubicacion}`;
       type="submit"
       class="w-full inline-flex items-center justify-center font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full min-h-[52px] py-3 px-6 transition text-sm cursor-pointer"
     >{boton}</button>
-    <p class="text-xs text-v2-suave leading-normal">
-      Al dejar tu correo aceptas recibir mensajes de LuciRMe AI. Consulta la
-      <a href="/privacidad" target="_blank" class="text-v2-accion underline hover:text-v2-accion-hover">política de privacidad</a>.
-    </p>
+    <CasillaAutorizacion id={`autorizo-correo-${formId}`} clave="avisoClaude" />
     <p id={feedbackId} role="status" class="hidden text-xs font-semibold pt-1"></p>
   </form>
 </div>
@@ -66,7 +64,7 @@ const btnId = `btn-aviso-claude-${ubicacion}`;
           var res = await fetch('/api/aviso-paso', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: input.value.trim(), paso: 'claude-kit' }),
+            body: JSON.stringify({ email: input.value.trim(), paso: 'claude-kit', autorizo: true }),
           });
           var data = await res.json().catch(function () { return {}; });
           if (res.ok && data.ok) {

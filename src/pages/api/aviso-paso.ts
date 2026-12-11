@@ -2,11 +2,12 @@
 // Registra un correo en el grupo de MailerLite correspondiente al paso 1, 3 o 4, o a la lista de espera de la comunidad.
 // El cliente solo envía { email, paso }. La API key y los group IDs viven únicamente en el servidor.
 import type { APIRoute } from 'astro';
+import { registrarAutorizacion } from '../../lib/autorizaciones';
 
 export const POST: APIRoute = async ({ request }) => {
   try {
     const body = await request.json().catch(() => ({}));
-    const { email, paso, interes } = body;
+    const { email, paso, interes, autorizo } = body;
 
     // 1. Validar paso permitido: "1", "3", "4", "comunidad" o "claude-kit" (el paso 2 ya tiene contenido y no usa aviso)
     const pasoStr = String(paso ?? '').trim();
@@ -39,6 +40,15 @@ export const POST: APIRoute = async ({ request }) => {
     };
     const groupId = (groupEnvByPaso[pasoStr] || '').trim();
 
+    // El aviso de los Pasos 5 a 7 de Claude pide la casilla de autorización (Canal growth, 10 dic 2026).
+    // Los demás avisos (Ruta Product y comunidad) no cambian.
+    if (pasoStr === 'claude-kit' && autorizo !== true) {
+      return new Response(
+        JSON.stringify({ ok: false, campo: 'autorizo', error: 'Marca la casilla para que podamos escribirte.' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
     const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || '').trim();
 
     if (!apiKey || !groupId) {
@@ -60,6 +70,9 @@ export const POST: APIRoute = async ({ request }) => {
     const interesStr = typeof interes === 'string' ? interes.trim() : '';
     if (pasoStr === 'comunidad' && INTERESES.includes(interesStr)) {
       mailerliteBody.fields = { interes_comunidad: interesStr };
+    }
+    if (pasoStr === 'claude-kit') {
+      mailerliteBody.fields = { camino: 'claude', paso: 'ruta-claude-kit' };
     }
 
     const enviar = (cuerpo: Record<string, unknown>) =>
@@ -98,6 +111,8 @@ export const POST: APIRoute = async ({ request }) => {
         { status: 502, headers: { 'Content-Type': 'application/json' } }
       );
     }
+
+    if (pasoStr === 'claude-kit') await registrarAutorizacion(emailStr, 'avisoClaude');
 
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,

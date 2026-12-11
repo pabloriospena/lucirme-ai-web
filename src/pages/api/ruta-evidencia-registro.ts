@@ -7,6 +7,7 @@
 // quien compartió. Solo cuenta si el correo es nuevo y distinto al de quien comparte.
 // Si REF_SECRET no está configurada, el registro funciona igual, sin referidos.
 import type { APIRoute } from 'astro';
+import { registrarAutorizacion } from '../../lib/autorizaciones';
 import { crearCodigoRef, enlacePersonal, leerCodigoRef } from '../../lib/ruta-evidencia-ref';
 
 const ML = 'https://connect.mailerlite.com/api/subscribers';
@@ -20,7 +21,7 @@ const json = (cuerpo: Record<string, unknown>, status = 200) =>
 export const POST: APIRoute = async ({ request }) => {
   try {
     const body = await request.json().catch(() => ({}));
-    const { email, honeypot, ref } = body;
+    const { email, honeypot, ref, autorizo, paso } = body;
 
     // Anti-bot: si el campo oculto viene lleno, se responde ok sin registrar
     if (honeypot) return json({ ok: true });
@@ -29,6 +30,11 @@ export const POST: APIRoute = async ({ request }) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailStr || !emailRegex.test(emailStr)) {
       return json({ ok: false, error: 'Por favor ingresa un correo electrónico válido.' }, 400);
+    }
+
+    // La persona debe autorizar que le escribamos (Ley 1581 de 2012). Texto en src/data/autorizacion.ts.
+    if (autorizo !== true) {
+      return json({ ok: false, campo: 'autorizo', error: 'Marca la casilla para que podamos escribirte.' }, 400);
     }
 
     const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || '').trim();
@@ -49,7 +55,12 @@ export const POST: APIRoute = async ({ request }) => {
     };
 
     const miCodigo = secreto ? crearCodigoRef(emailStr, secreto) : '';
-    const fields: Record<string, string> = {};
+    // camino y paso para la Bienvenida por camino (Canal growth, 10 dic 2026). paso es la página del formulario.
+    const pagina = typeof paso === 'string' && /^(hub|paso-\d)$/.test(paso) ? paso : 'hub';
+    const fields: Record<string, string> = {
+      camino: 'evidencia',
+      paso: pagina === 'hub' ? 'ruta-evidencia' : `ruta-evidencia-${pagina}`,
+    };
     if (miCodigo) fields.ruta_enlace = enlacePersonal(miCodigo);
 
     const mlResponse = await fetch(ML, {
@@ -63,6 +74,8 @@ export const POST: APIRoute = async ({ request }) => {
       console.error(`[ruta-evidencia-registro] Error MailerLite ${mlResponse.status}: ${errorText}`);
       return json({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }, 502);
     }
+
+    await registrarAutorizacion(emailStr, 'caminoEvidencia');
 
     // Atribución. Un fallo aquí no debe tumbar el registro, que ya quedó hecho.
     const esNuevo = mlResponse.status === 201;

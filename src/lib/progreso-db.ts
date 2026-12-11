@@ -9,7 +9,8 @@ import { hoyColombia, PUNTOS, type TipoEvento } from "./avance.ts";
 import { aliadoDe, revisarInvitaciones } from "./atipicos.ts";
 import { hayPuntosRedes } from "./puntos.ts";
 import { capturar } from "./medicion.ts";
-import { sincronizarCamino } from "./mailerlite-camino.ts";
+import { sincronizarCamino, slugEvidencia } from "./mailerlite-camino.ts";
+import { RUTA_EVIDENCIA_DATA } from "../data/ruta-evidencia.ts";
 
 export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const;
 export type EstadoProgreso = (typeof ESTADOS)[number];
@@ -23,6 +24,8 @@ export const contenidoValido = (slug: string) => {
   if (r) return { slug, tipo: TIPOS[r.formato] ?? "guia", tema: r.tema ?? null };
   // Pasos de la Ruta Claude, que tiene su propia página y no vive en recursos.ts.
   if (SLUGS_RUTA_CLAUDE.includes(slug)) return { slug, tipo: "ruta", tema: null };
+  // Pasos del camino Evidencia (10 dic 2026): guardan avance como Claude, para el correo del camino.
+  if (RUTA_EVIDENCIA_DATA.some((x) => slugEvidencia(x.numero) === slug)) return { slug, tipo: "ruta", tema: null };
   for (const c of CAMINOS) {
     const p = c.pasos.find((x) => x.slug === slug);
     if (p) return { slug, tipo: TIPOS[p.tipo] ?? "guia", tema: null };

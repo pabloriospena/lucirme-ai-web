@@ -1,8 +1,10 @@
 // Agrega a MailerLite a quien empieza un camino (pedido de Productos y funnel, 9 dic 2026).
 // Reglas: solo si la persona aceptó la casilla de correos (preferencia correos-contenido) y solo si el envío está
 // encendido con MAILERLITE_SYNC_CAMINOS=1. Los campos camino, paso, siguiente_paso_titulo, siguiente_paso_url,
+// 10 dic 2026: encendido con el sí de Pablo. Los pasos gratis de Claude y Evidencia guardan que la persona los abrió.
 // Los campos camino, paso, siguiente_paso_titulo y siguiente_paso_url se crearon en MailerLite el 9 dic 2026; utm_source y segmento usan utm_source_ruta_web y segmento_ruta_web. Un fallo aquí nunca tumba el progreso.
 import { RUTA_CLAUDE_DATA, SLUGS_RUTA_CLAUDE } from "../data/ruta-claude.ts";
+import { RUTA_EVIDENCIA_DATA } from "../data/ruta-evidencia.ts";
 import type { Db } from "./cuenta-datos.ts";
 
 const ML = "https://connect.mailerlite.com/api/subscribers";
@@ -23,11 +25,31 @@ export interface Siguiente {
   url: string;
 }
 
-// Paso que sigue en el camino Claude. Evidencia se suma cuando sus pasos guarden progreso.
+// Los correos necesitan la dirección completa: un enlace /ruta-claude/paso-2 no abre desde MailerLite.
+const SITIO = "https://lucirme.com";
+const completa = (href: string) => (href.startsWith("http") ? href : SITIO + href);
+
+export const slugEvidencia = (numero: string | number) => `ruta-evidencia-paso-${Number(numero)}`;
+
+// Paso que sigue en el camino Claude o Evidencia, con su dirección completa.
 export const siguienteDe = (slug: string): Siguiente | undefined => {
   const i = RUTA_CLAUDE_DATA.findIndex((x) => x.slug === slug);
-  const sig = i >= 0 ? RUTA_CLAUDE_DATA[i + 1] : undefined;
-  return sig ? { titulo: sig.titulo, url: sig.href } : undefined;
+  if (i >= 0) {
+    const sig = RUTA_CLAUDE_DATA[i + 1];
+    return sig ? { titulo: sig.titulo, url: completa(sig.href) } : undefined;
+  }
+  const j = RUTA_EVIDENCIA_DATA.findIndex((x) => slugEvidencia(x.numero) === slug);
+  const sigE = j >= 0 ? RUTA_EVIDENCIA_DATA[j + 1] : undefined;
+  return sigE?.href ? { titulo: sigE.titulo, url: completa(sigE.href) } : undefined;
+};
+
+// Slug del paso gratis que se ve en esta dirección, para guardar que la persona lo abrió. Los de pago no cuentan.
+export const pasoGratisDe = (pathname: string): string | undefined => {
+  const ruta = pathname.replace(/\/+$/, "");
+  const c = RUTA_CLAUDE_DATA.find((x) => x.href === ruta && x.acceso === "gratis");
+  if (c) return c.slug;
+  const e = RUTA_EVIDENCIA_DATA.find((x) => x.href === ruta && x.acceso === "gratis");
+  return e ? slugEvidencia(e.numero) : undefined;
 };
 
 export const aceptoCorreos = async (db: Db, usuarioId: string): Promise<boolean> => {
@@ -67,4 +89,27 @@ export const sincronizarCamino = async (
   });
   if (!r.ok) throw new Error(`MailerLite ${r.status}`);
   return "enviado";
+};
+
+// Quien desmarca la casilla de correos sale de los grupos de Claude y Evidencia, sin borrarse de MailerLite
+// (decisión de Pablo, 10 dic 2026). Si no existe en MailerLite no hay nada que quitar.
+export const quitarDeCaminos = async (
+  email: string,
+  enviar: typeof fetch = fetch,
+): Promise<"quitado" | "apagado" | "no-existe" | "sin-config"> => {
+  if (process.env.MAILERLITE_SYNC_CAMINOS !== "1") return "apagado";
+  const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || "").trim();
+  const grupos = (["claude", "evidencia"] as CaminoCorreo[]).map(grupoDe).filter(Boolean);
+  if (!apiKey || !grupos.length) return "sin-config";
+  const cabeceras = { Authorization: `Bearer ${apiKey}`, Accept: "application/json" };
+  const r = await enviar(`${ML}/${encodeURIComponent(email)}`, { headers: cabeceras });
+  if (r.status === 404) return "no-existe";
+  if (!r.ok) throw new Error(`MailerLite ${r.status}`);
+  const id = (await r.json())?.data?.id;
+  if (!id) return "no-existe";
+  for (const g of grupos) {
+    const d = await enviar(`${ML}/${id}/groups/${g}`, { method: "DELETE", headers: cabeceras });
+    if (!d.ok && d.status !== 404) throw new Error(`MailerLite ${d.status}`);
+  }
+  return "quitado";
 };

@@ -88,12 +88,10 @@ const clerkId = pedidaMuestra ? undefined : idClerk(Astro.locals);
 if (clerkId && hayBaseDeDatos()) {
   guardadas = await leerPreferencias(sql(), clerkId).catch((e) => (console.warn("No se pudieron leer las casillas", e), {}));
 }
-// La casilla de correos todavía no cambia nada en MailerLite y el texto legal no está validado:
-// las dos cosas se ven solo fuera de producción.
-const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
+// La casilla de correos se ve en producción desde el 10 dic 2026: Pablo validó el texto y pidió encender el envío a MailerLite.
 const idCanjes = pedidaMuestra ? undefined : idClerk(Astro.locals);
 const canjes = idCanjes && hayBaseDeDatos() ? await misCanjes(sql(), idCanjes).catch(() => []) : [];
-const casillas = vistaPrevia ? [NOMBRE_AL_INVITAR, CORREOS] : [NOMBRE_AL_INVITAR];
+const casillas = [NOMBRE_AL_INVITAR, CORREOS];
 
 const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
 const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
@@ -355,12 +353,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
           ))}
         </div>
         <p data-casilla-aviso role="status" class="text-xs text-v2-cuerpo"></p>
-        {vistaPrevia && (
-          <!-- PENDIENTE LEGAL: aquí va el texto de Habeas Data cuando lo valide un asesor legal. No se escribe uno propio. -->
-          <div class="rounded-[14px] border-[0.8px] border-dashed border-v2-control px-4 py-3 text-sm text-v2-cuerpo">
-            Solo en vista previa. Aquí va el texto de Habeas Data, pendiente del asesor legal.
-          </div>
-        )}
+        <p class="text-xs text-v2-cuerpo">Puedes darte de baja desde cualquier correo. <a href="/privacidad" class="font-semibold text-v2-accion underline underline-offset-2">Política de privacidad</a>.</p>
       </section>
 
       <section aria-labelledby="t-borrar" class={tarjeta}>
