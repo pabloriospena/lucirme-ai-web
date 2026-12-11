@@ -35,6 +35,8 @@ export interface Recurso {
   acceso?: Acceso;
   // Clave en src/data/precios.ts, solo para recursos de pago.
   precio?: string;
+  // Camino al que pertenece una guía que no es un paso de CAMINOS (Claude, Evidencia, Web). Se usa en el filtro de /recursos.
+  camino?: string;
 }
 
 export type Dificultad = "Para empezar" | "Para avanzar";
@@ -435,6 +437,40 @@ export const RECURSOS: Recurso[] = [
     banda: "guias-herramientas",
     formato: "Herramienta",
     tema: "Imágenes y contenido visual",
+  },
+  // Guías gratis de los caminos, sin correo (Notion, Contenido completo de la web por camino, 9 dic 2026; publicar 11 dic 2026).
+  {
+    slug: "primer-conector",
+    url: "/recursos/primer-conector",
+    titulo: "Qué conector conectar primero",
+    descripcion: "Elige tu primer conector según dónde vive tu trabajo, sin conectar todo de una vez.",
+    banda: "guias-herramientas",
+    formato: "Guía",
+    tema: "Estudiar e investigar con tus documentos",
+    herramienta: "Claude",
+    camino: "claude",
+  },
+  {
+    slug: "grabar-entrevistas",
+    url: "/recursos/grabar-entrevistas",
+    titulo: "Cómo grabar y transcribir entrevistas sin perder citas",
+    descripcion: "Lo mínimo para que tus conversaciones terminen en un texto del que puedas sacar citas exactas.",
+    banda: "guias-herramientas",
+    formato: "Guía",
+    tema: "Producto y decisiones con evidencia",
+    area: "Product Management",
+    camino: "evidencia",
+  },
+  {
+    slug: "voz-con-ia",
+    url: "/recursos/voz-con-ia",
+    titulo: "Voz con IA para tus videos",
+    descripcion: "Cómo darle voz a un video sin grabarte, sin que suene a robot.",
+    banda: "guias-herramientas",
+    formato: "Guía",
+    tema: "Imágenes y contenido visual",
+    area: "Multimedia",
+    camino: "imagenes-y-videos",
   },
   {
     slug: "videos-con-ia",

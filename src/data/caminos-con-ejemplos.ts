@@ -5,7 +5,7 @@
 import { CAMINOS, type Camino, type PasoCamino } from "./caminos.ts";
 import { RUTA_CLAUDE_DATA } from "./ruta-claude.ts";
 import { RUTA_EVIDENCIA_DATA } from "./ruta-evidencia";
-import { PASOS_RUTA_WEB } from "./ruta-web.ts";
+import { PASOS_WEB, urlPasoWeb, WEB_PORTADA } from "./web-camino.ts";
 import { ofertaDe, SLUG_PASOS_5_A_7_CLAUDE, SLUG_KIT_EVIDENCIA } from "./oferta-caminos.ts";
 import { PASO_CON_PLAN_DE_CLAUDE } from "./ruta-claude.ts";
 
@@ -53,23 +53,25 @@ export const CAMINO_EVIDENCIA: Camino = {
   })),
 };
 
+// Camino Web abierto con 7 pasos (Notion, Camino completo. Web, tu página publicada, 7 pasos, 9 dic 2026). Pablo pidió
+// publicarlo el 11 dic 2026. El Paso 2 es un laboratorio que abre pronto.
 export const CAMINO_WEB: Camino = {
   slug: "web",
   titulo: "Web",
+  url: "/ruta-web",
   trayecto: "De una idea a una página publicada",
-  enfoque: "Crea tu propia página web con Google AI Studio, GitHub y Vercel. Todavía no está abierto.",
-  pasos: PASOS_RUTA_WEB.map((p): PasoCamino => ({
-    slug: `ruta-web-paso-${p.numero}`,
-    tipo: "Página web",
+  enfoque: WEB_PORTADA.promesa,
+  pasos: PASOS_WEB.map((p): PasoCamino => ({
+    slug: p.slug,
+    tipo: p.laboratorio ? "Laboratorio" : "Guía",
     titulo: p.titulo,
-    descripcion: "Estamos preparando este paso.",
-    url: "",
+    descripcion: p.lograr,
+    url: urlPasoWeb(p.numero),
     acceso: "gratis",
-    proximamente: true,
   })),
 };
 
-// Los siete caminos que se ven en el inicio y en Sigue con otro camino (Pablo, 10 dic 2026). Claude va junto a
+// Los ocho caminos que se ven en el inicio y en Sigue con otro camino (Pablo, 10 dic 2026; Web desde el 11 dic 2026). Claude va junto a
 // Información y síntesis, y Evidencia junto a Product Management, para que cada camino sugiera uno cercano.
 const porSlug = (slug: string) => CAMINOS.find((c) => c.slug === slug)!;
 export const CAMINOS_VISIBLES: Camino[] = [
@@ -80,4 +82,5 @@ export const CAMINOS_VISIBLES: Camino[] = [
   CAMINO_EVIDENCIA,
   porSlug("carrera-profesional"),
   porSlug("imagenes-y-videos"),
+  CAMINO_WEB,
 ];

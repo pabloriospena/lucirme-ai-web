@@ -1,3 +1,5 @@
+import type { Seccion } from "./paso-guiado.ts";
+
 export interface Recurso {
   id: string;
   titulo: string;
@@ -18,7 +20,153 @@ export interface PasoRuta {
   recursos?: Recurso[];
   loQueHacesHoy?: string[];
   loQueTienesAlTerminar?: string[];
+  /** Paso a paso del camino descongelado (Notion, Camino completo. Product Management, 6 pasos, 9 dic 2026). */
+  pasoAPaso?: PasoAPasoProduct;
 }
+
+export interface PasoAPasoProduct {
+  lograr?: string;
+  secciones: Seccion[];
+  ejemplo?: string;
+  comprobacion?: string;
+}
+
+// Ejemplo que avanza en el camino (Notion, 9 dic 2026). Inventado y marcado.
+export const EJEMPLO_PRODUCT =
+  "Sofía es PM de una app de pagos para tiendas. Su equipo tiene un backlog de 140 tarjetas y una función de cobro por QR que nadie sabe si se usa. Es un caso inventado.";
+
+// Paso a paso de los cinco pasos publicados. Pablo pidió publicarlo el 11 dic 2026. Prompts sin probar.
+// Fuera por ahora: el Paso 6 laboratorio, la Revisión asíncrona y la plantilla de conexión a 17 USD, que todavía no existen.
+export const PASO_A_PASO_PRODUCT: PasoAPasoProduct[] = [
+  {
+    lograr: "Claude o ChatGPT leyendo tu contexto de producto en un proyecto, sin pegar todo cada vez.",
+    secciones: [
+      {
+        titulo: "Paso a paso",
+        lista: [
+          "Crea un proyecto en Claude o ChatGPT con el nombre de tu producto.",
+          "En las instrucciones del proyecto pega el bloque de contexto de producto.",
+          "Sube tres documentos. La visión o el one pager, el roadmap actual y las métricas principales.",
+          "Si usas Claude, conecta Notion o Google Drive en Customize, pestaña Connectors, solo para leer.",
+          "Prueba con la pregunta de control.",
+        ],
+      },
+      {
+        titulo: "Bloque de contexto de producto",
+        prompt: {
+          id: "pm1-contexto",
+          texto:
+            "Contexto de producto\nProducto. NOMBRE, qué problema resuelve y para quién.\nEtapa. Descubrimiento, crecimiento o madurez.\nMétrica principal. Cuál y su valor de hoy.\nEquipo. Cuántas personas y qué roles.\nCómo quiero las respuestas. Cortas, con supuestos marcados y sin inventar datos.",
+        },
+      },
+      {
+        titulo: "Pregunta de control",
+        prompt: {
+          id: "pm1-control",
+          texto:
+            "Con lo que tienes en este proyecto, dime en cinco líneas qué producto es, para quién, qué métrica importa y qué dato te falta para ayudarme mejor.",
+        },
+      },
+    ],
+    comprobacion: "Si la respuesta tiene un dato que no subiste, pregúntale de dónde lo sacó y corrígelo en las instrucciones.",
+  },
+  {
+    lograr: "Hallazgos con cita de tus conversaciones con usuarios y una oportunidad escrita.",
+    secciones: [
+      {
+        titulo: "Paso a paso",
+        lista: [
+          "Reúne tres conversaciones recientes con usuarios, transcritas.",
+          "Pasa cada una por el prompt de hallazgos con cita del ejemplo resuelto de este paso.",
+          "Con los hallazgos que se repiten, escribe la oportunidad.",
+        ],
+      },
+      {
+        titulo: "El prompt",
+        prompt: {
+          id: "pm2-oportunidad",
+          texto:
+            "Con estos hallazgos y sus citas, escribe una oportunidad en una frase con la forma Usuarios de TIPO necesitan NECESIDAD porque MOTIVO. Después dime qué evidencia la respalda y qué suposición falta comprobar.",
+        },
+      },
+      {
+        titulo: "Para ir más a fondo",
+        parrafos: ["El camino Evidencia y su Kit."],
+      },
+    ],
+    ejemplo:
+      "Dos tenderos dicen con otras palabras que el QR falla cuando hay mala señal. Oportunidad, tiendas de barrio necesitan cobrar sin internet estable porque pierden ventas en hora pico.",
+    comprobacion: "La oportunidad no menciona una solución.",
+  },
+  {
+    lograr: "Un backlog con criterio escrito, una apuesta con límite de tiempo y sus primeras historias.",
+    secciones: [
+      {
+        titulo: "Paso a paso",
+        lista: [
+          "Exporta tu backlog en texto, una tarjeta por línea.",
+          "Pégalo en Backlog Detox y clasifica qué hacer ya, qué validar primero y qué archivar.",
+          "Toma lo de hacer ya que más conecta con tu oportunidad.",
+          "Ábrelo en el Constructor de pitches ShapeUp y define problema, límite de tiempo, solución gruesa y lo que queda fuera.",
+          "Convierte el pitch en historias con el prompt.",
+        ],
+      },
+      {
+        titulo: "El prompt",
+        prompt: {
+          id: "pm3-historias",
+          texto:
+            "Convierte este pitch en historias de usuario listas para el equipo. Para cada una da título, Como TIPO quiero ACCIÓN para BENEFICIO, criterios de aceptación verificables y qué queda fuera. Máximo 8 historias. Marca las que dependen de una suposición sin validar.\n\nPITCH",
+        },
+      },
+    ],
+    comprobacion: "Cada criterio de aceptación se puede probar con un sí o un no.",
+  },
+  {
+    lograr: "Un plan de lanzamiento de una página y los mensajes para usuarios, soporte y equipo comercial.",
+    secciones: [
+      {
+        titulo: "Paso a paso",
+        lista: [
+          "Pega tu pitch y tus historias.",
+          "Genera el plan con el prompt.",
+          "Define tú la acción clave que usarás en el Paso 5.",
+          "Comparte el plan con soporte antes del lanzamiento.",
+        ],
+      },
+      {
+        titulo: "El prompt",
+        prompt: {
+          id: "pm4-lanzamiento",
+          texto:
+            "Con este pitch, arma un plan de lanzamiento de una página. Quién lo recibe primero, qué cambia para el usuario, qué puede salir mal y cómo lo detectamos, el mensaje para usuarios en tres frases, lo que soporte debe saber y lo que dice el equipo comercial. Nada de cifras que no estén en el pitch.",
+        },
+      },
+    ],
+    comprobacion: "Soporte puede responder las tres preguntas más probables de un usuario con lo que dice el plan.",
+  },
+  {
+    secciones: [
+      {
+        titulo: "Paso a paso",
+        lista: [
+          "Escribe la acción clave. La única cosa que haría alguien a quien la función le sirvió.",
+          "Define su evento y su ventana. Por ejemplo cobro_qr_completado en 14 días.",
+          "Lee los cuatro números de la guía en tu herramienta de analítica.",
+          "Decide mantener, cambiar o retirar con el prompt.",
+        ],
+      },
+      {
+        titulo: "El prompt",
+        prompt: {
+          id: "pm5-adopcion",
+          texto:
+            "Estos son mis números de adopción de FUNCIÓN en VENTANA. Usuarios que la vieron, que la probaron, que hicieron la acción clave y que la repitieron. Dime en qué paso se pierde más gente, dos hipótesis de por qué y qué dato necesito para elegir entre ellas. Si la muestra es pequeña, dilo.",
+        },
+      },
+    ],
+  },
+];
 
 export const MAILERLITE_GROUPS = {
   RECURSOS_GRATIS: "201424892057355422",

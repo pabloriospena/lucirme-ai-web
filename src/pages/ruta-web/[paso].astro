@@ -1,0 +1,23 @@
+---
+// Pasos del camino Web (Web v2). Texto en src/data/web-camino.ts, tomado de Notion (9 dic 2026).
+import PasoGuiado from "../../components/v2/PasoGuiado.astro";
+import { leerSesion } from "../../lib/cuenta-v2.ts";
+import { pasoWeb, urlPasoWeb, WEB_PORTADA, PASOS_WEB } from "../../data/web-camino.ts";
+
+const numero = Number(/^paso-(\d)$/.exec(Astro.params.paso ?? "")?.[1]);
+const paso = pasoWeb(numero);
+if (!paso) return new Response(null, { status: 404 });
+
+const sesion = await leerSesion(Astro);
+const ultimo = PASOS_WEB.length;
+const siguiente = numero < ultimo ? { numero: numero + 1, href: urlPasoWeb(numero + 1) } : undefined;
+---
+
+<PasoGuiado paso={paso} caminoTitulo="Web" sesion={sesion} siguiente={siguiente} intro={numero === 1 ? WEB_PORTADA.ejemplo : undefined}>
+  {numero === ultimo && (
+    <section slot="fin" class="space-y-2 rounded-[20px] border border-v2-marca-borde bg-v2-marca-tinte p-6">
+      <h2 class="text-base font-bold text-v2-texto">Terminaste el camino</h2>
+      <a href="/ruta-web" class="inline-flex text-sm font-semibold text-v2-accion hover:text-v2-accion-hover">Volver al camino</a>
+    </section>
+  )}
+</PasoGuiado>

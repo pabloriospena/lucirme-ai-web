@@ -25,11 +25,13 @@ const chips = [
   { nombre: "Guías sueltas", href: "#banda-guias-herramientas" },
 ];
 // Filtro por camino (tablero 4B). Una guía es de un camino si es uno de sus pasos o si es de Product Management.
-const caminoDe = (r: { slug: string; area?: string }) =>
-  CAMINOS.find((c) => c.pasos.some((p) => p.slug === r.slug))?.slug ?? (r.area === "Product Management" ? "product-management" : "sin-camino");
+// Las guías de Claude, Evidencia y Web dicen su camino en recursos.ts (campo camino, 11 dic 2026).
+const caminoDe = (r: { slug: string; area?: string; camino?: string }) =>
+  r.camino ?? CAMINOS.find((c) => c.pasos.some((p) => p.slug === r.slug))?.slug ?? (r.area === "Product Management" ? "product-management" : "sin-camino");
 const caminoFiltros = [
   { valor: "todos", nombre: "Todos" },
   ...CAMINOS.map((c) => ({ valor: c.slug, nombre: c.titulo })),
+  ...[CAMINO_CLAUDE, CAMINO_EVIDENCIA].map((c) => ({ valor: c.slug, nombre: c.titulo })),
   { valor: "sin-camino", nombre: "Sin camino" },
 ];
 const filtro = "cursor-pointer border-v2-control bg-v2-fondo text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-accion aria-pressed:text-v2-accion-texto";
@@ -94,7 +96,7 @@ const clase = claseAbierta();
       </div>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CAMINOS.map((c) => <TarjetaCamino camino={c} />)}
-        <TarjetaCamino camino={{ ...CAMINO_WEB, url: "/ruta-web" }} proximamente />
+        <TarjetaCamino camino={CAMINO_WEB} />
       </div>
     </section>
 

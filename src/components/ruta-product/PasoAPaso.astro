@@ -1,0 +1,73 @@
+---
+// Paso a paso de un paso del camino Product Management (Notion, Camino completo. Product Management, 6 pasos, 9 dic 2026).
+// Se muestra antes de los recursos del paso. Sin botón de color.
+import { PASO_A_PASO_PRODUCT } from "../../data/ruta-product";
+
+interface Props {
+  indice: number;
+}
+const datos = PASO_A_PASO_PRODUCT[Astro.props.indice];
+const h3 = "text-lg font-bold text-v2-texto tracking-tight";
+const p = "text-sm sm:text-base text-v2-cuerpo leading-relaxed";
+const secundario =
+  "inline-flex items-center justify-center gap-2 font-semibold bg-v2-fondo border border-v2-borde hover:border-v2-accion text-v2-texto rounded-full py-3 px-5 transition text-sm";
+---
+
+{datos && (
+  <section class="space-y-6 rounded-[20px] border border-v2-borde bg-v2-fondo p-6 sm:p-8" aria-labelledby={`t-paso-a-paso-${Astro.props.indice}`}>
+    <h2 id={`t-paso-a-paso-${Astro.props.indice}`} class="text-xl font-bold text-v2-texto tracking-tight">Hazlo con tu producto</h2>
+    {datos.lograr && (
+      <div class="space-y-2 rounded-[16px] border border-v2-marca-borde bg-v2-marca-tinte p-5">
+        <h3 class="text-base font-bold text-v2-texto">Qué vas a lograr</h3>
+        <p class={p}>{datos.lograr}</p>
+      </div>
+    )}
+    {datos.secciones.map((s) => (
+      <div class="space-y-3">
+        {s.titulo && <h3 class={h3}>{s.titulo}</h3>}
+        {s.parrafos?.map((t) => <p class={p}>{t}</p>)}
+        {s.lista && (
+          <ol class="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-v2-suave">
+            {s.lista.map((t) => <li class={p}>{t}</li>)}
+          </ol>
+        )}
+        {s.prompt && (
+          <div class="space-y-3 rounded-[16px] border border-v2-borde bg-v2-superficie p-5">
+            <pre id={s.prompt.id} class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-v2-texto">{s.prompt.texto}</pre>
+            <button type="button" data-copiar-pm={s.prompt.id} class={secundario}>Copiar prompt</button>
+          </div>
+        )}
+      </div>
+    ))}
+    {datos.ejemplo && (
+      <div class="space-y-2">
+        <h3 class={h3}>El ejemplo avanza</h3>
+        <p class={p}>Ejemplo inventado. {datos.ejemplo}</p>
+      </div>
+    )}
+    {datos.comprobacion && (
+      <div class="space-y-2">
+        <h3 class={h3}>Comprobación</h3>
+        <p class={p}>{datos.comprobacion}</p>
+      </div>
+    )}
+  </section>
+)}
+
+<script is:inline>
+  document.querySelectorAll('[data-copiar-pm]').forEach(function (boton) {
+    if (boton.dataset.listo) return;
+    boton.dataset.listo = '1';
+    var original = boton.textContent;
+    boton.addEventListener('click', function () {
+      var el = document.getElementById(boton.getAttribute('data-copiar-pm'));
+      if (!el) return;
+      var listo = function () {
+        boton.textContent = 'Copiado';
+        if (window.posthog) window.posthog.capture('prompt_copiado', { recurso: 'ruta-product', prompt: boton.getAttribute('data-copiar-pm') });
+        setTimeout(function () { boton.textContent = original; }, 2000);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.textContent || '').then(listo).catch(function () {});
+    });
+  });
+</script>

@@ -1,0 +1,87 @@
+---
+// Guía gratis de un camino, sin correo (Web v2, 11 dic 2026). Texto en src/data/guias-camino.ts.
+// Una página, un trabajo. Sin botón de color: el único enlace lleva de vuelta al camino.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import ContenidoRelacionado from "./ContenidoRelacionado.astro";
+import { leerSesion } from "../../lib/cuenta-v2.ts";
+import type { GuiaCamino } from "../../data/guias-camino.ts";
+
+interface Props {
+  guia: GuiaCamino;
+}
+const { guia } = Astro.props;
+const sesion = await leerSesion(Astro);
+
+const h2 = "text-xl font-bold text-v2-texto tracking-tight";
+const p = "text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl";
+const etiqueta = "inline-flex items-center rounded-full border-[0.8px] px-3 py-1 text-xs font-bold border-v2-marca-borde bg-v2-marca-tinte text-v2-accion";
+const secundario =
+  "inline-flex items-center justify-center gap-2 font-semibold bg-v2-fondo border border-v2-borde hover:border-v2-accion text-v2-texto rounded-full py-3 px-5 transition text-sm";
+---
+
+<LayoutV2 title={`${guia.titulo} | LuciRMe AI`} description={guia.descripcion} sesion={sesion}>
+  <div class="mx-auto w-full max-w-[760px] space-y-10 px-4 py-6 pb-16 sm:px-6">
+    <section class="space-y-4 px-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class={etiqueta}>Guía</span>
+        <span class={etiqueta}>Gratis</span>
+      </div>
+      <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">{guia.titulo}</h1>
+      <p class={p}>{guia.descripcion}</p>
+    </section>
+
+    {guia.secciones.map((s) => (
+      <section class="space-y-3 px-2">
+        {s.titulo && <h2 class={h2}>{s.titulo}</h2>}
+        {s.parrafos?.map((t) => <p class={p}>{t}</p>)}
+        {s.lista && (
+          <ol class="list-decimal space-y-2 pl-5 marker:font-semibold marker:text-v2-suave">
+            {s.lista.map((t) => <li class={p}>{t}</li>)}
+          </ol>
+        )}
+        {s.tabla && (
+          <div class="overflow-x-auto rounded-[16px] border border-v2-borde">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-v2-superficie text-v2-texto">
+                <tr>{s.tabla.cabeceras.map((c) => <th class="px-4 py-3 font-semibold">{c}</th>)}</tr>
+              </thead>
+              <tbody class="text-v2-cuerpo">
+                {s.tabla.filas.map((f) => (
+                  <tr class="border-t border-v2-borde">
+                    {f.map((c, i) => <td class:list={["px-4 py-3 align-top", i === 0 && "font-semibold text-v2-texto"]}>{c}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {s.prompt && (
+          <div class="space-y-3 rounded-[16px] border border-v2-borde bg-v2-superficie p-5">
+            <pre id={s.prompt.id} class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-v2-texto">{s.prompt.texto}</pre>
+            <button type="button" data-copiar-texto={s.prompt.id} class={secundario}>Copiar</button>
+          </div>
+        )}
+      </section>
+    ))}
+
+    <div class="px-2">
+      <ContenidoRelacionado items={[{ titulo: guia.camino.titulo, tipo: "Camino", url: guia.camino.url }]} />
+    </div>
+  </div>
+</LayoutV2>
+
+<script is:inline define:vars={{ slug: guia.slug }}>
+  document.querySelectorAll('[data-copiar-texto]').forEach(function (boton) {
+    var original = boton.textContent;
+    boton.addEventListener('click', function () {
+      var el = document.getElementById(boton.getAttribute('data-copiar-texto'));
+      if (!el) return;
+      var listo = function () {
+        boton.textContent = 'Copiado';
+        if (window.posthog) window.posthog.capture('prompt_copiado', { recurso: slug, prompt: boton.getAttribute('data-copiar-texto') });
+        setTimeout(function () { boton.textContent = original; }, 2000);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.textContent || '').then(listo).catch(function () {});
+    });
+  });
+</script>
