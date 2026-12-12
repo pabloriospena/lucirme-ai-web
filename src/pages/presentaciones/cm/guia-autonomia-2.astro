@@ -1,0 +1,498 @@
+---
+// Guía post-sesión de autonomía 2 · Seguros CM (2 de diciembre de 2026, presencial).
+// Paso a paso para estructurar el trabajo en proyectos de Claude (incluye la guía Etapa 0),
+// los dos proyectos que se armaron (análisis de renovaciones y Excel maestro), la skill de prima anualizada,
+// los límites del plan gratis y los acuerdos. Fuente: grabación de la sesión.
+// Mismo formato de documento tipo Notion que la guía de la sesión 1 (design.md, sección 6).
+import Layout from "../../../layouts/Layout.astro";
+import PromptBox from "../../../components/PromptBox.astro";
+
+const toc = [
+    { id: "resumen", label: "Resumen" },
+    { id: "proyectos", label: "1. Por qué proyectos" },
+    { id: "crear", label: "2. Crear un proyecto" },
+    { id: "renovaciones", label: "3. Análisis de renovaciones" },
+    { id: "skill", label: "4. Skill de prima anualizada" },
+    { id: "excel", label: "5. Excel maestro" },
+    { id: "limites", label: "6. Límites del plan gratis" },
+    { id: "acuerdos", label: "7. Acuerdos" },
+    { id: "siguiente", label: "8. Lo que sigue" },
+];
+
+const partesProyecto = [
+    { titulo: "Un solo objetivo", detalle: "El proyecto resuelve una tarea, no todas. Si mezclas temas, la IA contesta con seguridad, pero mal." },
+    { titulo: "Instrucciones fijas", detalle: "Se escriben una vez y se aplican a cada conversación del proyecto. No hay que repetirlas en cada chat." },
+    { titulo: "Sus propias fuentes", detalle: "Las carpetas, archivos o conexiones que necesita esa tarea, y nada más." },
+];
+
+const pasosCrear = [
+    {
+        titulo: "Abre Proyectos",
+        detalle: "Entra a claude.ai, abre Proyectos en el menú de la izquierda y pulsa Nuevo proyecto.",
+    },
+    {
+        titulo: "Ponle un nombre que diga qué resuelve",
+        detalle: "Por ejemplo \"Renovaciones de pólizas empresariales\". En la descripción escribe el objetivo en una frase.",
+    },
+    {
+        titulo: "Escribe las instrucciones",
+        detalle: "En los tres puntos del proyecto entra a Instrucciones y pega el texto. Abajo están las de los dos proyectos que armamos.",
+    },
+    {
+        titulo: "Conecta las fuentes",
+        detalle:
+            "En Configuración, entra a Plugins y busca Microsoft 365 para que Claude lea OneDrive. En la cuenta de CM esto necesita la aprobación del administrador, que ya quedó solicitada.",
+    },
+    {
+        titulo: "Haz una prueba con un cliente que conozcas",
+        detalle: "Si la respuesta coincide con lo que ya sabes de ese cliente, el proyecto está listo. Si no, ajusta las instrucciones y vuelve a probar.",
+    },
+    {
+        titulo: "Una conversación nueva por cada caso",
+        detalle: "Dentro del proyecto, abre un chat por cliente o por tarea. Las instrucciones y las fuentes ya vienen incluidas.",
+    },
+];
+
+const pasosRenovaciones = [
+    { titulo: "Ubica al cliente", detalle: "Busca la carpeta del cliente en OneDrive." },
+    {
+        titulo: "Identifica la póliza y la vigencia",
+        detalle: "Se parte de la vigencia que está terminando, no de las modificaciones.",
+    },
+    {
+        titulo: "Reúne todos los documentos de esa vigencia",
+        detalle: "Renovación, modificaciones y recibos.",
+    },
+    {
+        titulo: "Compara y concilia",
+        detalle: "Coberturas, deducibles, sublímites, primas y fechas, con la fuente de cada dato.",
+    },
+];
+
+const instruccionesRenovaciones = `Eres analista de renovaciones de pólizas empresariales de CM Seguros.
+Objetivo: revisar los documentos de renovación de un cliente y resumir qué cambia.
+
+Pasos:
+1. Ubica la carpeta del cliente en OneDrive.
+2. Identifica la póliza y la vigencia que está terminando.
+3. Reúne los documentos de esa vigencia: renovación, modificaciones y recibos.
+4. Compara y concilia coberturas, deducibles, sublímites, primas y fechas.
+
+Reglas:
+- Cita siempre de qué documento sale cada dato.
+- Nunca inventes un dato. Si falta, dilo.
+- Para la prima anualizada usa la skill de cálculo de prima.
+
+Entrega: datos de la póliza, prima, estado, línea de tiempo de modificaciones, conciliación de documentos y alertas (por ejemplo, días sin cobertura entre vigencias).`;
+
+const promptRenovacion = `Analiza la renovación de [nombre del cliente], póliza [ramo o número].
+Sigue las instrucciones del proyecto y al final dime qué documentos usaste y qué datos no encontraste.`;
+
+const hallazgosDuvotex = [
+    {
+        titulo: "Explicó el aumento de la prima",
+        detalle: "El incremento viene del aumento en la cobertura de mercancías. Eso da una base clara para hablar con el cliente.",
+    },
+    {
+        titulo: "Encontró un día sin cobertura",
+        detalle: "Las fechas de la vigencia actual y la renovación dejan un día sin cobertura. Vale la pena revisarlo con la aseguradora.",
+    },
+];
+
+const pasosSkill = [
+    {
+        titulo: "Haz el cálculo una vez en una conversación",
+        detalle: "Corrige hasta que el resultado quede bien. Esa conversación es la base de la skill.",
+    },
+    {
+        titulo: "Pide la skill en esa misma conversación",
+        detalle: "Con la petición de abajo. Claude arma la skill con lo que aprendió en el chat.",
+    },
+    {
+        titulo: "Dile al proyecto que la use",
+        detalle: "En las instrucciones del proyecto agrega: \"Para calcular la prima anualizada usa la skill de cálculo de prima\".",
+    },
+];
+
+const promptSkill = `Créame una skill basada en esta conversación para calcular la prima anualizada de una póliza.
+Debe explicar los pasos del cálculo, qué datos necesita y qué hacer si falta alguno. No debe inventar valores.`;
+
+const pasosExcel = [
+    { titulo: "Toma una póliza del Excel maestro", detalle: "El proyecto lee la fila y ve qué campos están vacíos." },
+    { titulo: "Busca los archivos del cliente en OneDrive", detalle: "En la carpeta de ese cliente." },
+    { titulo: "Llena los campos vacíos", detalle: "Usa la skill de prima para los valores que hay que calcular." },
+];
+
+const instruccionesExcel = `Eres el asistente que mantiene al día el Excel maestro de renovaciones de CM Seguros.
+Objetivo: completar los campos vacíos del Excel con la información de las carpetas de cada cliente en OneDrive.
+
+Pasos:
+1. Toma una póliza del Excel maestro.
+2. Busca los archivos de ese cliente en OneDrive.
+3. Llena los campos vacíos. Para la prima anualizada usa la skill de cálculo de prima.
+
+Reglas:
+- Escribe lo que completes en una pestaña nueva del mismo archivo. No cambies los datos originales.
+- Cita de qué archivo sale cada dato.
+- Si no encuentras un dato, déjalo vacío y anótalo.`;
+
+const pendientesEquipo = [
+    "Pedir al administrador la aprobación del plugin de Microsoft 365.",
+    "Averiguar el costo de un plan de pago de Claude y decidir.",
+    "Ordenar las carpetas de OneDrive y dejar el Excel maestro de renovaciones en una sola carpeta.",
+    "Revisar el reporte de renovaciones pendientes que compartimos y enviar comentarios.",
+];
+
+const pendientesPablo = [
+    "Entregar esta guía con el paso a paso para estructurar proyectos en Claude.",
+    "Seguir afinando los dos proyectos y actualizar la ruta del Excel maestro cuando quede en su carpeta.",
+    "Enviar a Yenni el enlace del reporte de renovaciones.",
+];
+
+const siguiente = [
+    {
+        titulo: "Sesión 3: retomar el Excel maestro",
+        detalle:
+            "Idealmente con el plugin de Microsoft 365 aprobado y el plan de pago definido. Si alguno no está listo, avanzamos con el análisis de renovaciones en más clientes.",
+    },
+    {
+        titulo: "Probar el análisis con otros clientes",
+        detalle: "Usa el proyecto con dos o tres renovaciones reales y anota qué ajustarías en las instrucciones.",
+    },
+    {
+        titulo: "Taller para todo el equipo",
+        detalle: "Se hará después de las primeras cuatro sesiones, sin costo adicional.",
+    },
+];
+
+---
+
+<Layout title="Guía sesión de autonomía 2 | Seguros CM" hideHeader hideFooter noindex>
+    <div class="min-h-screen bg-[#FBFBFA] text-[#37352F] font-sans antialiased selection:bg-slate-200">
+        <!-- BARRA SUPERIOR -->
+        <div class="w-full bg-white border-b border-[#E9E9E7] px-4 py-3 sticky top-0 z-30 flex items-center justify-between text-xs text-[#787774] print:hidden">
+            <div class="flex items-center gap-2 overflow-hidden">
+                <span class="font-medium shrink-0">LuciRMe AI</span>
+                <span>/</span>
+                <span class="font-medium shrink-0">Seguros CM</span>
+                <span>/</span>
+                <span class="text-[#37352F] font-semibold truncate">Guía sesión de autonomía 2</span>
+            </div>
+            <button
+                type="button"
+                onclick="window.print()"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#E9E9E7] hover:bg-[#F1F1EF] transition text-[#37352F] font-medium text-xs cursor-pointer shrink-0"
+            >
+                <svg class="w-3.5 h-3.5 text-[#787774]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                </svg>
+                <span class="hidden sm:inline">Exportar / Imprimir</span>
+            </button>
+        </div>
+
+        <div class="max-w-5xl mx-auto px-6 py-10 md:py-14 grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <!-- TABLA DE CONTENIDO -->
+            <aside class="hidden lg:block lg:col-span-3 sticky top-20 self-start text-xs text-[#787774] print:hidden">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#9B9A97] mb-2">En esta guía</div>
+                <nav class="space-y-1 font-medium">
+                    {toc.map((t) => (
+                        <a href={`#${t.id}`} class="block px-2.5 py-1.5 rounded hover:bg-[#F1F1EF] hover:text-[#37352F] transition">
+                            {t.label}
+                        </a>
+                    ))}
+                </nav>
+            </aside>
+
+            <main class="lg:col-span-9 space-y-12 min-w-0">
+                <!-- ENCABEZADO -->
+                <header class="space-y-6 pb-6 border-b border-[#E9E9E7]">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-[#F1F1EF] border border-[#E9E9E7] flex items-center justify-center text-[#37352F] shadow-2xs shrink-0">
+                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <span class="text-xs font-mono uppercase tracking-widest text-[#9B9A97]">Guía post-sesión</span>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#37352F] tracking-tight">
+                                Proyectos en Claude para renovaciones: paso a paso
+                            </h1>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#F7F7F5] border border-[#E9E9E7] rounded-lg p-4 text-xs space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[#9B9A97] w-24 shrink-0 font-medium">Para:</span>
+                                <span class="text-[#37352F] font-semibold">Equipo de Seguros CM</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[#9B9A97] w-24 shrink-0 font-medium">Sesión:</span>
+                                <span class="text-[#37352F] font-semibold">Autonomía 2 · 2 de diciembre de 2026</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[#9B9A97] w-24 shrink-0 font-medium">Elaborado por:</span>
+                                <span class="text-[#37352F] font-semibold">Pablo Ríos · LuciRMe AI</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[#9B9A97] w-24 shrink-0 font-medium">Objetivo:</span>
+                                <span class="text-[#37352F] font-semibold">Armar y usar proyectos en Claude sin ayuda</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="resumen" class="bg-[#F1F1EF] border border-[#E9E9E7] rounded-lg p-4 flex gap-3 text-xs leading-relaxed">
+                        <div class="shrink-0 pt-0.5">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="space-y-2">
+                            <strong class="font-bold block">Resumen</strong>
+                            <p class="text-[#5A5A58]">
+                                En esta sesión dejamos de usar Claude en chats sueltos y lo organizamos en proyectos, uno por problema.
+                                Armamos dos y creamos una skill que ambos pueden usar.
+                            </p>
+                            <ul class="text-[#5A5A58] list-disc pl-4 space-y-1">
+                                <li><strong class="text-[#37352F]">Análisis de renovaciones:</strong> revisa la renovación de un cliente con sus documentos de OneDrive. Lo probamos con la póliza de Duvotex y funcionó.</li>
+                                <li><strong class="text-[#37352F]">Excel maestro de renovaciones:</strong> llena los campos vacíos buscando en las carpetas de cada cliente. Encontró bien las pólizas, pero se frenó por el límite del plan gratis.</li>
+                                <li><strong class="text-[#37352F]">Skill de prima anualizada:</strong> el cálculo queda igual siempre, lo haga quien lo haga.</li>
+                            </ul>
+                            <p class="text-[#787774]">
+                                Las instrucciones de esta guía son un punto de partida: reemplaza lo que está entre [corchetes] y pruébalas
+                                con un caso real antes de darlas por buenas.
+                            </p>
+                        </div>
+                    </div>
+                </header>
+
+                                <section id="proyectos" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">1. Por qué proyectos y no chats sueltos</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            En un chat largo la IA va perdiendo el hilo: olvida lo que le dijiste al principio y mezcla datos. Un proyecto lo evita porque tiene tres cosas.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        {partesProyecto.map((a) => (
+                            <div class="bg-white border border-[#E9E9E7] rounded-lg p-4 space-y-1.5 shadow-2xs">
+                                <h3 class="text-xs font-bold">{a.titulo}</h3>
+                                <p class="text-xs text-[#5A5A58] leading-relaxed">{a.detalle}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <div class="bg-[#F1F1EF] border border-[#E9E9E7] rounded-lg p-4 text-xs leading-relaxed space-y-1">
+                        <strong class="font-bold block">Regla práctica</strong>
+                        <p class="text-[#5A5A58]">Un proyecto por problema, y una conversación nueva por cada cliente o caso dentro del proyecto.</p>
+                    </div>
+                </section>
+
+                <section id="crear" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">2. Cómo crear un proyecto en Claude</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            Este es el paso a paso para armar cualquier proyecto, no solo los de renovaciones.
+                        </p>
+                    </div>
+                    <ol class="space-y-3">
+                        {pasosCrear.map((p, i) => (
+                            <li class="bg-white border border-[#E9E9E7] rounded-lg p-4 flex gap-3 shadow-2xs">
+                                <div class="w-6 h-6 rounded bg-teal-100 text-teal-800 flex items-center justify-center text-xs font-bold shrink-0">
+                                    {i + 1}
+                                </div>
+                                <div class="space-y-1 min-w-0">
+                                    <h3 class="text-sm font-bold">{p.titulo}</h3>
+                                    <p class="text-xs text-[#5A5A58] leading-relaxed">{p.detalle}</p>
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                </section>
+
+                <section id="renovaciones" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">3. Proyecto "Renovaciones de pólizas empresariales"</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            Revisa los documentos de renovación de un cliente y entrega un resumen claro de qué cambia: datos de la póliza, prima, estado, línea de tiempo de modificaciones, conciliación de documentos y alertas.
+                        </p>
+                    </div>
+                    <ol class="space-y-3">
+                        {pasosRenovaciones.map((p, i) => (
+                            <li class="bg-white border border-[#E9E9E7] rounded-lg p-4 flex gap-3 shadow-2xs">
+                                <div class="w-6 h-6 rounded bg-teal-100 text-teal-800 flex items-center justify-center text-xs font-bold shrink-0">
+                                    {i + 1}
+                                </div>
+                                <div class="space-y-1 min-w-0">
+                                    <h3 class="text-sm font-bold">{p.titulo}</h3>
+                                    <p class="text-xs text-[#5A5A58] leading-relaxed">{p.detalle}</p>
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                    <PromptBox titulo="Instrucciones del proyecto (para copiar)" prompt={instruccionesRenovaciones} />
+                    <PromptBox titulo="Pedir el análisis de un cliente" prompt={promptRenovacion} />
+
+                    <div class="space-y-3">
+                        <h3 class="text-sm font-bold">La prueba con Duvotex</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {hallazgosDuvotex.map((a) => (
+                            <div class="bg-white border border-[#E9E9E7] rounded-lg p-4 space-y-1.5 shadow-2xs">
+                                <h3 class="text-xs font-bold">{a.titulo}</h3>
+                                <p class="text-xs text-[#5A5A58] leading-relaxed">{a.detalle}</p>
+                            </div>
+                        ))}
+                    </div>
+                    </div>
+                </section>
+
+                <section id="skill" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">4. La skill de prima anualizada</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            Una skill es una habilidad que le enseñas a Claude una vez y que después cualquier proyecto puede usar. La creamos desde la conversación donde hicimos el cálculo de la prima.
+                        </p>
+                    </div>
+                    <ol class="space-y-3">
+                        {pasosSkill.map((p, i) => (
+                            <li class="bg-white border border-[#E9E9E7] rounded-lg p-4 flex gap-3 shadow-2xs">
+                                <div class="w-6 h-6 rounded bg-teal-100 text-teal-800 flex items-center justify-center text-xs font-bold shrink-0">
+                                    {i + 1}
+                                </div>
+                                <div class="space-y-1 min-w-0">
+                                    <h3 class="text-sm font-bold">{p.titulo}</h3>
+                                    <p class="text-xs text-[#5A5A58] leading-relaxed">{p.detalle}</p>
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                    <PromptBox titulo="Pedir la skill" prompt={promptSkill} />
+                </section>
+
+                <section id="excel" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">5. Proyecto "Automatización de renovaciones" (Excel maestro)</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            Completa el Excel maestro de renovaciones con la información que está en las carpetas de cada cliente.
+                        </p>
+                    </div>
+                    <ol class="space-y-3">
+                        {pasosExcel.map((p, i) => (
+                            <li class="bg-white border border-[#E9E9E7] rounded-lg p-4 flex gap-3 shadow-2xs">
+                                <div class="w-6 h-6 rounded bg-teal-100 text-teal-800 flex items-center justify-center text-xs font-bold shrink-0">
+                                    {i + 1}
+                                </div>
+                                <div class="space-y-1 min-w-0">
+                                    <h3 class="text-sm font-bold">{p.titulo}</h3>
+                                    <p class="text-xs text-[#5A5A58] leading-relaxed">{p.detalle}</p>
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                    <PromptBox titulo="Instrucciones del proyecto (para copiar)" prompt={instruccionesExcel} />
+
+                    <div class="bg-[#F1F1EF] border border-[#E9E9E7] rounded-lg p-4 text-xs leading-relaxed space-y-1">
+                        <strong class="font-bold block">Regla importante</strong>
+                        <p class="text-[#5A5A58]">Lo que llena la IA va en una pestaña nueva del mismo archivo. Los datos originales no se tocan.</p>
+                    </div>
+
+                    <div class="bg-white border border-[#E9E9E7] rounded-lg p-5 space-y-2 shadow-2xs">
+                        <h3 class="text-sm font-bold">Lo que pasó en la prueba</h3>
+                        <p class="text-xs text-[#5A5A58] leading-relaxed">
+                            Identificó bien pólizas de otras aseguradoras, pero se detuvo por exceso de uso. Revisar muchos clientes a la
+                            vez en el plan gratis agota el cupo rápido. Lo retomamos en la sesión 3.
+                        </p>
+                    </div>
+                </section>
+
+                <section id="limites" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">6. Los límites del plan gratis</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            El plan gratis de Claude tiene dos cupos de uso: uno por sesión, que se renueva a las pocas horas, y otro por semana. Si se acaba cualquiera de los dos, Claude se detiene hasta que se renueve.
+                        </p>
+                    </div>
+                    <div class="bg-white border border-[#E9E9E7] rounded-lg p-5 space-y-2 shadow-2xs">
+                        <h3 class="text-sm font-bold">Qué significa para CM</h3>
+                        <p class="text-xs text-[#5A5A58] leading-relaxed">
+                            El análisis de un cliente cabe bien en el plan gratis. Llenar el Excel maestro con todos los clientes no, porque
+                            lee muchos archivos a la vez. Para esa tarea hace falta un plan de pago.
+                        </p>
+                    </div>
+                </section>
+
+                <section id="acuerdos" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">7. Acuerdos</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            Lo que quedó de cada lado al terminar la sesión.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-white border border-[#E9E9E7] rounded-lg p-5 space-y-3 shadow-2xs">
+                            <h3 class="text-sm font-bold">Equipo de Seguros CM</h3>
+                            <ul class="text-xs text-[#5A5A58] list-disc pl-4 space-y-1.5 leading-relaxed">
+                                {pendientesEquipo.map((p) => <li>{p}</li>)}
+                            </ul>
+                        </div>
+                        <div class="bg-white border border-[#E9E9E7] rounded-lg p-5 space-y-3 shadow-2xs">
+                            <h3 class="text-sm font-bold">Pablo</h3>
+                            <ul class="text-xs text-[#5A5A58] list-disc pl-4 space-y-1.5 leading-relaxed">
+                                {pendientesPablo.map((p) => <li>{p}</li>)}
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="siguiente" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">8. Lo que sigue</h2>
+                    </div>
+
+                    <ul class="space-y-3">
+                        {siguiente.map((p) => (
+                            <li class="bg-white border border-[#E9E9E7] rounded-lg p-4 space-y-1 shadow-2xs">
+                                <h3 class="text-sm font-bold">{p.titulo}</h3>
+                                <p class="text-xs text-[#5A5A58] leading-relaxed">{p.detalle}</p>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            </main>
+        </div>
+    </div>
+</Layout>
+
+<!-- AVISO DE COPIADO -->
+<div
+    id="toast"
+    class="fixed bottom-5 right-5 z-50 transform translate-y-10 opacity-0 transition-all duration-200 pointer-events-none print:hidden"
+>
+    <div class="bg-[#37352F] text-white text-xs px-3.5 py-2 rounded-md shadow-lg flex items-center gap-2">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+        </svg>
+        <span>Petición copiada al portapapeles</span>
+    </div>
+</div>
+
+<script>
+    const toast = document.getElementById("toast");
+
+    function showToast() {
+        if (!toast) return;
+        toast.classList.remove("translate-y-10", "opacity-0");
+        setTimeout(() => toast.classList.add("translate-y-10", "opacity-0"), 2200);
+    }
+
+    document.querySelectorAll<HTMLButtonElement>(".copy-prompt").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const text = btn.dataset.prompt ?? "";
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast();
+            } catch {
+                // Sin permiso de portapapeles: no se muestra aviso falso.
+            }
+        });
+    });
+</script>
