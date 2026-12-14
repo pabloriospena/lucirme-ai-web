@@ -54,3 +54,22 @@ test("el checkout lleva monto fijo y firma de integridad, y no sale sin llaves",
   assert.equal(u.searchParams.get("signature:integrity"), createHash("sha256").update(`${REF}9500000COPint_x`).digest("hex"));
   assert.equal(u.searchParams.get("redirect-url"), "https://lucirme.com/comparopoliza/configuracion?pago=wompi");
 });
+
+test("un pago de 62.000 COP con referencia cpe_ da un mes de Esencial, y 95.000 con cpe_ no", async () => {
+  const { pg, q } = await base();
+  const ref = `cpe_${CORREDOR}_d4e5f6`;
+  assert.equal(await aplicarPagoComparopoliza(tx({ reference: ref, amount_in_cents: 9_500_000 }), q), "monto-distinto");
+  assert.equal(await aplicarPagoComparopoliza(tx({ reference: ref, amount_in_cents: 6_200_000 }), q), "esencial-un-mes");
+  const [p] = await q("select plan_suscripcion, plan_vence > now() + interval '27 days' as dura from corredores_perfil");
+  assert.deepEqual(p, { plan_suscripcion: "esencial", dura: true });
+  await pg.close();
+});
+
+test("el checkout de Esencial lleva 62.000 COP", () => {
+  process.env.WOMPI_LLAVE_PUBLICA = "pub_test_x";
+  process.env.WOMPI_SECRETO_INTEGRIDAD = "int_x";
+  const ref = `cpe_${CORREDOR}_d4e5f6`;
+  const u = new URL(urlCobroComparopoliza(ref, ""));
+  assert.equal(u.searchParams.get("amount-in-cents"), "6200000");
+  assert.equal(u.searchParams.get("signature:integrity"), createHash("sha256").update(`${ref}6200000COPint_x`).digest("hex"));
+});
