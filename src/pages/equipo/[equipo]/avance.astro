@@ -12,30 +12,44 @@ import { campo, enlace, principal, seccion, secundario, titulo } from "../../../
 
 const { equipo = "" } = Astro.params;
 const base = `/equipo/${equipo}`;
-const ruta = `${base}/avance`;
+const ruta0 = `${base}/avance`;
 const persona = await personaPortal(Astro.locals);
 if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
 const db = persona ? sql() : undefined;
 const e = persona ? await verEquipo(db!, persona, equipo) : undefined;
 if (e && (e.rol !== "lider" || !e.proyectos[0])) return Astro.redirect(base);
-const proyecto = e ? await verProyecto(db!, persona!, e.id, e.proyectos[0].id) : undefined;
+// Con varios proyectos guiados, el avance se ve de uno a la vez. Sin elegir, el primero.
+const pedido = Astro.url.searchParams.get("proyecto");
+const elegido = e ? (e.proyectos.find((x) => x.id === pedido) ?? e.proyectos[0]) : undefined;
+const proyecto = e && elegido ? await verProyecto(db!, persona!, e.id, elegido.id) : undefined;
+const varios = (e?.proyectos.length ?? 0) > 1;
+// La ruta lleva el proyecto solo cuando hay más de uno, para no cambiar los enlaces de siempre.
+const ruta = varios && proyecto ? `${ruta0}?proyecto=${proyecto.id}` : ruta0;
+const con = (q: string) => `${ruta}${ruta.includes("?") ? "&" : "?"}${q}`;
 
 if (e && proyecto && Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   const r = await asignar(db!, persona!, e.id, proyecto.id, f.get("tarea"), String(f.get("miembro") ?? "") || null);
-  return Astro.redirect(`${ruta}?ver=tarea&${r.ok ? "ok=1" : "error=1"}`, 303);
+  return Astro.redirect(con(`ver=tarea&${r.ok ? "ok=1" : "error=1"}`), 303);
 }
 const porTarea = Astro.url.searchParams.get("ver") === "tarea";
 const porRevisar = proyecto?.tareas.find((t) => t.puedoRevisar);
 const pestana = (activa: boolean) => (activa ? principal : secundario);
 ---
 
-{!persona ? <Entrar destino={ruta} /> : !e || !proyecto ? <SinAcceso correo={persona.email} destino={base} /> : (
+{!persona ? <Entrar destino={ruta0} /> : !e || !proyecto ? <SinAcceso correo={persona.email} destino={base} /> : (
   <LayoutEquipo titulo="Avance del equipo" inicio={base}>
     <div class="flex flex-col gap-1">
       <a href={base} class={enlace}>Volver al inicio</a>
       <h1 class={titulo}>Avance del equipo</h1>
     </div>
+    {varios && (
+      <nav class="flex flex-wrap gap-3" aria-label="Proyecto guiado">
+        {e.proyectos.map((x) => (
+          <a href={`${ruta0}?proyecto=${x.id}`} class={pestana(x.id === proyecto.id)} aria-current={x.id === proyecto.id ? "page" : undefined}>{x.titulo}</a>
+        ))}
+      </nav>
+    )}
     <Guardado />
     {porRevisar && (
       <section class={seccion}>
@@ -47,7 +61,7 @@ const pestana = (activa: boolean) => (activa ? principal : secundario);
     <p class="font-semibold">{proyecto.progreso.listas} de {proyecto.progreso.total} tareas listas</p>
     <nav class="flex gap-3" aria-label="Cómo ver el avance">
       <a href={ruta} class={pestana(!porTarea)} aria-current={!porTarea ? "page" : undefined}>Por persona</a>
-      <a href={`${ruta}?ver=tarea`} class={pestana(porTarea)} aria-current={porTarea ? "page" : undefined}>Por tarea</a>
+      <a href={con("ver=tarea")} class={pestana(porTarea)} aria-current={porTarea ? "page" : undefined}>Por tarea</a>
     </nav>
     <ul class="flex flex-col gap-3">
       {porTarea ? proyecto.tareas.map((t, i) => (

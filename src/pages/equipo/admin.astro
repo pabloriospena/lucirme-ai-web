@@ -3,7 +3,7 @@
 import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
 import Guardado from "../../components/portal/Guardado.astro";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
-import { archivarEquipo, avanceDeEquipos, crearEquipo, fijarAcceso, iniciarProyecto } from "../../lib/equipos.ts";
+import { archivarEquipo, avanceDeEquipos, crearEquipo, fijarAcceso, iniciarProyecto, plantillasPublicadas } from "../../lib/equipos.ts";
 import { PLANTILLA } from "../../lib/equipos-vista.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
 import { campo, dia, enlace, plural, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
@@ -14,6 +14,7 @@ if (!hayBaseDeDatos()) return new Response("Los equipos no están disponibles", 
 const db = sql();
 const equipos = await avanceDeEquipos(db, persona);
 if (!equipos) return new Response("No encontrado", { status: 404 });
+const plantillas = (await plantillasPublicadas(db, persona)) ?? [];
 
 if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
@@ -22,8 +23,11 @@ if (Astro.request.method === "POST") {
   let ok = false;
   if (accion === "crear") {
     const r = await crearEquipo(db, persona, { nombre: f.get("nombre"), hasta: f.get("hasta"), liderNombre: f.get("liderNombre"), liderCorreo: f.get("liderCorreo") });
-    ok = r.ok && (await iniciarProyecto(db, persona, r.id, PLANTILLA)).ok;
-  } else if (accion === "acceso") ok = (await fijarAcceso(db, persona, id, f.get("hasta"))).ok;
+    ok = r.ok;
+    // Los proyectos guiados marcados al crear. Se pueden sumar otros después.
+    for (const slug of f.getAll("plantilla")) if (r.ok) ok = (await iniciarProyecto(db, persona, r.id, slug)).ok && ok;
+  } else if (accion === "iniciar") ok = (await iniciarProyecto(db, persona, id, f.get("plantilla"))).ok;
+  else if (accion === "acceso") ok = (await fijarAcceso(db, persona, id, f.get("hasta"))).ok;
   else if (accion === "archivar") ok = (await archivarEquipo(db, persona, id)).ok;
   return Astro.redirect(`/equipo/admin?${ok ? "ok=1" : "error=1"}`, 303);
 }
@@ -37,8 +41,19 @@ if (Astro.request.method === "POST") {
     <input type="hidden" name="accion" value="crear" />
     <label class="text-sm font-semibold">Nombre del equipo<input name="nombre" required maxlength="120" class={campo} /></label>
     <label class="text-sm font-semibold">Nombre del líder<input name="liderNombre" required maxlength="120" class={campo} /></label>
-    <label class="text-sm font-semibold">Correo de Google del líder<input name="liderCorreo" type="email" required maxlength="160" class={campo} /></label>
+    <label class="text-sm font-semibold">Correo del líder<input name="liderCorreo" type="email" required maxlength="160" class={campo} /></label>
     <label class="text-sm font-semibold">Acceso hasta<input name="hasta" type="date" required class={campo} /></label>
+    {plantillas.length > 0 && (
+      <fieldset class="flex flex-col gap-2">
+        <legend class="text-sm font-semibold">Proyectos guiados para empezar</legend>
+        {plantillas.map((p) => (
+          <label class="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" name="plantilla" value={p.slug} checked={p.slug === PLANTILLA} class="h-5 w-5" />{p.titulo}
+          </label>
+        ))}
+        <p class="text-sm text-v2-cuerpo">Puedes sumar otros después, desde la tarjeta del equipo.</p>
+      </fieldset>
+    )}
     <button class={principal}>Crear equipo</button>
   </form>
 
@@ -47,7 +62,22 @@ if (Astro.request.method === "POST") {
     <section class={seccion}>
       <h2 class="text-[22px] font-bold">{x.nombre}</h2>
       <p class="text-sm text-v2-cuerpo">{plural(x.personas, "persona", "personas")}. Acceso hasta {dia(x.hasta)}.</p>
+      {x.proyectos.length === 0 && <p class="text-sm">Todavía no tiene proyectos guiados.</p>}
       {x.proyectos.map((p) => <p class="text-sm">{p.titulo}: {p.listas} de {p.total} tareas listas.</p>)}
+      {(() => {
+        const faltan = plantillas.filter((p) => !x.proyectos.some((y) => y.slug === p.slug));
+        return faltan.length > 0 && (
+          <form method="post" class="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="accion" value="iniciar" /><input type="hidden" name="equipo" value={x.id} />
+            <label class="min-w-0 flex-1 basis-[240px] text-sm font-semibold">Iniciar otro proyecto guiado
+              <select name="plantilla" required class={campo}>
+                {faltan.map((p) => <option value={p.slug}>{p.titulo}</option>)}
+              </select>
+            </label>
+            <button class={secundario}>Iniciar proyecto</button>
+          </form>
+        );
+      })()}
       <button type="button" class={secundario} data-copiar={`/equipo/${x.id}`}>Copiar enlace del equipo</button>
       <form method="post" class="flex flex-wrap items-end gap-2">
         <input type="hidden" name="accion" value="acceso" /><input type="hidden" name="equipo" value={x.id} />
