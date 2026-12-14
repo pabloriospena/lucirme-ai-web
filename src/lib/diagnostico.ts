@@ -15,8 +15,8 @@ const PROFESIONALES = [
   '/curso-presentaciones',
 ];
 
-export const DIAGNOSTICO_PROFESIONALES = '/empresas#diagnostico';
-export const DIAGNOSTICO_EMPRESAS = '/empresas#diagnostico';
+export const DIAGNOSTICO_PROFESIONALES = '/empresas/diagnostico#diagnostico';
+export const DIAGNOSTICO_EMPRESAS = '/empresas/diagnostico#diagnostico';
 
 export function diagnosticoUrl(pathname: string): string {
   const ruta = pathname.replace(/\/+$/, '') || '/';

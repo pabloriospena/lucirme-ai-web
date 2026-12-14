@@ -5,6 +5,7 @@ import { hotmart } from "./hotmart.ts";
 import { polar } from "./polar.ts";
 import { wompi } from "./wompi.ts";
 import { PRODUCTOS } from "./productos.ts";
+import { aplicarPagoComparopoliza, esReferenciaComparopoliza } from "./comparopoliza.ts";
 import type { ProveedorPago } from "./tipos.ts";
 
 const PROVEEDORES: Record<string, ProveedorPago> = { [hotmart.id]: hotmart, [polar.id]: polar, [wompi.id]: wompi };
@@ -22,6 +23,11 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
 
   let cuerpo: unknown = null;
   try { cuerpo = JSON.parse(texto); } catch {}
+  // Cobros de Comparopóliza (referencia cp_): se aplican en su propia base. Ver comparopoliza.ts.
+  const tx = (cuerpo as any)?.data?.transaction;
+  if (proveedor.id === "wompi" && esReferenciaComparopoliza(String(tx?.reference ?? ""))) {
+    return json({ ok: true, comparopoliza: await aplicarPagoComparopoliza(tx) });
+  }
   const evento = proveedor.leer(cuerpo);
   if (!evento) return json({ ok: true, ignorado: "evento-sin-accion" });
   const lista = PRODUCTOS[proveedor.id] ?? {};

@@ -1,427 +1,923 @@
 ---
-// Empresas con los tableros P6 y P7. Orden: problema, cómo trabajamos, qué recibes,
-// casos reales (tablero 2C), diagnóstico y próximamente. La versión anterior queda en el historial de git.
+// LuciRMe Teams, la puerta Para empresas (14 dic 2026). Sale del documento B2B de Pablo y de Reglas sección 3.
+// Orden: hero con vista previa, cómo funciona y los 4 pilares, conectores, constructor de fases,
+// evidencia antes y después, onboarding E0 a E5, planes, formación puntual, casos, preguntas y Lucki.
+// El botón Empezar abre un flujo de 4 pasos que envía la solicitud a /api/empresas-lead (landing teams).
+// El diagnóstico de procesos que vivía aquí pasó a /empresas/diagnostico.
+// Sin anuncios ni patrocinios en esta página. El chat de contenido general se apaga (sinChat) y va Lucki para empresas.
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import CitasClientes from "../components/v2/CitasClientes.astro";
+import {
+  AREAS, VISTA_PREVIA, RECORRIDO, PILARES, CONECTORES, ESTADOS, FASES_INICIALES, BANCO_FASES,
+  ONBOARDING, PLANES, FORMACION, CASOS, FAQ, LUCKI_B2B, PLANTILLAS,
+} from "../data/empresas-teams.ts";
 
 const serviceJsonLd = {
   "@context": "https://schema.org",
   "@type": "Service",
-  name: "IA aplicada a procesos para empresas",
+  name: "LuciRMe Teams, plataforma de adopción de IA para pymes",
   url: "https://lucirme.com/empresas",
-  description: "Encuentra un cuello de botella operativo en tu empresa, mide cuánto te está costando y decide si vale la pena intervenir, con IA, automatización y adopción autónoma.",
+  description: "Plataforma para que los equipos de una pyme usen la IA en su trabajo diario, con plan por áreas, evidencias de uso y horas ahorradas medidas.",
   provider: { "@id": "https://lucirme.com/#organization" },
   areaServed: "Latinoamérica",
   availableLanguage: "es",
-  audience: { "@type": "Audience", audienceType: "Empresas y equipos" },
+  audience: { "@type": "Audience", audienceType: "Pymes y equipos de trabajo" },
 };
 
-const comoTrabajamos = [
-  { t: "Entendemos el proceso", d: "Primero el proceso real, después la tecnología." },
-  { t: "Lo practicamos con tu equipo", d: "Empezamos con un taller de inmersión sobre el proceso que elegiste." },
-  { t: "Queda andando", d: "Si los números justifican seguir, armamos un ciclo de trabajo a la medida." },
-];
+const estadoClase: Record<string, string> = {
+  "Hecho": "border-v2-exito-borde bg-v2-exito-fondo text-v2-exito",
+  "En curso": "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion",
+  "Por hacer": "border-v2-neutro bg-v2-fondo text-v2-cuerpo",
+  "Activo": "border-v2-exito-borde bg-v2-exito-fondo text-v2-exito",
+  "En configuración": "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion",
+  "Por evaluar": "border-v2-neutro bg-v2-fondo text-v2-cuerpo",
+};
 
-const casos = [
-  { nombre: "Almamotor", detalle: "Automotriz. Equipo administrativo.", servicio: "Taller de Inmersión y Ciclo de Autonomía", texto: "Nos encantó la metodología y la manera de enseñar. Nos diste claridad práctica para aplicar lo aprendido de inmediato en el equipo." },
-  { nombre: "InterobrasER", detalle: "Construcción e infraestructura. Operaciones.", servicio: "Taller de Inmersión y Ciclo de Autonomía", texto: "Un taller productivo y muy necesario. El equipo entendió la situación operativa y vio los beneficios reales de aplicar estos cambios." },
-  { nombre: "Fundación Universitaria La Chinca", detalle: "Educación. Equipo directivo y administrativo.", servicio: "Taller de Inmersión", texto: "Excelente taller práctico con el equipo. Nos dio claridad inmediata para ordenar procesos internos y aplicar cambios que se sostienen." },
-];
-
-// [valor que recibe la API, texto visible, ayuda opcional]
-type Opcion = [string, string, string?];
-const preguntas: { clave: string; multi: boolean; titulo: string; opciones: Opcion[]; otro?: string }[] = [
-  {
-    clave: "proceso", multi: true, titulo: "¿Qué proceso te gustaría mejorar en tu equipo?", otro: "Describe el proceso",
-    opciones: [
-      ["Reportes y consolidación de información", "Reportes e información"],
-      ["Atención y seguimiento de clientes", "Atención a clientes"],
-      ["Documentación", "Documentación"],
-      ["Reuniones y seguimiento", "Reuniones y actas"],
-      ["Procesos administrativos", "Procesos administrativos"],
-      ["Ventas y marketing", "Ventas y comercial"],
-      ["Otro", "Otro"],
-    ],
-  },
-  {
-    clave: "frecuencia", multi: false, titulo: "¿Con qué frecuencia se repite este proceso?",
-    opciones: ["Varias veces al día", "Todos los días", "Varias veces por semana", "Una vez por semana", "Algunas veces al mes"].map((v) => [v, v]),
-  },
-  {
-    clave: "tiempo", multi: false, titulo: "¿Cuánto tiempo toma cada vez?",
-    opciones: [
-      ["Menos de 15 minutos", "Menos de 15 minutos"],
-      ["15–30 minutos", "15 a 30 minutos"],
-      ["30–60 minutos", "30 a 60 minutos"],
-      ["1–2 horas", "1 a 2 horas"],
-      ["Más de 2 horas", "Más de 2 horas"],
-    ],
-  },
-  {
-    clave: "personas", multi: false, titulo: "¿Cuántas personas participan en este proceso?",
-    opciones: ["1 persona", "2 a 3 personas", "4 a 5 personas", "Más de 5 personas"].map((v) => [v, v]),
-  },
-  {
-    clave: "impacto", multi: true, titulo: "¿Qué pasa cuando falla o se retrasa?", otro: "Describe qué pasa",
-    opciones: [
-      ["Perdemos tiempo de trabajo", "Perdemos tiempo de trabajo"],
-      ["Tenemos que repetir tareas o corregir errores", "Repetimos tareas o corregimos errores"],
-      ["Se retrasan otros procesos", "Se retrasan otros procesos"],
-      ["Afecta la atención o satisfacción de los clientes", "Afecta a los clientes"],
-      ["Perdemos oportunidades de venta o clientes", "Perdemos ventas o clientes"],
-      ["Genera costos adicionales", "Genera costos adicionales"],
-      ["Depende demasiado de una persona", "Depende de una sola persona"],
-      ["No tenemos suficiente información para saber qué está fallando", "No sabemos qué está fallando"],
-      ["Otro", "Otro"],
-    ],
-  },
-  {
-    clave: "esfuerzo", multi: false, titulo: "¿Qué tan difícil crees que sería cambiarlo?",
-    opciones: [
-      ["Fácil", "Fácil", "Ajustar hábitos o plantillas"],
-      ["Moderado", "Moderado", "Conectar herramientas"],
-      ["Difícil", "Difícil", "Sistemas antiguos"],
-      ["No tengo idea", "No tengo idea", "Lo revisamos en el diagnóstico"],
-    ],
-  },
-];
-const total = preguntas.length + 1;
-
-const tamanos = ["1-10 personas", "11-50 personas", "51-200 personas", "+200 personas"];
-const sectores = ["Tecnología/SaaS", "Servicios/Consultoría", "Salud/Veterinaria", "Comercio/Retail", "Manufactura/Logística", "Finanzas", "Otro"];
-
+const contenedor = "mx-auto w-full max-w-[1120px] px-5 sm:px-8";
+const seccion = "scroll-mt-24 py-12 sm:py-16";
+const antetitulo = "text-xs font-bold uppercase tracking-[0.6px] text-v2-accion";
+const h2 = "text-[26px] font-extrabold leading-tight text-v2-texto sm:text-[34px]";
+const intro = "max-w-[640px] text-base leading-7 text-v2-cuerpo";
+const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo";
+const pill = "inline-flex items-center rounded-full border-[0.8px] px-3 py-1 text-xs font-bold";
+const ejemplo = `${pill} border-v2-neutro bg-v2-fondo text-v2-cuerpo`;
+const chip = "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-semibold text-v2-texto hover:bg-v2-chip aria-pressed:border-v2-accion aria-pressed:bg-v2-marca-tinte aria-pressed:text-v2-accion aria-selected:border-v2-accion aria-selected:bg-v2-marca-tinte aria-selected:text-v2-accion";
+const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const secundario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-7 text-base font-bold text-v2-texto hover:bg-v2-chip";
 const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
 const etiqueta = "text-sm font-bold text-v2-texto";
-const bloque = "flex flex-col gap-4";
-const h2 = "text-[22px] font-bold text-v2-texto sm:text-[26px]";
+const aviso = "rounded-[14px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm leading-6 text-v2-marca-texto";
+const estrellas = (n: number) => Array.from({ length: 5 }, (_, i) => i < n);
+
+// Datos que usa el script del navegador.
+const datosCliente = {
+  conectores: CONECTORES.map((c) => ({ clave: c.clave, nombre: c.nombre, areas: c.areas })),
+  plantillas: PLANTILLAS,
+  areas: AREAS,
+  fases: [...FASES_INICIALES, ...BANCO_FASES],
+  planes: PLANES.map((p) => ({ clave: p.clave, nombre: p.nombre })),
+  lucki: LUCKI_B2B.map((l) => l.r),
+};
 ---
 
 <LayoutV2
-  title="LuciRMe AI · Empresas | Primero el problema. Después la tecnología."
-  description="Encuentra un cuello de botella operativo en tu empresa, mide cuánto te está costando y decide si vale la pena intervenir. Soluciones con IA, automatización y adopción autónoma por Pablo Ríos."
+  title="LuciRMe Teams · IA para equipos de pymes | LuciRMe AI"
+  description="Tu equipo usa la IA todos los días y lo ves en horas. Plan por áreas, conectores guiados, evidencias de uso y acompañamiento para pymes de 10 a 50 personas."
   jsonLd={serviceJsonLd}
+  sinChat
 >
-  <div class="w-full bg-v2-fondo">
-    <div class="mx-auto flex w-full max-w-[720px] flex-col gap-12 px-5 pb-12 pt-8 sm:px-8 sm:pt-14">
-      <section class={bloque}>
-        <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Empresas</span>
-        <h1 class="text-[32px] font-extrabold leading-tight text-v2-texto sm:text-[44px]">Encuentra qué frena a tu equipo y qué hacer con la IA.</h1>
-        <p class="text-base leading-7 text-v2-cuerpo">Siete preguntas cortas y recibes tu diagnóstico.</p>
-        <a href="#diagnostico" data-accion-principal class="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover sm:w-auto sm:self-start">Empezar diagnóstico</a>
-      </section>
+  <div class="w-full bg-v2-fondo" data-teams>
 
-      <section id="como-trabajamos" class={`${bloque} scroll-mt-20`}>
-        <h2 class={h2}>Cómo trabajamos</h2>
-        <ol class="flex flex-col gap-4">
-          {comoTrabajamos.map((paso, i) => (
-            <li class="flex items-start gap-3">
-              <span aria-hidden="true" class="flex h-9 w-9 flex-none items-center justify-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte text-sm font-bold text-v2-accion">{i + 1}</span>
-              <span class="flex flex-col gap-0.5">
-                <b class="text-base text-v2-texto">{paso.t}</b>
-                <span class="text-sm leading-5 text-v2-cuerpo">{paso.d}</span>
-              </span>
+    <!-- 1. Hero con vista previa -->
+    <section id="inicio" class={`${seccion} bg-v2-superficie`}>
+      <div class={`${contenedor} grid items-start gap-10 lg:grid-cols-[1.05fr_1fr]`}>
+        <div class="flex flex-col gap-5">
+          <span class={`${pill} self-start border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>LuciRMe Teams · Para empresas</span>
+          <h1 class="text-[34px] font-extrabold leading-[1.1] text-v2-texto sm:text-[48px]">Que tu equipo use la IA todos los días, y que se note en las horas.</h1>
+          <p class="text-lg leading-8 text-v2-cuerpo">Para pymes de 10 a 50 personas. Un plan por área, evidencias de uso real y el tiempo que el equipo recupera, todo en un solo lugar y con el método de LuciRMe AI.</p>
+          <div class="flex flex-col gap-3 sm:flex-row">
+            <a href="#empezar" data-abrir-empezar data-accion-principal class={primario}>Empezar</a>
+            <a href="#como-funciona" class={secundario}>Ver cómo funciona</a>
+          </div>
+          <p class="text-sm leading-6 text-v2-cuerpo">Trabaja con las cuentas de ChatGPT, Claude o Gemini que tu empresa ya tiene. No vendemos licencias de IA.</p>
+        </div>
+
+        <div class={`${tarjeta} flex flex-col gap-4 p-5 sm:p-6`} data-vista-previa>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <b class="text-base text-v2-texto">Plan de adopción</b>
+            <span class={ejemplo}>Ejemplo</span>
+          </div>
+          <div role="tablist" aria-label="Área del ejemplo" class="flex flex-wrap gap-2">
+            {VISTA_PREVIA.map((a, i) => (
+              <button type="button" role="tab" id={`tab-${a.clave}`} aria-controls={`panel-${a.clave}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1} class={chip} data-tab={a.clave}>{a.nombre}</button>
+            ))}
+          </div>
+          {VISTA_PREVIA.map((a, i) => (
+            <div role="tabpanel" id={`panel-${a.clave}`} aria-labelledby={`tab-${a.clave}`} class:list={["flex flex-col gap-4", i ? "hidden" : ""]} data-panel={a.clave}>
+              <ul class="flex flex-col gap-2">
+                {a.plan.map((t) => (
+                  <li class="flex items-center justify-between gap-3 rounded-[14px] border-[0.8px] border-v2-borde bg-v2-superficie px-4 py-3">
+                    <span class="text-sm leading-5 text-v2-texto">{t.t}</span>
+                    <span class={`${pill} shrink-0 ${estadoClase[t.e]}`}>{t.e}</span>
+                  </li>
+                ))}
+              </ul>
+              <div class="flex flex-col gap-1 rounded-[14px] border-[0.8px] border-v2-borde p-4">
+                <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-suave">Última evidencia</span>
+                <span class="text-sm leading-6 text-v2-texto">{a.evidencia}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="flex flex-col gap-1 rounded-[14px] bg-v2-marca-tinte p-4">
+                  <span class="text-xs font-bold text-v2-marca-texto">Mejora reportada</span>
+                  <span class="flex gap-0.5" aria-label={`${a.mejora} de 5`}>
+                    {estrellas(a.mejora).map((on) => <span aria-hidden="true" class:list={["text-xl leading-none", on ? "text-v2-accion" : "text-v2-neutro"]}>★</span>)}
+                  </span>
+                </div>
+                <div class="flex flex-col gap-1 rounded-[14px] bg-v2-marca-tinte p-4">
+                  <span class="text-xs font-bold text-v2-marca-texto">Horas ahorradas por semana</span>
+                  <span class="text-2xl font-extrabold text-v2-accion">{a.horas}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+          <p class="text-xs leading-5 text-v2-suave">Datos de ejemplo para mostrar cómo se ve. No son de un cliente.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Cómo funciona y los 4 pilares -->
+    <section id="como-funciona" class={seccion}>
+      <div class={`${contenedor} flex flex-col gap-8`}>
+        <div class="flex flex-col gap-3">
+          <p class={antetitulo}>Cómo funciona</p>
+          <h2 class={h2}>Aprender, conectar, aplicar y medir, en el mismo lugar.</h2>
+          <p class={intro}>La mayoría de equipos aprende una herramienta y a las dos semanas vuelve a lo de antes. Aquí cada cosa que se aprende termina en una tarea real y en una evidencia que dice cuánto tiempo ahorró.</p>
+        </div>
+        <ol class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {RECORRIDO.map((r, i) => (
+            <li class={`${tarjeta} flex flex-col gap-2 p-5`}>
+              <span aria-hidden="true" class="flex h-9 w-9 items-center justify-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte text-sm font-bold text-v2-accion">{i + 1}</span>
+              <b class="text-lg text-v2-texto">{r.t}</b>
+              <span class="text-sm leading-6 text-v2-cuerpo">{r.d}</span>
             </li>
           ))}
         </ol>
-      </section>
 
-      <section id="que-recibes" class={`${bloque} scroll-mt-20`}>
-        <h2 class={h2}>Qué recibes</h2>
-        <div class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
-          <div class="flex flex-wrap gap-2">
-            <span class="rounded-full border-[0.8px] border-v2-neutro px-3 py-1 text-xs font-bold text-v2-cuerpo">Ejemplo</span>
-            <span class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Portal de clientes</span>
-          </div>
-          <h3 class="text-lg font-bold text-v2-texto">Proyecto de tu equipo</h3>
-          <div aria-hidden="true" class="flex gap-1.5">
-            {Array.from({ length: 9 }, (_, i) => <span class={`h-2 flex-1 rounded-full ${i < 4 ? "bg-v2-accion" : "bg-v2-neutro"}`} />)}
-          </div>
-          <p class="text-sm leading-5 text-v2-cuerpo">4 de 9 entregables. Sigue la prueba con el equipo.</p>
-          <p class="text-sm leading-5 text-v2-cuerpo">Fases, entregables y decisiones en un solo lugar.</p>
-        </div>
-      </section>
-
-      <CitasClientes id="t-casos" antetitulo="Casos reales" titulo="Equipos que ya trabajaron con LuciRMe AI" citas={casos} />
-
-      <section id="diagnostico" class="flex scroll-mt-20 flex-col gap-4">
-        <h2 class={h2}>Tu diagnóstico</h2>
-        <div class="flex flex-col rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5 sm:p-6">
-          <div class="flex flex-col gap-2">
-            <span id="step-counter" class="text-sm font-bold text-v2-cuerpo">Paso 1 de {total}</span>
-            <div id="progress-bar" role="progressbar" aria-label="Progreso del diagnóstico" aria-valuemin="1" aria-valuemax={total} aria-valuenow="1" class="flex gap-1.5">
-              {Array.from({ length: total }, (_, i) => <span data-seg class={`h-2 flex-1 rounded-full ${i === 0 ? "bg-v2-accion" : "bg-v2-neutro"}`} />)}
-            </div>
-          </div>
-
-          {preguntas.map((p, i) => (
-            <div class={`wizard-step flex flex-col gap-3 pt-5 ${i ? "hidden" : ""}`} data-paso={i + 1} data-clave={p.clave} data-es-multiple={p.multi ? "1" : "0"}>
-              <h3 id={`pregunta-${p.clave}`} tabindex="-1" class="text-lg font-bold leading-snug text-v2-texto">{p.titulo}</h3>
-              {p.multi && <p class="text-sm text-v2-cuerpo">Puedes elegir varias.</p>}
-              <div class="diag-group" role={p.multi ? "group" : "radiogroup"} aria-labelledby={`pregunta-${p.clave}`}>
-                {p.opciones.map(([valor, texto, ayuda]) => (
-                  <button type="button" class="diag-option" data-valor={valor} data-multi={p.multi ? "1" : "0"} role={p.multi ? "checkbox" : "radio"} aria-checked="false">
-                    <span class="diag-mark" aria-hidden="true"></span>
-                    <span class="diag-body"><span>{texto}</span>{ayuda && <span class="diag-ayuda">{ayuda}</span>}</span>
-                  </button>
+        <div class="grid gap-4 md:grid-cols-2">
+          {PILARES.map((p) => (
+            <article class={`${tarjeta} flex flex-col gap-3 p-6`}>
+              <span class="font-mono text-sm font-bold text-v2-accion">{p.n}</span>
+              <h3 class="text-xl font-bold text-v2-texto">{p.titulo}</h3>
+              <p class="text-sm leading-6 text-v2-cuerpo">{p.d}</p>
+              <ul class="flex flex-col gap-2 pt-1">
+                {p.items.map((it) => (
+                  <li class="flex items-start gap-2 text-sm leading-6 text-v2-texto">
+                    <svg class="mt-1 h-4 w-4 flex-none text-v2-accion" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>
+                    <span>{it.t}{it.enCamino && <span class={`${pill} ml-2 border-v2-pago-borde bg-v2-pago-fondo py-0.5 text-v2-pago-texto`}>Próximamente</span>}</span>
+                  </li>
                 ))}
-              </div>
-              {p.otro && (
-                <input type="text" data-otro={p.clave} aria-label={p.otro} placeholder={p.otro} class={`hidden ${campo}`} />
-              )}
-            </div>
+              </ul>
+            </article>
           ))}
+        </div>
+      </div>
+    </section>
 
-          <form id="company-form" class="wizard-step hidden flex flex-col gap-4 pt-5" data-paso={total} novalidate>
-            <h3 id="pregunta-datos" tabindex="-1" class="text-lg font-bold leading-snug text-v2-texto">¿A dónde enviamos tu diagnóstico?</h3>
-            <label class="flex flex-col gap-1.5"><span class={etiqueta}>Nombre</span>
-              <input id="nombre-input" class={campo} type="text" autocomplete="name" required /></label>
-            <label class="flex flex-col gap-1.5"><span class={etiqueta}>Correo del trabajo</span>
-              <input id="email-input" class={campo} type="email" autocomplete="email" required /></label>
-            <label class="flex flex-col gap-1.5"><span class={etiqueta}>Empresa</span>
-              <input id="empresa-input" class={campo} type="text" autocomplete="organization" required /></label>
-
-            <details class="group rounded-[14px] border-[0.8px] border-v2-borde bg-v2-superficie p-4">
-              <summary class="flex min-h-11 cursor-pointer list-none flex-col gap-1 [&::-webkit-details-marker]:hidden">
-                <span class="flex items-center justify-between gap-3">
-                  <b class="text-base text-v2-texto">Afinar el cálculo</b>
-                  <span class="rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Opcional</span>
-                </span>
-                <span class="text-sm text-v2-cuerpo">Costo por hora, tamaño, sector y ciudad.</span>
-                <span class="text-sm font-bold text-v2-accion group-open:hidden">Abrir ›</span>
-                <span class="hidden text-sm font-bold text-v2-accion group-open:inline">Cerrar</span>
-              </summary>
-              <div class="flex flex-col gap-4 pt-4">
-                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Costo por hora en tu moneda</span>
-                  <input id="costo-input" class={campo} type="number" min="0" inputmode="numeric" /></label>
-                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Tamaño de la empresa</span>
-                  <select id="tamano-select" class={campo}>
-                    <option value="">Sin elegir</option>
-                    {tamanos.map((t) => <option value={t}>{t}</option>)}
-                  </select></label>
-                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Sector</span>
-                  <select id="industria-select" class={campo}>
-                    <option value="">Sin elegir</option>
-                    {sectores.map((s) => <option value={s}>{s.replace("/", " y ")}</option>)}
-                  </select></label>
-                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Ciudad</span>
-                  <input id="ciudad-input" class={campo} type="text" autocomplete="address-level2" /></label>
+    <!-- 3. Catálogo guiado de conectores -->
+    <section id="conectores" class={`${seccion} bg-v2-superficie`}>
+      <div class={`${contenedor} flex flex-col gap-6`}>
+        <div class="flex flex-col gap-3">
+          <p class={antetitulo}>Conectores</p>
+          <h2 class={h2}>Las herramientas que ya usan, con su guía paso a paso.</h2>
+          <p class={intro}>No hace falta integrar sistemas para empezar. Cada conector dice para qué sirve, qué tan difícil es y en qué estado va dentro de tu plan. Toca el estado para cambiarlo.</p>
+        </div>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar por área" data-filtros>
+          <button type="button" class={chip} aria-pressed="true" data-filtro="todas">Todas</button>
+          {AREAS.map((a) => <button type="button" class={chip} aria-pressed="false" data-filtro={a.clave}>{a.nombre}</button>)}
+        </div>
+        <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-lista-conectores>
+          {CONECTORES.map((c) => (
+            <li class={`${tarjeta} flex flex-col gap-3 p-5`} data-conector={c.clave} data-areas={c.areas.join(" ")}>
+              <div class="flex items-start justify-between gap-3">
+                <b class="text-base text-v2-texto">{c.nombre}</b>
+                <button type="button" class={`${pill} min-h-8 shrink-0 cursor-pointer ${estadoClase[c.estado]}`} data-estado={c.estado} aria-label={`Estado de ${c.nombre}. ${c.estado}. Tocar para cambiar`}>{c.estado}</button>
               </div>
-            </details>
+              <p class="text-sm leading-6 text-v2-cuerpo">{c.para}</p>
+              <span class="text-xs font-semibold text-v2-suave">Dificultad {c.dificultad.toLowerCase()}</span>
+              <details class="group">
+                <summary class="flex min-h-11 cursor-pointer list-none items-center text-sm font-bold text-v2-accion [&::-webkit-details-marker]:hidden">
+                  <span class="group-open:hidden">Ver guía ›</span><span class="hidden group-open:inline">Cerrar guía</span>
+                </summary>
+                <ol class="flex flex-col gap-2 pt-1">
+                  {c.guia.map((g, i) => (
+                    <li class="flex gap-2 text-sm leading-6 text-v2-texto">
+                      <span class="font-bold text-v2-accion">{i + 1}.</span><span>{g}</span>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            </li>
+          ))}
+        </ul>
+        <p class="text-xs leading-5 text-v2-suave" data-conteo-conectores role="status">{CONECTORES.length} conectores. Los estados son de ejemplo.</p>
+      </div>
+    </section>
 
-            <input type="text" name="contacto_extra" data-trampa tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+    <!-- 4. Constructor de fases -->
+    <section id="plan" class={seccion}>
+      <div class={`${contenedor} grid gap-8 lg:grid-cols-[1fr_1.1fr]`}>
+        <div class="flex flex-col gap-3">
+          <p class={antetitulo}>Tu plan</p>
+          <h2 class={h2}>Arma las fases en el orden que tiene sentido para tu empresa.</h2>
+          <p class={intro}>Arrastra las fases para cambiar el orden, suma etapas del banco o crea las tuyas. Cada área avanza por su cuenta y el gerente ve en qué fase va cada una.</p>
+          <p class={aviso}>Las fases de este ejemplo son de referencia. En la plataforma trabajas con las fases y la metodología de LuciRMe AI, ajustadas a tu equipo.</p>
+        </div>
+        <div class={`${tarjeta} flex flex-col gap-5 p-5 sm:p-6`} data-constructor>
+          <div class="flex items-center justify-between gap-2">
+            <b class="text-base text-v2-texto">Fases del plan</b>
+            <span class={ejemplo}>Ejemplo</span>
+          </div>
+          <ol class="flex flex-col gap-2" data-fases aria-label="Fases del plan, en orden">
+            {FASES_INICIALES.map((f) => (
+              <li draggable="true" data-fase class="flex min-h-[52px] items-center gap-3 rounded-[14px] border-[0.8px] border-v2-borde bg-v2-superficie px-3">
+                <span aria-hidden="true" class="cursor-grab text-v2-suave">⋮⋮</span>
+                <span class="flex-1 text-sm font-semibold text-v2-texto" data-nombre>{f}</span>
+                <button type="button" class="h-11 w-11 rounded-full text-v2-cuerpo hover:bg-v2-chip" data-subir aria-label={`Subir ${f}`}>↑</button>
+                <button type="button" class="h-11 w-11 rounded-full text-v2-cuerpo hover:bg-v2-chip" data-bajar aria-label={`Bajar ${f}`}>↓</button>
+                <button type="button" class="h-11 w-11 rounded-full text-v2-cuerpo hover:bg-v2-chip" data-quitar aria-label={`Quitar ${f}`}>×</button>
+              </li>
+            ))}
+          </ol>
+          <div class="flex flex-col gap-2">
+            <span class="text-sm font-bold text-v2-texto">Banco de fases</span>
+            <div class="flex flex-wrap gap-2" data-banco>
+              {BANCO_FASES.map((f) => <button type="button" class={chip} data-agregar={f}>+ {f}</button>)}
+            </div>
+          </div>
+          <form class="flex gap-2" data-fase-propia>
+            <label class="sr-only" for="fase-propia">Nombre de tu fase</label>
+            <input id="fase-propia" class={campo} type="text" maxlength="60" placeholder="Crea tu propia fase" />
+            <button type="submit" class={`${secundario} shrink-0 px-5`}>Agregar</button>
           </form>
+          <p class="text-xs text-v2-suave" role="status" data-estado-fases></p>
+        </div>
+      </div>
+    </section>
 
-          <p id="diag-count" role="status" class="diag-count"></p>
-          <div id="diag-error" role="alert" class="diag-error hidden">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
-            <span id="diag-error-texto"></span>
+    <!-- 5. Evidencia real, antes y después -->
+    <section id="evidencia" class={`${seccion} bg-v2-superficie`}>
+      <div class={`${contenedor} grid gap-8 lg:grid-cols-[1fr_1.1fr]`}>
+        <div class="flex flex-col gap-3">
+          <p class={antetitulo}>Evidencia real</p>
+          <h2 class={h2}>Cada mejora queda escrita, con el antes y el después.</h2>
+          <p class={intro}>Quien usa la IA en una tarea sube lo que hizo, cuánto tiempo le tomaba antes y cuánto le toma ahora. Su líder lo califica y el equipo comenta. Así se sabe qué funciona y se copia en otras áreas.</p>
+        </div>
+        <article class={`${tarjeta} flex flex-col gap-5 p-5 sm:p-6`} data-evidencia>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <b class="text-base text-v2-texto">Informe semanal de ventas</b>
+            <span class={ejemplo}>Ejemplo</span>
           </div>
-          <button id="submit-btn" form="company-form" type="submit" class="mt-2 hidden min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-wait">Ver mi diagnóstico</button>
-          <div class="diag-nav">
-            <button class="diag-sec hidden" id="btn-prev" type="button">Atrás</button>
-            <button class="diag-sec diag-next" id="btn-next" type="button" aria-disabled="true">Siguiente</button>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="flex flex-col gap-1 rounded-[14px] border-[0.8px] border-v2-borde p-4">
+              <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-suave">Antes</span>
+              <span class="text-sm leading-6 text-v2-texto">Tres horas cada lunes copiando datos de cuatro archivos a una hoja.</span>
+            </div>
+            <div class="flex flex-col gap-1 rounded-[14px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4">
+              <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-marca-texto">Después</span>
+              <span class="text-sm leading-6 text-v2-texto">Cuarenta minutos con una plantilla y el asistente que arma el resumen.</span>
+            </div>
+          </div>
+          <div class="flex flex-col gap-2">
+            <span class="text-sm font-bold text-v2-texto" id="t-calificacion">¿Qué tanto mejoró?</span>
+            <div class="flex gap-1" role="radiogroup" aria-labelledby="t-calificacion" data-calificacion>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button type="button" role="radio" aria-checked={n === 4 ? "true" : "false"} aria-label={`${n} de 5`} data-valor={n} class:list={["h-11 w-11 rounded-full text-2xl leading-none hover:bg-v2-chip", n <= 4 ? "text-v2-accion" : "text-v2-neutro"]}>★</button>
+              ))}
+            </div>
+          </div>
+          <div class="flex flex-col gap-3">
+            <span class="text-sm font-bold text-v2-texto">Comentarios</span>
+            <ul class="flex flex-col gap-2" data-comentarios>
+              <li class="flex flex-col gap-0.5 rounded-[14px] bg-v2-superficie p-3">
+                <b class="text-xs text-v2-texto">Líder de ventas</b>
+                <span class="text-sm leading-6 text-v2-cuerpo">Lo revisé y cuadra con el sistema. Pásale la plantilla a Laura para el informe de cartera.</span>
+              </li>
+              <li class="flex flex-col gap-0.5 rounded-[14px] bg-v2-superficie p-3">
+                <b class="text-xs text-v2-texto">Mentor de LuciRMe AI</b>
+                <span class="text-sm leading-6 text-v2-cuerpo">Buen caso. Si guardas el prompt en el proyecto compartido, el resto del equipo lo usa igual.</span>
+              </li>
+            </ul>
+            <form class="flex gap-2" data-comentar>
+              <label class="sr-only" for="nuevo-comentario">Escribe un comentario</label>
+              <input id="nuevo-comentario" class={campo} type="text" maxlength="200" placeholder="Escribe un comentario" />
+              <button type="submit" class={`${secundario} shrink-0 px-5`}>Enviar</button>
+            </form>
+          </div>
+          <p class="text-xs leading-5 text-v2-suave">Ejemplo para mostrar cómo funciona. Tu comentario no se guarda.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 6. Onboarding E0 a E5 -->
+    <section id="onboarding" class={seccion}>
+      <div class={`${contenedor} flex flex-col gap-6`}>
+        <div class="flex flex-col gap-3">
+          <p class={antetitulo}>Onboarding</p>
+          <h2 class={h2}>Seis etapas para arrancar, de E0 a E5.</h2>
+          <p class={intro}>Toca cada etapa para ver qué pasa en ella. En el plan Acompañamiento en vivo las recorremos contigo en sesiones.</p>
+        </div>
+        <div role="tablist" aria-label="Etapas del onboarding" class="grid grid-cols-3 gap-2 sm:grid-cols-6" data-onboarding>
+          {ONBOARDING.map((o, i) => (
+            <button type="button" role="tab" id={`tab-${o.e}`} aria-controls={`etapa-${o.e}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1} data-etapa={o.e}
+              class="flex min-h-[64px] cursor-pointer flex-col items-start justify-center gap-0.5 rounded-[14px] border-[0.8px] border-v2-borde bg-v2-fondo px-3 text-left hover:bg-v2-chip aria-selected:border-v2-accion aria-selected:bg-v2-marca-tinte">
+              <span class="font-mono text-sm font-bold text-v2-accion">{o.e}</span>
+              <span class="text-xs font-semibold leading-4 text-v2-texto">{o.t}</span>
+            </button>
+          ))}
+        </div>
+        <div aria-hidden="true" class="h-2 w-full overflow-hidden rounded-full bg-v2-barra-fondo"><div class="h-full rounded-full bg-v2-barra-relleno transition-all" style="width:16.6%" data-barra-onboarding></div></div>
+        {ONBOARDING.map((o, i) => (
+          <div role="tabpanel" id={`etapa-${o.e}`} aria-labelledby={`tab-${o.e}`} class:list={[`${tarjeta} flex flex-col gap-2 p-5`, i ? "hidden" : ""]} data-panel-etapa={o.e}>
+            <b class="text-lg text-v2-texto">{o.e} · {o.t}</b>
+            <p class="text-base leading-7 text-v2-cuerpo">{o.d}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- 7. Planes -->
+    <section id="planes" class={`${seccion} bg-v2-superficie`}>
+      <div class={`${contenedor} flex flex-col gap-6`}>
+        <div class="flex flex-col gap-3">
+          <p class={antetitulo}>Planes</p>
+          <h2 class={h2}>La misma plataforma. Cambia cuánto te acompañamos.</h2>
+          <p class={intro}>Los tres planes incluyen hasta 10 personas. Una empresa puede entrar por uno y cambiar a otro sin perder su historia.</p>
+        </div>
+
+        <div class={`${tarjeta} flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between`}>
+          <label for="tamano-equipo" class="flex flex-col gap-1">
+            <b class="text-base text-v2-texto">¿Cuántas personas tiene tu equipo?</b>
+            <span class="text-sm text-v2-cuerpo" data-resumen-tamano role="status">10 personas, todas incluidas en el plan.</span>
+          </label>
+          <div class="flex items-center gap-3 sm:min-w-[340px]">
+            <input id="tamano-equipo" type="range" min="10" max="60" step="1" value="10" class="w-full accent-[var(--color-v2-accion)]" data-tamano />
+            <output for="tamano-equipo" class="min-w-[56px] text-right text-xl font-extrabold text-v2-accion" data-tamano-valor>10</output>
           </div>
         </div>
-      </section>
 
-      <section class={bloque}>
-        <h2 class={h2}>Próximamente</h2>
-        <div class="flex flex-col items-start gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-superficie p-5">
-          <span class="rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
-          <b class="text-lg text-v2-texto">Pymes y Enterprise</b>
+        <div class="grid gap-4 lg:grid-cols-3">
+          {PLANES.map((p) => (
+            <article class:list={[`${tarjeta} relative flex flex-col gap-4 p-6`, p.recomendado ? "border-[1.6px] border-v2-accion" : ""]}>
+              {p.recomendado && <span class={`${pill} absolute -top-3 left-6 border-v2-accion bg-v2-accion text-v2-accion-texto`}>Recomendado</span>}
+              <h3 class="text-xl font-bold text-v2-texto">Plan {p.nombre}</h3>
+              <p class="text-sm leading-6 text-v2-cuerpo">{p.para}</p>
+              <p class="text-sm font-bold text-v2-texto" data-usuarios-plan>Hasta 10 personas incluidas</p>
+              <ul class="flex flex-col gap-2">
+                {p.incluye.map((i) => (
+                  <li class="flex items-start gap-2 text-sm leading-6 text-v2-texto">
+                    <svg class="mt-1 h-4 w-4 flex-none text-v2-accion" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>
+                    <span>{i}</span>
+                  </li>
+                ))}
+                {p.noIncluye.map((i) => (
+                  <li class="flex items-start gap-2 text-sm leading-6 text-v2-suave">
+                    <svg class="mt-1 h-4 w-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg>
+                    <span>Sin {i.charAt(0).toLowerCase() + i.slice(1)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p class="mt-auto text-sm leading-6 text-v2-cuerpo">El valor depende del tamaño del equipo. Te lo damos al empezar.</p>
+              <a href="#empezar" data-abrir-empezar data-plan={p.clave} class={p.recomendado ? primario : secundario}>Empezar con {p.nombre}</a>
+            </article>
+          ))}
         </div>
-      </section>
-    </div>
+        <p class={aviso}>Los planes no incluyen licencias ni suscripciones de ChatGPT, Claude o Gemini. LuciRMe Teams trabaja sobre las cuentas que tu empresa ya tiene.</p>
+
+        <!-- Formación puntual, separada de los planes -->
+        <div class="mt-6 flex flex-col gap-4 border-t-[0.8px] border-v2-borde pt-10" id="formacion">
+          <h3 class="text-[22px] font-extrabold text-v2-texto sm:text-[26px]">¿Prefieres formación puntual sin suscripción?</h3>
+          <p class={intro}>Un pago único para capacitar al equipo. Al terminar, si quieren seguir con evidencias, pasan a un plan.</p>
+          <div class="grid gap-4 md:grid-cols-2">
+            {FORMACION.map((f) => (
+              <article class={`${tarjeta} flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between`}>
+                <div class="flex flex-col gap-2">
+                  <b class="text-lg text-v2-texto">{f.nombre}</b>
+                  <p class="text-sm leading-6 text-v2-cuerpo">{f.d}</p>
+                </div>
+                <button type="button" class={`${secundario} shrink-0`} data-abrir-cotizacion={f.clave}>Pedir cotización</button>
+              </article>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. Casos -->
+    <section id="casos" class={seccion}>
+      <div class={`${contenedor} max-w-[760px]`}>
+        <CitasClientes id="t-casos" antetitulo="Casos reales" titulo="Equipos que ya trabajaron con LuciRMe AI" citas={CASOS} />
+      </div>
+    </section>
+
+    <!-- 9. Preguntas y Lucki -->
+    <section id="preguntas" class={`${seccion} bg-v2-superficie`}>
+      <div class={`${contenedor} grid gap-8 lg:grid-cols-[1.2fr_1fr]`}>
+        <div class="flex flex-col gap-4">
+          <p class={antetitulo}>Preguntas</p>
+          <h2 class={h2}>Lo que suelen preguntar las empresas.</h2>
+          <div class="flex flex-col gap-2">
+            {FAQ.map((f) => (
+              <details class={`${tarjeta} group p-0`}>
+                <summary class="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 px-5 text-base font-bold text-v2-texto [&::-webkit-details-marker]:hidden">
+                  {f.p}<span aria-hidden="true" class="text-v2-accion group-open:rotate-45 transition-transform">+</span>
+                </summary>
+                <p class="px-5 pb-5 text-sm leading-6 text-v2-cuerpo">{f.r}</p>
+              </details>
+            ))}
+          </div>
+          <p class="text-sm leading-6 text-v2-cuerpo">¿No sabes qué proceso mejorar primero? <a href="/empresas/diagnostico" class="font-bold text-v2-accion underline">Haz el diagnóstico de procesos</a>.</p>
+        </div>
+
+        <aside class={`${tarjeta} flex flex-col gap-4 self-start p-5 sm:p-6`} aria-labelledby="t-lucki" data-lucki>
+          <div class="flex items-center gap-3">
+            <span aria-hidden="true" class="flex h-11 w-11 items-center justify-center rounded-full bg-v2-accion text-base font-extrabold text-v2-accion-texto">L</span>
+            <div class="flex flex-col">
+              <b id="t-lucki" class="text-base text-v2-texto">Lucki para empresas</b>
+              <span class="text-xs text-v2-cuerpo">Respuestas rápidas sobre LuciRMe Teams</span>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {LUCKI_B2B.map((l, i) => <button type="button" class={chip} aria-pressed="false" data-lucki-pregunta={i}>{l.p}</button>)}
+          </div>
+          <p class="min-h-[72px] rounded-[14px] bg-v2-superficie p-4 text-sm leading-6 text-v2-texto" role="status" data-lucki-respuesta>Elige una pregunta y te respondo.</p>
+          <a href="/whatsapp?text=Hola%20Pablo,%20quiero%20saber%20m%C3%A1s%20de%20LuciRMe%20Teams" class="text-sm font-bold text-v2-accion underline">¿Otra pregunta? Escríbele a Pablo por WhatsApp</a>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 10. Cierre -->
+    <section class={seccion}>
+      <div class={`${contenedor} flex flex-col items-start gap-4 sm:items-center sm:text-center`}>
+        <h2 class={h2}>Empieza con tu equipo esta semana.</h2>
+        <p class={intro}>Cuatro pasos. Al final eliges el plan y te escribimos para activarlo.</p>
+        <a href="#empezar" data-abrir-empezar class={primario}>Empezar</a>
+      </div>
+    </section>
   </div>
 
-  <style is:global>
-  #diagnostico .diag-group { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
-  #diagnostico .diag-option { min-height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; text-align: left; border: 0.8px solid var(--color-v2-control); border-radius: 14px; background: var(--color-v2-fondo); color: var(--color-v2-texto); font-size: 16px; line-height: 24px; cursor: pointer; }
-  #diagnostico .diag-option[data-sel] { border: 1.6px solid var(--color-v2-accion); background: var(--color-v2-marca-tinte); }
-  #diagnostico .diag-option[data-error] { border-color: var(--color-v2-error); }
-  #diagnostico .diag-option:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-v2-fondo), 0 0 0 5px var(--color-v2-foco); }
-  #diagnostico .diag-mark { flex: 0 0 24px; height: 24px; border-radius: 50%; border: 0.8px solid var(--color-v2-control); background: var(--color-v2-fondo); display: flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; }
-  #diagnostico .diag-option[data-multi="1"] .diag-mark { border-radius: 8px; }
-  #diagnostico .diag-option[data-error] .diag-mark { border-color: var(--color-v2-error); }
-  #diagnostico .diag-option[data-sel] .diag-mark { border-color: var(--color-v2-accion); }
-  #diagnostico .diag-option[data-sel][data-multi="0"] .diag-mark::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--color-v2-accion); }
-  #diagnostico .diag-option[data-sel][data-multi="1"] .diag-mark { background: var(--color-v2-accion); }
-  #diagnostico .diag-option[data-sel][data-multi="1"] .diag-mark::after { content: ""; width: 6px; height: 11px; margin-top: -2px; border: solid var(--color-v2-accion-texto); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
-  #diagnostico .diag-body { display: flex; flex-direction: column; font-size: 16px; line-height: 24px; }
-  #diagnostico .diag-ayuda { font-size: 14px; line-height: 20px; color: var(--color-v2-cuerpo); }
-  #diagnostico .diag-count { min-height: 20px; margin: 8px 0 0; font-size: 14px; color: var(--color-v2-cuerpo); }
-  #diagnostico .diag-error { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 12px 16px; border: 0.8px solid var(--color-v2-error); border-radius: 14px; background: var(--color-v2-fondo); color: var(--color-v2-error); font-size: 14px; line-height: 20px; font-weight: 600; }
-  #diagnostico .diag-error.hidden { display: none; }
-  #diagnostico .diag-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 0.8px solid var(--color-v2-borde); }
-  #diagnostico .diag-sec { min-height: 52px; padding: 0 28px; border: 0.8px solid var(--color-v2-control); border-radius: 9999px; background: var(--color-v2-fondo); color: var(--color-v2-texto); font-size: 16px; font-weight: 700; cursor: pointer; }
-  #diagnostico .diag-sec:hover { background: var(--color-v2-chip); }
-  #diagnostico .diag-sec.hidden { display: none; }
-  #diagnostico .diag-next { margin-left: auto; }
-  #diagnostico .diag-next[aria-disabled="true"] { color: var(--color-v2-cuerpo); border-color: var(--color-v2-borde); cursor: not-allowed; }
-</style>
+  <!-- Flujo Empezar, 4 pasos. También sirve para pedir cotización de formación puntual. -->
+  <dialog id="empezar" class="m-auto w-[min(640px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-0 text-v2-texto backdrop:bg-[#0f172b]/50" aria-labelledby="t-empezar" data-flujo>
+    <form method="dialog" class="flex flex-col gap-5 p-5 sm:p-7" novalidate data-form-flujo>
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex flex-col gap-1">
+          <span class="text-sm font-bold text-v2-cuerpo" data-contador-paso>Paso 1 de 4</span>
+          <h2 id="t-empezar" class="text-[22px] font-extrabold leading-tight" data-titulo-flujo>Crea la cuenta de tu empresa</h2>
+        </div>
+        <button type="button" class="h-11 w-11 shrink-0 rounded-full border-[0.8px] border-v2-control text-xl hover:bg-v2-chip" aria-label="Cerrar" data-cerrar>×</button>
+      </div>
+      <div class="flex gap-1.5" aria-hidden="true" data-barra-flujo>
+        {[1, 2, 3, 4].map((n) => <span class:list={["h-2 flex-1 rounded-full", n === 1 ? "bg-v2-accion" : "bg-v2-neutro"]} data-seg></span>)}
+      </div>
+
+      <!-- Paso 1 -->
+      <fieldset class="flex flex-col gap-4" data-paso="1">
+        <legend class="sr-only">Datos de la empresa</legend>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>Nombre de la empresa</span><input class={campo} name="empresa" autocomplete="organization" required /></label>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>Tu nombre</span><input class={campo} name="nombre" autocomplete="name" required /></label>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>Correo del trabajo</span><input class={campo} name="correo" type="email" autocomplete="email" required /></label>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>WhatsApp, opcional</span><input class={campo} name="whatsapp" type="tel" autocomplete="tel" /></label>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>Personas en el equipo</span>
+          <input class={campo} name="tamano" type="number" min="1" max="500" value="10" inputmode="numeric" required />
+          <span class="text-sm text-v2-cuerpo" data-nota-tamano>Hasta 10 personas van incluidas en cualquier plan.</span>
+        </label>
+        <p class="text-sm leading-6 text-v2-cuerpo">Tu acceso se crea con tu correo en la página Entrar. No te pedimos contraseña aquí.</p>
+      </fieldset>
+
+      <!-- Paso 2 -->
+      <fieldset class="hidden flex-col gap-4" data-paso="2">
+        <legend class={etiqueta}>¿Qué tipo de empresa es?</legend>
+        <div class="flex flex-col gap-2">
+          {PLANTILLAS.map((p, i) => (
+            <label class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] border-[0.8px] border-v2-control px-4 has-[:checked]:border-[1.6px] has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
+              <input type="radio" name="plantilla" value={p.clave} checked={i === 0} class="h-5 w-5 accent-[var(--color-v2-accion)]" />
+              <span class="text-base">{p.nombre}</span>
+            </label>
+          ))}
+        </div>
+        <span class={etiqueta}>Áreas que arrancan</span>
+        <div class="flex flex-wrap gap-2" data-areas-flujo>
+          {AREAS.map((a) => (
+            <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[0.8px] border-v2-control px-4 text-sm font-semibold has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte has-[:checked]:text-v2-accion">
+              <input type="checkbox" name="areas" value={a.clave} class="h-4 w-4 accent-[var(--color-v2-accion)]" />{a.nombre}
+            </label>
+          ))}
+        </div>
+        <span class={etiqueta}>Fases recomendadas</span>
+        <div class="flex flex-wrap gap-2">
+          {[...FASES_INICIALES, ...BANCO_FASES].map((f, i) => (
+            <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[0.8px] border-v2-control px-4 text-sm font-semibold has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte has-[:checked]:text-v2-accion">
+              <input type="checkbox" name="fases" value={f} checked={i < 4} class="h-4 w-4 accent-[var(--color-v2-accion)]" />{f}
+            </label>
+          ))}
+        </div>
+        <p class="text-sm text-v2-cuerpo">Las fases son de referencia. Las ajustamos con tu equipo.</p>
+      </fieldset>
+
+      <!-- Paso 3 -->
+      <fieldset class="hidden flex-col gap-4" data-paso="3">
+        <legend class={etiqueta}>Conectores recomendados para tus áreas</legend>
+        <div class="flex flex-wrap gap-2" data-conectores-flujo></div>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>¿Qué quiere resolver primero tu equipo?</span>
+          <textarea class={`${campo} min-h-[112px] py-3`} name="consultas" maxlength="400" placeholder="Por ejemplo, el informe semanal nos toma toda la mañana del lunes"></textarea>
+        </label>
+      </fieldset>
+
+      <!-- Paso 4 -->
+      <fieldset class="hidden flex-col gap-4" data-paso="4">
+        <legend class={etiqueta}>Elige tu plan</legend>
+        <div class="flex flex-col gap-2">
+          {PLANES.map((p) => (
+            <label class="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-[14px] border-[0.8px] border-v2-control px-4 py-3 has-[:checked]:border-[1.6px] has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
+              <input type="radio" name="plan" value={p.clave} checked={p.recomendado} class="h-5 w-5 accent-[var(--color-v2-accion)]" />
+              <span class="flex flex-1 flex-col"><b class="text-base">Plan {p.nombre}</b><span class="text-sm text-v2-cuerpo">{p.para}</span></span>
+              {p.recomendado && <span class={`${pill} border-v2-accion bg-v2-accion text-v2-accion-texto`}>Recomendado</span>}
+            </label>
+          ))}
+        </div>
+        <p class="text-sm font-semibold text-v2-texto" data-calculo-usuarios>10 personas incluidas.</p>
+        <span class={etiqueta}>¿Cómo prefieres pagar?</span>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <label class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] border-[0.8px] border-v2-control px-4 has-[:checked]:border-[1.6px] has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
+            <input type="radio" name="moneda" value="COP" checked class="h-5 w-5 accent-[var(--color-v2-accion)]" /><span>Pesos con Wompi</span>
+          </label>
+          <label class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] border-[0.8px] border-v2-control px-4 has-[:checked]:border-[1.6px] has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
+            <input type="radio" name="moneda" value="USD" class="h-5 w-5 accent-[var(--color-v2-accion)]" /><span>Dólares con Polar</span>
+          </label>
+        </div>
+        <p class={aviso}>Te escribimos con el valor del plan y el enlace de pago. Cuando el pago entra, activamos la cuenta de tu empresa. Los planes no incluyen licencias de ChatGPT, Claude o Gemini.</p>
+      </fieldset>
+
+      <!-- Cotización de formación puntual -->
+      <fieldset class="hidden flex-col gap-4" data-paso="cotizacion">
+        <legend class="sr-only">Pedir cotización</legend>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>Nombre de la empresa</span><input class={campo} name="c_empresa" autocomplete="organization" /></label>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>Tu nombre</span><input class={campo} name="c_nombre" autocomplete="name" /></label>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>Correo del trabajo</span><input class={campo} name="c_correo" type="email" autocomplete="email" /></label>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>Formación</span>
+          <select class={campo} name="c_formacion">
+            {FORMACION.map((f) => <option value={f.clave}>{f.nombre}</option>)}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>Personas que la tomarían</span><input class={campo} name="c_personas" type="number" min="1" inputmode="numeric" /></label>
+        <label class="flex flex-col gap-1.5"><span class={etiqueta}>¿Qué quieres que aprenda el equipo?</span>
+          <textarea class={`${campo} min-h-[96px] py-3`} name="c_tema" maxlength="400"></textarea>
+        </label>
+      </fieldset>
+
+      <!-- Hecho -->
+      <div class="hidden flex-col gap-3" data-paso="hecho" tabindex="-1">
+        <p class="text-lg font-bold" data-hecho-titulo>Listo, recibimos tu solicitud.</p>
+        <p class="text-base leading-7 text-v2-cuerpo" data-hecho-texto>Te escribimos al correo que dejaste con el valor del plan y el enlace de pago. Mientras tanto, crea tu acceso con ese mismo correo.</p>
+        <a href="/v2/entrar" class={primario} data-hecho-entrar>Crear mi acceso</a>
+      </div>
+
+      <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+      <p class="hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert" data-error-flujo></p>
+      <div class="flex items-center justify-between gap-3 border-t-[0.8px] border-v2-borde pt-4" data-nav-flujo>
+        <button type="button" class={`${secundario} invisible`} data-atras>Atrás</button>
+        <button type="button" class={primario} data-siguiente>Siguiente</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script is:inline type="application/json" id="datos-teams" set:html={JSON.stringify(datosCliente)}></script>
 
   <script>
-    const raiz = document.getElementById("diagnostico")!;
-    const pasos = Array.from(raiz.querySelectorAll<HTMLElement>(".wizard-step"));
-    const total = pasos.length;
-    const anterior = document.getElementById("btn-prev")!;
-    const siguiente = document.getElementById("btn-next")!;
-    const enviar = document.getElementById("submit-btn") as HTMLButtonElement;
-    const valor = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement).value.trim();
-    const posthog = () => (window as any).posthog;
-    let actual = 1;
+    const ph = () => (window as any).posthog;
+    const $ = <T extends Element = HTMLElement>(sel: string, raiz: ParentNode = document) => raiz.querySelector<T>(sel)!;
+    const $$ = <T extends Element = HTMLElement>(sel: string, raiz: ParentNode = document) => Array.from(raiz.querySelectorAll<T>(sel));
+    const datos = JSON.parse(document.getElementById("datos-teams")!.textContent || "{}");
 
-    const pasoActual = () => pasos[actual - 1];
-    const elegidas = (paso: HTMLElement) =>
-      Array.from(paso.querySelectorAll<HTMLElement>(".diag-option[data-sel]")).map((b) => b.dataset.valor!);
+    // Los enlaces viejos a /empresas#diagnostico van a la página nueva del diagnóstico.
+    if (location.hash === "#diagnostico") location.replace("/empresas/diagnostico#diagnostico");
 
-    function ocultarError() {
-      document.getElementById("diag-error")!.classList.add("hidden");
-      raiz.querySelectorAll("[data-error]").forEach((el) => el.removeAttribute("data-error"));
-    }
-
-    function mostrarError(texto: string) {
-      document.getElementById("diag-error-texto")!.textContent = texto;
-      document.getElementById("diag-error")!.classList.remove("hidden");
-    }
-
-    function actualizar() {
-      const paso = pasoActual();
-      const ultimo = actual === total;
-      const n = ultimo ? 0 : elegidas(paso).length;
-      siguiente.setAttribute("aria-disabled", n ? "false" : "true");
-      document.getElementById("diag-count")!.textContent =
-        paso.dataset.esMultiple === "1" && n ? `${n} ${n === 1 ? "elegida" : "elegidas"}.` : "";
-    }
-
-    function irA(n: number) {
-      actual = n;
-      const ultimo = n === total;
-      pasos.forEach((p, i) => p.classList.toggle("hidden", i !== n - 1));
-      document.getElementById("step-counter")!.textContent = `Paso ${n} de ${total}`;
-      const barra = document.getElementById("progress-bar")!;
-      barra.setAttribute("aria-valuenow", String(n));
-      barra.querySelectorAll("[data-seg]").forEach((el, i) => {
-        el.classList.toggle("bg-v2-accion", i < n);
-        el.classList.toggle("bg-v2-neutro", i >= n);
-      });
-      anterior.classList.toggle("hidden", n === 1);
-      siguiente.classList.toggle("hidden", ultimo);
-      enviar.classList.toggle("hidden", !ultimo);
-      enviar.classList.toggle("flex", ultimo);
-      ocultarError();
-      actualizar();
-      pasoActual().querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
-      if (raiz.getBoundingClientRect().top < 0) raiz.scrollIntoView({ block: "start" });
-    }
-
-    raiz.querySelectorAll<HTMLElement>(".diag-option").forEach((boton) => {
-      boton.addEventListener("click", () => {
-        const paso = boton.closest<HTMLElement>(".wizard-step")!;
-        const multiple = paso.dataset.esMultiple === "1";
-        const marcar = (b: Element, si: boolean) => {
-          b.toggleAttribute("data-sel", si);
-          b.setAttribute("aria-checked", String(si));
-        };
-        if (multiple) marcar(boton, !boton.hasAttribute("data-sel"));
-        else paso.querySelectorAll(".diag-option").forEach((b) => marcar(b, b === boton));
-        if (boton.dataset.valor === "Otro") {
-          paso.querySelector("[data-otro]")?.classList.toggle("hidden", !boton.hasAttribute("data-sel"));
-        }
-        ocultarError();
-        actualizar();
-      });
-    });
-
-    siguiente.addEventListener("click", () => {
-      const paso = pasoActual();
-      if (!elegidas(paso).length) {
-        mostrarError(paso.dataset.esMultiple === "1" ? "Elige al menos una opción para continuar." : "Elige una opción para continuar.");
-        paso.querySelectorAll(".diag-option").forEach((el) => el.setAttribute("data-error", "1"));
-        paso.querySelector<HTMLElement>(".diag-option")?.focus();
-        return;
-      }
-      irA(actual + 1);
-    });
-    anterior.addEventListener("click", () => irA(actual - 1));
-
-    function respuestas() {
-      const datos: Record<string, string | string[]> = {};
-      pasos.slice(0, -1).forEach((paso) => {
-        const clave = paso.dataset.clave!;
-        const otro = paso.querySelector<HTMLInputElement>("[data-otro]")?.value.trim();
-        const lista = elegidas(paso).map((v) => (v === "Otro" && otro ? otro : v));
-        datos[clave] = paso.dataset.esMultiple === "1" ? lista : lista[0] || "";
-      });
-      return datos;
-    }
-
-    document.getElementById("company-form")!.addEventListener("input", ocultarError);
-    document.getElementById("company-form")!.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (actual !== total || enviar.disabled) return;
-      ocultarError();
-      const faltan: [string, string, (v: string) => boolean][] = [
-        ["nombre-input", "Escribe tu nombre.", (v) => !!v],
-        ["email-input", "Escribe un correo válido.", (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)],
-        ["empresa-input", "Escribe el nombre de tu empresa.", (v) => !!v],
-      ];
-      for (const [id, mensaje, vale] of faltan) {
-        if (!vale(valor(id))) {
-          mostrarError(mensaje);
-          document.getElementById(id)!.focus();
-          return;
-        }
-      }
-
-      const datos = {
-        ...respuestas(),
-        name: valor("nombre-input"),
-        email: valor("email-input"),
-        empresa: valor("empresa-input"),
-        costoHora: valor("costo-input"),
-        tamano: valor("tamano-select"),
-        industria: valor("industria-select"),
-        ciudad: valor("ciudad-input"),
-        website: raiz.querySelector<HTMLInputElement>("[data-trampa]")?.value || "",
+    // Pestañas con flechas del teclado.
+    function pestanas(grupo: HTMLElement, alElegir: (tab: HTMLElement) => void) {
+      const tabs = $$<HTMLElement>('[role="tab"]', grupo);
+      const elegir = (t: HTMLElement) => {
+        tabs.forEach((x) => { x.setAttribute("aria-selected", String(x === t)); x.tabIndex = x === t ? 0 : -1; });
+        alElegir(t);
       };
+      tabs.forEach((t, i) => {
+        t.addEventListener("click", () => elegir(t));
+        t.addEventListener("keydown", (e) => {
+          const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!d) return;
+          const n = tabs[(i + d + tabs.length) % tabs.length];
+          n.focus(); elegir(n);
+        });
+      });
+    }
 
-      enviar.disabled = true;
-      enviar.textContent = "Preparando tu diagnóstico";
-      try {
-        const respuesta = await fetch("/api/bottleneck-diagnosis", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(datos),
-        });
-        const resultado = await respuesta.json();
-        if (!resultado.success) {
-          mostrarError(resultado.error || "No pudimos enviar tu diagnóstico. Inténtalo de nuevo.");
-          return;
-        }
-        posthog()?.capture("bottleneck_diagnosis_completed", {
-          process: (datos as any).proceso,
-          company_size: datos.tamano || undefined,
-          industry: datos.industria || undefined,
-          estimated_hours_week: resultado.diagnosis?.weeklyHours,
-          priority: resultado.diagnosis?.prioridad,
-        });
-        posthog()?.capture("bottleneck_diagnosis_lead_submitted", {
-          company_size: datos.tamano || undefined,
-          industry: datos.industria || undefined,
-          city: datos.ciudad || undefined,
-        });
-        sessionStorage.setItem("diagnosticResult", JSON.stringify(resultado));
-        window.location.href = "/diagnostico-resultado";
-      } catch (err) {
-        console.error("Error enviando diagnóstico:", err);
-        mostrarError("No pudimos enviar tu diagnóstico. Inténtalo de nuevo.");
-      } finally {
-        enviar.disabled = false;
-        enviar.textContent = "Ver mi diagnóstico";
-      }
+    // Vista previa del hero.
+    const vista = $("[data-vista-previa]");
+    pestanas($('[role="tablist"]', vista), (t) => {
+      $$("[data-panel]", vista).forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== t.dataset.tab));
+      ph()?.capture("teams_vista_previa", { area: t.dataset.tab });
     });
 
-    posthog()?.capture("bottleneck_diagnosis_started", { pagina: "empresas_b2b_custom" });
+    // Conectores: filtro por área y estado que cambia al tocarlo.
+    const estados = ["Por evaluar", "En configuración", "Activo"];
+    const claseEstado: Record<string, string[]> = {
+      "Activo": ["border-v2-exito-borde", "bg-v2-exito-fondo", "text-v2-exito"],
+      "En configuración": ["border-v2-marca-borde", "bg-v2-marca-tinte", "text-v2-accion"],
+      "Por evaluar": ["border-v2-neutro", "bg-v2-fondo", "text-v2-cuerpo"],
+    };
+    $$("[data-filtro]").forEach((b) => b.addEventListener("click", () => {
+      const f = b.dataset.filtro!;
+      $$("[data-filtro]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      let n = 0;
+      $$("[data-conector]").forEach((c) => {
+        const ver = f === "todas" || c.dataset.areas!.split(" ").includes(f);
+        c.classList.toggle("hidden", !ver);
+        if (ver) n++;
+      });
+      $("[data-conteo-conectores]").textContent = `${n} ${n === 1 ? "conector" : "conectores"}. Los estados son de ejemplo.`;
+      ph()?.capture("teams_filtro_conectores", { area: f });
+    }));
+    $$<HTMLButtonElement>("[data-estado]").forEach((b) => b.addEventListener("click", () => {
+      const actual = b.dataset.estado!;
+      const sig = estados[(estados.indexOf(actual) + 1) % estados.length];
+      b.classList.remove(...claseEstado[actual]);
+      b.classList.add(...claseEstado[sig]);
+      b.dataset.estado = sig;
+      b.textContent = sig;
+      const nombre = b.closest("[data-conector]")!.querySelector("b")!.textContent;
+      b.setAttribute("aria-label", `Estado de ${nombre}. ${sig}. Tocar para cambiar`);
+    }));
+
+    // Constructor de fases: arrastrar, subir, bajar, quitar y agregar.
+    const lista = $("[data-fases]");
+    const estadoFases = $("[data-estado-fases]");
+    const plantillaFase = lista.querySelector<HTMLElement>("[data-fase]")!.cloneNode(true) as HTMLElement;
+    const avisar = (t: string) => { estadoFases.textContent = t; };
+    function crearFase(nombre: string) {
+      const li = plantillaFase.cloneNode(true) as HTMLElement;
+      li.querySelector("[data-nombre]")!.textContent = nombre;
+      li.querySelector("[data-subir]")!.setAttribute("aria-label", `Subir ${nombre}`);
+      li.querySelector("[data-bajar]")!.setAttribute("aria-label", `Bajar ${nombre}`);
+      li.querySelector("[data-quitar]")!.setAttribute("aria-label", `Quitar ${nombre}`);
+      lista.appendChild(li);
+      avisar(`${nombre} agregada al final.`);
+    }
+    const nombres = () => $$("[data-nombre]", lista).map((n) => n.textContent!.trim().toLowerCase());
+    let arrastrada: HTMLElement | null = null;
+    lista.addEventListener("dragstart", (e) => {
+      arrastrada = (e.target as HTMLElement).closest("[data-fase]");
+      arrastrada?.classList.add("opacity-50");
+    });
+    lista.addEventListener("dragend", () => { arrastrada?.classList.remove("opacity-50"); arrastrada = null; });
+    lista.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      const sobre = (e.target as HTMLElement).closest<HTMLElement>("[data-fase]");
+      if (!arrastrada || !sobre || sobre === arrastrada) return;
+      const r = sobre.getBoundingClientRect();
+      lista.insertBefore(arrastrada, e.clientY > r.top + r.height / 2 ? sobre.nextSibling : sobre);
+    });
+    lista.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest("button");
+      const li = b?.closest<HTMLElement>("[data-fase]");
+      if (!b || !li) return;
+      const nombre = li.querySelector("[data-nombre]")!.textContent;
+      if (b.hasAttribute("data-subir") && li.previousElementSibling) { lista.insertBefore(li, li.previousElementSibling); b.focus(); avisar(`${nombre} subió.`); }
+      if (b.hasAttribute("data-bajar") && li.nextElementSibling) { lista.insertBefore(li.nextElementSibling, li); b.focus(); avisar(`${nombre} bajó.`); }
+      if (b.hasAttribute("data-quitar")) { li.remove(); avisar(`${nombre} quitada.`); }
+    });
+    $$("[data-agregar]").forEach((b) => b.addEventListener("click", () => {
+      const n = b.dataset.agregar!;
+      if (nombres().includes(n.toLowerCase())) return avisar(`${n} ya está en el plan.`);
+      crearFase(n);
+    }));
+    $("[data-fase-propia]").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = $<HTMLInputElement>("#fase-propia");
+      const n = input.value.trim();
+      if (!n) return;
+      if (nombres().includes(n.toLowerCase())) return avisar(`${n} ya está en el plan.`);
+      crearFase(n); input.value = "";
+    });
+
+    // Evidencia: calificación y comentarios que solo viven en la página.
+    const estrellasEv = $$<HTMLButtonElement>("[data-calificacion] button");
+    estrellasEv.forEach((b) => b.addEventListener("click", () => {
+      const v = Number(b.dataset.valor);
+      estrellasEv.forEach((x) => {
+        const n = Number(x.dataset.valor);
+        x.setAttribute("aria-checked", String(n === v));
+        x.classList.toggle("text-v2-accion", n <= v);
+        x.classList.toggle("text-v2-neutro", n > v);
+      });
+    }));
+    $("[data-comentar]").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = $<HTMLInputElement>("#nuevo-comentario");
+      const t = input.value.trim();
+      if (!t) return;
+      const li = document.createElement("li");
+      li.className = "flex flex-col gap-0.5 rounded-[14px] bg-v2-marca-tinte p-3";
+      const autor = document.createElement("b"); autor.className = "text-xs text-v2-texto"; autor.textContent = "Tú";
+      const cuerpo = document.createElement("span"); cuerpo.className = "text-sm leading-6 text-v2-cuerpo"; cuerpo.textContent = t;
+      li.append(autor, cuerpo);
+      $("[data-comentarios]").appendChild(li);
+      input.value = "";
+    });
+
+    // Onboarding E0 a E5.
+    const grupoOn = $("[data-onboarding]");
+    pestanas(grupoOn, (t) => {
+      const e = t.dataset.etapa!;
+      $$("[data-panel-etapa]").forEach((p) => p.classList.toggle("hidden", p.dataset.panelEtapa !== e));
+      const i = $$("[data-etapa]", grupoOn).indexOf(t);
+      $("[data-barra-onboarding]").style.width = `${((i + 1) / 6) * 100}%`;
+    });
+
+    // Tamaño del equipo en los planes.
+    const resumenTamano = (n: number) => {
+      if (n <= 10) return `${n} personas, todas incluidas en el plan.`;
+      if (n > 50) return "Más de 50 personas. Armamos un plan corporativo a medida.";
+      return `10 incluidas y ${n - 10} más en un paquete de usuarios adicionales.`;
+    };
+    const rango = $<HTMLInputElement>("[data-tamano]");
+    rango.addEventListener("input", () => {
+      const n = Number(rango.value);
+      $("[data-tamano-valor]").textContent = n > 50 ? "50+" : String(n);
+      $("[data-resumen-tamano]").textContent = resumenTamano(n);
+      $$("[data-usuarios-plan]").forEach((p) => {
+        p.textContent = n <= 10 ? "Hasta 10 personas incluidas" : n > 50 ? "Plan corporativo a medida" : `10 incluidas y ${n - 10} adicionales`;
+      });
+    });
+
+    // Lucki para empresas, respuestas fijas.
+    const respuestas: string[] = datos.lucki;
+    $$("[data-lucki-pregunta]").forEach((b) => b.addEventListener("click", () => {
+      $$("[data-lucki-pregunta]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      $("[data-lucki-respuesta]").textContent = respuestas[Number(b.dataset.luckiPregunta)];
+      ph()?.capture("teams_lucki_pregunta", { pregunta: b.textContent?.trim() });
+    }));
+
+    // Flujo Empezar.
+    const dialogo = $<HTMLDialogElement>("[data-flujo]");
+    const form = $<HTMLFormElement>("[data-form-flujo]");
+    const error = $("[data-error-flujo]");
+    const atras = $<HTMLButtonElement>("[data-atras]");
+    const siguiente = $<HTMLButtonElement>("[data-siguiente]");
+    const titulos = ["Crea la cuenta de tu empresa", "Organiza por áreas y fases", "Conectores y primeras consultas", "Plan y pago"];
+    let paso = 1;
+    let modo: "empezar" | "cotizacion" = "empezar";
+    const campoF = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    const marcados = (n: string) => $$<HTMLInputElement>(`input[name="${n}"]:checked`, form).map((i) => i.value);
+    const tamanoFlujo = () => Math.max(1, Number(campoF("tamano").value) || 10);
+
+    function mostrarError(t: string) { error.textContent = t; error.classList.toggle("hidden", !t); }
+    function ver(clave: string) {
+      $$<HTMLElement>("[data-paso]", form).forEach((f) => {
+        const si = f.dataset.paso === clave;
+        f.classList.toggle("hidden", !si);
+        f.classList.toggle("flex", si);
+      });
+    }
+    function irA(n: number) {
+      paso = n;
+      ver(String(n));
+      $("[data-contador-paso]").textContent = `Paso ${n} de 4`;
+      $("[data-titulo-flujo]").textContent = titulos[n - 1];
+      $$("[data-seg]", form).forEach((s, i) => { s.classList.toggle("bg-v2-accion", i < n); s.classList.toggle("bg-v2-neutro", i >= n); });
+      atras.classList.toggle("invisible", n === 1);
+      siguiente.textContent = n === 4 ? "Enviar solicitud" : "Siguiente";
+      if (n === 3) pintarConectores();
+      if (n === 4) {
+        const t = tamanoFlujo();
+        $("[data-calculo-usuarios]").textContent = t <= 10 ? `${t} personas, todas incluidas.` : t > 50 ? `${t} personas. Te proponemos un plan corporativo a medida.` : `10 personas incluidas y ${t - 10} más en un paquete de usuarios adicionales.`;
+      }
+      mostrarError("");
+      form.querySelector<HTMLElement>(`[data-paso="${n}"] input, [data-paso="${n}"] textarea`)?.focus();
+      ph()?.capture("teams_empezar_paso", { paso: n });
+    }
+
+    function aplicarPlantilla() {
+      const p = datos.plantillas.find((x: any) => x.clave === marcados("plantilla")[0]);
+      if (!p) return;
+      $$<HTMLInputElement>('input[name="areas"]', form).forEach((i) => { i.checked = p.areas.includes(i.value); });
+    }
+    $$('input[name="plantilla"]', form).forEach((i) => i.addEventListener("change", aplicarPlantilla));
+
+    function pintarConectores() {
+      const areas = marcados("areas");
+      const caja = $("[data-conectores-flujo]");
+      const antes = new Set(marcados("conectores"));
+      const recomendados = datos.conectores.filter((c: any) => c.areas.some((a: string) => areas.includes(a)));
+      caja.replaceChildren(...recomendados.map((c: any) => {
+        const l = document.createElement("label");
+        l.className = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[0.8px] border-v2-control px-4 text-sm font-semibold has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte has-[:checked]:text-v2-accion";
+        const i = document.createElement("input");
+        i.type = "checkbox"; i.name = "conectores"; i.value = c.nombre; i.className = "h-4 w-4 accent-[var(--color-v2-accion)]";
+        i.checked = antes.size ? antes.has(c.nombre) : true;
+        l.append(i, document.createTextNode(c.nombre));
+        return l;
+      }));
+    }
+
+    function valido(): boolean {
+      const correo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (modo === "cotizacion") {
+        if (!campoF("c_empresa").value.trim()) { mostrarError("Escribe el nombre de tu empresa."); campoF("c_empresa").focus(); return false; }
+        if (!campoF("c_nombre").value.trim()) { mostrarError("Escribe tu nombre."); campoF("c_nombre").focus(); return false; }
+        if (!correo.test(campoF("c_correo").value.trim())) { mostrarError("Escribe un correo válido."); campoF("c_correo").focus(); return false; }
+        return true;
+      }
+      if (paso === 1) {
+        if (!campoF("empresa").value.trim()) { mostrarError("Escribe el nombre de tu empresa."); campoF("empresa").focus(); return false; }
+        if (!campoF("nombre").value.trim()) { mostrarError("Escribe tu nombre."); campoF("nombre").focus(); return false; }
+        if (!correo.test(campoF("correo").value.trim())) { mostrarError("Escribe un correo válido."); campoF("correo").focus(); return false; }
+      }
+      if (paso === 2 && !marcados("areas").length) { mostrarError("Elige al menos un área."); return false; }
+      return true;
+    }
+
+    async function enviar() {
+      const nombrePlan = (c: string) => datos.planes.find((p: any) => p.clave === c)?.nombre ?? c;
+      const area = (c: string) => datos.areas.find((a: any) => a.clave === c)?.nombre ?? c;
+      const cuerpo = modo === "cotizacion"
+        ? {
+            landing: "teams-formacion",
+            name: campoF("c_nombre").value, email: campoF("c_correo").value, empresa: campoF("c_empresa").value,
+            tamano: campoF("c_personas").value ? `${campoF("c_personas").value} personas` : "",
+            proceso: [`Formación puntual. ${(form.elements.namedItem("c_formacion") as HTMLSelectElement).selectedOptions[0]?.textContent}`, campoF("c_tema").value.trim()].filter(Boolean).join(" | "),
+          }
+        : {
+            landing: "teams",
+            name: campoF("nombre").value, email: campoF("correo").value, empresa: campoF("empresa").value,
+            whatsapp: campoF("whatsapp").value, tamano: `${tamanoFlujo()} personas`,
+            proceso: [
+              `Plan ${nombrePlan(marcados("plan")[0])}, pago en ${marcados("moneda")[0]}`,
+              `Plantilla ${marcados("plantilla")[0]}`,
+              `Áreas ${marcados("areas").map(area).join(", ")}`,
+              `Fases ${marcados("fases").join(", ")}`,
+              `Conectores ${marcados("conectores").join(", ")}`,
+              (form.elements.namedItem("consultas") as HTMLTextAreaElement).value.trim(),
+            ].filter(Boolean).join(" | "),
+          };
+      const ref = new URLSearchParams(location.search).get("ref");
+      siguiente.disabled = true; siguiente.textContent = "Enviando";
+      try {
+        const r = await fetch("/api/empresas-lead", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...cuerpo, ref: ref || "", website: campoF("website").value }),
+        });
+        const d = await r.json();
+        if (!r.ok || !d.success) { mostrarError(d.error || "No pudimos enviar. Inténtalo de nuevo."); return; }
+        ph()?.capture("empresas_lead_submitted", { landing: cuerpo.landing, ref: ref || null, plan: modo === "empezar" ? marcados("plan")[0] : undefined, tamano: modo === "empezar" ? tamanoFlujo() : undefined });
+        ver("hecho");
+        if (modo === "cotizacion") {
+          $("[data-hecho-texto]").textContent = "Te escribimos al correo que dejaste para entender qué necesita tu equipo y enviarte la cotización.";
+          $("[data-hecho-entrar]").classList.add("hidden");
+        }
+        $("[data-nav-flujo]").classList.add("hidden");
+        $("[data-contador-paso]").textContent = "Solicitud enviada";
+        $("[data-titulo-flujo]").textContent = modo === "cotizacion" ? "Cotización pedida" : "Tu equipo va en camino";
+        $<HTMLElement>('[data-paso="hecho"]').focus();
+      } catch {
+        mostrarError("No pudimos enviar. Revisa tu conexión e inténtalo de nuevo.");
+      } finally {
+        siguiente.disabled = false; siguiente.textContent = modo === "cotizacion" || paso === 4 ? "Enviar solicitud" : "Siguiente";
+      }
+    }
+
+    function abrir(nuevoModo: "empezar" | "cotizacion", extra?: string) {
+      modo = nuevoModo;
+      $("[data-nav-flujo]").classList.remove("hidden");
+      $("[data-hecho-entrar]").classList.remove("hidden");
+      if (modo === "cotizacion") {
+        ver("cotizacion");
+        $("[data-contador-paso]").textContent = "Formación puntual";
+        $("[data-titulo-flujo]").textContent = "Pide tu cotización";
+        $("[data-barra-flujo]").classList.add("hidden");
+        atras.classList.add("invisible");
+        siguiente.textContent = "Enviar solicitud";
+        if (extra) (form.elements.namedItem("c_formacion") as HTMLSelectElement).value = extra;
+      } else {
+        $("[data-barra-flujo]").classList.remove("hidden");
+        if (extra) { const r = form.querySelector<HTMLInputElement>(`input[name="plan"][value="${extra}"]`); if (r) r.checked = true; }
+        irA(1);
+      }
+      mostrarError("");
+      if (!dialogo.open) dialogo.showModal();
+      form.querySelector<HTMLElement>(`[data-paso="${modo === "cotizacion" ? "cotizacion" : paso}"] input:not([type=hidden])`)?.focus();
+      ph()?.capture(modo === "cotizacion" ? "teams_cotizacion_abierta" : "teams_empezar_abierto", { plan: extra || null, formacion: modo === "cotizacion" ? extra : undefined });
+    }
+
+    aplicarPlantilla();
+    siguiente.addEventListener("click", () => {
+      if (!valido()) return;
+      if (modo === "cotizacion" || paso === 4) return void enviar();
+      irA(paso + 1);
+    });
+    atras.addEventListener("click", () => irA(paso - 1));
+    $("[data-cerrar]").addEventListener("click", () => dialogo.close());
+    dialogo.addEventListener("close", () => { if (location.hash === "#empezar") history.replaceState(null, "", location.pathname + location.search); });
+    campoF("tamano").addEventListener("input", () => {
+      const t = tamanoFlujo();
+      $("[data-nota-tamano]").textContent = t <= 10 ? "Hasta 10 personas van incluidas en cualquier plan." : t > 50 ? "Para más de 50 personas armamos un plan a medida." : `10 incluidas y ${t - 10} en un paquete de usuarios adicionales.`;
+    });
+    form.addEventListener("submit", (e) => e.preventDefault());
+
+    document.addEventListener("click", (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLElement>("[data-abrir-empezar], [data-abrir-cotizacion], a[href$='#empezar']");
+      if (!a) return;
+      e.preventDefault();
+      if (a.hasAttribute("data-abrir-cotizacion")) abrir("cotizacion", a.dataset.abrirCotizacion);
+      else abrir("empezar", a.dataset.plan);
+    });
+    if (location.hash === "#empezar") abrir("empezar");
   </script>
 </LayoutV2>

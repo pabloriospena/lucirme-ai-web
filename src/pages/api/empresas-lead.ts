@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { isLikelySpam } from '../../lib/spam-filter';
 
-// Leads de las landings /empresas/claude-m y /empresas/claude-l.
+// Leads de las landings /empresas/claude-m y /empresas/claude-l, y de LuciRMe Teams en /empresas.
 // Se guardan en MailerLite en el grupo "Empresas · Landing Claude" (204054484403357208), que se puede
 // cambiar con la variable MAILERLITE_EMPRESAS_LANDING_GROUP_ID.
 // `fuente` distingue la página y, si llegó con ?ref=, quién refirió ("... · ref: diego").
@@ -9,6 +9,9 @@ import { isLikelySpam } from '../../lib/spam-filter';
 const LANDINGS: Record<string, string> = {
   'claude-m': 'Landing /empresas/claude-m',
   'claude-l': 'Landing /empresas/claude-l',
+  // LuciRMe Teams en /empresas (14 dic 2026): flujo Empezar de 4 pasos y cotización de formación puntual.
+  'teams': 'LuciRMe Teams /empresas · Empezar',
+  'teams-formacion': 'LuciRMe Teams /empresas · Formación puntual',
 };
 
 const json = (body: unknown, status = 200) =>

@@ -12,16 +12,18 @@ const cuenta = iconoCuenta(sesion);
 const path = Astro.url.pathname;
 const enRuta = (href: string) => path === href || path.startsWith(href + "/");
 
-// La puerta sale de la ruta: /empresas y /proyectos son la de empresas y todo lo demás la de personas.
-const puerta = enRuta("/empresas") || enRuta("/proyectos") ? "empresas" : "personas";
+// La puerta sale de la ruta: /empresas es la de empresas y todo lo demás la de personas.
+const puerta = enRuta("/empresas") ? "empresas" : "personas";
 const puertas = [
   { href: "/", texto: "Para ti", clave: "personas" },
   { href: "/empresas", texto: "Para empresas", clave: "empresas" },
 ];
 const menu = puerta === "empresas"
   ? [
-      { href: "/empresas#como-trabajamos", texto: "Cómo funciona", clave: "como-funciona" },
-      { href: "/empresas#que-recibes", texto: "Servicios", clave: "servicios" },
+      { href: "/empresas#como-funciona", texto: "Cómo funciona", clave: "como-funciona" },
+      { href: "/empresas#conectores", texto: "Conectores", clave: "conectores" },
+      { href: "/empresas#onboarding", texto: "Onboarding", clave: "onboarding" },
+      { href: "/empresas#planes", texto: "Planes", clave: "planes" },
     ]
   : [
       { href: "/#caminos", texto: "Caminos", clave: "caminos" },
@@ -32,7 +34,7 @@ const activo = (clave: string) => (clave === "caminos" ? enRuta("/camino") : cla
 const color = puerta === "empresas"
   ? sesion.conSesion
     ? { texto: "Ir a mi equipo", href: "/v2/destino?puerta=empresas", clave: "ir-a-mi-equipo" }
-    : { texto: "Diagnosticar mi equipo", href: "/empresas#diagnostico", clave: "diagnosticar-equipo" }
+    : { texto: "Empezar", href: "/empresas#empezar", clave: "empezar-teams" }
   : botonColor(sesion);
 const evento = (destino: string, posicion: string) =>
   `if (window.posthog) { window.posthog.capture('nav_click', { destino: '${destino}', posicion: '${posicion}' }); }`;

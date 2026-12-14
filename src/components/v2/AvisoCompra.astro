@@ -1,21 +1,30 @@
 ---
-// Aviso de pago de una guía (lienzo, componente 9). Una sola acción: Comprar la guía, que va a Hotmart.
+// Aviso de pago de una guía (lienzo, componente 9). Si la guía se cobra en la web (Wompi o Polar listos y, para un archivo,
+// el archivo ya en el almacén), muestra esas formas y quita Hotmart. Si no, una sola acción: Comprar la guía, en Hotmart.
 // El precio llega leído de src/data/precios.ts. Sin precio cargado no se muestra cifra y no se inventa ninguna.
 import ContadorPuntos from "./ContadorPuntos.astro";
 import BotonCanje from "./BotonCanje.astro";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
 import { canjeDisponible, costoDe, faltan } from "../../lib/puntos.ts";
 import { enlaceDeHotmartValido } from "../../lib/pagos/disponible.ts";
+import { cobrosDe } from "../../lib/pagos/formas.ts";
+import { ARCHIVOS_PAGO, archivoListo } from "../../lib/pagos/archivos-pago.ts";
 interface Props {
   precio?: string;
   hrefPago: string;
   recurso: string;
 }
 const { precio, hrefPago, recurso } = Astro.props;
-const hayPago = enlaceDeHotmartValido(hrefPago);
+const listoParaEntregar = ARCHIVOS_PAGO[recurso] ? await archivoListo(recurso) : true;
+const cobrosWeb = listoParaEntregar ? cobrosDe(recurso) : [];
+const volver = `/v2/contenido/${recurso}`;
+const hayPago = cobrosWeb.length > 0 || enlaceDeHotmartValido(hrefPago);
 // Canje con puntos: solo aparece cuando el canje está encendido y el recurso se puede canjear.
 const costo = canjeDisponible(recurso) ? costoDe(recurso) : undefined;
-const sesion = costo ? await leerSesion(Astro) : undefined;
+const esArchivo = Boolean(ARCHIVOS_PAGO[recurso]);
+const sesion = costo || esArchivo ? await leerSesion(Astro) : undefined;
+// Quien ya compró un archivo (el ebook de PM) llega aquí desde Mi cuenta: se le da la descarga, no otro botón de pago.
+const yaEsTuyo = esArchivo && sesion?.conSesion && sesion.accesos.some((a) => a.recurso.slug === recurso && a.via !== "bloqueado");
 const saldo = sesion?.conSesion ? sesion.saldo : undefined;
 const falta = costo && saldo ? faltan(costo, saldo) : undefined;
 ---
@@ -28,7 +37,24 @@ const falta = costo && saldo ? faltan(costo, saldo) : undefined;
     {precio && <span class="text-4xl font-extrabold tracking-[-1px] text-v2-texto">{precio}</span>}
     <span class="text-sm text-v2-cuerpo">pago único</span>
   </div>
-  {hayPago ? (
+  {yaEsTuyo ? (
+    <>
+      <p class="text-base font-bold text-v2-texto">Ya es tuya.</p>
+      <a href={volver} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Descargar el PDF</a>
+    </>
+  ) : cobrosWeb.length > 0 ? (
+    <>
+      {cobrosWeb.map((o) => (
+        <a
+          href={`/api/pagos/comprar?producto=${recurso}&con=${o.id}&volver=${encodeURIComponent(volver)}`}
+          data-con={o.id}
+          class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+          onclick={`if (window.posthog) { window.posthog.capture('guia_pagar_click', { recurso: '${recurso}', con: this.dataset.con, posicion: 'aviso-compra' }); }`}
+        >{o.etiqueta}</a>
+      ))}
+      <p class="text-sm leading-5 text-v2-cuerpo">Pagas con tu cuenta y la guía queda en ella apenas se confirme el pago.</p>
+    </>
+  ) : hayPago ? (
     <>
       <a
         href={hrefPago}
@@ -44,7 +70,7 @@ const falta = costo && saldo ? faltan(costo, saldo) : undefined;
   ) : (
     !costo && <p class="text-base font-bold text-v2-suave">Próximamente</p>
   )}
-  {costo && (
+  {costo && !yaEsTuyo && (
     <div class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde pt-3">
       <p class="text-sm font-bold text-v2-texto">{hayPago ? "O desbloquéala con puntos" : "Desbloquéala con puntos"}</p>
       {!saldo ? (
