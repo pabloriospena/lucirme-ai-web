@@ -148,7 +148,7 @@ export const CAMINOS: Camino[] = [
         acceso: "gratis",
         proximamente: p.estado !== "disponible" && !p.entrable,
       })),
-      paso("ebook-pm", { tipo: "Ebook", titulo: "Ebook Product Management sin bullshit", hrefPago: LINKS.ebook }),
+      paso("ebook-pm", { tipo: "Ebook", titulo: "Ebook Product Management sin bullshit", hrefPago: "/recursos/ebook-pm" }),
     ],
   },
   {
