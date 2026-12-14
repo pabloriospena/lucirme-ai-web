@@ -3,7 +3,7 @@ import type { APIRoute } from "astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { idClerk, RUTA_ENTRAR } from "../../../lib/cuenta-v2.ts";
 import { leerArchivo } from "../../../lib/portal-archivos.ts";
-import { ARCHIVOS_PAGO } from "../../../lib/pagos/archivos-pago.ts";
+import { ARCHIVOS_PAGO, rutaDelArchivo } from "../../../lib/pagos/archivos-pago.ts";
 
 export const prerender = false;
 
@@ -18,7 +18,8 @@ export const GET: APIRoute = async ({ params, locals }) => {
     select 1 from derechos d join usuarios u on u.id = d.usuario_id
     where u.clerk_user_id = ${id} and d.contenido_slug = ${slug} and (d.hasta is null or d.hasta > now()) limit 1`;
   if (!derecho) return new Response(null, { status: 403 });
-  const flujo = await leerArchivo(archivo.ruta);
+  const ruta = await rutaDelArchivo(slug);
+  const flujo = ruta ? await leerArchivo(ruta) : undefined;
   if (!flujo) return new Response(null, { status: 404 });
   return new Response(flujo, {
     headers: {
