@@ -7,13 +7,17 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { canjeDisponible, costoDe, faltan, leerSaldo } from "../../../lib/puntos.ts";
 import ContadorPuntos from "../../../components/v2/ContadorPuntos.astro";
 import BotonCanje from "../../../components/v2/BotonCanje.astro";
+import { ARCHIVOS_PAGO } from "../../../lib/pagos/archivos-pago.ts";
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
 const slug = Astro.params.slug ?? "";
 if (!/^[a-z0-9-]{1,80}$/.test(slug) || !hayBaseDeDatos()) return new Response(null, { status: 404 });
 
 const db = sql();
-const [contenido] = await db`select titulo, secciones, publicado from contenido_pago where slug = ${slug}`;
+const archivo = ARCHIVOS_PAGO[slug];
+// Un contenido que se entrega como archivo (el ebook de PM) no necesita fila en contenido_pago.
+const [fila] = archivo ? [] : await db`select titulo, secciones, publicado from contenido_pago where slug = ${slug}`;
+const contenido = archivo ? { titulo: archivo.titulo, secciones: [], publicado: true } : fila;
 const prueba = process.env.VERCEL_ENV !== "production";
 // El ejemplo de prueba se puede ver sin comprar, y solo fuera de producción.
 const esEjemplo = prueba && slug === "muestra" && Astro.url.searchParams.get("muestra") === "desbloqueada";
@@ -39,7 +43,12 @@ const secciones = conAcceso ? (contenido.secciones as { titulo: string; parrafos
 <LayoutV2 title={`${contenido.titulo} | LuciRMe AI`} noindex sesion={sesion}>
   <article class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8">
     <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">{contenido.titulo}</h1>
-    {conAcceso ? (
+    {conAcceso && archivo ? (
+      <>
+        <p class="text-base leading-7 text-v2-cuerpo">Ya tienes el acceso. Descárgalo cuando quieras desde esta página, con tu cuenta.</p>
+        <a href={`/api/descarga/${slug}`} class="inline-flex min-h-[52px] w-fit items-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Descargar el PDF</a>
+      </>
+    ) : conAcceso ? (
       secciones.map((s) => (
         <section class="flex flex-col gap-3">
           <h2 class="text-xl font-bold text-v2-texto">{s.titulo}</h2>

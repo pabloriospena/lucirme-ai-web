@@ -23,7 +23,9 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
     "e3d559fa-8f71-43e6-8c00-4623b605cfd1": { slug: "atajos-visuales", tipo: "guia" },
     "f5921559-5599-454d-80c7-d5884873681d": { slug: "ruta-claude-tramo-pago", tipo: "ruta" },
     "23b1cc76-fec4-4062-b63a-c66a8d349ef9": { slug: SLUG_SUSCRIPCION, tipo: "guia", incluye: "catalogo" },
-    // Sin contenido en la web todavía: Ebook PM, Paso 0 plantilla, Guía de NotebookLM, Kit de Evidencia
+    // Ebook PM Sin Bullshit, 17 USD (Pablo, 14 dic 2026: sale de Hotmart). Se entrega como archivo, ver archivos-pago.ts.
+    "44a86c1e-8d60-4cf8-884b-ae3457916c0d": { slug: "ebook-pm", tipo: "guia" },
+    // Sin contenido en la web todavía: Paso 0 plantilla, Guía de NotebookLM, Kit de Evidencia
     // y Carrera profesional (parte de pago).
   },
   // Wompi no tiene ids de producto: la clave es el slug que va en la referencia del cobro.
@@ -34,6 +36,7 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
     "curso-presentaciones": { slug: "curso-presentaciones", tipo: "curso" },
     "atajos-ia": { slug: "atajos-ia", tipo: "guia" },
     "atajos-visuales": { slug: "atajos-visuales", tipo: "guia" },
+    "ebook-pm": { slug: "ebook-pm", tipo: "guia" },
   },
 };
 
