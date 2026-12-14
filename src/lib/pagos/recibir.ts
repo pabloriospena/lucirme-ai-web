@@ -5,6 +5,7 @@ import { hotmart } from "./hotmart.ts";
 import { polar } from "./polar.ts";
 import { wompi } from "./wompi.ts";
 import { PRODUCTOS } from "./productos.ts";
+import { esDeComparopoliza, reenviarAComparopoliza } from "./reenvio-comparopoliza.ts";
 import type { ProveedorPago } from "./tipos.ts";
 
 const PROVEEDORES: Record<string, ProveedorPago> = { [hotmart.id]: hotmart, [polar.id]: polar, [wompi.id]: wompi };
@@ -18,6 +19,7 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   if (!proveedor.configurado()) return json({ error: "sin-clave-configurada" }, 503);
   const texto = await request.text();
   if (!proveedor.autentico(request.headers, texto)) return json({ error: "no-autorizado" }, 401);
+  if (proveedor.id === "wompi" && esDeComparopoliza(texto)) return reenviarAComparopoliza(texto);
   if (!hayBaseDeDatos()) return json({ error: "sin-base" }, 503);
 
   let cuerpo: unknown = null;
