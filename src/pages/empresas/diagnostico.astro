@@ -1,0 +1,425 @@
+---
+// Diagnóstico de procesos para empresas. Era la página /empresas hasta el 14 dic 2026; pasó aquí cuando /empresas se volvió la landing de LuciRMe Teams.
+// casos reales (tablero 2C), diagnóstico y próximamente. La versión anterior queda en el historial de git.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import CitasClientes from "../../components/v2/CitasClientes.astro";
+
+const serviceJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Service",
+  name: "IA aplicada a procesos para empresas",
+  url: "https://lucirme.com/empresas/diagnostico",
+  description: "Encuentra un cuello de botella operativo en tu empresa, mide cuánto te está costando y decide si vale la pena intervenir, con IA, automatización y adopción autónoma.",
+  provider: { "@id": "https://lucirme.com/#organization" },
+  areaServed: "Latinoamérica",
+  availableLanguage: "es",
+  audience: { "@type": "Audience", audienceType: "Empresas y equipos" },
+};
+
+const comoTrabajamos = [
+  { t: "Entendemos el proceso", d: "Primero el proceso real, después la tecnología." },
+  { t: "Lo practicamos con tu equipo", d: "Empezamos con un taller de inmersión sobre el proceso que elegiste." },
+  { t: "Queda andando", d: "Si los números justifican seguir, armamos un ciclo de trabajo a la medida." },
+];
+
+const casos = [
+  { nombre: "Almamotor", detalle: "Automotriz. Equipo administrativo.", servicio: "Taller de Inmersión y Ciclo de Autonomía", texto: "Nos encantó la metodología y la manera de enseñar. Nos diste claridad práctica para aplicar lo aprendido de inmediato en el equipo." },
+  { nombre: "InterobrasER", detalle: "Construcción e infraestructura. Operaciones.", servicio: "Taller de Inmersión y Ciclo de Autonomía", texto: "Un taller productivo y muy necesario. El equipo entendió la situación operativa y vio los beneficios reales de aplicar estos cambios." },
+  { nombre: "Fundación Universitaria La Chinca", detalle: "Educación. Equipo directivo y administrativo.", servicio: "Taller de Inmersión", texto: "Excelente taller práctico con el equipo. Nos dio claridad inmediata para ordenar procesos internos y aplicar cambios que se sostienen." },
+];
+
+// [valor que recibe la API, texto visible, ayuda opcional]
+type Opcion = [string, string, string?];
+const preguntas: { clave: string; multi: boolean; titulo: string; opciones: Opcion[]; otro?: string }[] = [
+  {
+    clave: "proceso", multi: true, titulo: "¿Qué proceso te gustaría mejorar en tu equipo?", otro: "Describe el proceso",
+    opciones: [
+      ["Reportes y consolidación de información", "Reportes e información"],
+      ["Atención y seguimiento de clientes", "Atención a clientes"],
+      ["Documentación", "Documentación"],
+      ["Reuniones y seguimiento", "Reuniones y actas"],
+      ["Procesos administrativos", "Procesos administrativos"],
+      ["Ventas y marketing", "Ventas y comercial"],
+      ["Otro", "Otro"],
+    ],
+  },
+  {
+    clave: "frecuencia", multi: false, titulo: "¿Con qué frecuencia se repite este proceso?",
+    opciones: ["Varias veces al día", "Todos los días", "Varias veces por semana", "Una vez por semana", "Algunas veces al mes"].map((v) => [v, v]),
+  },
+  {
+    clave: "tiempo", multi: false, titulo: "¿Cuánto tiempo toma cada vez?",
+    opciones: [
+      ["Menos de 15 minutos", "Menos de 15 minutos"],
+      ["15–30 minutos", "15 a 30 minutos"],
+      ["30–60 minutos", "30 a 60 minutos"],
+      ["1–2 horas", "1 a 2 horas"],
+      ["Más de 2 horas", "Más de 2 horas"],
+    ],
+  },
+  {
+    clave: "personas", multi: false, titulo: "¿Cuántas personas participan en este proceso?",
+    opciones: ["1 persona", "2 a 3 personas", "4 a 5 personas", "Más de 5 personas"].map((v) => [v, v]),
+  },
+  {
+    clave: "impacto", multi: true, titulo: "¿Qué pasa cuando falla o se retrasa?", otro: "Describe qué pasa",
+    opciones: [
+      ["Perdemos tiempo de trabajo", "Perdemos tiempo de trabajo"],
+      ["Tenemos que repetir tareas o corregir errores", "Repetimos tareas o corregimos errores"],
+      ["Se retrasan otros procesos", "Se retrasan otros procesos"],
+      ["Afecta la atención o satisfacción de los clientes", "Afecta a los clientes"],
+      ["Perdemos oportunidades de venta o clientes", "Perdemos ventas o clientes"],
+      ["Genera costos adicionales", "Genera costos adicionales"],
+      ["Depende demasiado de una persona", "Depende de una sola persona"],
+      ["No tenemos suficiente información para saber qué está fallando", "No sabemos qué está fallando"],
+      ["Otro", "Otro"],
+    ],
+  },
+  {
+    clave: "esfuerzo", multi: false, titulo: "¿Qué tan difícil crees que sería cambiarlo?",
+    opciones: [
+      ["Fácil", "Fácil", "Ajustar hábitos o plantillas"],
+      ["Moderado", "Moderado", "Conectar herramientas"],
+      ["Difícil", "Difícil", "Sistemas antiguos"],
+      ["No tengo idea", "No tengo idea", "Lo revisamos en el diagnóstico"],
+    ],
+  },
+];
+const total = preguntas.length + 1;
+
+const tamanos = ["1-10 personas", "11-50 personas", "51-200 personas", "+200 personas"];
+const sectores = ["Tecnología/SaaS", "Servicios/Consultoría", "Salud/Veterinaria", "Comercio/Retail", "Manufactura/Logística", "Finanzas", "Otro"];
+
+const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
+const etiqueta = "text-sm font-bold text-v2-texto";
+const bloque = "flex flex-col gap-4";
+const h2 = "text-[22px] font-bold text-v2-texto sm:text-[26px]";
+---
+
+<LayoutV2
+  title="LuciRMe AI · Empresas | Primero el problema. Después la tecnología."
+  description="Encuentra un cuello de botella operativo en tu empresa, mide cuánto te está costando y decide si vale la pena intervenir. Soluciones con IA, automatización y adopción autónoma por Pablo Ríos."
+  jsonLd={serviceJsonLd}
+>
+  <div class="w-full bg-v2-fondo">
+    <div class="mx-auto flex w-full max-w-[720px] flex-col gap-12 px-5 pb-12 pt-8 sm:px-8 sm:pt-14">
+      <section class={bloque}>
+        <span class="self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Empresas</span>
+        <h1 class="text-[32px] font-extrabold leading-tight text-v2-texto sm:text-[44px]">Encuentra qué frena a tu equipo y qué hacer con la IA.</h1>
+        <p class="text-base leading-7 text-v2-cuerpo">Siete preguntas cortas y recibes tu diagnóstico.</p>
+        <a href="#diagnostico" data-accion-principal class="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover sm:w-auto sm:self-start">Empezar diagnóstico</a>
+      </section>
+
+      <section id="como-trabajamos" class={`${bloque} scroll-mt-20`}>
+        <h2 class={h2}>Cómo trabajamos</h2>
+        <ol class="flex flex-col gap-4">
+          {comoTrabajamos.map((paso, i) => (
+            <li class="flex items-start gap-3">
+              <span aria-hidden="true" class="flex h-9 w-9 flex-none items-center justify-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte text-sm font-bold text-v2-accion">{i + 1}</span>
+              <span class="flex flex-col gap-0.5">
+                <b class="text-base text-v2-texto">{paso.t}</b>
+                <span class="text-sm leading-5 text-v2-cuerpo">{paso.d}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="que-recibes" class={`${bloque} scroll-mt-20`}>
+        <h2 class={h2}>Qué recibes</h2>
+        <div class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
+          <div class="flex flex-wrap gap-2">
+            <span class="rounded-full border-[0.8px] border-v2-neutro px-3 py-1 text-xs font-bold text-v2-cuerpo">Ejemplo</span>
+            <span class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Portal de clientes</span>
+          </div>
+          <h3 class="text-lg font-bold text-v2-texto">Proyecto de tu equipo</h3>
+          <div aria-hidden="true" class="flex gap-1.5">
+            {Array.from({ length: 9 }, (_, i) => <span class={`h-2 flex-1 rounded-full ${i < 4 ? "bg-v2-accion" : "bg-v2-neutro"}`} />)}
+          </div>
+          <p class="text-sm leading-5 text-v2-cuerpo">4 de 9 entregables. Sigue la prueba con el equipo.</p>
+          <p class="text-sm leading-5 text-v2-cuerpo">Fases, entregables y decisiones en un solo lugar.</p>
+        </div>
+      </section>
+
+      <CitasClientes id="t-casos" antetitulo="Casos reales" titulo="Equipos que ya trabajaron con LuciRMe AI" citas={casos} />
+
+      <section id="diagnostico" class="flex scroll-mt-20 flex-col gap-4">
+        <h2 class={h2}>Tu diagnóstico</h2>
+        <div class="flex flex-col rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5 sm:p-6">
+          <div class="flex flex-col gap-2">
+            <span id="step-counter" class="text-sm font-bold text-v2-cuerpo">Paso 1 de {total}</span>
+            <div id="progress-bar" role="progressbar" aria-label="Progreso del diagnóstico" aria-valuemin="1" aria-valuemax={total} aria-valuenow="1" class="flex gap-1.5">
+              {Array.from({ length: total }, (_, i) => <span data-seg class={`h-2 flex-1 rounded-full ${i === 0 ? "bg-v2-accion" : "bg-v2-neutro"}`} />)}
+            </div>
+          </div>
+
+          {preguntas.map((p, i) => (
+            <div class={`wizard-step flex flex-col gap-3 pt-5 ${i ? "hidden" : ""}`} data-paso={i + 1} data-clave={p.clave} data-es-multiple={p.multi ? "1" : "0"}>
+              <h3 id={`pregunta-${p.clave}`} tabindex="-1" class="text-lg font-bold leading-snug text-v2-texto">{p.titulo}</h3>
+              {p.multi && <p class="text-sm text-v2-cuerpo">Puedes elegir varias.</p>}
+              <div class="diag-group" role={p.multi ? "group" : "radiogroup"} aria-labelledby={`pregunta-${p.clave}`}>
+                {p.opciones.map(([valor, texto, ayuda]) => (
+                  <button type="button" class="diag-option" data-valor={valor} data-multi={p.multi ? "1" : "0"} role={p.multi ? "checkbox" : "radio"} aria-checked="false">
+                    <span class="diag-mark" aria-hidden="true"></span>
+                    <span class="diag-body"><span>{texto}</span>{ayuda && <span class="diag-ayuda">{ayuda}</span>}</span>
+                  </button>
+                ))}
+              </div>
+              {p.otro && (
+                <input type="text" data-otro={p.clave} aria-label={p.otro} placeholder={p.otro} class={`hidden ${campo}`} />
+              )}
+            </div>
+          ))}
+
+          <form id="company-form" class="wizard-step hidden flex flex-col gap-4 pt-5" data-paso={total} novalidate>
+            <h3 id="pregunta-datos" tabindex="-1" class="text-lg font-bold leading-snug text-v2-texto">¿A dónde enviamos tu diagnóstico?</h3>
+            <label class="flex flex-col gap-1.5"><span class={etiqueta}>Nombre</span>
+              <input id="nombre-input" class={campo} type="text" autocomplete="name" required /></label>
+            <label class="flex flex-col gap-1.5"><span class={etiqueta}>Correo del trabajo</span>
+              <input id="email-input" class={campo} type="email" autocomplete="email" required /></label>
+            <label class="flex flex-col gap-1.5"><span class={etiqueta}>Empresa</span>
+              <input id="empresa-input" class={campo} type="text" autocomplete="organization" required /></label>
+
+            <details class="group rounded-[14px] border-[0.8px] border-v2-borde bg-v2-superficie p-4">
+              <summary class="flex min-h-11 cursor-pointer list-none flex-col gap-1 [&::-webkit-details-marker]:hidden">
+                <span class="flex items-center justify-between gap-3">
+                  <b class="text-base text-v2-texto">Afinar el cálculo</b>
+                  <span class="rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Opcional</span>
+                </span>
+                <span class="text-sm text-v2-cuerpo">Costo por hora, tamaño, sector y ciudad.</span>
+                <span class="text-sm font-bold text-v2-accion group-open:hidden">Abrir ›</span>
+                <span class="hidden text-sm font-bold text-v2-accion group-open:inline">Cerrar</span>
+              </summary>
+              <div class="flex flex-col gap-4 pt-4">
+                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Costo por hora en tu moneda</span>
+                  <input id="costo-input" class={campo} type="number" min="0" inputmode="numeric" /></label>
+                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Tamaño de la empresa</span>
+                  <select id="tamano-select" class={campo}>
+                    <option value="">Sin elegir</option>
+                    {tamanos.map((t) => <option value={t}>{t}</option>)}
+                  </select></label>
+                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Sector</span>
+                  <select id="industria-select" class={campo}>
+                    <option value="">Sin elegir</option>
+                    {sectores.map((s) => <option value={s}>{s.replace("/", " y ")}</option>)}
+                  </select></label>
+                <label class="flex flex-col gap-1.5"><span class={etiqueta}>Ciudad</span>
+                  <input id="ciudad-input" class={campo} type="text" autocomplete="address-level2" /></label>
+              </div>
+            </details>
+
+            <input type="text" name="contacto_extra" data-trampa tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+          </form>
+
+          <p id="diag-count" role="status" class="diag-count"></p>
+          <div id="diag-error" role="alert" class="diag-error hidden">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
+            <span id="diag-error-texto"></span>
+          </div>
+          <button id="submit-btn" form="company-form" type="submit" class="mt-2 hidden min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-wait">Ver mi diagnóstico</button>
+          <div class="diag-nav">
+            <button class="diag-sec hidden" id="btn-prev" type="button">Atrás</button>
+            <button class="diag-sec diag-next" id="btn-next" type="button" aria-disabled="true">Siguiente</button>
+          </div>
+        </div>
+      </section>
+
+      <section class={bloque}>
+        <h2 class={h2}>Para equipos que quieren seguir</h2>
+        <p class="text-base leading-7 text-v2-cuerpo">Con LuciRMe Teams tu equipo arma su plan por áreas, sube evidencias de uso y mide las horas que recupera.</p>
+        <a href="/empresas" class="inline-flex min-h-11 items-center self-start text-base font-bold text-v2-accion">Conocer LuciRMe Teams ›</a>
+      </section>
+    </div>
+  </div>
+
+  <style is:global>
+  #diagnostico .diag-group { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+  #diagnostico .diag-option { min-height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; text-align: left; border: 0.8px solid var(--color-v2-control); border-radius: 14px; background: var(--color-v2-fondo); color: var(--color-v2-texto); font-size: 16px; line-height: 24px; cursor: pointer; }
+  #diagnostico .diag-option[data-sel] { border: 1.6px solid var(--color-v2-accion); background: var(--color-v2-marca-tinte); }
+  #diagnostico .diag-option[data-error] { border-color: var(--color-v2-error); }
+  #diagnostico .diag-option:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-v2-fondo), 0 0 0 5px var(--color-v2-foco); }
+  #diagnostico .diag-mark { flex: 0 0 24px; height: 24px; border-radius: 50%; border: 0.8px solid var(--color-v2-control); background: var(--color-v2-fondo); display: flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; }
+  #diagnostico .diag-option[data-multi="1"] .diag-mark { border-radius: 8px; }
+  #diagnostico .diag-option[data-error] .diag-mark { border-color: var(--color-v2-error); }
+  #diagnostico .diag-option[data-sel] .diag-mark { border-color: var(--color-v2-accion); }
+  #diagnostico .diag-option[data-sel][data-multi="0"] .diag-mark::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--color-v2-accion); }
+  #diagnostico .diag-option[data-sel][data-multi="1"] .diag-mark { background: var(--color-v2-accion); }
+  #diagnostico .diag-option[data-sel][data-multi="1"] .diag-mark::after { content: ""; width: 6px; height: 11px; margin-top: -2px; border: solid var(--color-v2-accion-texto); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+  #diagnostico .diag-body { display: flex; flex-direction: column; font-size: 16px; line-height: 24px; }
+  #diagnostico .diag-ayuda { font-size: 14px; line-height: 20px; color: var(--color-v2-cuerpo); }
+  #diagnostico .diag-count { min-height: 20px; margin: 8px 0 0; font-size: 14px; color: var(--color-v2-cuerpo); }
+  #diagnostico .diag-error { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 12px 16px; border: 0.8px solid var(--color-v2-error); border-radius: 14px; background: var(--color-v2-fondo); color: var(--color-v2-error); font-size: 14px; line-height: 20px; font-weight: 600; }
+  #diagnostico .diag-error.hidden { display: none; }
+  #diagnostico .diag-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 0.8px solid var(--color-v2-borde); }
+  #diagnostico .diag-sec { min-height: 52px; padding: 0 28px; border: 0.8px solid var(--color-v2-control); border-radius: 9999px; background: var(--color-v2-fondo); color: var(--color-v2-texto); font-size: 16px; font-weight: 700; cursor: pointer; }
+  #diagnostico .diag-sec:hover { background: var(--color-v2-chip); }
+  #diagnostico .diag-sec.hidden { display: none; }
+  #diagnostico .diag-next { margin-left: auto; }
+  #diagnostico .diag-next[aria-disabled="true"] { color: var(--color-v2-cuerpo); border-color: var(--color-v2-borde); cursor: not-allowed; }
+</style>
+
+  <script>
+    const raiz = document.getElementById("diagnostico")!;
+    const pasos = Array.from(raiz.querySelectorAll<HTMLElement>(".wizard-step"));
+    const total = pasos.length;
+    const anterior = document.getElementById("btn-prev")!;
+    const siguiente = document.getElementById("btn-next")!;
+    const enviar = document.getElementById("submit-btn") as HTMLButtonElement;
+    const valor = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement).value.trim();
+    const posthog = () => (window as any).posthog;
+    let actual = 1;
+
+    const pasoActual = () => pasos[actual - 1];
+    const elegidas = (paso: HTMLElement) =>
+      Array.from(paso.querySelectorAll<HTMLElement>(".diag-option[data-sel]")).map((b) => b.dataset.valor!);
+
+    function ocultarError() {
+      document.getElementById("diag-error")!.classList.add("hidden");
+      raiz.querySelectorAll("[data-error]").forEach((el) => el.removeAttribute("data-error"));
+    }
+
+    function mostrarError(texto: string) {
+      document.getElementById("diag-error-texto")!.textContent = texto;
+      document.getElementById("diag-error")!.classList.remove("hidden");
+    }
+
+    function actualizar() {
+      const paso = pasoActual();
+      const ultimo = actual === total;
+      const n = ultimo ? 0 : elegidas(paso).length;
+      siguiente.setAttribute("aria-disabled", n ? "false" : "true");
+      document.getElementById("diag-count")!.textContent =
+        paso.dataset.esMultiple === "1" && n ? `${n} ${n === 1 ? "elegida" : "elegidas"}.` : "";
+    }
+
+    function irA(n: number) {
+      actual = n;
+      const ultimo = n === total;
+      pasos.forEach((p, i) => p.classList.toggle("hidden", i !== n - 1));
+      document.getElementById("step-counter")!.textContent = `Paso ${n} de ${total}`;
+      const barra = document.getElementById("progress-bar")!;
+      barra.setAttribute("aria-valuenow", String(n));
+      barra.querySelectorAll("[data-seg]").forEach((el, i) => {
+        el.classList.toggle("bg-v2-accion", i < n);
+        el.classList.toggle("bg-v2-neutro", i >= n);
+      });
+      anterior.classList.toggle("hidden", n === 1);
+      siguiente.classList.toggle("hidden", ultimo);
+      enviar.classList.toggle("hidden", !ultimo);
+      enviar.classList.toggle("flex", ultimo);
+      ocultarError();
+      actualizar();
+      pasoActual().querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+      if (raiz.getBoundingClientRect().top < 0) raiz.scrollIntoView({ block: "start" });
+    }
+
+    raiz.querySelectorAll<HTMLElement>(".diag-option").forEach((boton) => {
+      boton.addEventListener("click", () => {
+        const paso = boton.closest<HTMLElement>(".wizard-step")!;
+        const multiple = paso.dataset.esMultiple === "1";
+        const marcar = (b: Element, si: boolean) => {
+          b.toggleAttribute("data-sel", si);
+          b.setAttribute("aria-checked", String(si));
+        };
+        if (multiple) marcar(boton, !boton.hasAttribute("data-sel"));
+        else paso.querySelectorAll(".diag-option").forEach((b) => marcar(b, b === boton));
+        if (boton.dataset.valor === "Otro") {
+          paso.querySelector("[data-otro]")?.classList.toggle("hidden", !boton.hasAttribute("data-sel"));
+        }
+        ocultarError();
+        actualizar();
+      });
+    });
+
+    siguiente.addEventListener("click", () => {
+      const paso = pasoActual();
+      if (!elegidas(paso).length) {
+        mostrarError(paso.dataset.esMultiple === "1" ? "Elige al menos una opción para continuar." : "Elige una opción para continuar.");
+        paso.querySelectorAll(".diag-option").forEach((el) => el.setAttribute("data-error", "1"));
+        paso.querySelector<HTMLElement>(".diag-option")?.focus();
+        return;
+      }
+      irA(actual + 1);
+    });
+    anterior.addEventListener("click", () => irA(actual - 1));
+
+    function respuestas() {
+      const datos: Record<string, string | string[]> = {};
+      pasos.slice(0, -1).forEach((paso) => {
+        const clave = paso.dataset.clave!;
+        const otro = paso.querySelector<HTMLInputElement>("[data-otro]")?.value.trim();
+        const lista = elegidas(paso).map((v) => (v === "Otro" && otro ? otro : v));
+        datos[clave] = paso.dataset.esMultiple === "1" ? lista : lista[0] || "";
+      });
+      return datos;
+    }
+
+    document.getElementById("company-form")!.addEventListener("input", ocultarError);
+    document.getElementById("company-form")!.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (actual !== total || enviar.disabled) return;
+      ocultarError();
+      const faltan: [string, string, (v: string) => boolean][] = [
+        ["nombre-input", "Escribe tu nombre.", (v) => !!v],
+        ["email-input", "Escribe un correo válido.", (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)],
+        ["empresa-input", "Escribe el nombre de tu empresa.", (v) => !!v],
+      ];
+      for (const [id, mensaje, vale] of faltan) {
+        if (!vale(valor(id))) {
+          mostrarError(mensaje);
+          document.getElementById(id)!.focus();
+          return;
+        }
+      }
+
+      const datos = {
+        ...respuestas(),
+        name: valor("nombre-input"),
+        email: valor("email-input"),
+        empresa: valor("empresa-input"),
+        costoHora: valor("costo-input"),
+        tamano: valor("tamano-select"),
+        industria: valor("industria-select"),
+        ciudad: valor("ciudad-input"),
+        website: raiz.querySelector<HTMLInputElement>("[data-trampa]")?.value || "",
+      };
+
+      enviar.disabled = true;
+      enviar.textContent = "Preparando tu diagnóstico";
+      try {
+        const respuesta = await fetch("/api/bottleneck-diagnosis", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(datos),
+        });
+        const resultado = await respuesta.json();
+        if (!resultado.success) {
+          mostrarError(resultado.error || "No pudimos enviar tu diagnóstico. Inténtalo de nuevo.");
+          return;
+        }
+        posthog()?.capture("bottleneck_diagnosis_completed", {
+          process: (datos as any).proceso,
+          company_size: datos.tamano || undefined,
+          industry: datos.industria || undefined,
+          estimated_hours_week: resultado.diagnosis?.weeklyHours,
+          priority: resultado.diagnosis?.prioridad,
+        });
+        posthog()?.capture("bottleneck_diagnosis_lead_submitted", {
+          company_size: datos.tamano || undefined,
+          industry: datos.industria || undefined,
+          city: datos.ciudad || undefined,
+        });
+        sessionStorage.setItem("diagnosticResult", JSON.stringify(resultado));
+        window.location.href = "/diagnostico-resultado";
+      } catch (err) {
+        console.error("Error enviando diagnóstico:", err);
+        mostrarError("No pudimos enviar tu diagnóstico. Inténtalo de nuevo.");
+      } finally {
+        enviar.disabled = false;
+        enviar.textContent = "Ver mi diagnóstico";
+      }
+    });
+
+    posthog()?.capture("bottleneck_diagnosis_started", { pagina: "empresas_b2b_custom" });
+  </script>
+</LayoutV2>

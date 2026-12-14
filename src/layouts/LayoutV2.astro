@@ -13,7 +13,8 @@ import { CAMINOS, pasosGratis, urlCamino } from "../data/caminos.ts";
 
 // sesion es opcional. Si no llega, se lee una sola vez de leerSesion (Clerk y Neon) y se pasa a la cabecera.
 // foco: pantalla sin cabecera, chat ni pie, para el paso en pantallas cortas.
-const { sesion: sesionProp, sinAvance = false, foco = false, ...props } = Astro.props;
+// sinChat: apaga el chat de contenido, para páginas que traen su propio asistente (/empresas trae Lucki para empresas).
+const { sesion: sesionProp, sinAvance = false, foco = false, sinChat = false, ...props } = Astro.props;
 const sesion = sesionProp ?? (await leerSesion(Astro));
 // Si la página es la de un recurso, su slug sirve para guardar el progreso de quien tiene sesión.
 const recursoPagina = RECURSOS.find((r) => r.url === Astro.url.pathname);
@@ -48,7 +49,7 @@ const enCamino = slugPagina
     </p>
   )}
   <slot />
-  {!foco && <ChatContenido />}
+  {!foco && !sinChat && <ChatContenido />}
   {
     mostrarAvance && (
       <section aria-labelledby="t-avance" class="mx-auto my-10 flex w-full max-w-[720px] flex-col gap-3 px-4">
