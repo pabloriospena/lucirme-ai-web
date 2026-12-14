@@ -19,7 +19,7 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   if (!proveedor.configurado()) return json({ error: "sin-clave-configurada" }, 503);
   const texto = await request.text();
   if (!proveedor.autentico(request.headers, texto)) return json({ error: "no-autorizado" }, 401);
-  if (proveedor.id === "wompi" && esDeComparopoliza(texto)) return reenviarAComparopoliza(texto);
+  if (proveedor.id === "wompi" && esDeComparopoliza(texto)) return reenviarAComparopoliza(texto, request.headers.get("x-event-checksum"));
   if (!hayBaseDeDatos()) return json({ error: "sin-base" }, 503);
 
   let cuerpo: unknown = null;
