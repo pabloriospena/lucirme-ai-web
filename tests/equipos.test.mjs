@@ -231,3 +231,47 @@ test("lo siguiente respeta el orden: nadie salta a la última tarea si falta una
   assert.equal((await ver(LIA)).siguiente, "contexto");
   assert.equal((await ver(INES)).esperando, "contexto");
 });
+
+test("guías y sesiones: las escribe quien administra, las ve solo su equipo y van en orden", async () => {
+  const { pg, db, a, b } = await preparar();
+  const migracion = readFileSync(new URL("../db/016_equipo_sesiones.sql", import.meta.url), "utf8");
+  await pg.exec(migracion);
+  await pg.exec(migracion); // se puede correr dos veces
+
+  const s = (d) => E.guardarSesion(db, PABLO, a, d);
+  const hecha = (await s({ tipo: "taller", titulo: "Taller 1", fecha: "2026-11-10", hecha: "on", resumen: "Base de Claude", enlace: "/presentaciones/taller-1" })).id;
+  const proxima = (await s({ tipo: "reunion", titulo: "Sesión 3", fecha: "2027-01-20" })).id;
+  await s({ tipo: "reunion", titulo: "Sesión 4", fecha: "" }); // por cuadrar
+  await s({ tipo: "guia", titulo: "Guía 2", fecha: "2027-01-10", enlace: "https://ejemplo.co/guia" });
+  await E.guardarSesion(db, PABLO, b, { tipo: "guia", titulo: "De B", fecha: "2027-01-01" });
+
+  // Nadie más escribe, y lo que no cuadra no entra.
+  assert.deepEqual(await E.guardarSesion(db, LIA, a, { tipo: "guia", titulo: "x" }), { ok: false, error: "sin-permiso" });
+  assert.deepEqual(await s({ tipo: "otra", titulo: "x" }), { ok: false, error: "datos" });
+  assert.deepEqual(await s({ tipo: "guia", titulo: "x", enlace: "javascript:alert(1)" }), { ok: false, error: "datos" });
+  assert.deepEqual(await s({ tipo: "guia", titulo: "x", enlace: "//otro.co" }), { ok: false, error: "datos" });
+  assert.deepEqual(await s({ tipo: "guia", titulo: "x", fecha: "2027-02-30" }), { ok: false, error: "datos" });
+  // Editar cambia la misma fila. Desde otro equipo, la sesión no existe.
+  assert.equal((await s({ id: proxima, tipo: "reunion", titulo: "Sesión 3", fecha: "2027-01-05" })).id, proxima);
+  assert.deepEqual(await E.guardarSesion(db, PABLO, b, { id: proxima, tipo: "guia", titulo: "robada" }), { ok: false, error: "no-encontrado" });
+
+  // Lo que falta arriba por fecha, lo sin fecha al final de eso, lo hecho debajo.
+  const vista = await E.verSesiones(db, INES, a);
+  assert.deepEqual(vista.map((x) => x.titulo), ["Sesión 3", "Guía 2", "Sesión 4", "Taller 1"]);
+  assert.equal(vista.find((x) => x.titulo === "Taller 1").hecha, true);
+  assert.equal(vista.find((x) => x.titulo === "Sesión 4").fecha, undefined);
+
+  // Otro equipo y un desconocido no la ven. Quien administra sí.
+  assert.equal(await E.verSesiones(db, OTRA, a), undefined);
+  assert.equal(await E.verSesiones(db, NADIE, a), undefined);
+  assert.deepEqual((await E.verSesiones(db, OTRA, b)).map((x) => x.titulo), ["De B"]);
+  assert.equal((await E.verSesiones(db, PABLO, a)).length, 4);
+
+  // Archivar la quita de la vista sin borrarla; otro equipo no puede archivarla.
+  assert.deepEqual(await E.archivarSesion(db, PABLO, b, hecha), { ok: false, error: "no-encontrado" });
+  assert.deepEqual(await E.archivarSesion(db, LIA, a, hecha), { ok: false, error: "sin-permiso" });
+  assert.ok((await E.archivarSesion(db, PABLO, a, hecha)).ok);
+  assert.equal((await E.verSesiones(db, LIA, a)).length, 3);
+  assert.equal((await db`select count(*)::int as n from equipo_sesiones`)[0].n, 5);
+
+});
