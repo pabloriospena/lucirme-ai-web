@@ -21,7 +21,10 @@ const volver = `/v2/contenido/${recurso}`;
 const hayPago = cobrosWeb.length > 0 || enlaceDeHotmartValido(hrefPago);
 // Canje con puntos: solo aparece cuando el canje está encendido y el recurso se puede canjear.
 const costo = canjeDisponible(recurso) ? costoDe(recurso) : undefined;
-const sesion = costo ? await leerSesion(Astro) : undefined;
+const esArchivo = Boolean(ARCHIVOS_PAGO[recurso]);
+const sesion = costo || esArchivo ? await leerSesion(Astro) : undefined;
+// Quien ya compró un archivo (el ebook de PM) llega aquí desde Mi cuenta: se le da la descarga, no otro botón de pago.
+const yaEsTuyo = esArchivo && sesion?.conSesion && sesion.accesos.some((a) => a.recurso.slug === recurso && a.via !== "bloqueado");
 const saldo = sesion?.conSesion ? sesion.saldo : undefined;
 const falta = costo && saldo ? faltan(costo, saldo) : undefined;
 ---
@@ -34,7 +37,12 @@ const falta = costo && saldo ? faltan(costo, saldo) : undefined;
     {precio && <span class="text-4xl font-extrabold tracking-[-1px] text-v2-texto">{precio}</span>}
     <span class="text-sm text-v2-cuerpo">pago único</span>
   </div>
-  {cobrosWeb.length > 0 ? (
+  {yaEsTuyo ? (
+    <>
+      <p class="text-base font-bold text-v2-texto">Ya es tuya.</p>
+      <a href={volver} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Descargar el PDF</a>
+    </>
+  ) : cobrosWeb.length > 0 ? (
     <>
       {cobrosWeb.map((o) => (
         <a
@@ -62,7 +70,7 @@ const falta = costo && saldo ? faltan(costo, saldo) : undefined;
   ) : (
     !costo && <p class="text-base font-bold text-v2-suave">Próximamente</p>
   )}
-  {costo && (
+  {costo && !yaEsTuyo && (
     <div class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde pt-3">
       <p class="text-sm font-bold text-v2-texto">{hayPago ? "O desbloquéala con puntos" : "Desbloquéala con puntos"}</p>
       {!saldo ? (
