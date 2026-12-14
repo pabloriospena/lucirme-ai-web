@@ -2,8 +2,12 @@
 // Crear equipos a mano y ver su avance. Solo para quien administra. No muestra respuestas.
 import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
 import Guardado from "../../components/portal/Guardado.astro";
+import SesionForm from "../../components/equipo/SesionForm.astro";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
-import { archivarEquipo, avanceDeEquipos, crearEquipo, fijarAcceso, iniciarProyecto, plantillasPublicadas } from "../../lib/equipos.ts";
+import {
+  archivarEquipo, archivarSesion, avanceDeEquipos, crearEquipo, fijarAcceso, guardarSesion, iniciarProyecto, plantillasPublicadas,
+  TIPOS_SESION, verSesiones,
+} from "../../lib/equipos.ts";
 import { PLANTILLA } from "../../lib/equipos-vista.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
 import { campo, dia, enlace, plural, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
@@ -15,6 +19,10 @@ const db = sql();
 const equipos = await avanceDeEquipos(db, persona);
 if (!equipos) return new Response("No encontrado", { status: 404 });
 const plantillas = (await plantillasPublicadas(db, persona)) ?? [];
+// Si la tabla de db/016 todavía no está en la base, el panel sigue funcionando sin esta parte.
+const sesiones = new Map(await Promise.all(
+  equipos.map(async (x) => [x.id, await verSesiones(db, persona, x.id).catch(() => undefined)] as const),
+));
 
 if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
@@ -29,6 +37,12 @@ if (Astro.request.method === "POST") {
   } else if (accion === "iniciar") ok = (await iniciarProyecto(db, persona, id, f.get("plantilla"))).ok;
   else if (accion === "acceso") ok = (await fijarAcceso(db, persona, id, f.get("hasta"))).ok;
   else if (accion === "archivar") ok = (await archivarEquipo(db, persona, id)).ok;
+  else if (accion === "sesion") {
+    ok = (await guardarSesion(db, persona, id, {
+      id: f.get("sesion") ?? undefined, tipo: f.get("tipo"), titulo: f.get("titulo"), fecha: f.get("fecha"),
+      hecha: f.get("hecha"), resumen: f.get("resumen"), enlace: f.get("enlace"),
+    })).ok;
+  } else if (accion === "archivar-sesion") ok = (await archivarSesion(db, persona, id, String(f.get("sesion") ?? ""))).ok;
   return Astro.redirect(`/equipo/admin?${ok ? "ok=1" : "error=1"}`, 303);
 }
 ---
@@ -76,6 +90,33 @@ if (Astro.request.method === "POST") {
             </label>
             <button class={secundario}>Iniciar proyecto</button>
           </form>
+        );
+      })()}
+      {(() => {
+        const lista = sesiones.get(x.id);
+        return lista && (
+          <details>
+            <summary class={`${enlace} list-none`}>Guías y sesiones ({lista.length})</summary>
+            <div class="flex flex-col gap-4 pt-2">
+              <p class="text-sm text-v2-cuerpo">Las ve todo el equipo en su inicio. Si no hay ninguna, la sección no aparece.</p>
+              {lista.map((s) => (
+                <div class="flex flex-col gap-2 border-b border-v2-borde pb-3">
+                  <p class="text-sm"><b>{s.titulo}</b>. {TIPOS_SESION[s.tipo]}, {s.fecha ? dia(s.fecha) : "por cuadrar"}, {s.hecha ? "hecha" : "por hacer"}.</p>
+                  <details>
+                    <summary class={`${enlace} list-none`}>Editar</summary>
+                    <SesionForm equipo={x.id} sesion={s} />
+                    <form method="post" class="pt-2">
+                      <input type="hidden" name="accion" value="archivar-sesion" /><input type="hidden" name="equipo" value={x.id} />
+                      <input type="hidden" name="sesion" value={s.id} />
+                      <button class={secundario}>Archivar</button>
+                    </form>
+                  </details>
+                </div>
+              ))}
+              <h3 class="text-base font-bold">Agregar guía o sesión</h3>
+              <SesionForm equipo={x.id} />
+            </div>
+          </details>
         );
       })()}
       <button type="button" class={secundario} data-copiar={`/equipo/${x.id}`}>Copiar enlace del equipo</button>

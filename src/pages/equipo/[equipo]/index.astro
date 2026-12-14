@@ -6,10 +6,10 @@ import Entrar from "../../../components/equipo/Entrar.astro";
 import Estado from "../../../components/equipo/Estado.astro";
 import SinAcceso from "../../../components/equipo/SinAcceso.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
-import { iniciarProyecto, ROLES, verEquipo, verProyecto } from "../../../lib/equipos.ts";
+import { iniciarProyecto, ROLES, TIPOS_SESION, verEquipo, verProyecto, verSesiones } from "../../../lib/equipos.ts";
 import { DIAS_AVISO, diasPara, PLANTILLA } from "../../../lib/equipos-vista.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
-import { dia, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+import { clasePastilla, dia, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
 const { equipo = "" } = Astro.params;
 const base = `/equipo/${equipo}`;
@@ -32,6 +32,10 @@ const siguiente = conSiguiente?.tareas.find((t) => t.clave === conSiguiente.sigu
 const porVencer = e ? diasPara(e.hasta) <= DIAS_AVISO : false;
 const lider = e?.rol === "lider";
 const varios = proyectos.length > 1;
+// Guías, talleres y reuniones con Pablo. Sin ninguna, la sección no aparece. Si la tabla aún no existe, tampoco.
+const sesiones = e ? ((await verSesiones(db!, persona!, e.id).catch(() => undefined)) ?? []) : [];
+const porHacer = sesiones.filter((s) => !s.hecha);
+const hechas = sesiones.filter((s) => s.hecha);
 // Si no te toca nada, en qué tarea va cada proyecto y quién la tiene.
 const enEspera = proyectos.flatMap((x) => {
   const i = x.tareas.findIndex((t) => t.clave === x.esperando);
@@ -108,6 +112,31 @@ const enEspera = proyectos.flatMap((x) => {
           </section>
         ))}
       </>
+    )}
+
+    {sesiones.length > 0 && (
+      <section class={seccion} aria-labelledby="guias-sesiones">
+        <h2 id="guias-sesiones" class="text-[22px] font-bold">Guías y sesiones</h2>
+        {[{ titulo: "Lo que viene", lista: porHacer }, { titulo: "Lo que ya hicimos", lista: hechas }].map((g) => g.lista.length > 0 && (
+          <div class="flex flex-col gap-3">
+            <h3 class="text-base font-bold">{g.titulo}</h3>
+            <ul class="flex flex-col gap-3">
+              {g.lista.map((s) => (
+                <li class="flex flex-col gap-1 border-b border-v2-borde pb-3">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class={clasePastilla(s.hecha ? "Hecho" : "Por decidir")}>{TIPOS_SESION[s.tipo]}</span>
+                    <span class="text-sm text-v2-cuerpo">{s.fecha ? dia(s.fecha) : "Fecha por cuadrar"}</span>
+                  </div>
+                  {s.enlace ? (
+                    <a href={s.enlace} class={`${enlace} text-base`} {...(s.enlace.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{s.titulo}</a>
+                  ) : <p class="font-semibold">{s.titulo}</p>}
+                  {s.resumen && <p class="whitespace-pre-line break-words text-sm text-v2-cuerpo">{s.resumen}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
     )}
 
     {lider && (
