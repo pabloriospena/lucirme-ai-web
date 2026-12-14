@@ -32,6 +32,15 @@ const siguiente = conSiguiente?.tareas.find((t) => t.clave === conSiguiente.sigu
 const porVencer = e ? diasPara(e.hasta) <= DIAS_AVISO : false;
 const lider = e?.rol === "lider";
 const varios = proyectos.length > 1;
+// Si no te toca nada, en qué tarea va cada proyecto y quién la tiene.
+const enEspera = proyectos.flatMap((x) => {
+  const i = x.tareas.findIndex((t) => t.clave === x.esperando);
+  if (i < 0) return [];
+  const t = x.tareas[i];
+  const quien = t.estado === "en-revision" ? "Espera la revisión del líder."
+    : t.aCargo.length ? `La tiene ${t.aCargo.map((m) => m.nombre).join(", ")}.` : "Nadie tiene ese rol todavía.";
+  return [{ proyecto: x.titulo, texto: `Van en la tarea ${i + 1}, ${t.titulo}. ${quien}` }];
+});
 ---
 
 {!persona ? <Entrar destino={base} /> : !e ? <SinAcceso correo={persona.email} destino={base} /> : (
@@ -86,6 +95,7 @@ const varios = proyectos.length > 1;
           ) : (
             <>
               <h2 class="text-[22px] font-bold">No tienes tareas por ahora</h2>
+              {enEspera.map((x) => <p class="text-v2-cuerpo">{varios && `${x.proyecto}. `}{x.texto}</p>)}
               <p class="text-v2-cuerpo">Cuando te toque algo, aparece aquí.</p>
             </>
           )}

@@ -254,10 +254,15 @@ export const verProyecto = async (db: Db, p: Persona, equipoId: string, proyecto
       })),
     };
   });
-  const siguiente = tareas.find((t) => t.puedoRevisar) ?? tareas.find((t) => t.puedoEntregar && t.meFalta);
+  // Las tareas van en orden. Lo siguiente es la primera que falta, si te toca a ti. Si le toca a otra persona,
+  // esperas, salvo que tengas algo por revisar que alguien entregó antes de tiempo.
+  const enCurso = tareas.find((t) => t.estado !== "lista");
+  const meToca = (t: (typeof tareas)[number]) => t.puedoRevisar || (t.puedoEntregar && t.meFalta);
+  const siguiente = enCurso && meToca(enCurso) ? enCurso : tareas.find((t) => t.puedoRevisar);
   return {
     id: proyecto.id, titulo: proyecto.titulo, intro: proyecto.intro, tareas,
     siguiente: siguiente?.clave,
+    esperando: enCurso && enCurso !== siguiente ? enCurso.clave : undefined,
     progreso: { listas: tareas.filter((t) => t.estado === "lista").length, total: tareas.length },
   };
 };

@@ -211,3 +211,23 @@ test("un equipo lleva varios proyectos guiados, cada uno con su avance y sin mez
   const panel = await E.avanceDeEquipos(db, PABLO);
   assert.deepEqual(panel.find((x) => x.id === a).proyectos.map((x) => [x.slug, x.listas, x.total]), [["base", 0, 6], ["segundo", 1, 2]]);
 });
+
+test("lo siguiente respeta el orden: nadie salta a la última tarea si falta una anterior", async () => {
+  const { db, a, pa } = await preparar();
+  const ver = (p) => E.verProyecto(db, p, a, pa);
+  await E.entregar(db, LIA, a, pa, "elegir", DATOS);
+  await E.entregar(db, LIA, a, pa, "compartir", {});
+  // La líder ya confirmó la 2, pero Raúl e Inés no. Antes le proponía la 6, Ajustar y aprobar.
+  const lia = await ver(LIA);
+  assert.equal(lia.siguiente, undefined);
+  assert.equal(lia.esperando, "compartir");
+  assert.equal((await ver(INES)).siguiente, "compartir");
+  await E.entregar(db, RAUL, a, pa, "compartir", {});
+  await E.entregar(db, INES, a, pa, "compartir", {});
+  assert.equal((await ver(INES)).siguiente, "contexto");
+  assert.equal((await ver(RAUL)).esperando, "contexto");
+  // En revisión, a la líder le toca revisar y quien entregó espera.
+  await E.entregar(db, INES, a, pa, "contexto", { nota: "v1" });
+  assert.equal((await ver(LIA)).siguiente, "contexto");
+  assert.equal((await ver(INES)).esperando, "contexto");
+});
