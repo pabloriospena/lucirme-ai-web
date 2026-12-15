@@ -1,0 +1,39 @@
+---
+// Demo del diseño de /equipo y /portal con datos de ejemplo, para revisarlo sin entrar.
+// Solo existe en vistas previas y en local: en producción responde 404. No lee la base ni muestra datos reales.
+import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
+import ProyectoGuiado from "../../components/equipo/ProyectoGuiado.astro";
+import Progreso from "../../components/portal/Progreso.astro";
+import Tarjeta from "../../components/portal/Tarjeta.astro";
+
+if (process.env.VERCEL_ENV === "production") return new Response("No encontrado", { status: 404 });
+
+const t = (clave: string, titulo: string, rol: string, estado: string, instrucciones = "") => ({
+  clave, titulo, rol, modo: "una", revision: false, estado, instrucciones, listoCuando: "", campos: [],
+  hechas: estado === "lista" ? 1 : 0, aCargo: [{ id: "1", nombre: "Persona de ejemplo" }], respuestas: [],
+});
+const p = {
+  titulo: "Proyecto de ejemplo para revisar el diseño",
+  intro: "Este texto es de ejemplo. Aquí va la introducción del proyecto guiado.",
+  progreso: { listas: 2, total: 6 },
+  tareas: [
+    t("uno", "Elegir un trabajo y la herramienta", "lider", "lista"),
+    t("dos", "Crear el espacio y compartirlo", "responsable", "lista"),
+    t("tres", "Escribir el contexto", "integrante", "en-revision", "Abre un chat y pega el texto de la tarea.\n\nGuarda el resultado como un documento."),
+    t("cuatro", "Poner las instrucciones", "responsable", "pendiente"),
+    t("cinco", "Probar con un caso real", "integrante", "devuelta"),
+    t("seis", "Ajustar y aprobar", "lider", "en-curso"),
+  ],
+};
+---
+<LayoutEquipo titulo="Demo de diseño" inicio="/equipo/demo-diseno">
+  <p class="rounded-[14px] border border-v2-borde bg-v2-chip p-3 text-sm">Demo con datos de ejemplo. Solo se ve en la vista previa.</p>
+  <ProyectoGuiado p={p} base="/equipo/demo-diseno" ruta="/equipo/demo-diseno" />
+  <h2 class="pt-6 text-[22px] font-bold">Portal: progreso y tarjetas</h2>
+  <Progreso hechos={3} total={8} pct={38} />
+  <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <Tarjeta href="#" tipo="Entregable" nombre="Entregable de ejemplo" estado="En curso" nota="Nota de ejemplo" accion="Ver entregable" abierta />
+    <Tarjeta href="#" tipo="Decisión" nombre="Decisión de ejemplo" estado="Por decidir" accion="Decidir" />
+    <Tarjeta href="#" tipo="Pendiente" nombre="Pendiente de ejemplo" estado="Recibido" accion="Ver" />
+  </div>
+</LayoutEquipo>
