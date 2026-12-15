@@ -5,7 +5,7 @@
 <base href="/estudia-ia-intermedio/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Estud-IA · IA intermedio · Clase 9 · Guía paso a paso: validación final y portafolio</title>
+<title>Estud-IA · IA intermedio · Clase 9 · Guía paso a paso: agente de Telegram con Make</title>
 <style>
   :root { --negro:#000; --tinta:#16181d; --gris:#5b6170; --suave:#f2f2f2; --linea:#d9d9d9; --naranja:#ff7c1a; --magenta:#cb318e; --verde:#7fc200; --cian:#11c9ee; --azul:#011a61; --font: Arial, Helvetica, sans-serif; --code: Consolas, 'Courier New', monospace; }
   * { box-sizing: border-box; margin: 0; }
@@ -62,322 +62,196 @@
 <div class="tricolor"></div>
 <main>
   <span class="etq">Estud-IA · Capa 2 · IA intermedio · Clase 9</span>
-  <h1>Guía paso a paso: validación final y portafolio</h1>
-  <p class="lead">Hoy no entrenas nada nuevo. Compruebas que el número de tu ficha se repite, pruebas tu modelo con casos que tú escribes y dejas un portafolio que otra persona puede repetir sin preguntarte.</p>
-  <p><b>Cuánto tarda:</b> 3 horas (con receso). <b>Qué necesitas:</b> cuenta de Google para Colab, tu repositorio y tu ficha de la clase 8 (versión, parámetros y números). No necesitas GPU: hoy todo corre en CPU, en menos de un minuto.</p>
+  <h1>Guía paso a paso: tu agente de Telegram con Make</h1>
+  <p class="lead">Al final de la clase tienes un bot de Telegram que responde solo, con Claude o ChatGPT detrás, armado en Make sin escribir código.</p>
+  <p><b>Cuánto tarda:</b> 3 horas (con receso). <b>Qué necesitas:</b> Telegram en el celular o en el computador, una cuenta gratis de Make y un caso de tu trabajo o tu negocio. No necesitas tarjeta.</p>
 
   <nav class="indice">
     <b>Contenido</b>
     <ol>
-      <li><a href="#inicio">Para empezar ya</a></li>
-      <li><a href="#validar">Las cuatro preguntas</a></li>
-      <li><a href="#repetir">Repetir tu número</a></li>
-      <li><a href="#pruebas">Pruebas de comportamiento</a></li>
-      <li><a href="#grupos">Por grupo</a></li>
-      <li><a href="#errores">Leer los errores</a></li>
-      <li><a href="#cuaderno">El cuaderno, parte por parte</a></li>
-      <li><a href="#tarjeta">La tarjeta del modelo</a></li>
-      <li><a href="#readme">El README</a></li>
-      <li><a href="#paquete">El paquete de portafolio</a></li>
-      <li><a href="#proyecto">Tu proyecto</a></li>
-      <li><a href="#compartir">La prueba de la persona desconocida</a></li>
-      <li><a href="#tareas">Ticket de salida y defensa</a></li>
-      <li><a href="#fallas">Si algo sale mal</a></li>
+      <li><a href="#como">Cómo funciona</a></li>
+      <li><a href="#antes">Antes de empezar</a></li>
+      <li><a href="#bot">Crear el bot</a></li>
+      <li><a href="#make">El escenario en Make</a></li>
+      <li><a href="#ia">El cerebro: Claude o ChatGPT</a></li>
+      <li><a href="#prompt">El prompt del agente</a></li>
+      <li><a href="#activar">Responder, probar y activar</a></li>
+      <li><a href="#memoria">Opcional: memoria</a></li>
+      <li><a href="#errores">Errores comunes</a></li>
+      <li><a href="#entregable">Ejercicio y entregable</a></li>
       <li><a href="#glosario">Glosario</a></li>
     </ol>
   </nav>
 
-  <section class="paso" id="inicio">
-    <h2><span class="num">0</span>Para empezar ya</h2>
-    <p class="meta">10 minutos · Sin esperar a nadie</p>
+  <section class="paso" id="como">
+    <h2><span class="num">0</span>Cómo funciona</h2>
+    <p class="meta">5 minutos</p>
     <ol>
-      <li><b>Descarga el cuaderno</b> y ábrelo en <b>colab.research.google.com</b> (Archivo, Subir cuaderno).<br><a class="btn-descarga" href="clase-9/notebook/Clase9_Intermedio_EstudIA.ipynb" download>Descargar el cuaderno de la clase 9</a></li>
-      <li><b>Abre tu ficha de la clase 8</b> y copia en una nota: la versión que elegiste, sus parámetros, tu resultado en validación y en prueba, y el piso.</li>
-      <li><b>Responde en el chat:</b> si hoy se borrara tu Colab, ¿podrías volver a sacar ese número solo con lo que está en tu repositorio? Sí, no o a medias, y qué faltaría.</li>
+      <li><b>Telegram:</b> alguien le escribe al bot.</li>
+      <li><b>Make:</b> el escenario lo detecta al instante.</li>
+      <li><b>Claude o ChatGPT:</b> genera la respuesta con el rol que le diste.</li>
+      <li><b>Make:</b> envía la respuesta al mismo chat de Telegram.</li>
     </ol>
-    <div class="caja cuida"><b class="t">Cuidado</b>Datos ficticios o con permiso. Sin nombres, cédulas ni información de clientes, tampoco en el README ni en la tarjeta.</div>
+    <p>Lo que lo vuelve agente es el rol: unas instrucciones fijas que le dicen qué hace, cómo responde y qué no debe inventar.</p>
   </section>
 
-  <section class="paso" id="validar">
-    <h2><span class="num">1</span>Las cuatro preguntas de la validación final</h2>
-    <p class="meta">5 minutos · Validar no es volver a medir</p>
-    <div class="tabla-scroll"><table><thead><tr><th>Pregunta</th><th>Cómo se responde</th><th>Va a</th></tr></thead><tbody>
-    <tr><td>¿Se repite?</td><td>Construir tu versión desde cero, con lo que dice tu ficha, y comparar.</td><td>README</td></tr>
-    <tr><td>¿Aguanta?</td><td>Pruebas de comportamiento: casos que tú escribes, con la respuesta esperada antes de ejecutar.</td><td>pruebas.csv</td></tr>
-    <tr><td>¿Es parejo?</td><td>El resultado por grupo: canal, fuente, tipo de imagen, mes.</td><td>Tarjeta</td></tr>
-    <tr><td>¿Por qué falla?</td><td>Leer cada error de la prueba y decir si es el modelo o la etiqueta.</td><td>Tarjeta</td></tr>
+  <section class="paso" id="antes">
+    <h2><span class="num">1</span>Antes de empezar</h2>
+    <p class="meta">10 minutos · Todo gratis y sin tarjeta</p>
+    <div class="tabla-scroll"><table><thead><tr><th>Qué</th><th>Para qué</th><th>Costo</th></tr></thead><tbody>
+    <tr><td>Telegram (con número de celular)</td><td>Crear el bot y hablar con él</td><td>Gratis</td></tr>
+    <tr><td>Make, plan Free</td><td>Armar el escenario</td><td>1.000 créditos al mes, 2 escenarios activos a la vez</td></tr>
+    <tr><td>Ruta A: <b>Simple Text Prompt</b> (Claude) o <b>Simple text prompt</b> (OpenAI)</td><td>La IA sin cuenta ni API key</td><td>Gasta créditos de Make según los tokens</td></tr>
+    <tr><td>Ruta B: <b>Create a Prompt</b> (Claude) o <b>Generate a completion</b> (OpenAI)</td><td>Más modelos y prompt de sistema aparte</td><td>Saldo prepagado en Anthropic u OpenAI; pide tarjeta</td></tr>
     </tbody></table></div>
-    <div class="caja"><b class="t">Regla de hoy</b>No se cambia el modelo. Si cambias algo, es otra versión, y habría que medir todo otra vez y abrir de nuevo la prueba, que ya se abrió en la clase 8.</div>
+    <p>En el plan Free, la ruta A solo deja los modelos que no dicen “Paid plans only”: <b>Claude Haiku 4.5</b>, <b>Claude Haiku 5.5</b> y <b>GPT-6 Luna</b>.</p>
+    <p><b>Cuánto gasta:</b> en Make cada módulo que corre cuenta, y el de IA suma según los tokens. Con Claude Haiku 4.5, un crédito alcanza para 904 tokens de entrada o 181 de salida. Una respuesta corta gasta unos 2 a 3 créditos de IA, así que el plan Free da para unos cuantos cientos de mensajes al mes (cálculo aproximado).</p>
+    <div class="caja"><b class="t">Hoy</b>Todos vamos por la ruta A. Si ya tienes saldo en la API de Claude o de OpenAI, la ruta B es tu reto.</div>
   </section>
 
-  <section class="paso" id="repetir">
-    <h2><span class="num">2</span>Repetir tu número desde cero</h2>
-    <p class="meta">10 minutos · Parte 2 del cuaderno</p>
-    <p>Construyes otra vez tu versión, sin nada en memoria, solo con los datos, la semilla y los parámetros de tu ficha, y comparas. Con los datos de ejemplo:</p>
-    <div class="tabla-scroll"><table><thead><tr><th>Medición</th><th>En la ficha de la clase 8</th><th>Hoy, desde cero</th></tr></thead><tbody>
-    <tr><td>Validación</td><td>62 de 66</td><td>62 de 66</td></tr>
-    <tr><td>Prueba reservada</td><td>64 de 70</td><td>64 de 70</td></tr>
-    <tr><td>Piso en prueba</td><td>30 de 70</td><td>30 de 70</td></tr>
-    </tbody></table></div>
-    <p>Versión v2, semilla 1540, ejecutado de nuevo con scikit-learn 1.10. En tu Colab la versión de la biblioteca puede ser otra; con los datos de ejemplo los números deberían ser los mismos.</p>
-    <h3>Si no se repite</h3>
-    <ul>
-      <li><b>Otros datos:</b> la huella del archivo cambió. Alguien editó una fila o usaste otra copia.</li>
-      <li><b>Otra partición:</b> otra semilla u otro tamaño de validación o de prueba.</li>
-      <li><b>Otra versión de la biblioteca:</b> compara con la que anotaste en tu ejecucion.json.</li>
-    </ul>
-    <div class="caja haz"><b class="t">Haz</b>Si no se repite, escribe cuál de las tres fue y qué número vale. Ese es el número de tu tarjeta, no el viejo.</div>
+  <section class="paso" id="bot">
+    <h2><span class="num">2</span>Crear el bot con BotFather</h2>
+    <p class="meta">15 minutos</p>
+    <ol>
+      <li>En Telegram, busca <b>@BotFather</b> (tiene la marca azul de verificado) y abre el chat.</li>
+      <li>Escribe <code>/newbot</code> y envíalo.</li>
+      <li>BotFather pide el <b>nombre</b> del bot: el que ve la gente, por ejemplo <code>Asistente de Ventas Ana</code>.</li>
+      <li>Luego pide el <b>username</b>: entre 5 y 32 caracteres, solo letras sin tildes, números y guion bajo, y debe <b>terminar en bot</b>. Ejemplo: <code>ventas_ana_bot</code>. No se puede cambiar después.</li>
+      <li>BotFather responde con el <b>token</b>, algo como <code>4839574812:AAFD39kkdpWt3ywyRZergyOLMaJhac60qc</code>. Cópialo y guárdalo.</li>
+      <li>Abre el enlace <code>t.me/tu_bot</code> del mensaje y toca <b>Iniciar</b>.</li>
+    </ol>
+    <div class="caja cuida"><b class="t">Cuidado</b>El token es como una contraseña: quien lo tenga controla el bot. No lo pongas en el chat del grupo ni en capturas.</div>
   </section>
 
-  <section class="paso" id="pruebas">
-    <h2><span class="num">3</span>Pruebas de comportamiento</h2>
-    <p class="meta">15 minutos · Parte 3 del cuaderno</p>
-    <p>Un «64 de 70» dice cuánto acierta con mensajes parecidos a los del entrenamiento. No dice qué pasa con un saludo distinto, sin tildes o con algo que no tiene nada que ver. Para eso escribes casos con la <b>respuesta esperada antes de ejecutar</b>.</p>
-    <div class="tabla-scroll"><table><thead><tr><th>Tipo</th><th>Pregunta</th><th>En el cuaderno</th></tr></thead><tbody>
-    <tr><td>Mínimo funcional</td><td>¿Acierta lo obvio?</td><td>12 de 12</td></tr>
-    <tr><td>Casos difíciles</td><td>¿Lee la intención cuando hay negación o dos temas?</td><td>6 de 6, pero 2 con confianza menor que 0,60: irían a una persona</td></tr>
-    <tr><td>Fuera de alcance</td><td>¿Qué hace con algo que no es de ninguna clase?</td><td>4 de 6 van a revisión humana</td></tr>
-    </tbody></table></div>
-    <h3>No debe cambiar</h3>
-    <p>Los 70 mensajes de prueba, con cambios que no alteran el significado:</p>
-    <div class="tabla-scroll"><table><thead><tr><th>Cambio</th><th>Misma respuesta</th></tr></thead><tbody>
-    <tr><td>Saludo al inicio</td><td>69 de 70</td></tr>
-    <tr><td>Todo en mayúsculas</td><td>70 de 70</td></tr>
-    <tr><td>Sin tildes</td><td>69 de 70</td></tr>
-    <tr><td>Otro número de pedido</td><td>70 de 70</td></tr>
-    <tr><td>Errores de tipeo (dos letras cambiadas)</td><td>66 de 70</td></tr>
-    </tbody></table></div>
-    <h3>Lo que más enseña</h3>
-    <p>«¿Cuál es la clave del wifi?» sale <b>facturación</b> con 0,92 de confianza, y «¿Tienen tienda física en Medellín?» sale <b>envío</b> con 0,82. Ninguna pasa a revisión humana. Un modelo de tres clases siempre responde una de las tres: confianza alta no es lo mismo que entender. Se documenta como límite; agregar una clase «otro» o una regla previa sería otra versión.</p>
-    <h3>Escribe las tuyas</h3>
-    <p>Mínimo 3 por clase, 3 difíciles y 3 fuera de alcance. Formato del archivo de pruebas:</p>
-    <div class="copiable" data-copy><span class="rot">pruebas.csv</span>tipo,texto,esperada
-mínimo funcional,Me cobraron dos veces el mismo pedido,facturación
-caso difícil,"No quiero devolver nada, solo saber dónde está mi pedido",envío
-fuera de alcance,¿Tienen tienda física en Medellín?,revisión humana</div>
-    <div class="caja cuida"><b class="t">Cuidado</b>No borres una prueba porque falla, ni la cambies hasta que pase. Una prueba que falla y está escrita como límite vale más que un 24 de 24 arreglado a mano.</div>
+  <section class="paso" id="make">
+    <h2><span class="num">3</span>El escenario en Make</h2>
+    <p class="meta">30 minutos · Disparador: Telegram Bot › Watch Updates</p>
+    <ol>
+      <li>Entra a make.com y crea tu cuenta gratis si no la tienes.</li>
+      <li>Ve a <b>Scenarios</b> y crea un escenario nuevo.</li>
+      <li>Toca el <b>+</b>, busca <b>Telegram Bot</b> y elige <b>Watch Updates</b> (dice <i>instant</i>).</li>
+      <li>Toca <b>Create a webhook</b> y dale un nombre, por ejemplo <code>Bot ventas</code>.</li>
+      <li>En la conexión toca <b>Create a connection</b>, pega el <b>token</b> y guarda.</li>
+      <li>Guarda el webhook. Desde ese momento Make recibe cada mensaje al instante, sin esperar los 15 minutos del plan gratis.</li>
+      <li>Toca <b>Run once</b> y escríbele “hola” a tu bot. El módulo muestra una burbuja con el número 1.</li>
+      <li>Abre la burbuja. Los dos datos que vas a usar son <code>Message › Text</code> (lo que escribió la persona) y <code>Message › Chat › ID</code> (a dónde responder).</li>
+    </ol>
+    <div class="caja haz"><b class="t">Haz</b>Corre ese primer “hola” con Run once. Sin él, Make no te deja escoger esos datos con clic en los módulos siguientes.</div>
   </section>
 
-  <section class="paso" id="grupos">
-    <h2><span class="num">4</span>Validar por grupo</h2>
-    <p class="meta">5 minutos · Parte 4 del cuaderno</p>
-    <div class="tabla-scroll"><table><thead><tr><th>Canal (prueba reservada)</th><th>Aciertos</th></tr></thead><tbody>
-    <tr><td>Correo</td><td>22 de 26</td></tr>
-    <tr><td>WhatsApp</td><td>33 de 35</td></tr>
-    <tr><td>Web</td><td>9 de 9</td></tr>
-    </tbody></table></div>
-    <p>El correo concentra 4 de los 6 errores. Con 9 a 35 mensajes por canal, eso se dice como algo a vigilar, no como conclusión. En tu proyecto el grupo puede ser la fuente, el tipo de foto, el mes o el barrio: agrega esa columna a tu CSV si quieres esta mirada.</p>
+  <section class="paso" id="ia">
+    <h2><span class="num">4</span>El cerebro: Claude o ChatGPT</h2>
+    <p class="meta">20 minutos · Ruta A, sin API key</p>
+    <ol>
+      <li>Toca el <b>+</b> a la derecha del módulo de Telegram.</li>
+      <li>Busca <b>Anthropic Claude</b> y elige <b>Simple Text Prompt</b>. Si prefieres ChatGPT, busca <b>OpenAI</b> y elige <b>Simple text prompt</b>.</li>
+      <li>En <b>Model</b> elige <b>Claude Haiku 4.5</b> o <b>Claude Haiku 5.5</b>. En OpenAI, <b>GPT-6 Luna</b>.</li>
+      <li>En <b>Text Prompt</b> pega el prompt de la sección siguiente y, donde dice MENSAJE, haz clic y escoge <code>Message › Text</code> del módulo 1.</li>
+      <li>Guarda con <b>OK</b>. La respuesta de la IA sale en el campo <code>Result</code>.</li>
+    </ol>
+    <h3>Ruta B, con API key propia</h3>
+    <p><b>Claude:</b> en la consola de Anthropic entra a <b>API keys</b>, toca <b>Create Key</b>, ponle nombre y copia la llave (no se vuelve a mostrar). El uso se paga con saldo prepagado que se compra en <b>Billing › Buy credits</b>.</p>
+    <ol>
+      <li>Agrega <b>Anthropic Claude › Create a Prompt</b> y crea la conexión con la llave en <b>API Key</b>.</li>
+      <li>Elige el <b>Model</b> y pon <b>Max Tokens</b> en 1000.</li>
+      <li>En <b>Messages</b> agrega uno con <b>Role</b> = User, <b>Input Type</b> = Single string y en <b>Content</b> mapea <code>Message › Text</code>.</li>
+      <li>Abre la configuración avanzada y pega el rol en el campo <b>System</b>.</li>
+      <li>La respuesta queda en <code>Content › Text</code> (el primer elemento).</li>
+    </ol>
+    <p><b>ChatGPT:</b> en la plataforma de OpenAI crea la llave en <b>API keys</b> y copia el <b>Organization ID</b>. Necesitas saldo cargado. En Make usa <b>OpenAI › Generate a completion</b> y crea la conexión con <b>API Key</b> y <b>Organization ID</b>.</p>
+  </section>
+
+  <section class="paso" id="prompt">
+    <h2><span class="num">5</span>El prompt del agente</h2>
+    <p class="meta">15 minutos · Adáptalo a tu caso</p>
+    <p>El módulo de la ruta A tiene un solo campo de texto, así que las instrucciones y el mensaje van juntos:</p>
+    <div class="copiable" data-copy><span class="rot">Prompt del agente</span>Eres el asistente de [negocio o tema]. Tu trabajo es [tarea concreta].
+Responde en español, en máximo 5 líneas, en tono cercano.
+Si te preguntan algo fuera de [tema], dilo con amabilidad y vuelve al tema.
+No inventes precios, horarios ni datos que no estén aquí: [datos clave].
+
+Mensaje del usuario:
+MENSAJE</div>
+    <p>Reemplaza lo que está entre corchetes. En MENSAJE no escribas nada: ahí mapeas <code>Message › Text</code>.</p>
+  </section>
+
+  <section class="paso" id="activar">
+    <h2><span class="num">6</span>Responder, probar y activar</h2>
+    <p class="meta">20 minutos · Telegram Bot › Send a Text Message or a Reply</p>
+    <ol>
+      <li>Toca el <b>+</b> a la derecha del módulo de IA, busca <b>Telegram Bot</b> y elige <b>Send a Text Message or a Reply</b>.</li>
+      <li>En <b>Connection</b> escoge la misma conexión del paso 3.</li>
+      <li>En <b>Chat ID</b> mapea <code>Message › Chat › ID</code> del módulo 1.</li>
+      <li>En <b>Text</b> mapea <code>Result</code> (ruta A) o <code>Content › Text</code> (ruta B de Claude).</li>
+      <li>Deja <b>Parse Mode</b> vacío y guarda con <b>OK</b>.</li>
+      <li>Toca <b>Run once</b> y escríbele al bot una pregunta real de tu caso. Revisa las burbujas: la del medio muestra la respuesta y los tokens usados.</li>
+      <li>Ajusta el prompt y repite. Haz al menos 3 pruebas: una pregunta normal, una fuera de tema y una que pida un dato que el bot no tiene.</li>
+      <li>Guarda el escenario y pon el interruptor en <b>ON</b>.</li>
+      <li>Cierra Make y escríbele al bot desde el celular. Si responde, tu agente ya trabaja solo.</li>
+    </ol>
+    <p>El escenario queda así: <b>Telegram Bot (Watch Updates) → Claude u OpenAI (Simple Text Prompt) → Telegram Bot (Send a Text Message or a Reply)</b>.</p>
+    <div class="caja ojo"><b class="t">Ojo</b>Pon el escenario en OFF cuando no lo uses, para no gastar créditos. El plan Free solo deja 2 escenarios activos.</div>
+  </section>
+
+  <section class="paso" id="memoria">
+    <h2><span class="num">7</span>Opcional: que el bot recuerde la conversación</h2>
+    <p class="meta">Reto · Data store de Make</p>
+    <ol>
+      <li>En el menú de Make entra a <b>Data stores</b> y crea uno llamado <code>memoria_bot</code>, con un campo de texto <code>historial</code>.</li>
+      <li>Entre Telegram y la IA agrega <b>Data store › Get a record</b>. En <b>Key</b> mapea <code>Message › Chat › ID</code>.</li>
+      <li>En el prompt, antes del mensaje, escribe <code>Conversación anterior:</code> y mapea <code>historial</code>.</li>
+      <li>Después de la IA agrega <b>Data store › Add/replace a record</b> con la misma <b>Key</b>.</li>
+      <li>En <code>historial</code> guarda el historial anterior, más <code>Usuario:</code> con el mensaje, más <code>Bot:</code> con la respuesta.</li>
+      <li>El último módulo sigue siendo el de Telegram.</li>
+    </ol>
+    <div class="caja cuida"><b class="t">Cuidado</b>Cada módulo extra gasta créditos, y el historial crece con cada mensaje. En un bot real se guarda solo lo último de la conversación.</div>
   </section>
 
   <section class="paso" id="errores">
-    <h2><span class="num">5</span>Leer los errores, uno por uno</h2>
-    <p class="meta">10 minutos · Parte 5 del cuaderno</p>
-    <p>La prueba de ejemplo tiene 6 errores en 70. El cuaderno los separa con la etiqueta de una segunda persona (<code>etiqueta_revisor2</code>) y la marca <code>ambiguo</code>:</p>
-    <div class="tabla-scroll"><table><thead><tr><th>Causa</th><th>Cuántos</th><th>Ejemplo</th></tr></thead><tbody>
-    <tr><td>Error del modelo</td><td>3 de 6</td><td>«…cuántos días tengo para devolver la camiseta? lo recibí desde hace 6» → dijo envío</td></tr>
-    <tr><td>Etiqueta dudosa</td><td>3 de 6</td><td>«El descuento no se aplicó y por eso quiero devolver todo»: la segunda persona puso devolución</td></tr>
+    <h2><span class="num">8</span>Errores comunes</h2>
+    <p class="meta">Si algo sale mal</p>
+    <div class="tabla-scroll"><table><thead><tr><th>Qué pasa</th><th>Por qué</th><th>Qué hacer</th></tr></thead><tbody>
+    <tr><td>El bot no responde</td><td>El escenario quedó en OFF o sin guardar</td><td>Guardar y poner el interruptor en ON</td></tr>
+    <tr><td>Sigue sin responder con el escenario en ON</td><td>Otro escenario usa el mismo bot; Telegram avisa a un solo webhook</td><td>Un solo escenario por bot, u otro bot para la segunda prueba</td></tr>
+    <tr><td>Error del módulo de IA por el modelo</td><td>Elegiste uno que dice “Paid plans only”</td><td>Claude Haiku 4.5, Haiku 5.5 o GPT-6 Luna</td></tr>
+    <tr><td>“Chat not found” o el mensaje no llega</td><td>En Chat ID se mapeó otro dato</td><td>Mapear <code>Message › Chat › ID</code> del módulo 1</td></tr>
+    <tr><td>Error al enviar con asteriscos o guiones</td><td>Parse Mode en Markdown con símbolos sueltos</td><td>Dejar Parse Mode vacío</td></tr>
+    <tr><td>No aparecen los campos para mapear</td><td>No corriste Run once con un mensaje de prueba</td><td>Correr Run once y escribirle al bot</td></tr>
+    <tr><td>El token no funciona</td><td>Se copió con espacios o incompleto</td><td>Copiarlo de nuevo del mensaje de BotFather</td></tr>
+    <tr><td>El escenario se detuvo solo</td><td>Se acabaron los créditos del mes</td><td>Revisar el consumo y apagar escenarios que no uses</td></tr>
+    <tr><td>La respuesta se corta</td><td>Max Tokens muy bajo (ruta B)</td><td>Subir Max Tokens o pedir respuestas más cortas</td></tr>
     </tbody></table></div>
-    <p>Las dos personas coinciden en <b>65 de 70</b> mensajes de la prueba. Ese acuerdo es un techo razonable: ningún modelo acierta de forma confiable lo que dos personas no acuerdan.</p>
-    <div class="caja haz"><b class="t">Haz</b>Para cada error del modelo, escribe una línea con la causa que crees: vocabulario nuevo, dos temas en un mensaje o pocos ejemplos parecidos. Esas líneas van a la sección «Errores conocidos» de tu tarjeta.</div>
+    <p>Un mensaje de Telegram tiene máximo 4.096 caracteres, y Anthropic cobra igual una solicitud que el modelo rechace por sus reglas.</p>
   </section>
 
-  <section class="paso" id="cuaderno">
-    <h2><span class="num">6</span>El cuaderno, parte por parte</h2>
-    <p class="meta">40 minutos en el bloque B</p>
-    <div class="tabla-scroll"><table><thead><tr><th>Parte</th><th>Qué hace</th><th>Qué cambias para tu proyecto</th></tr></thead><tbody>
-    <tr><td>0 · Entorno</td><td>Carga las bibliotecas</td><td>Nada</td></tr>
-    <tr><td>1 · Datos</td><td>La misma partición de las clases 5, 7 y 8</td><td><code>MIS_DATOS</code></td></tr>
-    <tr><td>2 · Repetir</td><td>Construye tu versión desde cero y compara con tu ficha</td><td><code>MI_FICHA</code></td></tr>
-    <tr><td>3 · Pruebas</td><td>Mínimo funcional, difíciles, fuera de alcance y no debe cambiar</td><td><code>MINIMO</code>, <code>DIFICILES</code>, <code>FUERA</code></td></tr>
-    <tr><td>4 · Por grupo</td><td>Aciertos por canal</td><td>Tu columna de grupo, si tienes</td></tr>
-    <tr><td>5 · Errores</td><td>Lista los errores de la prueba con su causa</td><td>Nada: los lees tú</td></tr>
-    <tr><td>6 · Tarjeta</td><td>Escribe TARJETA_MODELO.md con los números</td><td><code>USO_PREVISTO</code>, <code>NO_USAR_PARA</code>, <code>AUTORIA</code></td></tr>
-    <tr><td>7 · Paquete</td><td>Arma la carpeta portafolio/, corre verificar.py en un proceso nuevo y descarga el zip</td><td>Nada</td></tr>
-    </tbody></table></div>
-    <p><a class="btn-descarga" href="clase-9/notebook/Clase9_Intermedio_EstudIA.ipynb" download>Descargar el cuaderno de la clase 9</a></p>
-  </section>
-
-  <section class="paso" id="tarjeta">
-    <h2><span class="num">7</span>La tarjeta del modelo</h2>
-    <p class="meta">10 minutos · Parte 6 del cuaderno</p>
-    <p>Una tarjeta del modelo responde lo que cualquiera pregunta antes de usarlo. El cuaderno llena los números; el uso previsto, para qué no se debe usar y los errores conocidos los escribes tú.</p>
-    <div class="copiable" data-copy><span class="rot">Plantilla · TARJETA_MODELO.md</span># Tarjeta del modelo · [tu versión]
-
-**Autoría:** [tu nombre] · Estud-IA, Capa 2, IA intermedio · diciembre de 2026
-
-## Para qué sirve
-[La tarea en una frase: qué entra, qué sale y para quién.]
-
-## Para qué no se debe usar
-[Lo que nadie debería hacer con este modelo.]
-
-## Datos
-- Archivo: [nombre] · huella [código]
-- Partición: [N] de entrenamiento, [N] de validación, [N] de prueba (semilla [N])
-- Origen: [ficticios / con permiso de …]. Sin datos personales.
-
-## Resultados
-| Medición | Resultado |
-|---|---|
-| Validación | [k de N] |
-| Prueba reservada (abierta una sola vez) | [k de N] |
-| Piso en prueba | [k de N] |
-
-## Pruebas de comportamiento
-| Tipo | Pasan |
-|---|---|
-| Mínimo funcional | [k de N] |
-| Casos difíciles | [k de N] |
-| Fuera de alcance | [k de N] |
-
-## Errores conocidos y límites
-- [Un error y su causa, en una línea.]
-- [Lo que no está hecho, por ejemplo: no hay un servicio operado.]
-
-## Cómo repetirlo
-Ver README.md.</div>
-    <h3>Hecho, comprobado con una muestra o pendiente</h3>
-    <ul>
-      <li><b>Hecho:</b> lo que corrió y repetiste. «64 de 70 en prueba, repetido desde cero.»</li>
-      <li><b>Comprobado con una muestra:</b> lo que miraste a mano. «Revisé los 6 errores de la prueba.»</li>
-      <li><b>Pendiente:</b> lo que no está. «Sin servicio operado», «no probado con mensajes reales».</li>
-    </ul>
-  </section>
-
-  <section class="paso" id="readme">
-    <h2><span class="num">8</span>El README</h2>
-    <p class="meta">Cinco secciones, en este orden</p>
-    <div class="copiable" data-copy><span class="rot">Plantilla · README.md</span># [Nombre del proyecto]
-
-[Qué es, en una frase: qué entra, qué sale y con qué datos.]
-
-## Resultado esperado
-- Prueba reservada: **[k de N]** (piso: [k de N]). Detalle en TARJETA_MODELO.md.
-- `python verificar.py` debe terminar con: **Pasan [k] de [N] pruebas**.
-
-## Cómo repetirlo
-1. Python 3.10 o más reciente. Instala: `pip install -r requirements.txt`
-2. Entra a esta carpeta y ejecuta: `python verificar.py`
-3. Compara la última línea con el resultado esperado de arriba.
-
-## Qué hay aquí
-- `datos/`: [el CSV y su huella]
-- `modelo/`: el modelo guardado y su contrato
-- `pruebas/pruebas.csv`: casos con la respuesta esperada
-- `TARJETA_MODELO.md`: para qué sirve, para qué no, resultados y límites
-
-## Lo que no está hecho
-- [Lo pendiente, dicho con claridad.]</div>
-    <div class="caja"><b class="t">La prueba</b>Si alguien que no te conoce no sabe qué número debe salirle, tu README no está terminado.</div>
-  </section>
-
-  <section class="paso" id="paquete">
-    <h2><span class="num">9</span>El paquete de portafolio</h2>
-    <p class="meta">Parte 7 del cuaderno</p>
-    <div class="cuadro"><pre style="margin: 0; font-family: var(--code); font-size: 15px; white-space: pre-wrap">portafolio/
-├── README.md              qué es, cómo se repite y qué resultado esperar
-├── TARJETA_MODELO.md      para qué sirve, para qué no, resultados y límites
-├── requirements.txt       versiones exactas de las bibliotecas
-├── datos/                 el CSV (ficticio o con permiso)
-├── modelo/                modelo.joblib y contrato.json
-├── pruebas/pruebas.csv    casos con la respuesta esperada
-└── verificar.py           corre las pruebas y dice cuántas pasan</pre></div>
-    <p>El cuaderno corre <code>verificar.py</code> en un <b>proceso nuevo</b>, como lo haría alguien que solo recibe la carpeta. Con los datos de ejemplo termina en <b>Pasan 22 de 24 pruebas · versión v2</b>. Las 2 que fallan son las de fuera de alcance: quedan escritas como límite.</p>
-    <h3>Subirlo a tu repositorio</h3>
-    <ol>
-      <li>Descarga <code>portafolio.zip</code> (última celda del cuaderno) y descomprímelo.</li>
-      <li>En GitHub, en tu repositorio: <b>Add file</b>, <b>Upload files</b>, arrastra el contenido de la carpeta y confirma con un mensaje como «Portafolio: README, tarjeta y pruebas».</li>
-      <li>Abre tu repositorio en otra pestaña y revisa que el README se lea bien en la página principal.</li>
-    </ol>
-    <div class="caja cuida"><b class="t">Cuidado</b>Si tu repositorio es público, todo lo que subas lo puede ver cualquiera: nada de claves (la de Groq vive solo en Vercel), datos personales ni archivos de clientes.</div>
-  </section>
-
-  <section class="paso" id="proyecto">
-    <h2><span class="num">10</span>Tu proyecto</h2>
-    <p class="meta">50 minutos en el bloque C</p>
-    <div class="tabla-scroll"><table><thead><tr><th>Si tu proyecto es…</th><th>Tus pruebas</th><th>Tu verificar</th><th>Tu tarjeta lleva</th></tr></thead><tbody>
-    <tr><td>Un modelo de palabras, como el cuaderno</td><td>pruebas.csv con los cuatro tipos</td><td>verificar.py</td><td>Parámetros, huella y versiones</td></tr>
-    <tr><td>El adaptador LoRA de la clase 7</td><td>Las mismas, con tu clasificar()</td><td>verificar.py con tu modelo base</td><td>La base, el adaptador y lo que no se repite sin GPU</td></tr>
-    <tr><td>El asistente con tus datos (Groq)</td><td>Preguntas dentro, difíciles y fuera de alcance</td><td><code>npm run evaluar</code> (clase 8)</td><td>El commit, los documentos y el modelo de Groq</td></tr>
-    <tr><td>Un pronóstico con números</td><td>Casos con el valor esperado y un margen</td><td>El laboratorio de la clase 6</td><td>El error contra el piso, por versión</td></tr>
-    </tbody></table></div>
-    <h3>El reloj de la hora</h3>
-    <div class="tabla-scroll"><table><thead><tr><th>Minutos</th><th>Hito</th></tr></thead><tbody>
-    <tr><td>0 a 10</td><td>Repetir tu número desde cero.</td></tr>
-    <tr><td>10 a 25</td><td>Tus pruebas: 3 por clase, 3 difíciles, 3 fuera de alcance.</td></tr>
-    <tr><td>25 a 35</td><td>Tu tarjeta del modelo.</td></tr>
-    <tr><td>35 a 45</td><td>README y paquete en tu repositorio.</td></tr>
-    <tr><td>45 a 50</td><td>Tu ficha y el formulario de entrega.</td></tr>
-    </tbody></table></div>
+  <section class="paso" id="entregable">
+    <h2><span class="num">9</span>Ejercicio y entregable</h2>
+    <p class="meta">25 minutos · Con tu propio caso</p>
+    <p>Arma un agente para un caso real de tu trabajo o tu negocio: preguntas frecuentes de clientes, ayuda para escribir correos, explicar un proceso interno o tomar pedidos sencillos.</p>
     <ul class="check">
-      <li>Mi número se repite desde cero, o escribí por qué no.</li>
-      <li>Tengo pruebas de los cuatro tipos, con la respuesta esperada.</li>
-      <li>Mi tarjeta dice para qué no se debe usar.</li>
-      <li>Mi README dice qué número debe salir.</li>
-      <li>Lo pendiente está escrito.</li>
+      <li>El username de tu bot (<code>@algo_bot</code>) para que el grupo le escriba.</li>
+      <li>Una captura del escenario con los tres módulos y el interruptor en ON, sin mostrar el token.</li>
+      <li>El prompt que usaste, copiado como texto.</li>
+      <li>Tres capturas de conversación: una normal, una fuera de tema y una que pida un dato que el bot no tiene, con una línea sobre qué ajustarías.</li>
     </ul>
-    <p><a class="btn-descarga" href="entrega-proyecto/" target="_blank" rel="noopener">Ir al formulario de entrega</a></p>
-  </section>
-
-  <section class="paso" id="compartir">
-    <h2><span class="num">11</span>La prueba de la persona desconocida</h2>
-    <p class="meta">20 minutos · En plenario, con dos voluntarios</p>
-    <p>El profesor abre el README de dos voluntarios en pantalla y lo sigue paso a paso, sin preguntarles nada. Tres preguntas:</p>
-    <ol>
-      <li><b>¿Lo repito sin preguntarte?</b> Si un paso no se puede seguir, ahí hay que escribir más.</li>
-      <li><b>¿Qué número debo esperar?</b> Se busca el resultado esperado y se compara con lo que sale.</li>
-      <li><b>¿Para qué no se usa?</b> Se lee la tarjeta: ¿dice sus límites y lo pendiente?</li>
-    </ol>
-    <p>Todo el grupo escribe en el chat el primer paso en el que se perdería.</p>
-  </section>
-
-  <section class="paso" id="tareas">
-    <h2><span class="num">·</span>Ticket de salida y defensa</h2>
-    <p class="meta">10 minutos</p>
-    <h3>Ticket de salida</h3>
-    <p>Escribe en el chat si tu número se repitió, la prueba que más te enseñó y una cosa que dejaste pendiente. Sin datos personales ni de clientes.</p>
-    <div class="copiable" data-copy><span class="rot">Ejemplo</span>v2 se repitió: 64 de 70 en prueba, piso 30. La que más enseñó: «¿cuál es la clave del wifi?» salió facturación con 0,92. Pendiente: no hay servicio operado.</div>
-    <h3>Para el encuentro 10: tu defensa</h3>
-    <ol>
-      <li><b>Tu defensa en 3 minutos:</b> una decisión de tu proyecto, la evidencia que la sostiene y qué cambiaría si cambia el tipo de entrada.</li>
-      <li><b>Tu portafolio en tu repositorio:</b> README, tarjeta, pruebas y verificar, con lo pendiente dicho.</li>
-      <li><b>Tu entrega:</b> el formulario, con el enlace a tu repositorio.</li>
-    </ol>
-    <div class="copiable" data-copy><span class="rot">Guion de 3 minutos</span>1. Mi proyecto: [qué entra y qué sale, en una frase].
-2. La decisión que defiendo: [por ejemplo, el umbral de 0,60 o elegir v2 y no v3].
-3. La evidencia: [k de N, contra el piso, y una prueba que lo muestra].
-4. Lo que no funciona: [un límite conocido, con su ejemplo].
-5. Si cambia el tipo de entrada: [qué haría distinto con otro canal, otro idioma u otro tipo de dato].</div>
-    <p>Sin código nuevo: es ordenar y ensayar lo que ya tienes. La fecha y el formato de la defensa son los de la programación oficial de EAFIT.</p>
-  </section>
-
-  <section class="paso" id="fallas">
-    <h2><span class="num">·</span>Si algo sale mal</h2>
-    <p class="meta"></p>
-    <ul>
-      <li><b>«NO: revisa datos, semilla y versiones».</b> Tu número no se repite. Compara la huella de los datos y la versión de scikit-learn con tu ejecucion.json, y escribe cuál cambió.</li>
-      <li><b>«Tu CSV necesita las columnas texto y etiqueta».</b> Revisa que la primera fila tenga exactamente esos nombres.</li>
-      <li><b>«Cada etiqueta necesita al menos 10 ejemplos».</b> Agrega ejemplos o une la etiqueta más corta con otra.</li>
-      <li><b>verificar.py dice que no encuentra un archivo.</b> Ejecútalo desde dentro de la carpeta portafolio, no desde afuera.</li>
-      <li><b>La Parte 4 dice que no hay columna de grupo.</b> Es normal con tu CSV: agrega una columna (por ejemplo <code>fuente</code>) si quieres esa mirada, o sigue sin ella.</li>
-      <li><b>No se descarga el zip.</b> Búscalo en el panel de archivos de Colab (ícono de carpeta), clic derecho y Descargar.</li>
-      <li><b>Aparece un aviso amarillo de scikit-learn.</b> Es un aviso de versiones nuevas; no cambia los resultados.</li>
-      <li><b>No puedo usar Colab.</b> Escribe a mano el README y la tarjeta con las plantillas de esta guía y los números de tu ficha de la clase 8.</li>
-    </ul>
+    <p><b>Reto:</b> la memoria con Data store, o la ruta B con tu API key.</p>
+    <div class="caja haz"><b class="t">Criterio de éxito</b>El bot responde solo desde el celular, se mantiene en su tema y no inventa datos.</div>
+    <div class="caja cuida"><b class="t">Cuidado</b>Datos ficticios o con permiso. Sin nombres, cédulas ni información de clientes en el prompt ni en las capturas.</div>
   </section>
 
   <section class="paso" id="glosario">
     <h2><span class="num">·</span>Glosario</h2>
     <p class="meta"></p>
     <ul>
-      <li><b>Reproducible:</b> que otra persona, con los mismos datos, semilla, parámetros y versiones, obtiene el mismo número.</li>
-      <li><b>Prueba de comportamiento:</b> un caso escrito a mano, con la respuesta esperada escrita antes de ejecutar.</li>
-      <li><b>Mínimo funcional:</b> casos obvios que cualquier versión útil debe acertar.</li>
-      <li><b>Invariancia (no debe cambiar):</b> cambios en la entrada que no alteran el significado, y por eso no deberían cambiar la respuesta.</li>
-      <li><b>Fuera de alcance:</b> una entrada que no pertenece a ninguna clase del modelo.</li>
-      <li><b>Acuerdo entre personas:</b> cuántas etiquetas coinciden cuando dos personas etiquetan los mismos datos; es un techo razonable para el modelo.</li>
-      <li><b>Tarjeta del modelo (model card):</b> página con para qué sirve, para qué no, datos, resultados, pruebas y límites.</li>
-      <li><b>Portafolio:</b> la carpeta que alguien abre para repetir, entender y comprobar tu proyecto sin preguntarte.</li>
+      <li><b>Bot:</b> una cuenta de Telegram manejada por un programa, no por una persona.</li>
+      <li><b>Token:</b> la llave que deja a Make controlar tu bot. Se guarda como una contraseña.</li>
+      <li><b>Escenario:</b> el flujo de módulos que arma Make, de izquierda a derecha.</li>
+      <li><b>Webhook:</b> la dirección a la que Telegram avisa al instante cuando llega un mensaje.</li>
+      <li><b>Mapear:</b> escoger con clic un dato que salió de un módulo anterior para usarlo en otro.</li>
+      <li><b>Prompt de sistema o rol:</b> las instrucciones fijas que le dicen a la IA qué hace y cómo responde.</li>
+      <li><b>Token de IA:</b> un pedazo de texto; la IA cobra por los tokens que lee y escribe.</li>
+      <li><b>Crédito de Make:</b> la unidad con que Make mide el uso de cada módulo.</li>
+      <li><b>API key:</b> la llave para usar Claude o ChatGPT desde otras herramientas, con tu propio saldo.</li>
     </ul>
   </section>
 
