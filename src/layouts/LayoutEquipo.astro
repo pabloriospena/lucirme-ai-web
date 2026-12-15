@@ -2,7 +2,9 @@
 // Plantilla del producto para equipos. Es privada: sin analítica, sin chat, sin indexar y fuera del menú.
 import { SignOutButton } from "@clerk/astro/components";
 import "../styles/global.css";
-const { titulo, inicio = "/equipo", salir = true } = Astro.props;
+const { titulo, inicio = "/equipo", salir = true, ancho = "normal" } = Astro.props;
+// Las páginas de una columna van a 640 px. La del proyecto guiado, con dos columnas, va a 960 px como el portal.
+const max = ancho === "amplio" ? "max-w-[960px]" : "max-w-[640px]";
 Astro.response.headers.set("Cache-Control", "private, no-store");
 const Salir = SignOutButton as any;
 ---
@@ -17,7 +19,7 @@ const Salir = SignOutButton as any;
   </head>
   <body class="bg-v2-fondo text-v2-texto">
     <header class="border-b border-v2-borde">
-      <div class="mx-auto flex w-full max-w-[640px] items-center justify-between gap-4 px-4 py-2.5">
+      <div class={`mx-auto flex w-full ${max} items-center justify-between gap-4 px-4 py-2.5`}>
         <a href={inicio} class="inline-flex min-h-11 items-center" aria-label="LuciRMe AI, inicio del equipo">
           <img src="/logo-lucirme-ai.svg" alt="LuciRMe AI" class="h-10 w-auto" />
         </a>
@@ -28,7 +30,7 @@ const Salir = SignOutButton as any;
         )}
       </div>
     </header>
-    <main class="mx-auto flex w-full max-w-[640px] flex-col gap-5 px-4 pb-12 pt-5">
+    <main class={`mx-auto flex w-full ${max} flex-col gap-5 px-4 pb-12 pt-5`}>
       <slot />
     </main>
     <script>

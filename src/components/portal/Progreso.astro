@@ -1,12 +1,13 @@
 ---
-const { hechos, total, pct, etiqueta } = Astro.props;
+const { hechos, total, pct, etiqueta, caja = false } = Astro.props;
 const texto = etiqueta ?? `${hechos} de ${total} entregables`;
 ---
-<div class="flex flex-col gap-1.5">
+<div class={caja ? "flex flex-col gap-2 rounded-[20px] border border-v2-borde bg-v2-fondo p-4 shadow-sm" : "flex flex-col gap-2"}>
   <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
-    <p class="font-semibold">{texto}</p><p class="font-bold text-v2-accion">{pct}%</p>
+    <p class="font-bold text-v2-texto">{texto}</p>
+    <p class="font-mono text-xs font-bold text-v2-accion bg-v2-marca-tinte px-2.5 py-1 rounded-full">{pct}%</p>
   </div>
-  <div role="progressbar" aria-label={texto} aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct} class="h-2.5 overflow-hidden rounded-full bg-v2-barra-fondo">
-    <div class="h-2.5 bg-v2-barra-relleno" style={`width:${pct}%`}></div>
+  <div role="progressbar" aria-label={texto} aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct} class="h-3 overflow-hidden rounded-full bg-v2-barra-fondo">
+    <div class="h-full bg-v2-barra-relleno transition-all duration-300 rounded-full" style={`width:${pct}%`}></div>
   </div>
 </div>
