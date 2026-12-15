@@ -1,5 +1,5 @@
 ---
-// El proyecto guiado: diseño de dos columnas (master-detail) para las fases y tareas del equipo.
+// El proyecto guiado: las tareas con su estado (Diseño de dos columnas master-detail adaptado a src).
 import LayoutEquipo from "../../../../layouts/LayoutEquipo.astro";
 import Ayuda from "../../../../components/equipo/Ayuda.astro";
 import Entrar from "../../../../components/equipo/Entrar.astro";
@@ -31,82 +31,74 @@ const tareaActiva = tareas[pasoActivoIdx] || tareas[0];
     <div class="flex flex-col gap-2.5">
       <a href={base} class={enlace}>← Volver al inicio</a>
       <h1 class={titulo}>{p.titulo}</h1>
-      <p class="whitespace-pre-line text-v2-cuerpo text-sm sm:text-base leading-relaxed">{p.intro}</p>
+      <p class="whitespace-pre-line text-v2-cuerpo text-sm leading-relaxed">{p.intro}</p>
     </div>
 
     <div class="my-3">
       <Progreso hechos={p.progreso.listas} total={p.progreso.total} pct={pct} etiqueta={`${p.progreso.listas} de ${p.progreso.total} tareas listas`} />
     </div>
 
-    {/* Estructura en dos columnas (Master-Detail) */}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start mt-2">
-      
-      {/* Columna Izquierda: Listado de Fases / Tareas */}
-      <div class="lg:col-span-6 flex flex-col gap-3">
-        <h2 class="text-sm font-bold text-v2-suave uppercase tracking-wider">Fases del reto</h2>
-        <ol class="flex flex-col gap-3">
-          {tareas.map((t, i) => {
-            const activo = i === pasoActivoIdx;
-            return (
-              <li>
-                <a
-                  href={`${ruta}/${t.clave}`}
-                  class:list={[
-                    "group flex flex-col gap-2.5 rounded-[20px] bg-v2-fondo p-4.5 transition-all duration-200 hover:shadow-md",
-                    activo ? "border-2 border-v2-accion shadow-sm ring-2 ring-v2-accion/10" : "border border-v2-borde hover:border-v2-accion/50"
-                  ]}
-                >
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                      <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-v2-marca-tinte text-xs font-bold text-v2-accion">
-                        {i + 1}
-                      </span>
-                      <span class="text-base font-bold text-v2-texto group-hover:text-v2-accion transition-colors">{t.titulo}</span>
-                    </div>
-                    <Estado estado={t.estado} />
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+      {/* Columna Izquierda: Lista de tareas */}
+      <ol class="flex flex-col gap-3">
+        {tareas.map((t, i) => {
+          const activo = i === pasoActivoIdx;
+          return (
+            <li>
+              <a
+                href={`${ruta}/${t.clave}`}
+                class:list={[
+                  "group flex flex-col gap-2.5 rounded-[20px] bg-v2-fondo p-4 transition-all duration-200 hover:shadow-md",
+                  activo ? "border-[1.5px] border-v2-accion shadow-sm ring-2 ring-v2-accion/10" : "border border-v2-borde hover:border-v2-accion/50"
+                ]}
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-2.5">
+                    <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-v2-marca-tinte text-xs font-bold text-v2-accion">
+                      {i + 1}
+                    </span>
+                    <span class="text-sm font-bold text-v2-texto group-hover:text-v2-accion transition-colors">{t.titulo}</span>
                   </div>
-                  <div class="flex items-center justify-between gap-3 pt-2 border-t border-v2-borde/60 text-xs">
-                    <span class="text-v2-cuerpo font-medium">{quienHace(t)}</span>
-                    <span class="font-bold text-v2-accion">Ver tarea →</span>
-                  </div>
-                </a>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
+                  <Estado estado={t.estado} />
+                </div>
+                <div class="flex items-center justify-between gap-3 pt-2 border-t border-v2-borde/60 text-xs">
+                  <span class="text-v2-cuerpo">{quienHace(t)}</span>
+                  <span class="font-bold text-v2-accion">Ver tarea →</span>
+                </div>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
 
-      {/* Columna Derecha: Detalle del Paso Activo (Preview / Resumen) */}
-      <div class="lg:col-span-6 sticky top-20">
-        <div class="rounded-[20px] border border-v2-borde bg-v2-fondo p-5 sm:p-6 shadow-sm flex flex-col gap-4">
-          <div class="flex items-center justify-between gap-3 pb-3 border-b border-v2-borde">
-            <span class="font-mono text-xs font-bold text-v2-accion uppercase tracking-wider">Paso activo actual</span>
-            <span class="text-xs text-v2-suave">Paso {pasoActivoIdx + 1} de {tareas.length}</span>
-          </div>
+      {/* Columna Derecha: Resumen del paso activo */}
+      <div class="rounded-[20px] border border-v2-borde bg-v2-fondo p-4.5 shadow-xs flex flex-col gap-3.5 sticky top-20">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-v2-borde">
+          <span class="font-mono text-xs font-bold text-v2-accion uppercase tracking-wider">Paso activo</span>
+          <span class="text-xs text-v2-suave">Paso {pasoActivoIdx + 1} de {tareas.length}</span>
+        </div>
 
-          <div class="flex flex-col gap-2">
-            <h3 class="text-xl font-extrabold text-v2-texto">{pasoActivoIdx + 1}. {tareaActiva.titulo}</h3>
-            <p class="text-sm font-semibold text-v2-cuerpo">{quienHace(tareaActiva)}</p>
-          </div>
+        <div class="flex flex-col gap-1.5">
+          <h3 class="text-base font-extrabold text-v2-texto">{pasoActivoIdx + 1}. {tareaActiva.titulo}</h3>
+          <p class="text-xs font-semibold text-v2-cuerpo">{quienHace(tareaActiva)}</p>
+        </div>
 
-          <div class="rounded-xl bg-v2-superficie p-4 border border-v2-borde text-sm text-v2-cuerpo leading-relaxed whitespace-pre-line">
-            {tareaActiva.instrucciones || "Sigue las instrucciones de esta tarea para avanzar con tu equipo."}
-          </div>
+        <div class="rounded-xl bg-v2-superficie p-3.5 border border-v2-borde text-xs text-v2-cuerpo leading-relaxed whitespace-pre-line">
+          {tareaActiva.instrucciones || "Sigue las instrucciones de esta tarea para avanzar con tu equipo."}
+        </div>
 
-          <div class="pt-2">
-            <a
-              href={`${ruta}/${tareaActiva.clave}`}
-              class="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto transition-colors hover:bg-v2-accion-hover shadow-sm"
-            >
-              Abrir esta tarea →
-            </a>
-          </div>
+        <div class="pt-1">
+          <a
+            href={`${ruta}/${tareaActiva.clave}`}
+            class="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-v2-accion px-5 text-sm font-bold text-v2-accion-texto transition-colors hover:bg-v2-accion-hover shadow-xs"
+          >
+            Abrir esta tarea →
+          </a>
         </div>
       </div>
-
     </div>
 
-    <div class="mt-8">
+    <div class="mt-6">
       <Ayuda />
     </div>
   </LayoutEquipo>
