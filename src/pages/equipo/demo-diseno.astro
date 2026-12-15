@@ -8,6 +8,7 @@ import Tarjeta from "../../components/portal/Tarjeta.astro";
 
 if (process.env.VERCEL_ENV === "production") return new Response("No encontrado", { status: 404 });
 
+const oscuro = Astro.url.searchParams.get("tema") === "oscuro";
 const t = (clave: string, titulo: string, rol: string, estado: string, instrucciones = "") => ({
   clave, titulo, rol, modo: "una", revision: false, estado, instrucciones, listoCuando: "", campos: [],
   hechas: estado === "lista" ? 1 : 0, aCargo: [{ id: "1", nombre: "Persona de ejemplo" }], respuestas: [],
@@ -26,11 +27,12 @@ const p = {
   ],
 };
 ---
-<LayoutEquipo titulo="Demo de diseño" inicio="/equipo/demo-diseno">
-  <p class="rounded-[14px] border border-v2-borde bg-v2-chip p-3 text-sm">Demo con datos de ejemplo. Solo se ve en la vista previa.</p>
+<LayoutEquipo titulo="Demo de diseño" inicio="/equipo/demo-diseno" ancho="amplio">
+  {oscuro && <script is:inline>document.documentElement.setAttribute("data-tema", "oscuro");</script>}
+  <p class="rounded-[14px] border border-v2-borde bg-v2-chip p-3 text-sm">Demo con datos de ejemplo. Solo se ve en la vista previa. Agrega ?tema=oscuro para verla en modo oscuro.</p>
   <ProyectoGuiado p={p} base="/equipo/demo-diseno" ruta="/equipo/demo-diseno" />
   <h2 class="pt-6 text-[22px] font-bold">Portal: progreso y tarjetas</h2>
-  <Progreso hechos={3} total={8} pct={38} />
+  <div class="rounded-[20px] border border-v2-borde p-5"><Progreso hechos={3} total={8} pct={38} /></div>
   <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
     <Tarjeta href="#" tipo="Entregable" nombre="Entregable de ejemplo" estado="En curso" nota="Nota de ejemplo" accion="Ver entregable" abierta />
     <Tarjeta href="#" tipo="Decisión" nombre="Decisión de ejemplo" estado="Por decidir" accion="Decidir" />
