@@ -52,9 +52,9 @@ const whatsapp = enlaceUrl ? `https://wa.me/?text=${encodeURIComponent(`Te invit
       <h2 class="text-[22px] font-bold">Invitar por correo</h2>
       {sugeridos.length > 0 && <p class="text-sm text-v2-cuerpo">Ya escribimos a los líderes que dejaste en la bienvenida. Puedes sumar más.</p>}
       <label class="flex flex-col gap-1.5 text-sm font-semibold">Correos, uno por línea
-        <textarea name="lista" rows="5" maxlength="8000" class={`${campo} min-h-[140px] py-3`} placeholder="Raúl Pérez, raul@tuempresa.com">{sugeridos.map((s) => `${s.nombre}, ${s.correo}${s.area ? `, area:${s.area}` : ""}`).join("\n")}</textarea>
+        <textarea name="lista" rows="5" maxlength="8000" class={`${campo} min-h-[140px] py-3`} placeholder="Raúl Pérez, raul@tuempresa.com, Ventas">{sugeridos.map((s) => [s.nombre, s.correo, AREAS.find((a) => a.clave === s.area)?.nombre].filter(Boolean).join(", ")).join("\n")}</textarea>
       </label>
-      <p class="text-sm text-v2-cuerpo">Puedes pegar una lista. En el siguiente paso eliges el rol y el área de cada persona.</p>
+      <p class="text-sm text-v2-cuerpo">Puedes pegar una lista con nombre, correo y área. En el siguiente paso revisas el rol y el área de cada persona.</p>
       <button class={principal}>Seguir</button>
     </form>
   )}

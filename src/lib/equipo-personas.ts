@@ -32,6 +32,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CORREO = /[^\s@<>,;"']+@[^\s@<>,;"']+\.[^\s@<>,;"'.]+/;
 const texto = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const esArea = (v: unknown): v is Area => typeof v === "string" && AREAS.some((a) => a.clave === v);
+const sinTilde = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const esRol = (v: unknown): v is Rol => typeof v === "string" && Object.hasOwn(ROLES, v);
 
 // Correos de servicios públicos: con ellos el enlace nunca deja entrar solo, porque cualquiera tiene uno.
@@ -90,10 +91,10 @@ export const leerLista = (v: unknown): Fila[] => {
     if (!m) continue;
     const correo = m[0].toLowerCase();
     if (filas.some((f) => f.correo === correo)) continue;
-    // area:ventas, como la deja escrita la bienvenida para los líderes que contó.
-    const conArea = linea.match(/\barea:([a-z]+)/i);
-    const area = conArea && esArea(conArea[1].toLowerCase()) ? (conArea[1].toLowerCase() as Area) : undefined;
-    const nombre = texto(linea.replace(m[0], "").replace(/\barea:[a-z]+/gi, "").replace(/[<>,;"'\t|]/g, " "));
+    // Un pedazo separado por coma que es el nombre de un área, como Ventas, la fija. Así escribe la página a los líderes de la bienvenida.
+    const pedazos = linea.replace(m[0], "").split(/[,;\t|]/).map((x) => texto(x.replace(/[<>"']/g, " ")));
+    const area = AREAS.find((a) => pedazos.some((x) => sinTilde(x) === sinTilde(a.nombre)))?.clave;
+    const nombre = texto(pedazos.filter((x) => !area || sinTilde(x) !== sinTilde(AREAS.find((a) => a.clave === area)!.nombre)).join(" "));
     filas.push({ nombre: nombre || correo.split("@")[0], correo, rol: "integrante", ...(area ? { area } : {}) });
     if (filas.length >= MAX_POR_LISTA) break;
   }

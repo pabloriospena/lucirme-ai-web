@@ -31,8 +31,9 @@ const preparar = async ({ activa = true } = {}) => {
 test("leer una lista pegada: correo y nombre por línea, sin repetidos", () => {
   const filas = P.leerLista("Raúl Pérez <RAUL@ferreteria.co>\nines@ferreteria.co, Inés\n\nbasura sin correo\nraul@ferreteria.co");
   assert.deepEqual(filas.map((f) => [f.nombre, f.correo]), [["Raúl Pérez", "raul@ferreteria.co"], ["Inés", "ines@ferreteria.co"]]);
-  assert.deepEqual(P.leerLista("Luz, luz@f.co, area:ventas")[0], { nombre: "Luz", correo: "luz@f.co", rol: "integrante", area: "ventas" });
-  assert.equal(P.leerLista("x@f.co area:inventada")[0].area, undefined);
+  assert.deepEqual(P.leerLista("Luz, luz@f.co, Ventas")[0], { nombre: "Luz", correo: "luz@f.co", rol: "integrante", area: "ventas" });
+  assert.equal(P.leerLista("Ana Gómez; ana@f.co; servicio al cliente")[0].area, "servicio");
+  assert.equal(P.leerLista("Ventas Ruiz, vr@f.co")[0].area, undefined, "una palabra dentro del nombre no es el área");
   assert.equal(P.leerLista(Array.from({ length: 80 }, (_, i) => `p${i}@x.co`).join("\n")).length, P.MAX_POR_LISTA);
 });
 
