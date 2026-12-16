@@ -1,0 +1,208 @@
+---
+// Tu plan, de LuciRMe Teams. El líder lo revisa, lo ajusta y lo aprueba. Nada llega al equipo antes de aprobar.
+// La usan /equipo/[equipo]/plan y la demo de la vista previa (demo = sin enviar nada).
+import { AREAS, CONECTORES } from "../../data/empresas-teams.ts";
+import { FASES, MAX_REGENERACIONES, type Plan } from "../../lib/empresas.ts";
+import { AYUDA } from "../../lib/equipos-vista.ts";
+import { campo, dia, enlace, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
+
+interface Props {
+  nombre: string; plan: Plan; origen: "ia" | "base"; estado: "borrador" | "aprobado"; regeneraciones: number;
+  ruta: string; base: string; plantillas: Record<string, string>; sinTareas: boolean; enPrueba: boolean;
+  aprobadoAt?: string; demo?: boolean; aviso?: string;
+}
+const { nombre, plan, origen, estado, regeneraciones, ruta, base, plantillas, sinTareas, enPrueba, aprobadoAt, demo = false, aviso = "" } = Astro.props;
+const borrador = estado === "borrador";
+const quedan = MAX_REGENERACIONES - regeneraciones;
+const area = (a: string) => AREAS.find((x) => x.clave === a)?.nombre ?? a;
+const pastilla = "inline-flex w-fit items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold";
+const AVISOS: Record<string, string> = {
+  otra: "No pudimos armar otra versión esta vez. Se quedó la anterior.",
+  error: "No se pudo guardar. Revisa los datos.",
+  tope: "Ya usaste las 3 versiones nuevas de este plan. Puedes editarlo a mano.",
+};
+---
+
+<div class="flex flex-col gap-5" data-plan-empresa data-demo={demo ? "1" : undefined}>
+  <div class="flex flex-col gap-2">
+    <a href={base} class={enlace}>Volver al inicio</a>
+    <h1 class={titulo}>Plan de adopción de IA de {nombre}</h1>
+    {borrador ? (
+      origen === "ia"
+        ? <span class={`${pastilla} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>Armado con IA, revísalo</span>
+        : <span class={`${pastilla} border-v2-neutro bg-v2-chip text-v2-cuerpo`}>Plan base por sector</span>
+    ) : (
+      <span class={`${pastilla} border-v2-exito-borde bg-v2-exito-fondo text-v2-exito`}>Aprobado{aprobadoAt ? ` el ${dia(aprobadoAt)}` : ""}</span>
+    )}
+    {AVISOS[aviso] && <p role="alert" class="text-sm font-semibold text-v2-error">{AVISOS[aviso]}</p>}
+  </div>
+
+  {borrador && origen === "base" && (
+    <section class={seccion} role="status">
+      <p class="text-v2-cuerpo">Esta vez no pudimos armarlo con IA. Este es el plan base para tu sector, con lo que nos contaste.</p>
+      {quedan > 0 && (
+        <form method="post" action={ruta} data-armar>
+          <input type="hidden" name="accion" value="rearmar" />
+          <button class={secundario}>Volver a intentar con IA</button>
+        </form>
+      )}
+    </section>
+  )}
+  {borrador && sinTareas && (
+    <section class={seccion}>
+      <p class="text-v2-cuerpo">El plan mejora mucho si nos cuentas qué tareas repite tu equipo cada semana.</p>
+      <a href={`${base}/bienvenida?bloque=3`} class={enlace}>Contar qué les quita tiempo</a>
+    </section>
+  )}
+
+  <section class={`${seccion} border-v2-marca-borde bg-v2-marca-tinte`}>
+    <p class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Primera victoria de la semana 1</p>
+    <p class="text-lg font-semibold">{plan.primeraVictoria}</p>
+  </section>
+
+  {plan.fases.map((f, i) => {
+    const iniciativas = plan.iniciativas.filter((x) => x.fase === f);
+    const proyectos = plan.proyectos.filter((x) => x.fase === f);
+    return (
+      <section class={seccion}>
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-[22px] font-bold">{i + 1}. {FASES[f]}</h2>
+          {borrador && (
+            <div class="flex gap-1">
+              <form method="post" action={ruta}><input type="hidden" name="accion" value="fase" /><input type="hidden" name="fase" value={f} /><input type="hidden" name="dir" value="arriba" />
+                <button disabled={i === 0} aria-label={`Subir ${FASES[f]}`} class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-v2-control disabled:opacity-40">↑</button></form>
+              <form method="post" action={ruta}><input type="hidden" name="accion" value="fase" /><input type="hidden" name="fase" value={f} /><input type="hidden" name="dir" value="abajo" />
+                <button disabled={i === plan.fases.length - 1} aria-label={`Bajar ${FASES[f]}`} class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-v2-control disabled:opacity-40">↓</button></form>
+            </div>
+          )}
+        </div>
+        {iniciativas.length === 0 && proyectos.length === 0 && <p class="text-sm text-v2-cuerpo">Sin iniciativas en esta fase todavía.</p>}
+        {proyectos.map((p) => (
+          <div class="flex flex-col gap-1 rounded-[14px] border border-v2-borde bg-v2-superficie p-4">
+            <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Proyecto guiado</span>
+            <b>{plantillas[p.slug] ?? p.slug}</b>
+            {p.por && <p class="text-sm text-v2-cuerpo">{p.por}</p>}
+          </div>
+        ))}
+        {iniciativas.map((x) => (
+          <article class="flex flex-col gap-2 rounded-[14px] border border-v2-borde p-4">
+            <span class={`${pastilla} border-v2-neutro bg-v2-chip text-v2-cuerpo`}>{area(x.area)}</span>
+            <h3 class="text-lg font-bold">{x.titulo}</h3>
+            {(x.tarea || x.tiempoHoy) && <p class="text-sm text-v2-cuerpo">Hoy. {[x.tarea, x.tiempoHoy].filter(Boolean).join(", ")}.</p>}
+            <p class="whitespace-pre-line">{x.como}</p>
+            {borrador && (
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+                <details class="w-full">
+                  <summary class={enlace}>Editar</summary>
+                  <form method="post" action={ruta} class="flex flex-col gap-3 pt-2">
+                    <input type="hidden" name="accion" value="editar" /><input type="hidden" name="id" value={x.id} />
+                    <label class="flex flex-col gap-1 text-sm font-semibold">Iniciativa<input name="titulo" required maxlength="140" value={x.titulo} class={campo} /></label>
+                    <label class="flex flex-col gap-1 text-sm font-semibold">Tarea de hoy<input name="tarea" maxlength="400" value={x.tarea} class={campo} /></label>
+                    <label class="flex flex-col gap-1 text-sm font-semibold">Cuánto toma hoy<input name="tiempoHoy" maxlength="80" value={x.tiempoHoy} class={campo} /></label>
+                    <label class="flex flex-col gap-1 text-sm font-semibold">Cómo lo hacen con IA<textarea name="como" required maxlength="800" rows="4" class={`${campo} py-3`}>{x.como}</textarea></label>
+                    <label class="flex flex-col gap-1 text-sm font-semibold">Fase
+                      <select name="fase" class={campo}>{plan.fases.map((g) => <option value={g} selected={g === x.fase}>{FASES[g]}</option>)}</select>
+                    </label>
+                    <button class={secundario}>Guardar cambios</button>
+                  </form>
+                </details>
+                {quedan > 0 && (
+                  <form method="post" action={ruta} data-armar>
+                    <input type="hidden" name="accion" value="otra" /><input type="hidden" name="id" value={x.id} />
+                    <button class={enlace}>Otra versión, quedan {quedan}</button>
+                  </form>
+                )}
+                {plan.iniciativas.length > 1 && (
+                  <form method="post" action={ruta}>
+                    <input type="hidden" name="accion" value="quitar" /><input type="hidden" name="id" value={x.id} />
+                    <button class={enlace}>Quitar</button>
+                  </form>
+                )}
+              </div>
+            )}
+          </article>
+        ))}
+      </section>
+    );
+  })}
+
+  {plan.conectores.length > 0 && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Conectores recomendados</h2>
+      {plan.conectores.map((c) => {
+        const k = CONECTORES.find((x) => x.clave === c.clave);
+        return (
+          <details class="rounded-[14px] border border-v2-borde p-4">
+            <summary class="flex min-h-11 cursor-pointer flex-wrap items-center gap-2">
+              <b>{k?.nombre ?? c.clave}</b>
+              <span class={`${pastilla} border-v2-neutro bg-v2-fondo text-v2-cuerpo`}>Por evaluar</span>
+            </summary>
+            {c.por && <p class="pt-2 text-sm text-v2-cuerpo">{c.por}</p>}
+            {k && <ol class="list-decimal pl-5 pt-2 text-sm">{k.guia.map((g) => <li>{g}</li>)}</ol>}
+          </details>
+        );
+      })}
+    </section>
+  )}
+
+  <section class={seccion}>
+    <h2 class="text-[22px] font-bold">Documento de contexto</h2>
+    <p class="text-sm text-v2-cuerpo">Es lo que la IA de tu equipo lee antes de cada trabajo. Sirve también para la primera tarea del proyecto guiado.</p>
+    <details>
+      <summary class={enlace}>Ver el documento</summary>
+      <p class="whitespace-pre-line pt-2">{plan.contexto}</p>
+      {borrador && (
+        <form method="post" action={ruta} class="flex flex-col gap-3 pt-3">
+          <input type="hidden" name="accion" value="contexto" />
+          <label class="flex flex-col gap-1 text-sm font-semibold">Editar el documento
+            <textarea name="contexto" required maxlength="6000" rows="10" class={`${campo} py-3`}>{plan.contexto}</textarea>
+          </label>
+          <button class={secundario}>Guardar el documento</button>
+        </form>
+      )}
+    </details>
+  </section>
+
+  {borrador ? (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Aprobar el plan</h2>
+      <p class="text-v2-cuerpo">Al aprobarlo, el plan queda listo para tu equipo y empiezan sus proyectos guiados. Después ya no se edita desde aquí.</p>
+      <form method="post" action={ruta}>
+        <input type="hidden" name="accion" value="aprobar" />
+        <button class={principal}>Aprobar mi plan</button>
+      </form>
+    </section>
+  ) : (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Lo que sigue</h2>
+      <a href={base} class={principal}>Ir al inicio del equipo</a>
+      {enPrueba && (
+        <>
+        <p class="text-v2-cuerpo">Para sumar a tu equipo hace falta activar tu plan. Escríbele a Pablo y lo activa contigo.</p>
+        <a href={AYUDA} class={secundario} target="_blank" rel="noopener">Escribir por WhatsApp</a>
+        </>
+      )}
+    </section>
+  )}
+</div>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>("[data-plan-empresa]");
+  if (raiz?.dataset.demo) {
+    raiz.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const aviso = document.createElement("p");
+      aviso.setAttribute("role", "status");
+      aviso.className = "text-sm font-semibold text-v2-accion";
+      aviso.textContent = "Es una demo. Aquí no se guarda nada.";
+      f.append(aviso);
+    }));
+  } else if (raiz) {
+    // Pedir a la IA tarda. El botón avisa que está trabajando y no se envía dos veces.
+    raiz.querySelectorAll<HTMLFormElement>("form[data-armar]").forEach((f) => f.addEventListener("submit", () => {
+      const b = f.querySelector("button")!;
+      b.disabled = true;
+      b.textContent = "Armando con IA, toma hasta un minuto";
+    }));
+  }
+</script>

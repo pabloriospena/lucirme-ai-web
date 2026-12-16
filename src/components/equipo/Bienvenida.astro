@@ -1,0 +1,192 @@
+---
+// Bienvenida de una empresa nueva en LuciRMe Teams: 5 bloques, uno por página, con barra de avance.
+// Todo menos el bloque 1 se puede saltar. El bloque 4, documentos, está cerrado hasta que el asesor legal valide el texto.
+// La usan /equipo/[equipo]/bienvenida y la demo de la vista previa (demo = sin enviar nada).
+import { AREAS, CONECTORES } from "../../data/empresas-teams.ts";
+import { IAS, PLANES_IA, SECTORES, type Onboarding } from "../../lib/empresas.ts";
+import { campo, enlace, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
+
+interface Props { equipo: string; nombre: string; datos: Onboarding; bloque: number; hecho: number; ruta: string; nueva?: boolean; demo?: boolean; error?: boolean }
+const { equipo, nombre, datos: o, bloque, hecho, ruta, nueva = false, demo = false, error = false } = Astro.props;
+
+const BLOQUES = ["La empresa", "Con qué trabajan", "Qué les quita tiempo", "Documentos", "A dónde quieren llegar"];
+// Respuestas comunes para no empezar en blanco. Son ejemplos para tocar, no datos de nadie.
+const COMUNES: Record<string, string[]> = {
+  ventas: ["Cotizaciones a mano, 5 horas a la semana", "Seguimiento a clientes por WhatsApp, 1 hora al día", "Informe de ventas semanal, 3 horas"],
+  marketing: ["Textos para redes, 4 horas a la semana", "Responder mensajes de las campañas, 1 hora al día", "Informe de resultados del mes, 3 horas"],
+  operaciones: ["Informe semanal de operación, 3 horas", "Actualizar el inventario a mano, 2 horas al día", "Redactar procedimientos, 4 horas al mes"],
+  finanzas: ["Conciliar pagos y extractos, 4 horas a la semana", "Cobrar cartera por correo, 2 horas a la semana", "Resumen de gastos del mes, 3 horas"],
+  servicio: ["Responder las mismas preguntas, 2 horas al día", "Registrar quejas y casos, 1 hora al día", "Mensajes de seguimiento, 3 horas a la semana"],
+  talento: ["Revisar hojas de vida, 4 horas por vacante", "Responder dudas de nómina y permisos, 2 horas a la semana", "Preparar la inducción, 3 horas por persona"],
+};
+const conTareas = AREAS.filter((a) => o.tareas?.[a.clave]);
+const areasLideres = conTareas.length ? conTareas : AREAS;
+const chip = "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-v2-control px-4 text-sm font-semibold has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte has-[:checked]:text-v2-accion";
+const etiqueta = "flex flex-col gap-1.5 text-sm font-semibold";
+const ayuda = "text-sm text-v2-cuerpo";
+---
+
+<div class="flex flex-col gap-5" data-bienvenida data-equipo={equipo} data-bloque={bloque} data-hecho={hecho}>
+  <div class="flex flex-col gap-1">
+    {nueva && <p class="text-sm font-semibold text-v2-accion">Tu empresa quedó creada.</p>}
+    <h1 class={titulo}>Cuéntanos de {nombre}</h1>
+    <p class="text-v2-cuerpo">Con esto armamos tu plan. Toma unos minutos y puedes seguir después.</p>
+  </div>
+
+  <ol class="grid grid-cols-5 gap-1.5" aria-label="Avance de la bienvenida">
+    {BLOQUES.map((b, i) => (
+      <li class="flex flex-col gap-1" aria-current={i + 1 === bloque ? "step" : undefined}>
+        <span class:list={["h-1.5 rounded-full", i + 1 <= bloque ? "bg-v2-accion" : "bg-v2-barra-fondo"]}></span>
+        <span class:list={["hidden text-xs sm:block", i + 1 === bloque ? "font-bold text-v2-texto" : "text-v2-cuerpo"]}>{b}</span>
+      </li>
+    ))}
+  </ol>
+  <p class="text-sm font-semibold text-v2-cuerpo sm:hidden">Bloque {bloque} de 5. {BLOQUES[bloque - 1]}</p>
+  {error && <p role="alert" class="text-sm font-semibold text-v2-error">No se pudo guardar. Revisa los campos marcados.</p>}
+
+  <form method="post" action={ruta} class={seccion} data-form-bienvenida data-demo={demo ? "1" : undefined}>
+    <input type="hidden" name="bloque" value={bloque} />
+    <h2 class="text-[22px] font-bold">{BLOQUES[bloque - 1]}</h2>
+
+    {bloque === 1 && (
+      <>
+      <fieldset class="flex flex-col gap-2">
+        <legend class="pb-2 text-sm font-semibold">¿En qué sector está tu empresa?</legend>
+        <div class="flex flex-wrap gap-2">
+          {Object.entries(SECTORES).map(([k, v]) => (
+            <label class={chip}><input type="radio" name="sector" value={k} required checked={o.sector === k} class="sr-only" />{v}</label>
+          ))}
+        </div>
+      </fieldset>
+      <label class={etiqueta}>¿A qué se dedica, en una frase?
+        <input name="queHace" required maxlength="300" value={o.queHace ?? ""} placeholder="Por ejemplo, vendemos materiales de construcción a obras y ferreterías" class={campo} />
+      </label>
+      <label class={etiqueta}>Web de la empresa, si tiene
+        <input name="web" maxlength="200" inputmode="url" value={o.web ?? ""} placeholder="tuempresa.com" class={campo} />
+      </label>
+      </>
+    )}
+
+    {bloque === 2 && (
+      <>
+      <fieldset class="flex flex-col gap-2">
+        <legend class="pb-2 text-sm font-semibold">¿Cuál es la IA principal del equipo?</legend>
+        <div class="flex flex-wrap gap-2">
+          {Object.entries(IAS).map(([k, v]) => (
+            <label class={chip}><input type="radio" name="ia" value={k} checked={o.ia === k} class="sr-only" />{v}</label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset class="flex flex-col gap-2">
+        <legend class="pb-2 text-sm font-semibold">¿Con qué plan de esa IA?</legend>
+        <div class="flex flex-wrap gap-2">
+          {Object.entries(PLANES_IA).map(([k, v]) => (
+            <label class={chip}><input type="radio" name="planIa" value={k} checked={o.planIa === k} class="sr-only" />{v}</label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset class="flex flex-col gap-2">
+        <legend class="pb-2 text-sm font-semibold">¿Qué herramientas ya usan?</legend>
+        <div class="flex flex-wrap gap-2">
+          {CONECTORES.filter((c) => c.clave !== "asistentes-ia").map((c) => (
+            <label class={chip}><input type="checkbox" name="herramientas" value={c.clave} checked={o.herramientas?.includes(c.clave)} class="sr-only" />{c.nombre}</label>
+          ))}
+        </div>
+      </fieldset>
+      </>
+    )}
+
+    {bloque === 3 && (
+      <>
+      <p class={ayuda}>Por cada área que quiere empezar, cuéntanos qué tarea repiten cada semana y cuánto les toma. Deja en blanco las áreas que no aplican. Con esto la IA arma iniciativas para tu empresa y no un plan genérico.</p>
+      {AREAS.map((a) => (
+        <div class="flex flex-col gap-2 border-t border-v2-borde pt-4 first-of-type:border-t-0 first-of-type:pt-0">
+          <label class={etiqueta}>{a.nombre}
+            <textarea name={`tarea_${a.clave}`} maxlength="600" rows="2" class={`${campo} min-h-[76px] py-3`} placeholder={COMUNES[a.clave][0]}>{o.tareas?.[a.clave] ?? ""}</textarea>
+          </label>
+          <div class="flex flex-wrap gap-2">
+            {COMUNES[a.clave].map((c) => (
+              <button type="button" class="min-h-9 rounded-full border border-v2-borde bg-v2-chip px-3 text-xs font-semibold text-v2-cuerpo" data-comun={a.clave} data-texto={c}>{c}</button>
+            ))}
+          </div>
+        </div>
+      ))}
+      </>
+    )}
+
+    {bloque === 4 && (
+      <div class="flex flex-col gap-3">
+        <p class="text-v2-cuerpo">Muy pronto vas a poder subir la presentación de la empresa, un catálogo, el organigrama o un proceso escrito, para que el plan quede más preciso.</p>
+        <p class="text-v2-cuerpo">Por ahora la subida está cerrada mientras validamos el texto de autorización. Tu plan se arma con lo que nos cuentas en los otros bloques.</p>
+        <p class={ayuda}>Cuando se abra, no subas datos personales de clientes, historias clínicas, nóminas, contraseñas ni números de cuenta.</p>
+      </div>
+    )}
+
+    {bloque === 5 && (
+      <>
+      <label class={etiqueta}>¿Qué quieren lograr en 90 días?
+        <input name="meta" maxlength="300" value={o.meta ?? ""} placeholder="Por ejemplo, que el informe semanal tome menos de una hora" class={campo} />
+      </label>
+      <fieldset class="flex flex-col gap-3">
+        <legend class="pb-1 text-sm font-semibold">¿Quién lidera cada área?</legend>
+        <p class={ayuda}>Es opcional y sirve para invitarlos después. No les escribimos nada todavía.</p>
+        {areasLideres.map((a) => (
+          <div class="grid gap-2 sm:grid-cols-[140px_1fr_1fr] sm:items-center">
+            <span class="text-sm font-semibold">{a.nombre}</span>
+            <input name={`lider_nombre_${a.clave}`} maxlength="120" aria-label={`Nombre de quien lidera ${a.nombre}`} placeholder="Nombre" value={o.lideres?.[a.clave]?.nombre ?? ""} class={campo} />
+            <input name={`lider_correo_${a.clave}`} type="email" maxlength="160" aria-label={`Correo de quien lidera ${a.nombre}`} placeholder="Correo" value={o.lideres?.[a.clave]?.correo ?? ""} class={campo} />
+          </div>
+        ))}
+      </fieldset>
+      </>
+    )}
+
+    <div class="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap">
+      <button name="accion" value="guardar" class={principal}>{bloque === 5 ? "Armar mi plan" : "Guardar y seguir"}</button>
+      {bloque > 1 && bloque < 5 && <button name="accion" value="saltar" formnovalidate class={secundario}>Saltar este bloque</button>}
+      {bloque === 5 && <button name="accion" value="saltar" formnovalidate class={secundario}>Armar sin estos datos</button>}
+    </div>
+    <div class="flex flex-wrap gap-x-5">
+      {bloque > 1 && <a href={`${ruta}?bloque=${bloque - 1}`} class={enlace}>Volver al bloque anterior</a>}
+      <button name="accion" value="despues" formnovalidate class={enlace}>Guardar y seguir después</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>("[data-bienvenida]");
+  if (raiz) {
+    const form = raiz.querySelector<HTMLFormElement>("[data-form-bienvenida]")!;
+    const { equipo, bloque, hecho } = raiz.dataset;
+    const clave = (n: string | number) => `lucirme_bienvenida_${equipo}_${n}`;
+    // Lo escrito queda en el navegador hasta que el servidor lo guarda, por si se cae la conexión.
+    try {
+      for (let n = 1; n < Number(hecho); n++) localStorage.removeItem(clave(n));
+      const previo = JSON.parse(localStorage.getItem(clave(bloque!)) ?? "{}");
+      for (const [nombre, valor] of Object.entries(previo)) {
+        const c = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`input[type="text"][name="${nombre}"], input:not([type])[name="${nombre}"], input[type="email"][name="${nombre}"], textarea[name="${nombre}"]`);
+        if (c && !c.value && typeof valor === "string") c.value = valor;
+      }
+    } catch {}
+    form.addEventListener("input", () => {
+      const datos: Record<string, string> = {};
+      form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=hidden]):not([type=radio]):not([type=checkbox]), textarea").forEach((c) => { datos[c.name] = c.value; });
+      try { localStorage.setItem(clave(bloque!), JSON.stringify(datos)); } catch {}
+    });
+    // Tocar una respuesta común la suma al campo de su área.
+    form.querySelectorAll<HTMLButtonElement>("[data-comun]").forEach((b) => b.addEventListener("click", () => {
+      const t = form.querySelector<HTMLTextAreaElement>(`textarea[name="tarea_${b.dataset.comun}"]`)!;
+      const nuevo = b.dataset.texto ?? "";
+      if (!t.value.includes(nuevo)) t.value = t.value.trim() ? `${t.value.trim()}. ${nuevo}` : nuevo;
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+    }));
+    if (form.dataset.demo) form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const aviso = document.createElement("p");
+      aviso.setAttribute("role", "status");
+      aviso.className = "text-sm font-semibold text-v2-accion";
+      aviso.textContent = "Es una demo. Aquí no se guarda nada.";
+      form.append(aviso);
+    });
+  }
+</script>

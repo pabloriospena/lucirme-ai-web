@@ -106,12 +106,24 @@ export const archivarEquipo = async (db: Db, p: Persona, equipoId: string): Prom
   return f.length ? { ok: true } : no("no-encontrado");
 };
 
+// Si la tabla de db/017 todavía no está en la base, ningún equipo está en prueba.
+export const enPrueba = async (db: Db, equipoId: string) => {
+  try {
+    const [f] = await db`select 1 from equipo_empresas where equipo_id = ${equipoId} and estado = 'prueba'`;
+    return Boolean(f);
+  } catch {
+    return false;
+  }
+};
+
 // Agrega una persona. Si estaba archivada, vuelve. Si ya está activa, no cambia nada: para eso está cambiarRol.
 export const agregarMiembro = async (
   db: Db, p: Persona, equipoId: string, d: { correo: unknown; nombre: unknown; rol: unknown },
 ): Promise<Resultado> => {
   const g = await gestor(db, p, equipoId);
   if (!g.ok) return g;
+  // Una empresa que llegó sola por /empresas/empezar no suma personas hasta que Pablo la activa (db/017).
+  if (!(await esAdmin(db, p)) && (await enPrueba(db, equipoId))) return no("sin-permiso");
   const email = correo(d.correo), nombre = texto(d.nombre);
   if (!email || !nombre || !esRol(d.rol)) return no("datos");
   const f = await db`

@@ -1,0 +1,248 @@
+---
+// LuciRMe Teams, crear la cuenta de la empresa en 3 pasos (definición del 15 dic 2026, corte A).
+// 1 Tu empresa, 2 Tu acceso con Clerk (Google o código al correo, sin contraseña), 3 Tu plan, que se puede dejar para después.
+// Lo del paso 1 se guarda en el navegador mientras la persona entra y vuelve. La empresa se crea en el servidor al final.
+// Sin cobro todavía: la empresa queda en prueba y Pablo la activa. Sin indexar.
+import { SignIn, SignOutButton } from "@clerk/astro/components";
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { PLANES } from "../../data/empresas-teams.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { crearEmpresa, MAX_EMPRESAS_POR_CORREO, PAISES, PLANES_TEAMS } from "../../lib/empresas.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+
+const persona = await personaPortal(Astro.locals);
+const aqui = "/empresas/empezar";
+let error = Astro.url.searchParams.get("error") ?? "";
+
+if (Astro.request.method === "POST") {
+  if (!persona) return Astro.redirect(`${aqui}?paso=2`, 303);
+  if (!hayBaseDeDatos()) return new Response("LuciRMe Teams no está disponible en este momento", { status: 503 });
+  const f = await Astro.request.formData();
+  const r = await crearEmpresa(sql(), persona, {
+    empresa: f.get("empresa"), nombre: f.get("nombre"), cargo: f.get("cargo"), personas: f.get("personas"), pais: f.get("pais"),
+    plan: f.get("plan") === "despues" ? "" : f.get("plan"),
+  });
+  if (r.ok) return Astro.redirect(`/equipo/${r.id}/bienvenida?nueva=1`, 303);
+  return Astro.redirect(`${aqui}?paso=3&error=${r.error === "sin-permiso" ? "tope" : "datos"}`, 303);
+}
+
+const pedido = Astro.url.searchParams.get("plan") ?? "";
+const planInicial = Object.hasOwn(PLANES_TEAMS, pedido) ? pedido : "";
+const SignInX = SignIn as any;
+const Salir = SignOutButton as any;
+
+const contenedor = "mx-auto flex w-full max-w-[640px] flex-col gap-6 px-5 py-10 sm:px-8";
+const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
+const etiqueta = "flex flex-col gap-1.5 text-sm font-bold text-v2-texto";
+const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:opacity-60";
+const secundario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-7 text-base font-bold text-v2-texto hover:bg-v2-chip";
+const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const opcion = "flex cursor-pointer gap-3 rounded-[16px] border-[0.8px] border-v2-control p-4 has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte";
+const PASOS = ["Tu empresa", "Tu acceso", "Tu plan"];
+---
+
+<LayoutV2 title="Crea la cuenta de tu empresa | LuciRMe Teams" noindex sinChat>
+  <main class={contenedor} data-empezar data-con-sesion={persona ? "1" : ""} data-plan-inicial={planInicial}>
+    <div class="flex flex-col gap-2">
+      <a href="/empresas" class="text-sm font-semibold text-v2-accion">LuciRMe Teams</a>
+      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto sm:text-[40px]">Crea la cuenta de tu empresa</h1>
+      <p class="text-base leading-7 text-v2-cuerpo">Tres pasos y menos de dos minutos. Después nos cuentas qué les quita tiempo y te armamos un plan de adopción de IA para tu empresa. Armarlo y verlo no cuesta.</p>
+    </div>
+
+    <ol class="grid grid-cols-3 gap-2" aria-label="Pasos">
+      {PASOS.map((p, i) => (
+        <li class="flex flex-col gap-1.5" data-tramo={i + 1}>
+          <span class="h-1.5 rounded-full bg-v2-barra-fondo data-[activo]:bg-v2-accion" data-barra></span>
+          <span class="text-xs font-semibold text-v2-cuerpo">{i + 1}. {p}</span>
+        </li>
+      ))}
+    </ol>
+
+    {error === "tope" && <p role="alert" class="text-sm font-semibold text-v2-error">Con este correo ya se crearon {MAX_EMPRESAS_POR_CORREO} empresas. Escríbele a Pablo si necesitas otra.</p>}
+    {error === "datos" && <p role="alert" class="text-sm font-semibold text-v2-error">Faltan datos de la empresa. Revisa el paso 1 y vuelve a intentarlo.</p>}
+
+    <form method="post" class="flex flex-col gap-6" data-form novalidate>
+      <section class="flex flex-col gap-4" data-paso="1">
+        <h2 class="text-[22px] font-extrabold text-v2-texto">Tu empresa</h2>
+        <label class={etiqueta}>Nombre de la empresa<input name="empresa" required maxlength="120" autocomplete="organization" class={campo} /></label>
+        <label class={etiqueta}>Tu nombre<input name="nombre" required maxlength="120" autocomplete="name" class={campo} /></label>
+        <label class={etiqueta}>Tu cargo<input name="cargo" maxlength="120" autocomplete="organization-title" placeholder="Por ejemplo, gerente o líder de operaciones" class={campo} /></label>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class={etiqueta}>Personas en el equipo<input name="personas" type="number" min="1" max="5000" required inputmode="numeric" class={campo} /></label>
+          <label class={etiqueta}>País
+            <select name="pais" required class={campo}>
+              {PAISES.map((p) => <option value={p}>{p}</option>)}
+            </select>
+          </label>
+        </div>
+        <p class="hidden text-sm font-semibold text-v2-error" role="alert" data-falta>Completa los campos marcados para seguir.</p>
+        <button type="button" class={primario} data-seguir="2">Seguir</button>
+      </section>
+
+      <section class="hidden flex-col gap-4" data-paso="2">
+        <h2 class="text-[22px] font-extrabold text-v2-texto">Tu acceso</h2>
+        {persona ? (
+          <div class={`${tarjeta} flex flex-col gap-3`}>
+            <p class="text-sm text-v2-cuerpo">Vas a crear la empresa con</p>
+            <p class="break-words text-lg font-bold text-v2-texto">{persona.email}</p>
+            <p class="text-sm text-v2-cuerpo">Con este correo vas a entrar a LuciRMe Teams. Si es tu correo personal, mejor usa el del trabajo.</p>
+            <Salir redirectUrl={`${aqui}?paso=2`} asChild><button type="button" class="self-start text-sm font-semibold text-v2-accion">Usar otro correo</button></Salir>
+          </div>
+        ) : (
+          <>
+          <p class="text-base leading-7 text-v2-cuerpo">Usa tu correo del trabajo. Entras con Google o con un código que llega a ese correo, también si es Microsoft 365. Sin contraseña.</p>
+          <div class="flex justify-center"><SignInX routing="hash" forceRedirectUrl={`${aqui}?paso=3`} signUpForceRedirectUrl={`${aqui}?paso=3`} signUpUrl={`/sign-up?redirect_url=${encodeURIComponent(`${aqui}?paso=3`)}`} /></div>
+          </>
+        )}
+        <div class="flex flex-wrap gap-3">
+          <button type="button" class={secundario} data-seguir="1">Atrás</button>
+          {persona && <button type="button" class={primario} data-seguir="3">Seguir</button>}
+        </div>
+      </section>
+
+      <section class="hidden flex-col gap-4" data-paso="3">
+        <h2 class="text-[22px] font-extrabold text-v2-texto">Tu plan</h2>
+        <p class="text-base leading-7 text-v2-cuerpo">Elige con cuánto acompañamiento quieres avanzar. Puedes decidirlo después de ver tu plan armado.</p>
+        <fieldset class="flex flex-col gap-3">
+          <legend class="sr-only">Plan</legend>
+          {PLANES.map((p) => (
+            <label class={opcion}>
+              <input type="radio" name="plan" value={p.clave} class="mt-1 h-5 w-5 flex-none accent-[var(--color-v2-accion)]" />
+              <span class="flex flex-col gap-1">
+                <b class="text-base text-v2-texto">{PLANES_TEAMS[p.clave as keyof typeof PLANES_TEAMS]}</b>
+                <span class="text-sm leading-6 text-v2-cuerpo">{p.para}</span>
+              </span>
+            </label>
+          ))}
+          <label class={opcion}>
+            <input type="radio" name="plan" value="despues" checked class="mt-1 h-5 w-5 flex-none accent-[var(--color-v2-accion)]" />
+            <span class="flex flex-col gap-1">
+              <b class="text-base text-v2-texto">Decidir después</b>
+              <span class="text-sm leading-6 text-v2-cuerpo">Primero quiero ver el plan para mi empresa.</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <details class={`${tarjeta} flex flex-col gap-3`} data-conviene>
+          <summary class="min-h-11 cursor-pointer text-sm font-bold text-v2-accion">¿Cuál me conviene?</summary>
+          <div class="flex flex-col gap-4 pt-3">
+            <fieldset class="flex flex-col gap-2">
+              <legend class="text-sm font-bold text-v2-texto">¿Alguien de tu equipo ya usa la IA y puede guiar al resto?</legend>
+              <label class="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="q1" value="si" class="h-5 w-5" />Sí</label>
+              <label class="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="q1" value="no" class="h-5 w-5" />No todavía</label>
+            </fieldset>
+            <fieldset class="flex flex-col gap-2">
+              <legend class="text-sm font-bold text-v2-texto">¿Quieres que alguien experto revise lo que hace tu equipo?</legend>
+              <label class="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="q2" value="si" class="h-5 w-5" />Sí, sin reuniones</label>
+              <label class="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="q2" value="no" class="h-5 w-5" />No hace falta</label>
+            </fieldset>
+            <fieldset class="flex flex-col gap-2">
+              <legend class="text-sm font-bold text-v2-texto">¿Necesitan sesiones en vivo con su equipo?</legend>
+              <label class="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="q3" value="si" class="h-5 w-5" />Sí</label>
+              <label class="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="q3" value="no" class="h-5 w-5" />No</label>
+            </fieldset>
+            <p class="text-sm font-semibold text-v2-texto" role="status" data-recomendado></p>
+          </div>
+        </details>
+
+        <input type="hidden" name="empresa" data-copia="empresa" />
+        <input type="hidden" name="nombre" data-copia="nombre" />
+        <input type="hidden" name="cargo" data-copia="cargo" />
+        <input type="hidden" name="personas" data-copia="personas" />
+        <input type="hidden" name="pais" data-copia="pais" />
+        <p class="text-sm leading-6 text-v2-cuerpo">Al crearla, tu empresa queda en prueba. Armas tu plan y lo apruebas sin pagar. Para sumar a tu equipo, Pablo activa tu plan contigo.</p>
+        <div class="flex flex-wrap gap-3">
+          <button type="button" class={secundario} data-seguir="2">Atrás</button>
+          <button type="submit" class={primario} data-crear>Crear mi empresa</button>
+        </div>
+      </section>
+    </form>
+  </main>
+
+  <script>
+    const raiz = document.querySelector<HTMLElement>("[data-empezar]")!;
+    const form = raiz.querySelector<HTMLFormElement>("[data-form]")!;
+    const conSesion = raiz.dataset.conSesion === "1";
+    const CLAVE = "lucirme_empresa_empezar";
+    const CAMPOS = ["empresa", "nombre", "cargo", "personas", "pais"];
+    const ph = () => (window as any).posthog;
+    const paso1 = form.querySelector<HTMLElement>('[data-paso="1"]')!;
+    const campoDe = (n: string) => paso1.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${n}"]`)!;
+
+    // Lo del paso 1 vive en el navegador mientras la persona entra con Clerk y vuelve.
+    try {
+      const guardado = JSON.parse(localStorage.getItem(CLAVE) ?? "{}");
+      for (const n of CAMPOS) if (guardado[n]) campoDe(n).value = guardado[n];
+      if (guardado.plan) {
+        const r = form.querySelector<HTMLInputElement>(`input[name="plan"][value="${guardado.plan}"]`);
+        if (r) r.checked = true;
+      }
+    } catch {}
+    const inicial = raiz.dataset.planInicial;
+    if (inicial) {
+      const r = form.querySelector<HTMLInputElement>(`input[name="plan"][value="${inicial}"]`);
+      if (r) r.checked = true;
+    }
+    const guardar = () => {
+      const datos: Record<string, string> = {};
+      for (const n of CAMPOS) datos[n] = campoDe(n).value;
+      datos.plan = form.querySelector<HTMLInputElement>('input[name="plan"]:checked')?.value ?? "";
+      try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch {}
+    };
+    form.addEventListener("input", guardar);
+    form.addEventListener("change", guardar);
+
+    const paso1Listo = () => CAMPOS.filter((n) => n !== "cargo").every((n) => campoDe(n).checkValidity());
+    const ir = (n: number) => {
+      if (n > 1 && !paso1Listo()) {
+        n = 1;
+        paso1.querySelector<HTMLElement>("[data-falta]")!.classList.remove("hidden");
+        const primero = CAMPOS.map(campoDe).find((c) => !c.checkValidity());
+        primero?.reportValidity();
+      }
+      if (n === 3 && !conSesion) n = 2;
+      form.querySelectorAll<HTMLElement>("[data-paso]").forEach((s) => {
+        const activo = s.dataset.paso === String(n);
+        s.classList.toggle("hidden", !activo);
+        s.classList.toggle("flex", activo);
+      });
+      raiz.querySelectorAll<HTMLElement>("[data-tramo]").forEach((t) => {
+        t.querySelector("[data-barra]")!.toggleAttribute("data-activo", Number(t.dataset.tramo) <= n);
+      });
+      const url = new URL(location.href);
+      url.searchParams.set("paso", String(n));
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+      ph()?.capture("empresas_empezar_paso", { paso: n, producto: "teams" });
+    };
+    form.querySelectorAll<HTMLButtonElement>("[data-seguir]").forEach((b) => b.addEventListener("click", () => {
+      ir(Number(b.dataset.seguir));
+      raiz.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+
+    // Tres preguntas y una recomendación. Elegir sigue siendo de la persona.
+    const conviene = raiz.querySelector<HTMLElement>("[data-conviene]")!;
+    conviene.addEventListener("change", () => {
+      const v = (q: string) => conviene.querySelector<HTMLInputElement>(`input[name="${q}"]:checked`)?.value;
+      const [q1, q2, q3] = [v("q1"), v("q2"), v("q3")];
+      if (!q1 || !q2 || !q3) return;
+      const plan = q3 === "si" ? "en-vivo" : q2 === "si" || q1 === "no" ? "asincrono" : "autonomo";
+      const nombres: Record<string, string> = { autonomo: "Autónomo", asincrono: "Asíncrono", "en-vivo": "En vivo" };
+      conviene.querySelector<HTMLElement>("[data-recomendado]")!.textContent = `Te recomendamos ${nombres[plan]}. Lo dejamos marcado y puedes cambiarlo.`;
+      form.querySelector<HTMLInputElement>(`input[name="plan"][value="${plan}"]`)!.checked = true;
+      guardar();
+    });
+
+    form.addEventListener("submit", (e) => {
+      if (!paso1Listo()) { e.preventDefault(); ir(1); return; }
+      for (const n of CAMPOS) form.querySelector<HTMLInputElement>(`[data-copia="${n}"]`)!.value = campoDe(n).value;
+      // Los campos del paso 1 van una sola vez: las copias ocultas.
+      for (const n of CAMPOS) campoDe(n).disabled = true;
+      form.querySelector<HTMLButtonElement>("[data-crear]")!.disabled = true;
+      form.querySelector<HTMLButtonElement>("[data-crear]")!.textContent = "Creando tu empresa";
+      ph()?.capture("empresa_cuenta_creada", { producto: "teams", plan: form.querySelector<HTMLInputElement>('input[name="plan"]:checked')?.value });
+    });
+
+    const pedido = Number(new URLSearchParams(location.search).get("paso") ?? "1");
+    ir([1, 2, 3].includes(pedido) ? pedido : 1);
+  </script>
+</LayoutV2>

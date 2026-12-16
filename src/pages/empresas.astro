@@ -2,7 +2,8 @@
 // LuciRMe Teams, la puerta Para empresas (14 dic 2026). Sale del documento B2B de Pablo y de Reglas sección 3.
 // Orden: hero con vista previa, cómo funciona y los 4 pilares, conectores, constructor de fases,
 // evidencia antes y después, onboarding E0 a E5, planes, formación puntual, casos, preguntas y Lucki.
-// El botón Empezar abre un flujo de 4 pasos que envía la solicitud a /api/empresas-lead (landing teams).
+// El botón Empezar lleva a /empresas/empezar, que crea la cuenta de la empresa en 3 pasos (corte A, 16 dic 2026).
+// La ventana de 4 pasos sigue solo para pedir cotización de formación puntual, que envía a /api/empresas-lead.
 // El diagnóstico de procesos que vivía aquí pasó a /empresas/diagnostico.
 // Sin anuncios ni patrocinios en esta página. El chat de contenido general se apaga (sinChat) y va Lucki para empresas.
 import LayoutV2 from "../layouts/LayoutV2.astro";
@@ -76,7 +77,7 @@ const datosCliente = {
           <h1 class="text-[34px] font-extrabold leading-[1.1] text-v2-texto sm:text-[48px]">Que tu equipo use la IA todos los días, y que se note en las horas.</h1>
           <p class="text-lg leading-8 text-v2-cuerpo">Para pymes de 10 a 50 personas. Un plan por área, evidencias de uso real y el tiempo que el equipo recupera, todo en un solo lugar y con el método de LuciRMe AI.</p>
           <div class="flex flex-col gap-3 sm:flex-row">
-            <a href="#empezar" data-abrir-empezar data-accion-principal class={primario}>Empezar</a>
+            <a href="/empresas/empezar" data-ir-empezar="hero" data-accion-principal class={primario}>Empezar con mi equipo</a>
             <a href="#como-funciona" class={secundario}>Ver cómo funciona</a>
           </div>
           <p class="text-sm leading-6 text-v2-cuerpo">Trabaja con las cuentas de ChatGPT, Claude o Gemini que tu empresa ya tiene. No vendemos licencias de IA.</p>
@@ -367,7 +368,7 @@ const datosCliente = {
                 ))}
               </ul>
               <p class="mt-auto text-sm leading-6 text-v2-cuerpo">El valor depende del tamaño del equipo. Te lo damos al empezar.</p>
-              <a href="#empezar" data-abrir-empezar data-plan={p.clave} class={p.recomendado ? primario : secundario}>Empezar con {p.nombre}</a>
+              <a href={`/empresas/empezar?plan=${p.clave}`} data-ir-empezar="planes" data-plan={p.clave} class={p.recomendado ? primario : secundario}>Empezar con {p.nombre}</a>
             </article>
           ))}
         </div>
@@ -440,7 +441,7 @@ const datosCliente = {
       <div class={`${contenedor} flex flex-col items-start gap-4 sm:items-center sm:text-center`}>
         <h2 class={h2}>Empieza con tu equipo esta semana.</h2>
         <p class={intro}>Cuatro pasos. Al final eliges el plan y te escribimos para activarlo.</p>
-        <a href="#empezar" data-abrir-empezar class={primario}>Empezar</a>
+        <a href="/empresas/empezar" data-ir-empezar="cierre" class={primario}>Empezar con mi equipo</a>
       </div>
     </section>
   </div>
@@ -912,12 +913,15 @@ const datosCliente = {
     form.addEventListener("submit", (e) => e.preventDefault());
 
     document.addEventListener("click", (e) => {
-      const a = (e.target as HTMLElement).closest<HTMLElement>("[data-abrir-empezar], [data-abrir-cotizacion], a[href$='#empezar']");
+      const ir = (e.target as HTMLElement).closest<HTMLElement>("[data-ir-empezar]");
+      if (ir) { ph()?.capture("empresas_empezar_click", { producto: "teams", ubicacion: ir.dataset.irEmpezar, plan: ir.dataset.plan || null }); return; }
+      const a = (e.target as HTMLElement).closest<HTMLElement>("[data-abrir-empezar], [data-abrir-cotizacion]");
       if (!a) return;
       e.preventDefault();
       if (a.hasAttribute("data-abrir-cotizacion")) abrir("cotizacion", a.dataset.abrirCotizacion);
       else abrir("empezar", a.dataset.plan);
     });
-    if (location.hash === "#empezar") abrir("empezar");
+    // Enlaces viejos a la ventana de Empezar llevan a la página nueva.
+    if (location.hash === "#empezar") location.replace("/empresas/empezar");
   </script>
 </LayoutV2>
