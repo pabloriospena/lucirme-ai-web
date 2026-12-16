@@ -11,6 +11,7 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { iniciarProyecto, ROLES, TIPOS_SESION, verEquipo, verProyecto, verSesiones } from "../../../lib/equipos.ts";
 import { DIAS_AVISO, diasPara, PLANTILLA } from "../../../lib/equipos-vista.ts";
 import { estadoEmpresa } from "../../../lib/empresas.ts";
+import { sincronizarPlan } from "../../../lib/pagos-teams.ts";
 import { arranque, ayudaDe, marcarIngreso, pedirRevision } from "../../../lib/equipo-personas.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { clasePastilla, dia, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
@@ -44,6 +45,7 @@ const porVencer = e ? diasPara(e.hasta) <= DIAS_AVISO : false;
 const lider = e?.rol === "lider";
 const varios = proyectos.length > 1;
 // Empresa que llegó sola por /empresas/empezar. Si la tabla de db/017 todavía no está, el inicio sigue como antes.
+if (e && lider) await sincronizarPlan(db!, e.id);
 const empresa = e && lider ? await estadoEmpresa(db!, e.id).catch(() => undefined) : undefined;
 const planPendiente = empresa && empresa.planEstado !== "aprobado";
 // Arranque E0 a E5, arriba del inicio del líder hasta que se cumpla todo. Ayuda según el plan para todo el equipo.
@@ -76,12 +78,13 @@ const enEspera = proyectos.flatMap((x) => {
       <section role="status" class={seccion}>
         <h2 class="text-[22px] font-bold">El acceso terminó el {dia(e.hasta)}</h2>
         <p>Pueden leer lo que hicieron. Ya no se puede escribir ni revisar.</p>
-        <Ayuda texto="Escribir a Pablo por WhatsApp" />
+        {empresa && empresa.plan !== "en-vivo" ? <a href={`${base}/plan-y-pago`} class={principal}>Pagar mi plan</a> : <Ayuda texto="Escribir a Pablo por WhatsApp" />}
       </section>
     ) : porVencer && (
       <section role="status" class="flex flex-col gap-2 rounded-[20px] border-[1.5px] border-v2-accion p-5">
         <h2 class="text-[22px] font-bold">El acceso termina el {dia(e.hasta)}</h2>
         <p>Terminen lo que falta hasta ese día. Después podrán leer, pero no escribir.</p>
+        {empresa && empresa.plan !== "en-vivo" && <a href={`${base}/plan-y-pago`} class={secundario}>Pagar el siguiente periodo</a>}
       </section>
     )}
 
@@ -95,8 +98,12 @@ const enEspera = proyectos.flatMap((x) => {
     ) : (
       <section class={seccion}>
         <h2 class="text-[22px] font-bold">Tu plan está aprobado</h2>
-        {empresa.estado === "prueba" && <p class="text-v2-cuerpo">Para sumar a tu equipo hace falta activar tu plan. Escríbele a Pablo y lo activa contigo.</p>}
-        <a href={`${base}/plan`} class={secundario}>Ver mi plan</a>
+        {empresa.estado === "prueba" && <p class="text-v2-cuerpo">Para sumar a tu equipo y empezar, activa tu plan.</p>}
+        {empresa.estado === "prueba" && <a href={`${base}/plan-y-pago`} class={principal}>Activar mi plan</a>}
+        <div class="flex flex-wrap gap-2">
+          <a href={`${base}/plan`} class={secundario}>Ver mi plan</a>
+          {empresa.estado !== "prueba" && <a href={`${base}/plan-y-pago`} class={secundario}>Plan y pago</a>}
+        </div>
       </section>
     ))}
 
@@ -182,7 +189,7 @@ const enEspera = proyectos.flatMap((x) => {
     )}
 
     {Astro.url.searchParams.has("revision") && <p role="status" class="text-sm font-semibold text-v2-accion">Tu pedido de revisión le llegó a Pablo.</p>}
-    {!e.vencido && (ayuda ? <AyudaPlan ayuda={ayuda} ruta={base} puede={!e.vencido} /> : (
+    {!e.vencido && (ayuda ? <AyudaPlan ayuda={ayuda} ruta={base} puede={!e.vencido} lider={lider && Boolean(empresa)} /> : (
       <section class="flex flex-col gap-2">
         <h2 class="text-base font-bold">¿Se atascaron?</h2>
         <p class="text-sm text-v2-cuerpo">Pidan una sesión con Pablo y cuenten en qué tarea van y qué intentaron.</p>

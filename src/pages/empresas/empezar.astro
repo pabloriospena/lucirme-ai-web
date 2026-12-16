@@ -9,6 +9,8 @@ import { PLANES } from "../../data/empresas-teams.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { crearEmpresa, MAX_EMPRESAS_POR_CORREO, PAISES, PLANES_TEAMS } from "../../lib/empresas.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
+import { PRECIO_EXTRA } from "../../lib/equipo-personas.ts";
+import { PRECIO_PLAN } from "../../lib/pagos-teams.ts";
 
 const persona = await personaPortal(Astro.locals);
 const aqui = "/empresas/empezar";
@@ -39,10 +41,17 @@ const secundario = "inline-flex min-h-[52px] cursor-pointer items-center justify
 const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
 const opcion = "flex cursor-pointer gap-3 rounded-[16px] border-[0.8px] border-v2-control p-4 has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte";
 const PASOS = ["Tu empresa", "Tu acceso", "Tu plan"];
+// El país del paso 1 sale de la ubicación (Vercel) y se puede cambiar. El precio del paso 3 sigue al país y a las personas.
+const ISO: Record<string, string> = {
+  CO: "Colombia", MX: "México", PE: "Perú", CL: "Chile", EC: "Ecuador", AR: "Argentina", PA: "Panamá", CR: "Costa Rica", GT: "Guatemala",
+  DO: "República Dominicana", UY: "Uruguay", PY: "Paraguay", BO: "Bolivia", VE: "Venezuela", ES: "España", US: "Estados Unidos",
+};
+const paisUbicacion = ISO[Astro.request.headers.get("x-vercel-ip-country") ?? ""] ?? "Colombia";
+const precios = JSON.stringify({ planes: PRECIO_PLAN, extra: PRECIO_EXTRA });
 ---
 
 <LayoutV2 title="Crea la cuenta de tu empresa | LuciRMe Teams" noindex sinChat>
-  <main class={contenedor} data-empezar data-con-sesion={persona ? "1" : ""} data-plan-inicial={planInicial}>
+  <main class={contenedor} data-precios={precios} data-empezar data-con-sesion={persona ? "1" : ""} data-plan-inicial={planInicial}>
     <div class="flex flex-col gap-2">
       <a href="/empresas" class="text-sm font-semibold text-v2-accion">LuciRMe Teams</a>
       <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto sm:text-[40px]">Crea la cuenta de tu empresa</h1>
@@ -71,7 +80,7 @@ const PASOS = ["Tu empresa", "Tu acceso", "Tu plan"];
           <label class={etiqueta}>Personas en el equipo<input name="personas" type="number" min="1" max="5000" required inputmode="numeric" class={campo} /></label>
           <label class={etiqueta}>País
             <select name="pais" required class={campo}>
-              {PAISES.map((p) => <option value={p}>{p}</option>)}
+              {PAISES.map((p) => <option value={p} selected={p === paisUbicacion}>{p}</option>)}
             </select>
           </label>
         </div>
@@ -111,6 +120,7 @@ const PASOS = ["Tu empresa", "Tu acceso", "Tu plan"];
               <span class="flex flex-col gap-1">
                 <b class="text-base text-v2-texto">{PLANES_TEAMS[p.clave as keyof typeof PLANES_TEAMS]}</b>
                 <span class="text-sm leading-6 text-v2-cuerpo">{p.para}</span>
+                <span class="text-sm font-semibold text-v2-texto" data-precio-empezar={p.clave}>{p.clave === "en-vivo" ? "El valor lo cuadras en una conversación con Pablo." : ""}</span>
               </span>
             </label>
           ))}
@@ -150,7 +160,7 @@ const PASOS = ["Tu empresa", "Tu acceso", "Tu plan"];
         <input type="hidden" name="cargo" data-copia="cargo" />
         <input type="hidden" name="personas" data-copia="personas" />
         <input type="hidden" name="pais" data-copia="pais" />
-        <p class="text-sm leading-6 text-v2-cuerpo">Al crearla, tu empresa queda en prueba. Armas tu plan y lo apruebas sin pagar. Para sumar a tu equipo, Pablo activa tu plan contigo.</p>
+        <p class="text-sm leading-6 text-v2-cuerpo">Al crearla, tu empresa queda en prueba. Armas tu plan y lo apruebas sin pagar. Para sumar a tu equipo, activas tu plan pagando aquí mismo.</p>
         <div class="flex flex-wrap gap-3">
           <button type="button" class={secundario} data-seguir="2">Atrás</button>
           <button type="submit" class={primario} data-crear>Crear mi empresa</button>
@@ -191,6 +201,25 @@ const PASOS = ["Tu empresa", "Tu acceso", "Tu plan"];
     };
     form.addEventListener("input", guardar);
     form.addEventListener("change", guardar);
+
+    // Precio de Autónomo y Asíncrono según el país y las personas del paso 1. Reglas sección 3.
+    const precios = JSON.parse(raiz.dataset.precios!);
+    const formato = (v: number, m: string) => (m === "COP" ? `${new Intl.NumberFormat("es-CO").format(v)} COP` : `${v} USD`);
+    const precio = () => {
+      const moneda = campoDe("pais").value === "Colombia" ? "COP" : "USD";
+      const n = Math.max(Number(campoDe("personas").value) || 1, 1);
+      const extra = precios.extra[moneda].reduce((s: number, t: { desde: number; hasta: number | null; valor: number }) =>
+        s + Math.max(0, Math.min(n, t.hasta ?? Infinity) - t.desde + 1) * t.valor, 0);
+      for (const plan of ["autonomo", "asincrono"]) {
+        const el = form.querySelector<HTMLElement>(`[data-precio-empezar="${plan}"]`);
+        if (!el) continue;
+        const valor = formato(precios.planes[plan][moneda] + extra, moneda);
+        el.textContent = moneda === "USD" && n > 10 ? "Para más de 10 personas fuera de Colombia, lo armamos contigo."
+          : `${valor} al mes${n > 10 ? ` con ${n} personas` : ", hasta 10 personas"}${plan === "asincrono" ? ", desde 3 meses" : ""}. Pagas cuando quieras sumar a tu equipo.`;
+      }
+    };
+    form.addEventListener("input", precio);
+    precio();
 
     const paso1Listo = () => CAMPOS.filter((n) => n !== "cargo").every((n) => campoDe(n).checkValidity());
     const ir = (n: number) => {

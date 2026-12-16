@@ -11,6 +11,7 @@ import {
 import { PLANTILLA } from "../../lib/equipos-vista.ts";
 import { activarEmpresa, empresasParaAdmin, PLANES_TEAMS } from "../../lib/empresas.ts";
 import { marcarRevisionHecha, revisionesParaAdmin } from "../../lib/equipo-personas.ts";
+import { formato, marcarFacturado, NOMBRE_PLAN, pagosPorFacturar } from "../../lib/pagos-teams.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
 import { campo, dia, enlace, plural, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
 
@@ -26,6 +27,8 @@ const plantillas = (await plantillasPublicadas(db, persona)) ?? [];
 const empresas = (await empresasParaAdmin(db, persona).catch(() => undefined)) ?? [];
 // Revisiones que pidieron los equipos del plan Asíncrono (db/018).
 const revisiones = (await revisionesParaAdmin(db, persona).catch(() => undefined)) ?? [];
+// Pagos de planes que entraron por la web y falta facturar, con los datos de factura del momento (db/019, decisión 6).
+const porFacturar = (await pagosPorFacturar(db, persona).catch(() => undefined)) ?? [];
 const sesiones = new Map(await Promise.all(
   equipos.map(async (x) => [x.id, await verSesiones(db, persona, x.id).catch(() => undefined)] as const),
 ));
@@ -44,6 +47,7 @@ if (Astro.request.method === "POST") {
   else if (accion === "acceso") ok = (await fijarAcceso(db, persona, id, f.get("hasta"))).ok;
   else if (accion === "archivar") ok = (await archivarEquipo(db, persona, id)).ok;
   else if (accion === "activar") ok = (await activarEmpresa(db, persona, id, f.get("hasta"), f.get("plan"))).ok;
+  else if (accion === "facturado") ok = (await marcarFacturado(db, persona, String(f.get("pago") ?? ""))).ok;
   else if (accion === "revision-hecha") ok = (await marcarRevisionHecha(db, persona, String(f.get("revision") ?? ""))).ok;
   else if (accion === "sesion") {
     ok = (await guardarSesion(db, persona, id, {
@@ -78,6 +82,21 @@ if (Astro.request.method === "POST") {
     )}
     <button class={principal}>Crear equipo</button>
   </form>
+
+  {porFacturar.length > 0 && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Pagos por facturar ({porFacturar.length})</h2>
+      <p class="text-sm text-v2-cuerpo">Cada pago confirmado de Wompi o Polar, con los datos de factura que dejó la empresa al pagar.</p>
+      {porFacturar.map((g) => (
+        <div class="flex flex-col gap-2 border-b border-v2-borde pb-3">
+          <p class="text-sm"><b>{g.equipo}</b>, {dia(g.dia)}. {formato(g.monto, g.moneda)} con {g.proveedor === "wompi" ? "Wompi" : "Polar"}.</p>
+          <p class="text-sm text-v2-cuerpo">{g.concepto === "personas" ? `Personas hasta ${g.personas}, lo que falta del periodo` : `Plan ${NOMBRE_PLAN[g.plan]}, ${g.meses === 1 ? "1 mes" : `${g.meses} meses`}, ${g.personas} personas`}.</p>
+          <p class="text-sm">{g.razonSocial || "Sin razón social"}. NIT {g.nit || "sin dato"}. {g.correo || "Sin correo de facturación"}.</p>
+          <form method="post"><input type="hidden" name="accion" value="facturado" /><input type="hidden" name="pago" value={g.id} /><button class={secundario}>Marcar facturado</button></form>
+        </div>
+      ))}
+    </section>
+  )}
 
   {revisiones.length > 0 && (
     <section class={seccion}>

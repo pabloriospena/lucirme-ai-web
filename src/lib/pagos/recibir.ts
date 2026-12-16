@@ -6,6 +6,7 @@ import { polar } from "./polar.ts";
 import { wompi } from "./wompi.ts";
 import { PRODUCTOS } from "./productos.ts";
 import { aplicarPagoComparopoliza, esReferenciaComparopoliza } from "./comparopoliza.ts";
+import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTeams } from "../pagos-teams.ts";
 import type { ProveedorPago } from "./tipos.ts";
 
 const PROVEEDORES: Record<string, ProveedorPago> = { [hotmart.id]: hotmart, [polar.id]: polar, [wompi.id]: wompi };
@@ -27,6 +28,13 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   const tx = (cuerpo as any)?.data?.transaction;
   if (proveedor.id === "wompi" && esReferenciaComparopoliza(String(tx?.reference ?? ""))) {
     return json({ ok: true, comparopoliza: await aplicarPagoComparopoliza(tx) });
+  }
+  // Planes de LuciRMe Teams para empresas: referencia lt_ en Wompi, productos de POLAR_TEAMS en Polar. Ver pagos-teams.ts.
+  if (proveedor.id === "wompi" && esReferenciaTeams(String(tx?.reference ?? ""))) {
+    return json({ ok: true, teams: await aplicarWompiTeams(sql(), tx) });
+  }
+  if (proveedor.id === "polar" && esAvisoPolarTeams(cuerpo)) {
+    return json({ ok: true, teams: await aplicarPolarTeams(sql(), cuerpo) });
   }
   const evento = proveedor.leer(cuerpo);
   if (!evento) return json({ ok: true, ignorado: "evento-sin-accion" });

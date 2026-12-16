@@ -1,0 +1,100 @@
+---
+// Plan y pago del líder (corte C, definición 3.6, 3.9 y 3.10). Solo el líder entra; los demás vuelven al inicio.
+// Wompi vuelve aquí con ?id=<transacción>: la página espera el aviso y se recarga sola hasta 10 minutos.
+// Las llaves de Wompi solo existen en producción, así que en vista previa el pago en pesos no aparece. Ver pagos-teams.ts.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import Entrar from "../../../components/equipo/Entrar.astro";
+import Guardado from "../../../components/portal/Guardado.astro";
+import PlanYPago from "../../../components/equipo/PlanYPago.astro";
+import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { accesoEquipo } from "../../../lib/equipos.ts";
+import {
+  cancelar, faltan, guardarFactura, pagoConfirmado, polarTeams, portalPolar, prepararPago, sincronizarPlan, urlWompi, verCobro,
+  wompiListo, type Moneda, type PlanPago,
+} from "../../../lib/pagos-teams.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { enlace, titulo } from "../../../lib/portal-vista.ts";
+
+const { equipo = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const ruta = `${base}/plan-y-pago`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona ? sql() : undefined;
+const a = persona ? await accesoEquipo(db!, persona, equipo) : undefined;
+if (a && a.rol !== "lider") return Astro.redirect(base);
+if (a) await sincronizarPlan(db!, a.id);
+
+if (a && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const accion = f.get("accion");
+  const p = persona!, d = db!;
+  if (accion === "factura") {
+    const r = await guardarFactura(d, p, a.id, { razonSocial: f.get("razon"), nit: f.get("nit"), correo: f.get("correo") });
+    return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}#activar`, 303);
+  }
+  if (accion === "pagar-wompi" || accion === "pagar-personas") {
+    const r = await prepararPago(d, p, a.id, accion === "pagar-wompi"
+      ? { proveedor: "wompi", plan: f.get("plan"), meses: f.get("meses"), personas: f.get("personas") }
+      : { proveedor: "wompi-personas", plan: undefined });
+    const url = r.ok && r.proveedor === "wompi" ? urlWompi(r.referencia, p.email, new URL(ruta, Astro.url).href) : null;
+    return Astro.redirect(url ?? `${ruta}?error=1`, 303);
+  }
+  if (accion === "pagar-polar") {
+    const r = await prepararPago(d, p, a.id, { proveedor: "polar", plan: f.get("plan") });
+    return Astro.redirect(r.ok && r.proveedor === "polar" ? r.enlace : `${ruta}?moneda=USD&error=1`, 303);
+  }
+  if (accion === "cancelar") {
+    const r = await cancelar(d, p, a.id, f.get("motivo"));
+    return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}`, 303);
+  }
+  return Astro.redirect(`${ruta}?error=1`, 303);
+}
+
+const cobro = a ? await verCobro(db!, persona!, a.id) : undefined;
+if (a && !cobro) return Astro.redirect(base);
+const q = Astro.url.searchParams;
+const pedida = q.get("moneda");
+const moneda: Moneda = pedida === "COP" || pedida === "USD" ? pedida : cobro?.moneda ?? "COP";
+
+// Vuelta de Wompi: ?id=<transacción>. Si el aviso no llegó, se pregunta a Wompi si la rechazó y si no, se espera.
+let confirmando: { estado: "esperando" | "listo" | "rechazado" | "tarde"; transaccion: string } | undefined;
+const transaccion = q.get("id") ?? "";
+const intento = Math.min(Number(q.get("intento")) || 0, 1000);
+if (a && /^[A-Za-z0-9_-]{4,80}$/.test(transaccion)) {
+  if (await pagoConfirmado(db!, persona!, a.id, transaccion)) confirmando = { estado: "listo", transaccion };
+  else {
+    let rechazado = false;
+    try {
+      const r = await fetch(`https://production.wompi.co/v1/transactions/${encodeURIComponent(transaccion)}`, { signal: AbortSignal.timeout(4000) });
+      const estado = r.ok ? (await r.json())?.data?.status : undefined;
+      rechazado = estado === "DECLINED" || estado === "VOIDED" || estado === "ERROR";
+    } catch {}
+    confirmando = { estado: rechazado ? "rechazado" : intento >= 120 ? "tarde" : "esperando", transaccion };
+  }
+}
+const siguiente = confirmando?.estado === "esperando" ? `${ruta}?id=${encodeURIComponent(transaccion)}&intento=${intento + 1}` : undefined;
+const planesPolar = Object.keys(polarTeams()) as PlanPago[];
+---
+
+{!persona ? <Entrar destino={ruta} /> : !a ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo="Plan y pago" inicio={base}>
+    <div class="flex flex-col gap-1">
+      <a href={base} class={enlace}>Volver al inicio</a>
+      <h1 class={titulo}>Plan y pago</h1>
+      <p class="text-v2-cuerpo">{a.nombre}</p>
+    </div>
+    <Guardado />
+    <PlanYPago
+      cobro={cobro!} ruta={ruta} base={base} moneda={moneda} wompi={wompiListo()} polar={planesPolar} portal={portalPolar()}
+      faltan={faltan(cobro!)} confirmando={confirmando}
+    />
+    {siguiente && <div data-recargar={siguiente} hidden></div>}
+  </LayoutEquipo>
+)}
+
+<script>
+  const r = document.querySelector<HTMLElement>("[data-recargar]");
+  if (r) setTimeout(() => location.replace(r.dataset.recargar!), 5000);
+</script>

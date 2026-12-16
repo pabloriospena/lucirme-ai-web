@@ -210,7 +210,7 @@ export const ONBOARDING = [
 ];
 
 // Los tres planes, como en el documento B2B y en Reglas sección 3 (aprobados el 11 dic 2026).
-// Reglas sección 3 dice que estos precios no van en la web. Por eso las tarjetas no muestran valor.
+// Desde el 15 dic 2026 Autónomo y Asíncrono muestran precio y se pagan en la web. En vivo sigue por conversación. Precios en pagos-teams.ts.
 export const PLANES = [
   {
     clave: "autonomo",
@@ -283,7 +283,7 @@ export const FAQ = [
   },
   {
     p: "¿Qué pasa si somos más de 10 personas?",
-    r: "Los tres planes incluyen 10 personas. Si son más, se suman paquetes de usuarios o un plan corporativo a medida, con el mismo acompañamiento que elegiste.",
+    r: "Los tres planes incluyen 10 personas. Si son más, cada persona extra suma un valor al mes que baja mientras más sean, con el mismo acompañamiento que elegiste.",
   },
   {
     p: "¿Cómo se paga?",
