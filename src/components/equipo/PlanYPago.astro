@@ -1,0 +1,240 @@
+---
+// Plan y pago del líder (definición, pantallas P7, P12 y P13): el plan, lo pagado, los datos de la factura,
+// activar, renovar, subir o bajar de plan, sumar personas y cancelar. Colombia paga en pesos con Wompi y fuera en dólares con Polar.
+// En demo los formularios no se envían.
+import type { Cobro, Moneda, PlanPago } from "../../lib/pagos-teams.ts";
+import { facturaCompleta, formato, GRACIA_DIAS, mesesValidos, NOMBRE_PLAN, PRECIO_PLAN, sumarDias, hoyBogota } from "../../lib/pagos-teams.ts";
+import { INCLUIDAS, PRECIO_EXTRA } from "../../lib/equipo-personas.ts";
+import { AYUDA } from "../../lib/equipos-vista.ts";
+import { campo, dia, enlace, principal, secundario, seccion } from "../../lib/portal-vista.ts";
+
+interface Props {
+  cobro: Cobro;
+  ruta: string;
+  base: string;
+  moneda: Moneda;
+  wompi: boolean;
+  polar: PlanPago[];
+  portal: string;
+  faltan?: { dias: number; de: number; a: number; valor: number };
+  confirmando?: { estado: "esperando" | "listo" | "rechazado" | "tarde"; transaccion: string };
+  demo?: boolean;
+}
+const { cobro: c, ruta, base, moneda, wompi, polar, portal, faltan, confirmando, demo = false } = Astro.props;
+const hoy = hoyBogota();
+const conPrecio = c.plan === "autonomo" || c.plan === "asincrono";
+const pagado = Boolean(c.pagadoHasta);
+const vigente = Boolean(c.pagadoHasta && c.pagadoHasta >= hoy);
+const porVencer = vigente && !c.cancelada && !c.polar && sumarDias(hoy, 7) >= c.pagadoHasta!;
+const enGracia = pagado && !vigente;
+const factura = facturaCompleta(c);
+const planInicial: PlanPago = c.plan === "asincrono" ? "asincrono" : "autonomo";
+const personasInicial = Math.max(c.personas, c.personasPagadas ?? INCLUIDAS, 1);
+const conPolarActiva = c.polar && !c.cancelada;
+const otraMoneda = moneda === "COP" ? "USD" : "COP";
+const titulo = c.estado === "prueba" || !conPrecio && !c.plan ? "Activa tu plan" : vigente ? "Renovar o cambiar de plan" : "Paga tu siguiente periodo";
+const precios = JSON.stringify({ planes: PRECIO_PLAN, extra: PRECIO_EXTRA.COP });
+const ruta_ = demo ? undefined : ruta;
+---
+<div class="flex flex-col gap-5" data-plan-pago data-demo={demo ? "1" : undefined}>
+  {confirmando && (
+    confirmando.estado === "esperando" ? (
+      <section class={seccion} role="status" data-confirmando>
+        <h2 class="text-[22px] font-bold">Confirmando tu pago</h2>
+        <p class="text-v2-cuerpo">Esta página se actualiza sola. Apenas Wompi nos avise, tu plan queda activo.</p>
+      </section>
+    ) : confirmando.estado === "listo" ? (
+      <div role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Tu pago quedó. Ya puedes invitar a tu equipo.</div>
+    ) : confirmando.estado === "rechazado" ? (
+      <p role="alert" class="text-sm text-v2-error">Tu pago no pasó. Puedes intentar otra vez o con otro medio de pago.</p>
+    ) : (
+      <p role="alert" class="text-sm text-v2-error">Tu pago todavía no se confirma. Escríbele a Pablo con la referencia {confirmando.transaccion} y lo revisa contigo.</p>
+    )
+  )}
+
+  <section class={seccion}>
+    <h2 class="text-[22px] font-bold">Tu plan</h2>
+    {c.plan === "en-vivo" ? (
+      <p class="text-v2-cuerpo">Tu plan es En vivo y lo cuadras con Pablo. Para cambiarlo o renovarlo, escríbele.</p>
+    ) : c.estado === "prueba" ? (
+      <p class="text-v2-cuerpo">Tu equipo está en prueba. Ya puedes armar y aprobar tu plan. Para invitar a tu equipo y empezar, activa tu plan.</p>
+    ) : pagado ? (
+      <>
+      <p class="text-v2-cuerpo">Plan {NOMBRE_PLAN[planInicial]} para {c.personasPagadas} personas. {vigente ? `Pagado hasta el ${dia(c.pagadoHasta!)}.` : `Lo pagado terminó el ${dia(c.pagadoHasta!)}.`}</p>
+      {conPolarActiva && <p class="text-sm text-v2-cuerpo">Se renueva sola cada mes con Polar.</p>}
+      {c.cancelada && vigente && <p class="text-sm text-v2-cuerpo">Cancelaste la renovación. Tu equipo sigue activo hasta el {dia(c.pagadoHasta!)} y nada se borra.</p>}
+      {c.planSiguiente && c.cambioEl && <p class="text-sm text-v2-cuerpo">Desde el {dia(c.cambioEl)} pasas al plan {NOMBRE_PLAN[c.planSiguiente]}.</p>}
+      {conPrecio && <p class="text-sm text-v2-cuerpo">Este mes llevan {c.revisiones} {c.revisiones === 1 ? "revisión pedida" : "revisiones pedidas"}{c.plan === "asincrono" ? " de 4" : ""}.</p>}
+      </>
+    ) : (
+      <p class="text-v2-cuerpo">Pablo activó tu plan contigo. Tu acceso va hasta el {dia(c.hasta)}. Desde aquí puedes pagar el siguiente periodo.</p>
+    )}
+    {porVencer && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Tu periodo termina el {dia(c.pagadoHasta!)}. Paga el siguiente para seguir sin pausa.</p>}
+    {enGracia && <p role="alert" class="text-sm text-v2-error">Tu equipo sigue funcionando {GRACIA_DIAS} días después de lo pagado. Después queda en solo lectura hasta que pagues.</p>}
+  </section>
+
+  {faltan && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Sumar personas</h2>
+      <p class="text-v2-cuerpo">Tu equipo tiene {faltan.a} personas y lo pagado cubre {faltan.de}. Por los {faltan.dias} días que quedan del periodo, las personas nuevas suman {formato(faltan.valor, "COP")}.</p>
+      {factura && wompi || demo ? (
+        <form method="post" action={ruta_}>
+          <input type="hidden" name="accion" value="pagar-personas" />
+          <button class={principal}>Pagar personas con Wompi</button>
+        </form>
+      ) : !factura ? <p class="text-sm text-v2-cuerpo">Primero guarda los datos para la factura.</p> : <p class="text-sm text-v2-cuerpo">El pago en pesos todavía no está disponible. Escríbele a Pablo y lo ajusta contigo.</p>}
+    </section>
+  )}
+
+  <section class={seccion}>
+    <h2 class="text-[22px] font-bold">Datos para la factura</h2>
+    <p class="text-sm text-v2-cuerpo">Con estos datos Pablo te envía la factura de cada pago.</p>
+    <form method="post" action={ruta_} class="flex flex-col gap-3">
+      <input type="hidden" name="accion" value="factura" />
+      <label class="flex flex-col gap-1.5 text-sm font-semibold">Razón social
+        <input name="razon" required maxlength="160" value={c.factura.razonSocial} class={campo} autocomplete="organization" />
+      </label>
+      <label class="flex flex-col gap-1.5 text-sm font-semibold">NIT o identificación tributaria
+        <input name="nit" required maxlength="40" value={c.factura.nit} class={campo} />
+      </label>
+      <label class="flex flex-col gap-1.5 text-sm font-semibold">Correo de facturación
+        <input name="correo" type="email" required maxlength="160" value={c.factura.correo} class={campo} autocomplete="email" />
+      </label>
+      <button class={secundario}>Guardar datos</button>
+    </form>
+  </section>
+
+  {c.plan !== "en-vivo" && (
+    <section class={seccion} aria-labelledby="activar">
+      <h2 id="activar" class="text-[22px] font-bold">{titulo}</h2>
+      <p class="text-sm text-v2-cuerpo">{moneda === "COP" ? "Pagas en pesos con Wompi, por adelantado." : "Pagas en dólares con Polar, cada mes, y se renueva sola."} <a href={`${demo ? "" : ruta}?moneda=${otraMoneda}${demo ? "&pantalla=pago" : ""}`} class={enlace}>{otraMoneda === "COP" ? "Pagar en pesos desde Colombia" : "Pagar en dólares desde otro país"}</a></p>
+      {!factura && !demo && <p class="text-sm font-semibold text-v2-accion">Primero guarda los datos para la factura.</p>}
+
+      {moneda === "COP" ? (
+        wompi || demo ? (
+          <form method="post" action={ruta_} class="flex flex-col gap-4" data-form-wompi data-precios={precios}>
+            <input type="hidden" name="accion" value="pagar-wompi" />
+            <fieldset class="flex flex-col gap-2">
+              <legend class="mb-1 text-sm font-semibold">Plan</legend>
+              {(["autonomo", "asincrono"] as const).map((p) => (
+                <label class="flex items-start gap-3 rounded-[14px] border border-v2-control p-3">
+                  <input type="radio" name="plan" value={p} checked={p === planInicial} class="mt-1 h-5 w-5 flex-none accent-[var(--color-v2-accion)]" />
+                  <span class="flex flex-col gap-0.5">
+                    <b>{NOMBRE_PLAN[p]}, {formato(PRECIO_PLAN[p].COP, "COP")} al mes</b>
+                    <span class="text-sm text-v2-cuerpo">{p === "autonomo" ? "Tu equipo avanza solo con la plataforma y las guías." : "Suma 4 revisiones en video al mes y ajustes de Pablo a tu plan. Desde 3 meses."}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <fieldset class="flex flex-col gap-2">
+              <legend class="mb-1 text-sm font-semibold">Tiempo</legend>
+              {[1, 3, 12].map((m) => (
+                <label class="flex items-center gap-3 text-sm">
+                  <input type="radio" name="meses" value={m} checked={m === (planInicial === "asincrono" ? 3 : 1)} disabled={!mesesValidos(planInicial).includes(m as 1 | 3 | 12)} class="h-5 w-5 accent-[var(--color-v2-accion)]" data-meses={m} />
+                  <span>{m === 1 ? "1 mes" : m === 3 ? "3 meses" : "12 meses al precio de 10"}</span>
+                </label>
+              ))}
+            </fieldset>
+            <label class="flex flex-col gap-1.5 text-sm font-semibold">Personas en tu equipo
+              <input name="personas" type="number" min={Math.max(c.personas, 1)} max="5000" value={personasInicial} required class={campo} data-personas />
+              <span class="font-normal text-v2-cuerpo">Incluye {INCLUIDAS}. Desde la persona {INCLUIDAS + 1} se suma un valor por persona.</span>
+            </label>
+            <p class="text-lg font-bold" role="status" data-total></p>
+            {vigente && <p class="text-sm text-v2-cuerpo">Si subes de plan, aplica hoy y lo que te quedaba se suma en días. Si bajas, aplica al terminar lo pagado. Si renuevas el mismo plan, se suma al final.</p>}
+            <button class={principal} disabled={!factura && !demo}>Pagar con Wompi</button>
+          </form>
+        ) : <p class="text-sm text-v2-cuerpo">El pago en pesos todavía no está disponible. Escríbele a Pablo y lo activa contigo.</p>
+      ) : conPolarActiva ? (
+        <>
+        <p class="text-sm text-v2-cuerpo">Para cambiar de plan o de tarjeta, entra a tu cuenta de Polar. Si subes de plan, Polar cobra la diferencia y el cambio aplica de una vez.</p>
+        {portal ? <a href={portal} class={secundario} target="_blank" rel="noopener noreferrer">Abrir mi cuenta de Polar</a> : <a href={AYUDA} class={secundario} target="_blank" rel="noopener noreferrer">Escribir a Pablo</a>}
+        </>
+      ) : c.personas > INCLUIDAS ? (
+        <p class="text-sm text-v2-cuerpo">Fuera de Colombia, el pago en la web llega hasta {INCLUIDAS} personas. Tu equipo tiene {c.personas}. Escríbele a Pablo y lo arma contigo.</p>
+      ) : polar.length || demo ? (
+        <div class="flex flex-col gap-3">
+          {(["autonomo", "asincrono"] as const).filter((p) => demo || polar.includes(p)).map((p) => (
+            <form method="post" action={ruta_} class="flex flex-col gap-2 rounded-[14px] border border-v2-control p-3">
+              <input type="hidden" name="accion" value="pagar-polar" />
+              <input type="hidden" name="plan" value={p} />
+              <b>{NOMBRE_PLAN[p]}, {formato(PRECIO_PLAN[p].USD, "USD")} al mes</b>
+              <span class="text-sm text-v2-cuerpo">{p === "autonomo" ? "Hasta 10 personas, con la plataforma y las guías." : "Hasta 10 personas, con 4 revisiones en video al mes. Compromiso de 3 meses."}</span>
+              <button class={p === planInicial ? principal : secundario} disabled={!factura && !demo}>Pagar con Polar</button>
+            </form>
+          ))}
+        </div>
+      ) : <p class="text-sm text-v2-cuerpo">El pago en dólares todavía no está disponible. Escríbele a Pablo y lo activa contigo.</p>}
+      <p class="text-sm text-v2-cuerpo">¿Quieres a Pablo en vivo con tu equipo? <a href={AYUDA} class={enlace} target="_blank" rel="noopener noreferrer">Agendar conversación</a></p>
+    </section>
+  )}
+
+  {c.pagos.length > 0 && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Tus pagos</h2>
+      <ul class="flex flex-col divide-y divide-v2-borde">
+        {c.pagos.map((g) => (
+          <li class="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
+            <span>{dia(g.dia)}. {g.concepto === "personas" ? `Personas hasta ${g.personas}` : `${NOMBRE_PLAN[g.plan]}, ${g.meses === 1 ? "1 mes" : `${g.meses} meses`}`}</span>
+            <b>{formato(g.monto, g.moneda)}</b>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {vigente && !c.cancelada && conPrecio && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Cancelar</h2>
+      {c.polar ? (
+        <>
+        <p class="text-sm text-v2-cuerpo">La renovación con Polar se cancela en tu cuenta de Polar. Tu equipo sigue activo hasta el fin del mes pagado y nada se borra.</p>
+        {portal ? <a href={portal} class={secundario} target="_blank" rel="noopener noreferrer">Abrir mi cuenta de Polar</a> : <a href={AYUDA} class={secundario} target="_blank" rel="noopener noreferrer">Escribir a Pablo</a>}
+        </>
+      ) : (
+        <form method="post" action={ruta_} class="flex flex-col gap-3">
+          <input type="hidden" name="accion" value="cancelar" />
+          <p class="text-sm text-v2-cuerpo">En pesos no hay cobro automático. Si no van a seguir, cuéntanos por qué. Tu equipo sigue activo hasta el {dia(c.pagadoHasta!)} y nada se borra.</p>
+          {c.plan === "asincrono" && <p class="text-sm text-v2-cuerpo">Si lo que pesa es el valor, en tu próxima renovación puedes pasar a Autónomo.</p>}
+          <label class="flex flex-col gap-1.5 text-sm font-semibold">¿Por qué no siguen?
+            <input name="motivo" required maxlength="300" class={campo} />
+          </label>
+          <button class={secundario}>Cancelar la renovación</button>
+        </form>
+      )}
+    </section>
+  )}
+  <a href={base} class={enlace}>Volver al inicio</a>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-plan-pago]").forEach((raiz) => {
+    if (raiz.dataset.demo) {
+      raiz.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const aviso = f.querySelector("[data-aviso-demo]") ?? f.appendChild(Object.assign(document.createElement("p"), { className: "text-sm font-semibold text-v2-accion" }));
+        aviso.setAttribute("data-aviso-demo", "");
+        aviso.textContent = "En la demo no se envía nada ni se cobra.";
+      }));
+    }
+    const f = raiz.querySelector<HTMLFormElement>("[data-form-wompi]");
+    if (!f) return;
+    const { planes, extra } = JSON.parse(f.dataset.precios!);
+    const cop = (v: number) => `${new Intl.NumberFormat("es-CO").format(v)} COP`;
+    const total = () => {
+      const plan = (f.querySelector<HTMLInputElement>('input[name="plan"]:checked')?.value ?? "autonomo") as "autonomo" | "asincrono";
+      f.querySelectorAll<HTMLInputElement>("[data-meses]").forEach((m) => {
+        m.disabled = plan === "asincrono" && m.value === "1";
+        if (m.disabled && m.checked) f.querySelector<HTMLInputElement>('[data-meses="3"]')!.checked = true;
+      });
+      const meses = Number(f.querySelector<HTMLInputElement>('input[name="meses"]:checked')?.value ?? 1);
+      const personas = Math.max(Number(f.querySelector<HTMLInputElement>("[data-personas]")!.value) || 1, 1);
+      const extraMes = extra.reduce((s: number, t: { desde: number; hasta: number | null; valor: number }) =>
+        s + Math.max(0, Math.min(personas, t.hasta ?? Infinity) - t.desde + 1) * t.valor, 0);
+      const mes = planes[plan].COP + extraMes;
+      const cobrados = meses === 12 ? 10 : meses;
+      f.querySelector("[data-total]")!.textContent = `Total ${cop(mes * cobrados)}${meses > 1 ? `, ${cop(mes)} al mes por ${meses} meses${meses === 12 ? " con 2 de regalo" : ""}` : ""}.`;
+    };
+    f.addEventListener("input", total);
+    total();
+  });
+</script>

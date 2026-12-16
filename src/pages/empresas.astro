@@ -8,6 +8,9 @@
 // Sin anuncios ni patrocinios en esta página. El chat de contenido general se apaga (sinChat) y va Lucki para empresas.
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import CitasClientes from "../components/v2/CitasClientes.astro";
+import { PRECIO_EXTRA } from "../lib/equipo-personas.ts";
+import { formato, PRECIO_PLAN } from "../lib/pagos-teams.ts";
+import { AYUDA } from "../lib/equipos-vista.ts";
 import {
   AREAS, VISTA_PREVIA, RECORRIDO, PILARES, CONECTORES, ESTADOS, FASES_INICIALES, BANCO_FASES,
   ONBOARDING, PLANES, FORMACION, CASOS, FAQ, LUCKI_B2B, PLANTILLAS,
@@ -51,7 +54,12 @@ const aviso = "rounded-[14px] border-[0.8px] border-v2-marca-borde bg-v2-marca-t
 const estrellas = (n: number) => Array.from({ length: 5 }, (_, i) => i < n);
 
 // Datos que usa el script del navegador.
+// Precio de Autónomo y Asíncrono según el país de la visita (Vercel): pesos en Colombia, dólares fuera. En vivo no muestra precio.
+// Decisión de Pablo del 15 dic 2026, Reglas sección 3.
+const moneda = (Astro.request.headers.get("x-vercel-ip-country") ?? "CO") === "CO" ? "COP" : "USD";
+const agendar = `${AYUDA}?text=${encodeURIComponent("Hola Pablo, quiero agendar una conversación sobre el plan En vivo de LuciRMe Teams para mi empresa.")}`;
 const datosCliente = {
+  precios: { moneda, planes: PRECIO_PLAN, extra: PRECIO_EXTRA[moneda] },
   conectores: CONECTORES.map((c) => ({ clave: c.clave, nombre: c.nombre, areas: c.areas })),
   plantillas: PLANTILLAS,
   areas: AREAS,
@@ -367,8 +375,19 @@ const datosCliente = {
                   </li>
                 ))}
               </ul>
-              <p class="mt-auto text-sm leading-6 text-v2-cuerpo">El valor depende del tamaño del equipo. Te lo damos al empezar.</p>
-              <a href={`/empresas/empezar?plan=${p.clave}`} data-ir-empezar="planes" data-plan={p.clave} class={p.recomendado ? primario : secundario}>Empezar con {p.nombre}</a>
+              {p.clave === "autonomo" || p.clave === "asincrono" ? (
+                <div class="mt-auto flex flex-col gap-1">
+                  <p class="text-[28px] font-extrabold leading-tight text-v2-texto"><span data-precio-plan={p.clave}>{formato(PRECIO_PLAN[p.clave as "autonomo" | "asincrono"][moneda], moneda)}</span> <span class="text-sm font-semibold text-v2-cuerpo">al mes</span></p>
+                  <p class="text-sm leading-6 text-v2-cuerpo" data-precio-nota={p.clave}>{moneda === "COP" ? (p.clave === "asincrono" ? "En pesos con Wompi, por adelantado desde 3 meses. 12 meses al precio de 10." : "En pesos con Wompi, por adelantado 1, 3 o 12 meses. 12 meses al precio de 10.") : "En dólares con Polar, cada mes."}</p>
+                </div>
+              ) : (
+                <p class="mt-auto text-sm leading-6 text-v2-cuerpo">El valor depende de tu equipo y del ritmo que quieran. Lo cuadramos en una conversación.</p>
+              )}
+              {p.clave === "en-vivo" ? (
+                <a href={agendar} target="_blank" rel="noopener noreferrer" data-ir-empezar="planes" data-plan={p.clave} class={secundario}>Agendar conversación</a>
+              ) : (
+                <a href={`/empresas/empezar?plan=${p.clave}`} data-ir-empezar="planes" data-plan={p.clave} class={p.recomendado ? primario : secundario}>Empezar con {p.nombre}</a>
+              )}
             </article>
           ))}
         </div>
@@ -725,16 +744,23 @@ const datosCliente = {
     // Tamaño del equipo en los planes.
     const resumenTamano = (n: number) => {
       if (n <= 10) return `${n} personas, todas incluidas en el plan.`;
-      if (n > 50) return "Más de 50 personas. Armamos un plan corporativo a medida.";
-      return `10 incluidas y ${n - 10} más en un paquete de usuarios adicionales.`;
+      return `10 incluidas y ${n - 10} más, con un valor por persona que baja mientras más sean.`;
     };
     const rango = $<HTMLInputElement>("[data-tamano]");
     rango.addEventListener("input", () => {
       const n = Number(rango.value);
-      $("[data-tamano-valor]").textContent = n > 50 ? "50+" : String(n);
+      $("[data-tamano-valor]").textContent = n >= 60 ? "60+" : String(n);
       $("[data-resumen-tamano]").textContent = resumenTamano(n);
       $$("[data-usuarios-plan]").forEach((p) => {
-        p.textContent = n <= 10 ? "Hasta 10 personas incluidas" : n > 50 ? "Plan corporativo a medida" : `10 incluidas y ${n - 10} adicionales`;
+        p.textContent = n <= 10 ? "Hasta 10 personas incluidas" : `10 incluidas y ${n - 10} adicionales`;
+      });
+      const { moneda, planes, extra } = datos.precios;
+      const extraMes = extra.reduce((s: number, t: { desde: number; hasta: number | null; valor: number }) =>
+        s + Math.max(0, Math.min(n, t.hasta ?? Infinity) - t.desde + 1) * t.valor, 0);
+      const fmt = (v: number) => (moneda === "COP" ? `${new Intl.NumberFormat("es-CO").format(v)} COP` : `${v} USD`);
+      $$("[data-precio-plan]").forEach((el) => { el.textContent = fmt(planes[el.dataset.precioPlan!][moneda] + extraMes); });
+      if (moneda === "USD") $$("[data-precio-nota]").forEach((el) => {
+        el.textContent = n > 10 ? "En dólares con Polar, cada mes. Para más de 10 personas lo armamos contigo." : "En dólares con Polar, cada mes.";
       });
     });
 

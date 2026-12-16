@@ -10,6 +10,8 @@ import Arranque from "../../components/equipo/Arranque.astro";
 import AyudaPlan from "../../components/equipo/AyudaPlan.astro";
 import InvitarEquipo from "../../components/equipo/InvitarEquipo.astro";
 import PersonasEquipo from "../../components/equipo/PersonasEquipo.astro";
+import PlanYPago from "../../components/equipo/PlanYPago.astro";
+import { hoyBogota, sumarDias, valorPersonas, type Cobro } from "../../lib/pagos-teams.ts";
 import type { Onboarding, Plan } from "../../lib/empresas.ts";
 import { planBase } from "../../lib/plan-ia.ts";
 
@@ -46,7 +48,23 @@ const PANTALLAS = [
   { href: "?pantalla=armando", t: "Armando" }, { href: "?pantalla=plan", t: "Plan con IA" },
   { href: "?pantalla=plan-base", t: "Plan base" }, { href: "?pantalla=aprobado", t: "Aprobado" },
   { href: "?pantalla=equipo", t: "Tu equipo" }, { href: "?pantalla=revisar", t: "Revisar invitación" }, { href: "?pantalla=inicio", t: "Inicio del líder" },
+  { href: "?pantalla=pago", t: "Activar tu plan" }, { href: "?pantalla=pago&moneda=USD", t: "Activar en dólares" },
+  { href: "?pantalla=pago-activo", t: "Plan y pago activo" }, { href: "?pantalla=pago-confirmando", t: "Confirmando tu pago" },
 ];
+// Corte C, datos de ejemplo. Sin llaves de Wompi ni Polar: los botones no se envían.
+const hoyDemo = hoyBogota();
+const cobroPrueba: Cobro = {
+  id: "demo", nombre, hasta: sumarDias(hoyDemo, 20), vencido: false, estado: "prueba", plan: "asincrono", pais: "Colombia", moneda: "COP",
+  factura: { razonSocial: "", nit: "", correo: "" }, pagadoHasta: undefined, planSiguiente: undefined, cambioEl: undefined,
+  cancelada: false, polar: false, personas: 8, personasPagadas: 10, revisiones: 0, pagos: [],
+};
+const cobroActivo: Cobro = {
+  ...cobroPrueba, estado: "activa", plan: "autonomo", hasta: sumarDias(hoyDemo, 27), pagadoHasta: sumarDias(hoyDemo, 20), personas: 14, revisiones: 1,
+  factura: { razonSocial: "Ferretería de ejemplo SAS", nit: "900000000-0", correo: "facturas@ejemplo.com" },
+  pagos: [{ id: "x", proveedor: "wompi", concepto: "plan", plan: "autonomo", meses: 1, personas: 10, monto: 350000, moneda: "COP", dia: sumarDias(hoyDemo, -10), hasta: sumarDias(hoyDemo, 20) }],
+};
+const faltanDemo = { dias: 21, de: 10, a: 14, valor: valorPersonas(21, 10, 14) };
+const monedaDemo = q.get("moneda") === "USD" ? "USD" : "COP";
 // Corte B, datos de ejemplo.
 const personas = [
   { id: "1", nombre: "Persona líder", correo: "lider@ejemplo.com", rol: "lider" as const, estado: "entro" as const },
@@ -85,7 +103,7 @@ const pasos = [
     <PersonasEquipo personas={personas} ruta={ruta} puede demo />
     </>
   )}
-  {pantalla === "revisar" && <InvitarEquipo ruta={ruta} filas={filas} sugeridos={[]} solicitudes={[]} correoEncendido={false} hayEnlace={false} notaPrecio="Tu plan incluye 10 personas. Con 12, las personas extra suman 24.000 COP al mes. Mientras el cobro llega a la web, Pablo lo ajusta contigo." demo />}
+  {pantalla === "revisar" && <InvitarEquipo ruta={ruta} filas={filas} sugeridos={[]} solicitudes={[]} correoEncendido={false} hayEnlace={false} notaPrecio="Tu plan incluye 10 personas. Con 12, las personas extra suman 24.000 COP al mes. Las sumas en Plan y pago." demo />}
   {pantalla === "inicio" && (
     <>
     <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">{nombre}</h1>
@@ -99,4 +117,7 @@ const pasos = [
     </>
   )}
   {pantalla === "aprobado" && <PlanEmpresa nombre={nombre} plan={planIa} origen="ia" estado="aprobado" regeneraciones={1} ruta={ruta} base={ruta} plantillas={plantillas} sinTareas={false} enPrueba aprobadoAt="2026-12-16" demo />}
+  {pantalla === "pago" && <PlanYPago cobro={{ ...cobroPrueba, moneda: monedaDemo }} ruta={ruta} base={ruta} moneda={monedaDemo} wompi={false} polar={[]} portal="" demo />}
+  {pantalla === "pago-activo" && <PlanYPago cobro={cobroActivo} ruta={ruta} base={ruta} moneda="COP" wompi={false} polar={[]} portal="" faltan={faltanDemo} demo />}
+  {pantalla === "pago-confirmando" && <PlanYPago cobro={cobroPrueba} ruta={ruta} base={ruta} moneda="COP" wompi={false} polar={[]} portal="" confirmando={{ estado: "esperando", transaccion: "demo" }} demo />}
 </LayoutEquipo>
