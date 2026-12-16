@@ -11,6 +11,10 @@ import AyudaPlan from "../../components/equipo/AyudaPlan.astro";
 import InvitarEquipo from "../../components/equipo/InvitarEquipo.astro";
 import PersonasEquipo from "../../components/equipo/PersonasEquipo.astro";
 import PlanYPago from "../../components/equipo/PlanYPago.astro";
+import Evidencias from "../../components/equipo/Evidencias.astro";
+import CasoSemana from "../../components/equipo/CasoSemana.astro";
+import LecturaSemana from "../../components/equipo/LecturaSemana.astro";
+import type { Evidencia } from "../../lib/equipo-evidencias.ts";
 import { hoyBogota, sumarDias, valorPersonas, type Cobro } from "../../lib/pagos-teams.ts";
 import type { Onboarding, Plan } from "../../lib/empresas.ts";
 import { planBase } from "../../lib/plan-ia.ts";
@@ -50,7 +54,24 @@ const PANTALLAS = [
   { href: "?pantalla=equipo", t: "Tu equipo" }, { href: "?pantalla=revisar", t: "Revisar invitación" }, { href: "?pantalla=inicio", t: "Inicio del líder" },
   { href: "?pantalla=pago", t: "Activar tu plan" }, { href: "?pantalla=pago&moneda=USD", t: "Activar en dólares" },
   { href: "?pantalla=pago-activo", t: "Plan y pago activo" }, { href: "?pantalla=pago-confirmando", t: "Confirmando tu pago" },
+  { href: "?pantalla=lectura", t: "Lectura del líder" }, { href: "?pantalla=evidencias", t: "Evidencias de una persona" },
+  { href: "?pantalla=revisar-evidencias", t: "Revisar evidencias" },
 ];
+// Corte D, datos de ejemplo.
+const ev = (x: Partial<Evidencia> & { id: string }): Evidencia => ({
+  autor: "Persona de ventas", miembroId: "2", area: "ventas", que: "Armé las cotizaciones con una plantilla en Gemini",
+  antesDespues: "Antes 30 minutos por cotización, ahora 8", minutos: 120, mejora: 4, enlace: undefined, estado: "validada", nota: "",
+  dia: "2026-12-15", caso: false, ...x,
+});
+const casoDemo = ev({ id: "c", caso: true, enlace: "https://ejemplo.com/" });
+const devuelta = ev({ id: "d", estado: "devuelta", que: "Resumí la reunión de ventas con Gemini", antesDespues: "Antes no hacíamos acta", minutos: 30, mejora: 3, nota: "Cuenta cuánto tomaba antes hacer el resumen a mano." });
+const porRevisarDemo = [ev({ id: "p1", estado: "por-revisar", autor: "Persona nueva", miembroId: "5", que: "Preparé tres respuestas para WhatsApp con el tono de la empresa", antesDespues: "Antes cada asesor escribía la suya, ahora usamos las mismas", minutos: 45, mejora: 4 })];
+const lecturaDemo = {
+  horas: 22, validadasMes: 5, porRevisar: 1,
+  quietas: [{ id: "3", nombre: "Persona de operaciones", motivo: "no-entro" as const }, { id: "4", nombre: "Persona de finanzas", motivo: "sin-entrar-14" as const }],
+  porArea: [{ area: "ventas", nombre: "Ventas", personas: 3, validadas: 4, horas: 17 }, { area: "operaciones", nombre: "Operaciones", personas: 2, validadas: 1, horas: 5 }],
+  accion: { tipo: "revisar", texto: "Revisa la evidencia que espera tu validación." },
+};
 // Corte C, datos de ejemplo. Sin llaves de Wompi ni Polar: los botones no se envían.
 const hoyDemo = hoyBogota();
 const cobroPrueba: Cobro = {
@@ -120,4 +141,12 @@ const pasos = [
   {pantalla === "pago" && <PlanYPago cobro={{ ...cobroPrueba, moneda: monedaDemo }} ruta={ruta} base={ruta} moneda={monedaDemo} wompi={false} polar={[]} portal="" demo />}
   {pantalla === "pago-activo" && <PlanYPago cobro={cobroActivo} ruta={ruta} base={ruta} moneda="COP" wompi={false} polar={[]} portal="" faltan={faltanDemo} demo />}
   {pantalla === "pago-confirmando" && <PlanYPago cobro={cobroPrueba} ruta={ruta} base={ruta} moneda="COP" wompi={false} polar={[]} portal="" confirmando={{ estado: "esperando", transaccion: "demo" }} demo />}
+  {pantalla === "lectura" && (
+    <>
+    <LecturaSemana base={ruta} lectura={lecturaDemo} />
+    <CasoSemana caso={casoDemo} />
+    </>
+  )}
+  {pantalla === "evidencias" && <Evidencias ruta={ruta} puede revisor={false} mias={[devuelta, ev({ id: "m2" })]} porRevisar={[]} validadas={[]} caso={casoDemo} demo />}
+  {pantalla === "revisar-evidencias" && <Evidencias ruta={ruta} puede revisor mias={[]} porRevisar={porRevisarDemo} validadas={[casoDemo, ev({ id: "v2", autor: "Persona líder", que: "Informe semanal desde la hoja de pedidos", minutos: 180 })]} caso={casoDemo} demo />}
 </LayoutEquipo>

@@ -1,0 +1,155 @@
+---
+// Evidencias del equipo (corte D): subir en menos de un minuto, corregir lo devuelto, revisar y elegir el caso de la semana.
+// El líder revisa todo; el líder de área, lo de su área. La IA no valida ni califica (definición, sección 8).
+// Sin archivos: la subida de archivos de la empresa espera al asesor legal. Se puede dejar un enlace.
+import type { Evidencia } from "../../lib/equipo-evidencias.ts";
+import { MAX_ANTES, MAX_MINUTOS, MAX_QUE } from "../../lib/equipo-evidencias.ts";
+import { AREAS } from "../../data/empresas-teams.ts";
+import { campo, dia, enlace, principal, secundario, seccion } from "../../lib/portal-vista.ts";
+import CasoSemana from "./CasoSemana.astro";
+
+interface Props {
+  ruta: string;
+  puede: boolean;
+  revisor: boolean;
+  mias: Evidencia[];
+  porRevisar: Evidencia[];
+  validadas: Evidencia[];
+  caso?: Evidencia;
+  demo?: boolean;
+}
+const { ruta, puede, revisor, mias, porRevisar, validadas, caso, demo = false } = Astro.props;
+const accion = demo ? undefined : ruta;
+const ESTADO = { "por-revisar": "Por revisar", validada: "Validada", devuelta: "Devuelta" } as const;
+const area = (e: Evidencia) => (e.area ? AREAS.find((a) => a.clave === e.area)?.nombre : undefined);
+const datos = (e: Evidencia) => `${e.minutos} minutos por semana. Mejora ${e.mejora} de 5.`;
+---
+<div class="flex flex-col gap-5" data-evidencias data-demo={demo ? "1" : undefined}>
+  {puede && (
+    <section class={seccion} aria-labelledby="subir">
+      <h2 id="subir" class="text-[22px] font-bold">Subir evidencia</h2>
+      <p class="text-sm text-v2-cuerpo">Cuenta algo que hiciste con IA esta semana. Toma menos de un minuto.</p>
+      <form method="post" action={accion} class="flex flex-col gap-3">
+        <input type="hidden" name="accion" value="evidencia" />
+        <label class="flex flex-col gap-1.5 text-sm font-semibold">¿Qué hiciste?
+          <textarea name="que" required maxlength={MAX_QUE} rows="2" class={`${campo} py-3`} placeholder="Por ejemplo, armé las cotizaciones con una plantilla en Gemini"></textarea>
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold">Antes y después, en una línea
+          <input name="antes" required maxlength={MAX_ANTES} class={campo} placeholder="Antes 30 minutos por cotización, ahora 8" />
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold">Minutos que te ahorra por semana
+          <input name="minutos" type="number" inputmode="numeric" min="0" max={MAX_MINUTOS} required class={campo} />
+        </label>
+        <fieldset class="flex flex-col gap-1.5">
+          <legend class="text-sm font-semibold">¿Cuánto mejoró el resultado? De 1 a 5</legend>
+          <div class="flex gap-2">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <label class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border border-v2-control text-sm font-semibold has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
+                <input type="radio" name="mejora" value={n} required class="sr-only" />{n}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label class="flex flex-col gap-1.5 text-sm font-semibold">Enlace, si quieres mostrarlo
+          <input name="enlace" type="url" maxlength="500" class={campo} placeholder="https://" />
+          <span class="font-normal text-v2-cuerpo">Un documento, un Gem o un proyecto que tu equipo pueda abrir. Por ahora no se suben archivos.</span>
+        </label>
+        <button class={principal}>Subir evidencia</button>
+      </form>
+    </section>
+  )}
+
+  {revisor && (
+    <section class={seccion} aria-labelledby="revisar">
+      <h2 id="revisar" class="text-[22px] font-bold">Por revisar</h2>
+      {porRevisar.length === 0 ? <p class="text-sm text-v2-cuerpo">No hay evidencias esperando tu validación.</p> : porRevisar.map((e) => (
+        <div class="flex flex-col gap-2 border-b border-v2-borde pb-4">
+          <p class="text-sm font-semibold">{e.autor}{area(e) ? `, ${area(e)}` : ""}. {dia(e.dia)}.</p>
+          <p class="break-words">{e.que}</p>
+          <p class="break-words text-sm text-v2-cuerpo">{e.antesDespues}</p>
+          <p class="text-sm text-v2-cuerpo">{datos(e)}</p>
+          {e.enlace && <a href={e.enlace} class={enlace} target="_blank" rel="noopener noreferrer">Abrir el enlace</a>}
+          {puede && (
+            <div class="flex flex-col gap-2">
+              <form method="post" action={accion}>
+                <input type="hidden" name="accion" value="revisar" /><input type="hidden" name="evidencia" value={e.id} /><input type="hidden" name="decision" value="validar" />
+                <button class={secundario}>Validar</button>
+              </form>
+              <details>
+                <summary class={`${enlace} list-none`}>Devolver con un comentario</summary>
+                <form method="post" action={accion} class="mt-2 flex flex-col gap-2">
+                  <input type="hidden" name="accion" value="revisar" /><input type="hidden" name="evidencia" value={e.id} /><input type="hidden" name="decision" value="devolver" />
+                  <label class="flex flex-col gap-1.5 text-sm font-semibold">¿Qué le falta?
+                    <input name="nota" required maxlength="500" class={campo} />
+                  </label>
+                  <button class={secundario}>Devolver</button>
+                </form>
+              </details>
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
+  )}
+
+  {caso && <CasoSemana caso={caso} />}
+
+  {revisor && validadas.length > 0 && (
+    <section class={seccion} aria-labelledby="validadas">
+      <h2 id="validadas" class="text-[22px] font-bold">Validadas</h2>
+      <p class="text-sm text-v2-cuerpo">Elige una como caso de la semana. Todo el equipo la ve en el inicio.</p>
+      {validadas.map((e) => (
+        <div class="flex flex-col gap-1.5 border-b border-v2-borde pb-3">
+          <p class="text-sm font-semibold">{e.autor}{area(e) ? `, ${area(e)}` : ""}. {datos(e)}</p>
+          <p class="break-words text-sm">{e.que}</p>
+          {e.caso ? <p class="text-sm font-semibold text-v2-accion">Es el caso de esta semana.</p> : puede && (
+            <form method="post" action={accion}>
+              <input type="hidden" name="accion" value="caso" /><input type="hidden" name="evidencia" value={e.id} />
+              <button class={enlace}>Elegir como caso de la semana</button>
+            </form>
+          )}
+        </div>
+      ))}
+    </section>
+  )}
+
+  <section class={seccion} aria-labelledby="mias">
+    <h2 id="mias" class="text-[22px] font-bold">Tus evidencias</h2>
+    {mias.length === 0 ? <p class="text-sm text-v2-cuerpo">Todavía no subes ninguna. La primera puede ser algo pequeño.</p> : mias.map((e) => (
+      <div class="flex flex-col gap-1.5 border-b border-v2-borde pb-3">
+        <p class="text-sm"><b>{ESTADO[e.estado]}</b>. {dia(e.dia)}. {datos(e)}</p>
+        <p class="break-words text-sm">{e.que}</p>
+        {e.estado === "devuelta" && (
+          <>
+          <p class="text-sm text-v2-error">Te la devolvieron. {e.nota}</p>
+          {puede && (
+            <details>
+              <summary class={`${enlace} list-none`}>Corregir y enviar otra vez</summary>
+              <form method="post" action={accion} class="mt-2 flex flex-col gap-2">
+                <input type="hidden" name="accion" value="corregir" /><input type="hidden" name="evidencia" value={e.id} />
+                <label class="flex flex-col gap-1.5 text-sm font-semibold">¿Qué hiciste?<textarea name="que" required maxlength={MAX_QUE} rows="2" class={`${campo} py-3`}>{e.que}</textarea></label>
+                <label class="flex flex-col gap-1.5 text-sm font-semibold">Antes y después<input name="antes" required maxlength={MAX_ANTES} value={e.antesDespues} class={campo} /></label>
+                <label class="flex flex-col gap-1.5 text-sm font-semibold">Minutos por semana<input name="minutos" type="number" min="0" max={MAX_MINUTOS} required value={e.minutos} class={campo} /></label>
+                <label class="flex flex-col gap-1.5 text-sm font-semibold">Mejora de 1 a 5<input name="mejora" type="number" min="1" max="5" required value={e.mejora} class={campo} /></label>
+                <label class="flex flex-col gap-1.5 text-sm font-semibold">Enlace<input name="enlace" type="url" maxlength="500" value={e.enlace ?? ""} class={campo} /></label>
+                <button class={secundario}>Enviar otra vez</button>
+              </form>
+            </details>
+          )}
+          </>
+        )}
+      </div>
+    ))}
+  </section>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-evidencias][data-demo]").forEach((raiz) => {
+    raiz.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const aviso = f.querySelector("[data-aviso-demo]") ?? f.appendChild(Object.assign(document.createElement("p"), { className: "text-sm font-semibold text-v2-accion" }));
+      aviso.setAttribute("data-aviso-demo", "");
+      aviso.textContent = "En la demo no se guarda nada.";
+    }));
+  });
+</script>
