@@ -41,7 +41,8 @@ export default defineConfig({
     '/content/precios': '/recursos',
     '/v2/camino': '/recursos#banda-paso-a-paso'
   },
-  adapter: isVercel ? vercel() : node({ mode: 'standalone' }),
+  // 60 segundos: armar el plan de LuciRMe Teams con Gemini puede tardar hasta 50 (src/lib/plan-ia.ts).
+  adapter: isVercel ? vercel({ maxDuration: 60 }) : node({ mode: 'standalone' }),
   server: {
     host: '0.0.0.0',
     port: 3000,

@@ -1,0 +1,49 @@
+---
+// Pantalla de espera mientras la IA arma el plan. Muestra qué está haciendo en cuatro pasos, como en Comparopóliza.
+// El formulario se envía solo al abrir la página y el navegador espera la respuesta con la animación en pantalla.
+import { principal, seccion, titulo } from "../../lib/portal-vista.ts";
+
+interface Props { nombre: string; areas: string[]; ruta: string; demo?: boolean }
+const { nombre, areas, ruta, demo = false } = Astro.props;
+const PASOS = [
+  { t: "Leer", d: `Leemos lo que contaste de ${nombre}.` },
+  { t: "Entender", d: areas.length ? `Entendemos cómo trabajan ${areas.join(", ")}.` : "Entendemos cómo trabaja tu equipo." },
+  { t: "Priorizar", d: "Priorizamos las tareas que más tiempo les quitan." },
+  { t: "Armar", d: "Armamos el plan por fases, con la primera victoria de la semana 1." },
+];
+---
+
+<div class="flex flex-col gap-5" data-armando data-demo={demo ? "1" : undefined}>
+  <h1 class={titulo}>Armando tu plan</h1>
+  <p class="text-v2-cuerpo">Tarda entre 30 y 90 segundos. No cierres esta página.</p>
+  <ol class={seccion} aria-live="polite">
+    {PASOS.map((p, i) => (
+      <li class="flex items-start gap-3 opacity-40 transition-opacity duration-500 data-[hecho]:opacity-100" data-paso-armando={i}>
+        <span class="mt-0.5 inline-flex h-7 w-7 flex-none items-center justify-center rounded-full border border-v2-control text-sm font-bold data-[hecho]:border-v2-accion data-[hecho]:bg-v2-accion data-[hecho]:text-v2-accion-texto" data-punto>{i + 1}</span>
+        <span class="flex flex-col"><b>{p.t}</b><span class="text-sm text-v2-cuerpo">{p.d}</span></span>
+      </li>
+    ))}
+  </ol>
+  <form method="post" action={ruta} data-form-armar>
+    <input type="hidden" name="accion" value="armar" />
+    <noscript><button class={principal}>Armar mi plan</button></noscript>
+  </form>
+</div>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>("[data-armando]");
+  if (raiz) {
+    const pasos = [...raiz.querySelectorAll<HTMLElement>("[data-paso-armando]")];
+    let i = 0;
+    const avanzar = () => {
+      if (i >= pasos.length) return;
+      pasos[i].toggleAttribute("data-hecho", true);
+      pasos[i].querySelector("[data-punto]")!.toggleAttribute("data-hecho", true);
+      i += 1;
+    };
+    avanzar();
+    // Ritmo estimado, no medido. El último paso se queda hasta que llega el plan.
+    const reloj = setInterval(() => { if (i < pasos.length) avanzar(); else clearInterval(reloj); }, 9000);
+    if (!raiz.dataset.demo) raiz.querySelector<HTMLFormElement>("[data-form-armar]")!.submit();
+  }
+</script>

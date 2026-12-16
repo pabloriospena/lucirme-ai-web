@@ -5,7 +5,7 @@ import Entrar from "../../../components/equipo/Entrar.astro";
 import Guardado from "../../../components/portal/Guardado.astro";
 import SinAcceso from "../../../components/equipo/SinAcceso.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
-import { agregarMiembro, archivarMiembro, cambiarRol, ROLES, verEquipo } from "../../../lib/equipos.ts";
+import { agregarMiembro, archivarMiembro, cambiarRol, enPrueba, ROLES, verEquipo } from "../../../lib/equipos.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { campo, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
@@ -30,6 +30,8 @@ if (e && Astro.request.method === "POST") {
 }
 const lideres = e?.miembros.filter((m) => m.rol === "lider").length ?? 0;
 const puede = e && !e.vencido;
+// Una empresa que llegó por /empresas/empezar suma personas cuando Pablo activa su plan.
+const prueba = e ? await enPrueba(db!, e.id) : false;
 ---
 
 {!persona ? <Entrar destino={ruta} /> : !e ? <SinAcceso correo={persona.email} destino={base} /> : (
@@ -46,7 +48,14 @@ const puede = e && !e.vencido;
       <button type="button" class={secundario} data-copiar={base}>Copiar enlace</button>
     </section>
 
-    {puede && (
+    {puede && prueba && (
+      <section class={seccion} role="status">
+        <h2 class="text-[22px] font-bold">Tu equipo está en prueba</h2>
+        <p class="text-v2-cuerpo">Para sumar personas hace falta activar tu plan. Escríbele a Pablo y lo activa contigo.</p>
+        <a href={`${base}/plan`} class={enlace}>Ver mi plan</a>
+      </section>
+    )}
+    {puede && !prueba && (
       <form method="post" class={seccion}>
         <h2 class="text-[22px] font-bold">Agregar persona</h2>
         <input type="hidden" name="accion" value="agregar" />

@@ -8,6 +8,7 @@ import SinAcceso from "../../../components/equipo/SinAcceso.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { iniciarProyecto, ROLES, TIPOS_SESION, verEquipo, verProyecto, verSesiones } from "../../../lib/equipos.ts";
 import { DIAS_AVISO, diasPara, PLANTILLA } from "../../../lib/equipos-vista.ts";
+import { estadoEmpresa } from "../../../lib/empresas.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { clasePastilla, dia, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
@@ -32,6 +33,9 @@ const siguiente = conSiguiente?.tareas.find((t) => t.clave === conSiguiente.sigu
 const porVencer = e ? diasPara(e.hasta) <= DIAS_AVISO : false;
 const lider = e?.rol === "lider";
 const varios = proyectos.length > 1;
+// Empresa que llegó sola por /empresas/empezar. Si la tabla de db/017 todavía no está, el inicio sigue como antes.
+const empresa = e && lider ? await estadoEmpresa(db!, e.id).catch(() => undefined) : undefined;
+const planPendiente = empresa && empresa.planEstado !== "aprobado";
 // Guías, talleres y reuniones con Pablo. Sin ninguna, la sección no aparece. Si la tabla aún no existe, tampoco.
 const sesiones = e ? ((await verSesiones(db!, persona!, e.id).catch(() => undefined)) ?? []) : [];
 const porHacer = sesiones.filter((s) => !s.hecha);
@@ -67,10 +71,25 @@ const enEspera = proyectos.flatMap((x) => {
       </section>
     )}
 
+    {empresa && !e.vencido && (planPendiente ? (
+      <section class={`${seccion} border-v2-marca-borde bg-v2-marca-tinte`}>
+        <p class="text-sm font-semibold text-v2-accion">Tu plan de adopción de IA</p>
+        <h2 class="text-[22px] font-bold">{!empresa.terminado && !empresa.planEstado ? "Cuéntanos de tu empresa" : empresa.planEstado ? "Revisa y aprueba tu plan" : "Tu plan está listo para armarse"}</h2>
+        <p class="text-v2-cuerpo">{!empresa.terminado && !empresa.planEstado ? "Con lo que nos cuentes armamos tu plan. Puedes seguir donde ibas." : "Nada llega a tu equipo hasta que lo apruebes."}</p>
+        <a href={!empresa.terminado && !empresa.planEstado ? `${base}/bienvenida` : `${base}/plan`} class={principal}>{!empresa.terminado && !empresa.planEstado ? "Seguir donde iba" : "Ver mi plan"}</a>
+      </section>
+    ) : (
+      <section class={seccion}>
+        <h2 class="text-[22px] font-bold">Tu plan está aprobado</h2>
+        {empresa.estado === "prueba" && <p class="text-v2-cuerpo">Para sumar a tu equipo hace falta activar tu plan. Escríbele a Pablo y lo activa contigo.</p>}
+        <a href={`${base}/plan`} class={secundario}>Ver mi plan</a>
+      </section>
+    ))}
+
     {proyectos.length === 0 ? (
       <section class={seccion}>
         <h2 class="text-[22px] font-bold">Todavía no hay un proyecto</h2>
-        {lider && !e.vencido ? (
+        {planPendiente ? <p>Los proyectos guiados empiezan cuando apruebes tu plan.</p> : lider && !e.vencido ? (
           <form method="post"><button class={principal}>Empezar el proyecto guiado</button></form>
         ) : <p>Cuando tu líder lo empiece, aparece aquí.</p>}
       </section>

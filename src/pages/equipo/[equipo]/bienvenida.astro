@@ -1,0 +1,50 @@
+---
+// Bienvenida de una empresa que llegó por /empresas/empezar. Solo su líder la ve. Al terminar va al plan.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import Bienvenida from "../../../components/equipo/Bienvenida.astro";
+import Entrar from "../../../components/equipo/Entrar.astro";
+import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { guardarBloque, verEmpresa } from "../../../lib/empresas.ts";
+import { verEquipo } from "../../../lib/equipos.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+
+const { equipo = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const ruta = `${base}/bienvenida`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona ? sql() : undefined;
+const e = persona ? await verEmpresa(db!, persona, equipo) : undefined;
+// Un miembro que no es el líder, o un equipo creado a mano, vuelve al inicio del equipo.
+if (persona && !e && (await verEquipo(db!, persona, equipo))) return Astro.redirect(base);
+if (e?.planIa?.estado === "aprobado") return Astro.redirect(`${base}/plan`);
+
+if (e && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const n = Number(f.get("bloque"));
+  const accion = f.get("accion");
+  const datos: Record<string, unknown> = {};
+  for (const k of new Set(f.keys())) datos[k] = k === "herramientas" ? f.getAll(k) : f.get(k);
+  // Seguir después guarda lo que haya si el bloque está completo. Si no, sale sin guardar.
+  if (accion === "despues") {
+    await guardarBloque(db!, persona!, e.id, n, datos).catch(() => undefined);
+    return Astro.redirect(base, 303);
+  }
+  const r = await guardarBloque(db!, persona!, e.id, n, datos, accion === "saltar");
+  if (!r.ok) return Astro.redirect(`${ruta}?bloque=${n}&error=1`, 303);
+  return Astro.redirect(r.siguiente > 5 ? `${base}/plan` : `${ruta}?bloque=${r.siguiente}`, 303);
+}
+
+// Se puede volver a un bloque ya hecho. Uno más adelante del que toca lleva al que toca.
+const pedido = Number(Astro.url.searchParams.get("bloque") ?? 0);
+const bloque = e ? Math.min(Math.max(pedido || e.bloque, 1), Math.min(e.bloque, 5)) : 1;
+const nueva = Astro.url.searchParams.has("nueva");
+---
+
+{!persona ? <Entrar destino={ruta} /> : !e ? <SinAcceso correo={persona.email} destino={ruta} /> : (
+  <LayoutEquipo titulo="Cuéntanos de tu empresa" inicio={base}>
+    {nueva && <script is:inline>try { localStorage.removeItem("lucirme_empresa_empezar"); } catch {}</script>}
+    <Bienvenida equipo={e.id} nombre={e.nombre} datos={e.onboarding} bloque={bloque} hecho={e.bloque} ruta={ruta} nueva={nueva} error={Astro.url.searchParams.has("error")} />
+  </LayoutEquipo>
+)}

@@ -1,0 +1,71 @@
+---
+// Tu plan, de LuciRMe Teams. Si todavía no existe, se arma con Gemini al abrir la página (o el plan base si la IA no responde).
+// Solo el líder de una empresa que llegó por /empresas/empezar lo ve y lo cambia.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import ArmandoPlan from "../../../components/equipo/ArmandoPlan.astro";
+import Entrar from "../../../components/equipo/Entrar.astro";
+import PlanEmpresa from "../../../components/equipo/PlanEmpresa.astro";
+import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import { AREAS } from "../../../data/empresas-teams.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import {
+  aprobarPlan, armarPlan, editarContexto, editarIniciativa, moverFase, otraVersion, quitarIniciativa, verEmpresa,
+} from "../../../lib/empresas.ts";
+import { verEquipo } from "../../../lib/equipos.ts";
+import { armarConGemini, otraIniciativaConGemini } from "../../../lib/plan-ia.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+
+const { equipo = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const ruta = `${base}/plan`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona ? sql() : undefined;
+const e = persona ? await verEmpresa(db!, persona, equipo) : undefined;
+if (persona && !e && (await verEquipo(db!, persona, equipo))) return Astro.redirect(base);
+
+if (e && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const accion = f.get("accion");
+  const id = f.get("id");
+  const p = persona!, d = db!;
+  // Armar la primera vez solo si no hay plan: recargar la espera no gasta otra versión.
+  if (accion === "armar") {
+    if (!e.planIa) await armarPlan(d, p, e.id, (c) => armarConGemini(c));
+    return Astro.redirect(ruta, 303);
+  }
+  const r = accion === "rearmar" ? await armarPlan(d, p, e.id, (c) => armarConGemini(c))
+    : accion === "otra" ? await otraVersion(d, p, e.id, id, (c, plan, actual) => otraIniciativaConGemini(c, plan, actual))
+    : accion === "editar" ? await editarIniciativa(d, p, e.id, id, { titulo: f.get("titulo"), tarea: f.get("tarea"), tiempoHoy: f.get("tiempoHoy"), como: f.get("como"), fase: f.get("fase") })
+    : accion === "quitar" ? await quitarIniciativa(d, p, e.id, id)
+    : accion === "fase" ? await moverFase(d, p, e.id, f.get("fase"), f.get("dir"))
+    : accion === "contexto" ? await editarContexto(d, p, e.id, f.get("contexto"))
+    : accion === "aprobar" ? await aprobarPlan(d, p, e.id)
+    : { ok: false as const, error: "datos" as const };
+  if (r.ok) return Astro.redirect(accion === "aprobar" ? `${ruta}?aprobado=1` : `${ruta}?ok=1`, 303);
+  const aviso = r.error === "sin-permiso" ? "tope" : accion === "otra" ? "otra" : "error";
+  return Astro.redirect(`${ruta}?aviso=${aviso}`, 303);
+}
+
+// Sin el bloque 1 no hay con qué armar: vuelve a la bienvenida.
+if (e && !e.planIa && e.bloque < 2) return Astro.redirect(`${base}/bienvenida`);
+const plantillas: Record<string, string> = {};
+if (e?.planIa) {
+  const f = await db!`select slug, titulo from equipo_plantillas where slug = any(${e.planIa.datos.proyectos.map((x) => x.slug)})`;
+  for (const x of f) plantillas[x.slug as string] = x.titulo as string;
+}
+const areas = AREAS.filter((a) => e?.onboarding.tareas?.[a.clave]).map((a) => a.nombre);
+---
+
+{!persona ? <Entrar destino={ruta} /> : !e ? <SinAcceso correo={persona.email} destino={ruta} /> : (
+  <LayoutEquipo titulo="Tu plan" inicio={base} ancho="amplio">
+    {!e.planIa ? <ArmandoPlan nombre={e.nombre} areas={areas} ruta={ruta} /> : (
+      <PlanEmpresa
+        nombre={e.nombre} plan={e.planIa.datos} origen={e.planIa.origen} estado={e.planIa.estado}
+        regeneraciones={e.planIa.regeneraciones} ruta={ruta} base={base} plantillas={plantillas}
+        sinTareas={areas.length === 0} enPrueba={e.estado === "prueba"} aprobadoAt={e.planIa.aprobadoAt}
+        aviso={Astro.url.searchParams.get("aviso") ?? ""}
+      />
+    )}
+  </LayoutEquipo>
+)}
