@@ -70,7 +70,8 @@ export const personasConEstado = async (db: Db, p: Persona, equipoId: string) =>
   if (!l.ok) return undefined;
   const f = await db`
     select m.id, m.nombre, m.email, m.rol, m.area, m.primer_ingreso_at is not null as entro,
-      exists (select 1 from equipo_respuestas r where r.equipo_id = m.equipo_id and r.miembro_id = m.id) as entrego,
+      (exists (select 1 from equipo_respuestas r where r.equipo_id = m.equipo_id and r.miembro_id = m.id)
+        or exists (select 1 from equipo_evidencias v where v.equipo_id = m.equipo_id and v.miembro_id = m.id)) as entrego,
       coalesce(greatest(m.ultimo_ingreso_at, (select max(ev.creado_at) from equipo_eventos ev where ev.equipo_id = m.equipo_id and ev.miembro_id = m.id))
         < now() - make_interval(days => ${DIAS_INACTIVA}::int), false) as quieta
     from equipo_miembros m where m.equipo_id = ${l.a.id} and m.archivado_at is null order by m.created_at, m.nombre`;
@@ -297,7 +298,8 @@ export const arranque = async (db: Db, p: Persona, equipoId: string, proyectoCom
     select o.terminado_at is not null as bienvenida, pl.estado = 'aprobado' as plan,
       (select count(*)::int from equipo_miembros m where m.equipo_id = x.equipo_id and m.archivado_at is null and m.email <> x.creada_por) as invitadas,
       (select count(*)::int from equipo_miembros m where m.equipo_id = x.equipo_id and m.archivado_at is null and m.primer_ingreso_at is not null and m.email <> x.creada_por) as entraron,
-      exists (select 1 from equipo_respuestas r where r.equipo_id = x.equipo_id) as entrega
+      exists (select 1 from equipo_respuestas r where r.equipo_id = x.equipo_id)
+        or exists (select 1 from equipo_evidencias v where v.equipo_id = x.equipo_id and v.miembro_id <> (select id from equipo_miembros c where c.equipo_id = x.equipo_id and c.email = x.creada_por)) as entrega
     from equipo_empresas x left join equipo_onboarding o on o.equipo_id = x.equipo_id left join equipo_planes pl on pl.equipo_id = x.equipo_id
     where x.equipo_id = ${l.a.id}`;
   if (!f) return undefined;

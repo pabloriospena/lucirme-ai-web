@@ -1,0 +1,48 @@
+---
+// Evidencias del equipo (corte D): cada persona sube y corrige las suyas; el líder y el líder de área revisan y eligen el caso de la semana.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import Entrar from "../../../components/equipo/Entrar.astro";
+import Evidencias from "../../../components/equipo/Evidencias.astro";
+import Guardado from "../../../components/portal/Guardado.astro";
+import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { corregirEvidencia, elegirCaso, revisarEvidencia, subirEvidencia, verEvidencias } from "../../../lib/equipo-evidencias.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { enlace, titulo } from "../../../lib/portal-vista.ts";
+
+const { equipo = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const ruta = `${base}/evidencias`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona ? sql() : undefined;
+const v = persona ? await verEvidencias(db!, persona, equipo) : undefined;
+
+if (v && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const accion = f.get("accion");
+  const id = String(f.get("evidencia") ?? "");
+  const datos = { que: f.get("que"), antesDespues: f.get("antes"), minutos: f.get("minutos"), mejora: f.get("mejora"), enlace: f.get("enlace") };
+  const r = accion === "evidencia" ? await subirEvidencia(db!, persona!, equipo, datos)
+    : accion === "corregir" ? await corregirEvidencia(db!, persona!, equipo, id, datos)
+    : accion === "revisar" ? await revisarEvidencia(db!, persona!, equipo, id, f.get("decision"), f.get("nota"))
+    : accion === "caso" ? await elegirCaso(db!, persona!, equipo, id)
+    : { ok: false };
+  const ancla = accion === "revisar" ? "#revisar" : accion === "caso" ? "#validadas" : "#mias";
+  return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}${ancla}`, 303);
+}
+---
+
+{!persona ? <Entrar destino={ruta} /> : !v ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo="Evidencias" inicio={base}>
+    <div class="flex flex-col gap-1">
+      <a href={base} class={enlace}>Volver al inicio</a>
+      <h1 class={titulo}>Evidencias</h1>
+      <p class="text-v2-cuerpo">Lo que el equipo ya hace con IA y cuánto tiempo le ahorra.</p>
+    </div>
+    <Guardado />
+    {v.rol === "lider-area" && !v.area && <p role="status" class="text-sm font-semibold text-v2-accion">Eres líder de área, pero todavía no tienes un área. Pídele a tu líder que te la asigne en Tu equipo para revisar las evidencias de tu área.</p>}
+    <Evidencias ruta={ruta} puede={v.puede} revisor={v.revisor} mias={v.mias} porRevisar={v.porRevisar} validadas={v.validadas} caso={v.caso} />
+    <p class="text-sm text-v2-suave">{v.revisor ? "Ves las evidencias de tu equipo que te toca revisar." : "Tu líder y el líder de tu área ven tus evidencias."} Pablo no las ve.</p>
+  </LayoutEquipo>
+)}

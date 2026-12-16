@@ -12,6 +12,9 @@ import { iniciarProyecto, ROLES, TIPOS_SESION, verEquipo, verProyecto, verSesion
 import { DIAS_AVISO, diasPara, PLANTILLA } from "../../../lib/equipos-vista.ts";
 import { estadoEmpresa } from "../../../lib/empresas.ts";
 import { sincronizarPlan } from "../../../lib/pagos-teams.ts";
+import { lecturaSemana, verEvidencias } from "../../../lib/equipo-evidencias.ts";
+import CasoSemana from "../../../components/equipo/CasoSemana.astro";
+import LecturaSemana from "../../../components/equipo/LecturaSemana.astro";
 import { arranque, ayudaDe, marcarIngreso, pedirRevision } from "../../../lib/equipo-personas.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { clasePastilla, dia, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
@@ -52,6 +55,9 @@ const planPendiente = empresa && empresa.planEstado !== "aprobado";
 const pasosArranque = empresa ? await arranque(db!, persona!, e!.id, proyectos.some((x) => x.progreso.total > 0 && x.progreso.listas === x.progreso.total)).catch(() => undefined) : undefined;
 const verArranque = pasosArranque && pasosArranque.some((x) => !x.hecho);
 const ayuda = e ? await ayudaDe(db!, persona!, e.id).catch(() => undefined) : undefined;
+// Corte D: evidencias, caso de la semana y lectura del líder (db/020). Si la tabla todavía no está, el inicio sigue como antes.
+const evidencias = e ? await verEvidencias(db!, persona!, e.id).catch(() => undefined) : undefined;
+const lectura = e && lider && !e.vencido ? await lecturaSemana(db!, persona!, e.id).catch(() => undefined) : undefined;
 // Guías, talleres y reuniones con Pablo. Sin ninguna, la sección no aparece. Si la tabla aún no existe, tampoco.
 const sesiones = e ? ((await verSesiones(db!, persona!, e.id).catch(() => undefined)) ?? []) : [];
 const porHacer = sesiones.filter((s) => !s.hecha);
@@ -107,7 +113,19 @@ const enEspera = proyectos.flatMap((x) => {
       </section>
     ))}
 
+    {lectura && !planPendiente && <LecturaSemana base={base} lectura={lectura} />}
     {verArranque && !e.vencido && <Arranque pasos={pasosArranque!} />}
+    {evidencias?.caso && <CasoSemana caso={evidencias.caso} />}
+    {evidencias && !e.vencido && !planPendiente && (
+      <section class={seccion} aria-labelledby="evidencias">
+        <h2 id="evidencias" class="text-[22px] font-bold">{evidencias.revisor && evidencias.porRevisar.length > 0 ? `${evidencias.porRevisar.length === 1 ? "1 evidencia espera" : `${evidencias.porRevisar.length} evidencias esperan`} tu validación` : "¿Qué hiciste con IA esta semana?"}</h2>
+        <p class="text-sm text-v2-cuerpo">{evidencias.mias[0] ? `Tu última evidencia, ${evidencias.mias[0].estado === "devuelta" ? "devuelta para corregir" : evidencias.mias[0].estado === "validada" ? "validada" : "por revisar"}. ${evidencias.mias[0].que}` : "Súbela en menos de un minuto, con los minutos que te ahorra."}</p>
+        <div class="flex flex-wrap gap-2">
+          <a href={`${base}/evidencias#subir`} class={principal}>Subir evidencia</a>
+          {evidencias.revisor && <a href={`${base}/evidencias#revisar`} class={secundario}>Revisar evidencias</a>}
+        </div>
+      </section>
+    )}
 
     {proyectos.length === 0 ? (
       <section class={seccion}>
@@ -185,6 +203,7 @@ const enEspera = proyectos.flatMap((x) => {
       <nav class="flex flex-wrap gap-4" aria-label="Del líder">
         {proyectos.length > 0 && <a href={`${base}/avance`} class={enlace}>Avance del equipo</a>}
         <a href={`${base}/personas`} class={enlace}>Tu equipo e invitar</a>
+        {evidencias && <a href={`${base}/evidencias`} class={enlace}>Evidencias</a>}
       </nav>
     )}
 

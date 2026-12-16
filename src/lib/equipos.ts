@@ -7,7 +7,7 @@
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import { esAdmin, type Db, type Persona } from "./portal.ts";
 
-export const ROLES = { lider: "Líder", responsable: "Responsable de la herramienta", integrante: "Integrante" } as const;
+export const ROLES = { lider: "Líder", "lider-area": "Líder de área", responsable: "Responsable de la herramienta", integrante: "Integrante" } as const;
 export type Rol = keyof typeof ROLES;
 
 export interface Campo { clave: string; etiqueta: string; tipo: "texto" | "fecha" }
@@ -211,8 +211,10 @@ type Miembro = { id: string; nombre: string; rol: Rol };
 
 // A quién le toca una tarea.
 const responsables = (t: Tarea, miembros: Miembro[], asignado?: string) => {
-  if (t.modo === "cada-uno") return t.quienes === "integrantes" ? miembros.filter((m) => m.rol === "integrante") : miembros;
-  return asignado ? miembros.filter((m) => m.id === asignado) : miembros.filter((m) => m.rol === t.rol);
+  // Para las tareas, el líder de área cuenta como integrante: hace el trabajo de su área y además valida evidencias.
+  const comoTarea = (r: Rol) => (r === "lider-area" ? "integrante" : r);
+  if (t.modo === "cada-uno") return t.quienes === "integrantes" ? miembros.filter((m) => comoTarea(m.rol) === "integrante") : miembros;
+  return asignado ? miembros.filter((m) => m.id === asignado) : miembros.filter((m) => comoTarea(m.rol) === t.rol);
 };
 
 const estadoDe = (t: Tarea, aCargo: Miembro[], respuestas: any[]): Estado => {
