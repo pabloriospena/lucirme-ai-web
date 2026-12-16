@@ -362,11 +362,16 @@ export const empresasParaAdmin = async (db: Db, p: Persona) => {
 };
 
 // Pablo activa la empresa a mano mientras no hay cobro: ya puede sumar personas, con acceso hasta la fecha que ponga.
-export const activarEmpresa = async (db: Db, p: Persona, equipoId: string, hasta: unknown): Promise<Resultado> => {
+// Con plan, lo fija: de él sale la ayuda que ve el equipo. Sin plan, deja el que eligió la empresa.
+export const activarEmpresa = async (db: Db, p: Persona, equipoId: string, hasta: unknown, plan?: unknown): Promise<Resultado> => {
   if (!(await esAdmin(db, p))) return no("sin-permiso");
   if (!ID.test(equipoId) || typeof hasta !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || Number.isNaN(Date.parse(hasta))) return no("datos");
+  const nuevo = plan === undefined || plan === null || plan === "" ? null : una(plan, PLANES_TEAMS);
+  if (nuevo === undefined) return no("datos");
   const f = await db`
-    with x as (update equipo_empresas set estado = 'activa', activada_at = now() where equipo_id = ${equipoId} returning equipo_id)
+    with x as (
+      update equipo_empresas set estado = 'activa', activada_at = coalesce(activada_at, now()), plan = coalesce(${nuevo}, plan)
+      where equipo_id = ${equipoId} returning equipo_id)
     update equipos set acceso_hasta = ${hasta}::date where id in (select equipo_id from x) returning id`;
   return f.length ? { ok: true } : no("no-encontrado");
 };

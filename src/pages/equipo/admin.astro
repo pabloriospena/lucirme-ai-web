@@ -10,6 +10,7 @@ import {
 } from "../../lib/equipos.ts";
 import { PLANTILLA } from "../../lib/equipos-vista.ts";
 import { activarEmpresa, empresasParaAdmin, PLANES_TEAMS } from "../../lib/empresas.ts";
+import { marcarRevisionHecha, revisionesParaAdmin } from "../../lib/equipo-personas.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
 import { campo, dia, enlace, plural, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
 
@@ -23,6 +24,8 @@ const plantillas = (await plantillasPublicadas(db, persona)) ?? [];
 // Si la tabla de db/016 todavía no está en la base, el panel sigue funcionando sin esta parte.
 // Empresas que llegaron solas por /empresas/empezar (db/017). Sin la tabla, la sección no aparece.
 const empresas = (await empresasParaAdmin(db, persona).catch(() => undefined)) ?? [];
+// Revisiones que pidieron los equipos del plan Asíncrono (db/018).
+const revisiones = (await revisionesParaAdmin(db, persona).catch(() => undefined)) ?? [];
 const sesiones = new Map(await Promise.all(
   equipos.map(async (x) => [x.id, await verSesiones(db, persona, x.id).catch(() => undefined)] as const),
 ));
@@ -40,7 +43,8 @@ if (Astro.request.method === "POST") {
   } else if (accion === "iniciar") ok = (await iniciarProyecto(db, persona, id, f.get("plantilla"))).ok;
   else if (accion === "acceso") ok = (await fijarAcceso(db, persona, id, f.get("hasta"))).ok;
   else if (accion === "archivar") ok = (await archivarEquipo(db, persona, id)).ok;
-  else if (accion === "activar") ok = (await activarEmpresa(db, persona, id, f.get("hasta"))).ok;
+  else if (accion === "activar") ok = (await activarEmpresa(db, persona, id, f.get("hasta"), f.get("plan"))).ok;
+  else if (accion === "revision-hecha") ok = (await marcarRevisionHecha(db, persona, String(f.get("revision") ?? ""))).ok;
   else if (accion === "sesion") {
     ok = (await guardarSesion(db, persona, id, {
       id: f.get("sesion") ?? undefined, tipo: f.get("tipo"), titulo: f.get("titulo"), fecha: f.get("fecha"),
@@ -75,6 +79,20 @@ if (Astro.request.method === "POST") {
     <button class={principal}>Crear equipo</button>
   </form>
 
+  {revisiones.length > 0 && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Revisiones pedidas ({revisiones.length})</h2>
+      <p class="text-sm text-v2-cuerpo">Las piden los equipos del plan Asíncrono, cuatro al mes. Respuesta en video en 72 horas.</p>
+      {revisiones.map((r) => (
+        <div class="flex flex-col gap-2 border-b border-v2-borde pb-3">
+          <p class="text-sm"><b>{r.equipo}</b>, {r.nombre}, {dia(r.dia)}.</p>
+          <p class="whitespace-pre-line text-sm">{r.pedido}</p>
+          <form method="post"><input type="hidden" name="accion" value="revision-hecha" /><input type="hidden" name="revision" value={r.id} /><button class={secundario}>Marcar hecha</button></form>
+        </div>
+      ))}
+    </section>
+  )}
+
   {empresas.length > 0 && (
     <section class={seccion}>
       <h2 class="text-[22px] font-bold">Empresas que llegaron por la web</h2>
@@ -88,13 +106,16 @@ if (Astro.request.method === "POST") {
             {" "}{x.planEstado === "aprobado" ? "Plan aprobado" : x.planEstado ? "Plan en borrador" : "Sin plan todavía"}{x.origen === "base" ? ", plan base sin IA" : ""}.
             {" "}{x.estado === "activa" ? `Activa hasta ${dia(x.hasta)}` : `En prueba hasta ${dia(x.hasta)}`}.
           </p>
-          {x.estado === "prueba" && (
-            <form method="post" class="flex flex-wrap items-end gap-2">
-              <input type="hidden" name="accion" value="activar" /><input type="hidden" name="equipo" value={x.id} />
-              <label class="text-sm font-semibold">Activar con acceso hasta<input name="hasta" type="date" required class={campo} /></label>
-              <button class={secundario}>Activar empresa</button>
-            </form>
-          )}
+          <form method="post" class="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="accion" value="activar" /><input type="hidden" name="equipo" value={x.id} />
+            <label class="text-sm font-semibold">Plan
+              <select name="plan" class={campo}>
+                {Object.entries(PLANES_TEAMS).map(([v, t]) => <option value={v} selected={v === (x.plan ?? "autonomo")}>{t}</option>)}
+              </select>
+            </label>
+            <label class="text-sm font-semibold">Acceso hasta<input name="hasta" type="date" required value={x.estado === "activa" ? x.hasta : undefined} class={campo} /></label>
+            <button class={secundario}>{x.estado === "prueba" ? "Activar empresa" : "Guardar plan y fecha"}</button>
+          </form>
         </div>
       ))}
     </section>

@@ -1,0 +1,24 @@
+---
+// Arranque E0 a E5 de una empresa en LuciRMe Teams, arriba del inicio del líder hasta terminarlo.
+import { seccion } from "../../lib/portal-vista.ts";
+interface Props { pasos: { e: string; t: string; hecho: boolean; detalle: string }[] }
+const { pasos } = Astro.props;
+const hechos = pasos.filter((p) => p.hecho).length;
+---
+<section class={seccion} aria-labelledby="arranque">
+  <div class="flex flex-col gap-1">
+    <h2 id="arranque" class="text-[22px] font-bold">Arranque de tu equipo</h2>
+    <p class="text-sm text-v2-cuerpo">Van {hechos} de {pasos.length} etapas.</p>
+  </div>
+  <ol class="flex flex-col gap-3">
+    {pasos.map((p) => (
+      <li class="flex items-start gap-3">
+        <span class:list={["mt-0.5 inline-flex h-8 w-8 flex-none items-center justify-center rounded-full border text-xs font-bold", p.hecho ? "border-v2-accion bg-v2-accion text-v2-accion-texto" : "border-v2-control text-v2-cuerpo"]} aria-hidden="true">{p.hecho ? "✓" : p.e}</span>
+        <span class="flex flex-col">
+          <b>{p.e}. {p.t}</b>
+          <span class="text-sm text-v2-cuerpo">{p.hecho ? "Hecho. " : ""}{p.detalle}</span>
+        </span>
+      </li>
+    ))}
+  </ol>
+</section>

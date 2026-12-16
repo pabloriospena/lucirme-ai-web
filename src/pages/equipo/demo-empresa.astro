@@ -1,11 +1,15 @@
 ---
 // Demo del flujo de empresas de LuciRMe Teams con datos de ejemplo, para revisarlo sin entrar.
 // Solo existe en vistas previas y en local: en producción responde 404. No lee la base ni llama a la IA.
-// ?pantalla=bienvenida&bloque=1 a 5, armando, plan, plan-base o aprobado.
+// ?pantalla=bienvenida&bloque=1 a 5, armando, plan, plan-base, aprobado, equipo, revisar o inicio.
 import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
 import ArmandoPlan from "../../components/equipo/ArmandoPlan.astro";
 import Bienvenida from "../../components/equipo/Bienvenida.astro";
 import PlanEmpresa from "../../components/equipo/PlanEmpresa.astro";
+import Arranque from "../../components/equipo/Arranque.astro";
+import AyudaPlan from "../../components/equipo/AyudaPlan.astro";
+import InvitarEquipo from "../../components/equipo/InvitarEquipo.astro";
+import PersonasEquipo from "../../components/equipo/PersonasEquipo.astro";
 import type { Onboarding, Plan } from "../../lib/empresas.ts";
 import { planBase } from "../../lib/plan-ia.ts";
 
@@ -41,6 +45,27 @@ const PANTALLAS = [
   ...[1, 2, 3, 4, 5].map((n) => ({ href: `?pantalla=bienvenida&bloque=${n}`, t: `Bienvenida ${n}` })),
   { href: "?pantalla=armando", t: "Armando" }, { href: "?pantalla=plan", t: "Plan con IA" },
   { href: "?pantalla=plan-base", t: "Plan base" }, { href: "?pantalla=aprobado", t: "Aprobado" },
+  { href: "?pantalla=equipo", t: "Tu equipo" }, { href: "?pantalla=revisar", t: "Revisar invitación" }, { href: "?pantalla=inicio", t: "Inicio del líder" },
+];
+// Corte B, datos de ejemplo.
+const personas = [
+  { id: "1", nombre: "Persona líder", correo: "lider@ejemplo.com", rol: "lider" as const, estado: "entro" as const },
+  { id: "2", nombre: "Persona de ventas", correo: "ventas@ejemplo.com", rol: "integrante" as const, area: "ventas", estado: "entrego" as const },
+  { id: "3", nombre: "Persona de operaciones", correo: "operaciones@ejemplo.com", rol: "responsable" as const, area: "operaciones", estado: "invitada" as const },
+  { id: "4", nombre: "Persona de finanzas", correo: "finanzas@ejemplo.com", rol: "integrante" as const, area: "finanzas", estado: "inactiva" as const },
+];
+const sugeridos = [{ nombre: "Líder de ventas", correo: "jefe.ventas@ejemplo.com", rol: "integrante" as const, area: "ventas" as const }];
+const filas = [
+  { nombre: "Líder de ventas", correo: "jefe.ventas@ejemplo.com", rol: "integrante" as const, area: "ventas" as const },
+  { nombre: "Persona nueva", correo: "nueva@ejemplo.com", rol: "integrante" as const },
+];
+const pasos = [
+  { e: "E0", t: "Preparación", hecho: true, detalle: "Contaste de tu empresa." },
+  { e: "E1", t: "Configuración inicial", hecho: true, detalle: "3 de 3 personas invitadas para arrancar." },
+  { e: "E2", t: "Plan y conectores", hecho: true, detalle: "Plan aprobado." },
+  { e: "E3", t: "Capacitación base", hecho: false, detalle: "2 de 3 personas ya entraron." },
+  { e: "E4", t: "Primeras evidencias", hecho: false, detalle: "Falta la primera entrega del equipo." },
+  { e: "E5", t: "Cierre de arranque y NPS", hecho: false, detalle: "Se cierra al terminar el primer proyecto guiado." },
 ];
 ---
 <LayoutEquipo titulo="Demo de LuciRMe Teams para empresas" inicio={ruta} ancho={pantalla.startsWith("plan") || pantalla === "aprobado" ? "amplio" : "normal"}>
@@ -52,5 +77,26 @@ const PANTALLAS = [
   {pantalla === "armando" && <ArmandoPlan nombre={nombre} areas={["Ventas", "Operaciones"]} ruta={ruta} demo />}
   {pantalla === "plan" && <PlanEmpresa nombre={nombre} plan={planIa} origen="ia" estado="borrador" regeneraciones={1} ruta={ruta} base={ruta} plantillas={plantillas} sinTareas={false} enPrueba demo />}
   {pantalla === "plan-base" && <PlanEmpresa nombre={nombre} plan={base} origen="base" estado="borrador" regeneraciones={0} ruta={ruta} base={ruta} plantillas={plantillas} sinTareas={false} enPrueba demo />}
+  {pantalla === "equipo" && (
+    <>
+    <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">Tu equipo</h1>
+    <p class="text-v2-cuerpo">4 de 10 personas incluidas en tu plan.</p>
+    <InvitarEquipo ruta={ruta} sugeridos={sugeridos} solicitudes={[{ id: "s", correo: "amigo@gmail.com", nombre: "Persona que pide entrar" }]} correoEncendido={false} hayEnlace enlaceUrl="https://lucirme.com/equipo/unirse/enlace-de-ejemplo-123456" dominio="ejemplo.com" demo />
+    <PersonasEquipo personas={personas} ruta={ruta} puede demo />
+    </>
+  )}
+  {pantalla === "revisar" && <InvitarEquipo ruta={ruta} filas={filas} sugeridos={[]} solicitudes={[]} correoEncendido={false} hayEnlace={false} notaPrecio="Tu plan incluye 10 personas. Con 12, las personas extra suman 24.000 COP al mes. Mientras el cobro llega a la web, Pablo lo ajusta contigo." demo />}
+  {pantalla === "inicio" && (
+    <>
+    <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">{nombre}</h1>
+    <Arranque pasos={pasos} />
+    <p class="text-sm font-semibold text-v2-cuerpo">Ayuda según el plan. Asíncrono</p>
+    <AyudaPlan ayuda={{ tipo: "asincrono", usadas: 1, cupo: 4 }} ruta={ruta} puede demo />
+    <p class="text-sm font-semibold text-v2-cuerpo">Autónomo</p>
+    <AyudaPlan ayuda={{ tipo: "autonomo" }} ruta={ruta} puede demo />
+    <p class="text-sm font-semibold text-v2-cuerpo">En vivo</p>
+    <AyudaPlan ayuda={{ tipo: "en-vivo", proxima: { titulo: "Taller 2 de ejemplo", fecha: "2026-12-22" } }} ruta={ruta} puede demo />
+    </>
+  )}
   {pantalla === "aprobado" && <PlanEmpresa nombre={nombre} plan={planIa} origen="ia" estado="aprobado" regeneraciones={1} ruta={ruta} base={ruta} plantillas={plantillas} sinTareas={false} enPrueba aprobadoAt="2026-12-16" demo />}
 </LayoutEquipo>

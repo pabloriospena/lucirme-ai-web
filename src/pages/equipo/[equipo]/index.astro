@@ -2,6 +2,8 @@
 // Inicio del equipo: lo siguiente que te toca. Con el acceso vencido muestra lo hecho, solo lectura.
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import Ayuda from "../../../components/equipo/Ayuda.astro";
+import Arranque from "../../../components/equipo/Arranque.astro";
+import AyudaPlan from "../../../components/equipo/AyudaPlan.astro";
 import Entrar from "../../../components/equipo/Entrar.astro";
 import Estado from "../../../components/equipo/Estado.astro";
 import SinAcceso from "../../../components/equipo/SinAcceso.astro";
@@ -9,6 +11,7 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { iniciarProyecto, ROLES, TIPOS_SESION, verEquipo, verProyecto, verSesiones } from "../../../lib/equipos.ts";
 import { DIAS_AVISO, diasPara, PLANTILLA } from "../../../lib/equipos-vista.ts";
 import { estadoEmpresa } from "../../../lib/empresas.ts";
+import { arranque, ayudaDe, marcarIngreso, pedirRevision } from "../../../lib/equipo-personas.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { clasePastilla, dia, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
@@ -20,9 +23,16 @@ const db = persona ? sql() : undefined;
 const e = persona ? await verEquipo(db!, persona, equipo) : undefined;
 
 if (e && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  if (f.get("accion") === "revision") {
+    const r = await pedirRevision(db!, persona!, e.id, f.get("pedido"));
+    return Astro.redirect(`${base}?${r.ok ? "revision=1" : "error=1"}#ayuda`, 303);
+  }
   const r = await iniciarProyecto(db!, persona!, e.id, PLANTILLA);
   return Astro.redirect(r.ok ? base : `${base}?error=1`, 303);
 }
+// Entró: sirve para el estado Invitada, Entró o Inactiva que ve el líder (db/018).
+if (e) await marcarIngreso(db!, e.miembroId);
 
 // Un equipo puede llevar varios proyectos guiados. Lo siguiente sale del primero que tenga algo para ti.
 const proyectos = e
@@ -36,6 +46,10 @@ const varios = proyectos.length > 1;
 // Empresa que llegó sola por /empresas/empezar. Si la tabla de db/017 todavía no está, el inicio sigue como antes.
 const empresa = e && lider ? await estadoEmpresa(db!, e.id).catch(() => undefined) : undefined;
 const planPendiente = empresa && empresa.planEstado !== "aprobado";
+// Arranque E0 a E5, arriba del inicio del líder hasta que se cumpla todo. Ayuda según el plan para todo el equipo.
+const pasosArranque = empresa ? await arranque(db!, persona!, e!.id, proyectos.some((x) => x.progreso.total > 0 && x.progreso.listas === x.progreso.total)).catch(() => undefined) : undefined;
+const verArranque = pasosArranque && pasosArranque.some((x) => !x.hecho);
+const ayuda = e ? await ayudaDe(db!, persona!, e.id).catch(() => undefined) : undefined;
 // Guías, talleres y reuniones con Pablo. Sin ninguna, la sección no aparece. Si la tabla aún no existe, tampoco.
 const sesiones = e ? ((await verSesiones(db!, persona!, e.id).catch(() => undefined)) ?? []) : [];
 const porHacer = sesiones.filter((s) => !s.hecha);
@@ -85,6 +99,8 @@ const enEspera = proyectos.flatMap((x) => {
         <a href={`${base}/plan`} class={secundario}>Ver mi plan</a>
       </section>
     ))}
+
+    {verArranque && !e.vencido && <Arranque pasos={pasosArranque!} />}
 
     {proyectos.length === 0 ? (
       <section class={seccion}>
@@ -161,17 +177,18 @@ const enEspera = proyectos.flatMap((x) => {
     {lider && (
       <nav class="flex flex-wrap gap-4" aria-label="Del líder">
         {proyectos.length > 0 && <a href={`${base}/avance`} class={enlace}>Avance del equipo</a>}
-        <a href={`${base}/personas`} class={enlace}>Equipo y roles</a>
+        <a href={`${base}/personas`} class={enlace}>Tu equipo e invitar</a>
       </nav>
     )}
 
-    {!e.vencido && (
+    {Astro.url.searchParams.has("revision") && <p role="status" class="text-sm font-semibold text-v2-accion">Tu pedido de revisión le llegó a Pablo.</p>}
+    {!e.vencido && (ayuda ? <AyudaPlan ayuda={ayuda} ruta={base} puede={!e.vencido} /> : (
       <section class="flex flex-col gap-2">
         <h2 class="text-base font-bold">¿Se atascaron?</h2>
         <p class="text-sm text-v2-cuerpo">Pidan una sesión con Pablo y cuenten en qué tarea van y qué intentaron.</p>
         <Ayuda />
       </section>
-    )}
+    ))}
     <p class="text-sm text-v2-suave">
       {lider ? "Como líder puedes leer las respuestas de tu equipo." : "El líder de tu equipo puede leer tus respuestas."} Pablo ve el avance, no las respuestas.
     </p>

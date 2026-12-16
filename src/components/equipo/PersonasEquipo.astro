@@ -1,0 +1,66 @@
+---
+// Quién está en el equipo, con su rol, su área y en qué va. Solo lo ve el líder.
+import { AREAS } from "../../data/empresas-teams.ts";
+import { ROLES, type Rol } from "../../lib/equipos.ts";
+import { ESTADOS_PERSONA, type EstadoPersona } from "../../lib/equipo-personas.ts";
+import { campo, enlace, seccion, secundario } from "../../lib/portal-vista.ts";
+
+interface Props {
+  personas: { id: string; nombre: string; correo: string; rol: Rol; area?: string; estado: EstadoPersona }[];
+  ruta: string; puede: boolean; yo?: string; demo?: boolean;
+}
+const { personas, ruta, puede, demo = false } = Astro.props;
+const lideres = personas.filter((m) => m.rol === "lider").length;
+const pastilla = "inline-flex w-fit items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold";
+const tono: Record<EstadoPersona, string> = {
+  invitada: "border-v2-neutro bg-v2-chip text-v2-cuerpo",
+  entro: "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion",
+  entrego: "border-v2-exito-borde bg-v2-exito-fondo text-v2-exito",
+  inactiva: "border-v2-pago-borde bg-v2-pago-fondo text-v2-pago-texto",
+};
+---
+
+<section class={seccion} data-personas data-demo={demo ? "1" : undefined}>
+  <h2 class="text-[22px] font-bold">En el equipo</h2>
+  {personas.map((m) => {
+    const unico = m.rol === "lider" && lideres === 1;
+    return (
+      <div class="flex flex-col gap-2 border-b border-v2-borde pb-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div><p class="font-semibold">{m.nombre}</p><p class="break-all text-sm text-v2-suave">{m.correo}</p></div>
+          <span class={`${pastilla} ${tono[m.estado]}`}>{ESTADOS_PERSONA[m.estado]}</span>
+        </div>
+        {unico || !puede ? (
+          <p class="text-sm text-v2-cuerpo">{ROLES[m.rol]}{m.area ? `, ${AREAS.find((a) => a.clave === m.area)?.nombre}` : ""}.{unico && " Un equipo siempre necesita un líder."}</p>
+        ) : (
+          <>
+          <form method="post" action={ruta} class="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <input type="hidden" name="accion" value="persona" /><input type="hidden" name="miembro" value={m.id} />
+            <label class="text-sm font-semibold">Rol
+              <select name="rol" class={campo}>{Object.entries(ROLES).map(([v, t]) => <option value={v} selected={v === m.rol}>{t}</option>)}</select>
+            </label>
+            <label class="text-sm font-semibold">Área
+              <select name="area" class={campo}>
+                <option value="">Sin área</option>
+                {AREAS.map((a) => <option value={a.clave} selected={a.clave === m.area}>{a.nombre}</option>)}
+              </select>
+            </label>
+            <button class={secundario}>Guardar</button>
+          </form>
+          <form method="post" action={ruta}>
+            <input type="hidden" name="accion" value="quitar" /><input type="hidden" name="miembro" value={m.id} />
+            <button class={enlace}>Quitar del equipo</button>
+          </form>
+          </>
+        )}
+      </div>
+    );
+  })}
+  <p class="text-sm text-v2-cuerpo">El líder decide y aprueba. El responsable de la herramienta crea el espacio del equipo en la IA que usan y da acceso. El integrante aporta contexto y lo prueba.</p>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-personas][data-demo]").forEach((raiz) => {
+    raiz.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => e.preventDefault()));
+  });
+</script>

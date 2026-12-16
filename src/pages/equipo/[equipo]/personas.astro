@@ -1,13 +1,23 @@
 ---
-// Equipo y roles. Solo el líder (y quien administra, desde su panel) puede cambiarlos.
+// Tu equipo: invitar por correo o por enlace, aprobar a quien pide entrar, y ver el rol, el área y el estado de cada persona.
+// Solo el líder (y quien administra, desde su panel) puede cambiarlos. Una empresa en prueba no suma personas.
+// El correo de invitación lo manda Clerk solo si EQUIPO_INVITAR_CORREO=1 (src/lib/invitar-clerk.ts).
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import Entrar from "../../../components/equipo/Entrar.astro";
 import Guardado from "../../../components/portal/Guardado.astro";
+import InvitarEquipo from "../../../components/equipo/InvitarEquipo.astro";
+import PersonasEquipo from "../../../components/equipo/PersonasEquipo.astro";
 import SinAcceso from "../../../components/equipo/SinAcceso.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
-import { agregarMiembro, archivarMiembro, cambiarRol, enPrueba, ROLES, verEquipo } from "../../../lib/equipos.ts";
+import { verEmpresa } from "../../../lib/empresas.ts";
+import {
+  cambiarArea, crearEnlace, formatoValor, INCLUIDAS, invitar, leerLista, monedaDe, personasConEstado, quitarEnlace,
+  resolverSolicitud, solicitudesDe, valorExtra, verEnlace, type Fila,
+} from "../../../lib/equipo-personas.ts";
+import { archivarMiembro, cambiarRol, enPrueba, verEquipo } from "../../../lib/equipos.ts";
+import { correoEncendido, enviarInvitacion } from "../../../lib/invitar-clerk.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
-import { campo, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+import { enlace, seccion, titulo } from "../../../lib/portal-vista.ts";
 
 const { equipo = "" } = Astro.params;
 const base = `/equipo/${equipo}`;
@@ -18,35 +28,79 @@ const db = persona ? sql() : undefined;
 const e = persona ? await verEquipo(db!, persona, equipo) : undefined;
 if (e && e.rol !== "lider") return Astro.redirect(base);
 
+let filasRevision: Fila[] | undefined;
 if (e && Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   const accion = f.get("accion");
   const miembro = String(f.get("miembro") ?? "");
-  const r = accion === "agregar" ? await agregarMiembro(db!, persona!, e.id, { correo: f.get("correo"), nombre: f.get("nombre"), rol: f.get("rol") })
-    : accion === "rol" ? await cambiarRol(db!, persona!, e.id, miembro, f.get("rol"))
-    : accion === "quitar" ? await archivarMiembro(db!, persona!, e.id, miembro)
-    : { ok: false };
-  return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}`, 303);
+  const p = persona!, d = db!;
+  if (accion === "revisar") {
+    // La lista pegada se muestra para revisar. Todavía no se guarda nada.
+    filasRevision = leerLista(f.get("lista"));
+    if (!filasRevision.length) return Astro.redirect(`${ruta}?error=1`, 303);
+  } else if (accion === "invitar") {
+    const filas = f.getAll("incluir").map(String).map((i) => ({
+      correo: f.get(`correo_${i}`), nombre: f.get(`nombre_${i}`), rol: f.get(`rol_${i}`), area: f.get(`area_${i}`),
+    }));
+    const r = await invitar(d, p, e.id, filas, enviarInvitacion(Astro, e.id));
+    if (!r.ok) return Astro.redirect(`${ruta}?error=1`, 303);
+    const n = (est: string) => r.resultados.filter((x) => x.estado === est).length;
+    const enviadas = r.resultados.filter((x) => x.envio === "enviada").length;
+    return Astro.redirect(`${ruta}?invitadas=${n("agregada")}&ya=${n("ya-estaba")}&fallaron=${n("error")}&correos=${enviadas}`, 303);
+  } else {
+    const r = accion === "persona" ? await cambiarRol(d, p, e.id, miembro, f.get("rol")).then(async (x) => (x.ok ? cambiarArea(d, p, e.id, miembro, f.get("area") ?? "") : x))
+      : accion === "quitar" ? await archivarMiembro(d, p, e.id, miembro)
+      : accion === "enlace-crear" ? await crearEnlace(d, p, e.id)
+      : accion === "enlace-quitar" ? await quitarEnlace(d, p, e.id)
+      : accion === "solicitud" ? await resolverSolicitud(d, p, e.id, String(f.get("solicitud") ?? ""), f.get("decision"))
+      : { ok: false };
+    return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}`, 303);
+  }
 }
-const lideres = e?.miembros.filter((m) => m.rol === "lider").length ?? 0;
-const puede = e && !e.vencido;
-// Una empresa que llegó por /empresas/empezar suma personas cuando Pablo activa su plan.
+
+const puede = Boolean(e && !e.vencido);
 const prueba = e ? await enPrueba(db!, e.id) : false;
+// Si la tabla de db/018 todavía no está, la página sigue con lo de antes: la lista sin estados.
+const personas = e ? await personasConEstado(db!, persona!, e.id).catch(() => undefined) : undefined;
+const lista = personas ?? e?.miembros.map((m) => ({ id: m.id, nombre: m.nombre, correo: m.correo ?? "", rol: m.rol, area: undefined, estado: "entro" as const })) ?? [];
+const enlaceEquipo = e && !prueba ? await verEnlace(db!, persona!, e.id).catch(() => undefined) : undefined;
+const solicitudes = e ? ((await solicitudesDe(db!, persona!, e.id).catch(() => undefined)) ?? []) : [];
+const empresa = e ? await verEmpresa(db!, persona!, e.id).catch(() => undefined) : undefined;
+// Los líderes de área que la empresa dejó en la bienvenida y todavía no están en el equipo.
+const sugeridos: Fila[] = Object.entries(empresa?.onboarding.lideres ?? {})
+  .filter(([, l]) => l?.correo && !lista.some((m) => m.correo === l.correo))
+  .map(([area, l]) => ({ nombre: l!.nombre || l!.correo.split("@")[0], correo: l!.correo, rol: "integrante", area: area as Fila["area"] }));
+// Contador y valor de personas extra, solo para Autónomo y Asíncrono, que tienen precio en la web (Reglas sección 3).
+const conPrecio = empresa && (empresa.plan === "autonomo" || empresa.plan === "asincrono");
+const moneda = monedaDe(empresa?.pais);
+const total = lista.length + (filasRevision?.length ?? 0);
+const notaPrecio = conPrecio && total > INCLUIDAS
+  ? `Tu plan incluye ${INCLUIDAS} personas. Con ${total}, las personas extra suman ${formatoValor(valorExtra(total, moneda), moneda)} al mes. Mientras el cobro llega a la web, Pablo lo ajusta contigo.`
+  : undefined;
+const q = Astro.url.searchParams;
+const resumen = q.has("invitadas") ? {
+  invitadas: Number(q.get("invitadas")), ya: Number(q.get("ya")), fallaron: Number(q.get("fallaron")), correos: Number(q.get("correos")),
+} : undefined;
 ---
 
 {!persona ? <Entrar destino={ruta} /> : !e ? <SinAcceso correo={persona.email} destino={base} /> : (
-  <LayoutEquipo titulo="Equipo y roles" inicio={base}>
+  <LayoutEquipo titulo="Tu equipo" inicio={base}>
     <div class="flex flex-col gap-1">
       <a href={base} class={enlace}>Volver al inicio</a>
-      <h1 class={titulo}>Equipo y roles</h1>
-      <p class="text-v2-cuerpo">Agrega a cada persona con el correo con el que va a entrar. Puede entrar con Google o con un código que le llega a ese correo. No enviamos invitación, tú compartes el enlace.</p>
+      <h1 class={titulo}>Tu equipo</h1>
+      {empresa && <p class="text-v2-cuerpo">{lista.length} de {INCLUIDAS} personas incluidas{empresa.plan === "en-vivo" ? "" : " en tu plan"}.</p>}
     </div>
     <Guardado />
-    <section class={seccion}>
-      <h2 class="text-[22px] font-bold">Enlace del equipo</h2>
-      <p class="break-all text-sm text-v2-cuerpo">{Astro.url.host}{base}</p>
-      <button type="button" class={secundario} data-copiar={base}>Copiar enlace</button>
-    </section>
+    {resumen && (
+      <div role="status" class="flex flex-col gap-1 rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm text-v2-accion">
+        <p class="font-semibold">{resumen.invitadas === 1 ? "Quedó 1 persona en el equipo." : `Quedaron ${resumen.invitadas} personas en el equipo.`}</p>
+        {resumen.invitadas > 0 && (resumen.correos > 0
+          ? <p>Le llegó el correo de invitación a {resumen.correos === 1 ? "1 persona" : `${resumen.correos} personas`}. Las demás ya tenían cuenta y entran directo con su correo.</p>
+          : <p>Todavía no les llega correo. Compárteles el enlace del equipo para que entren con ese correo.</p>)}
+        {resumen.ya > 0 && <p>{resumen.ya === 1 ? "1 ya estaba" : `${resumen.ya} ya estaban`} en el equipo.</p>}
+        {resumen.fallaron > 0 && <p class="text-v2-error">{resumen.fallaron === 1 ? "1 correo no sirvió" : `${resumen.fallaron} correos no sirvieron`}. Revísalos y vuelve a intentar.</p>}
+      </div>
+    )}
 
     {puede && prueba && (
       <section class={seccion} role="status">
@@ -56,52 +110,18 @@ const prueba = e ? await enPrueba(db!, e.id) : false;
       </section>
     )}
     {puede && !prueba && (
-      <form method="post" class={seccion}>
-        <h2 class="text-[22px] font-bold">Agregar persona</h2>
-        <input type="hidden" name="accion" value="agregar" />
-        <label class="text-sm font-semibold">Nombre<input name="nombre" required maxlength="120" class={campo} /></label>
-        <label class="text-sm font-semibold">Correo<input name="correo" type="email" required maxlength="160" class={campo} /></label>
-        <label class="text-sm font-semibold">Rol
-          <select name="rol" class={campo}>
-            <option value="integrante">{ROLES.integrante}</option>
-            <option value="responsable">{ROLES.responsable}</option>
-            <option value="lider">{ROLES.lider}</option>
-          </select>
-        </label>
-        <p class="text-sm text-v2-cuerpo">El líder decide y aprueba. El responsable de la herramienta crea el espacio del equipo en la IA que usan y da acceso. El integrante aporta contexto y lo prueba.</p>
-        <button class={principal}>Agregar al equipo</button>
-      </form>
+      <InvitarEquipo
+        ruta={ruta} filas={filasRevision} sugeridos={sugeridos} solicitudes={solicitudes} correoEncendido={correoEncendido()}
+        hayEnlace={Boolean(enlaceEquipo)} enlaceUrl={enlaceEquipo ? new URL(`/equipo/unirse/${enlaceEquipo.token}`, Astro.url).href : undefined}
+        dominio={enlaceEquipo?.dominio} notaPrecio={notaPrecio}
+      />
     )}
-
     <section class={seccion}>
-      <h2 class="text-[22px] font-bold">En el equipo</h2>
-      {e.miembros.map((m) => {
-        const unico = m.rol === "lider" && lideres === 1;
-        return (
-          <div class="flex flex-col gap-2 border-b border-v2-borde pb-4">
-            <div><p class="font-semibold">{m.nombre}</p><p class="break-all text-sm text-v2-suave">{m.correo}</p></div>
-            {unico || !puede ? (
-              <p class="text-sm text-v2-cuerpo">{ROLES[m.rol]}.{unico && " Un equipo siempre necesita un líder."}</p>
-            ) : (
-              <>
-                <form method="post" class="flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="accion" value="rol" /><input type="hidden" name="miembro" value={m.id} />
-                  <label class="min-w-0 flex-1 basis-[200px] text-sm font-semibold">Rol
-                    <select name="rol" class={campo}>
-                      {Object.entries(ROLES).map(([v, t]) => <option value={v} selected={v === m.rol}>{t}</option>)}
-                    </select>
-                  </label>
-                  <button class={secundario}>Guardar rol</button>
-                </form>
-                <form method="post">
-                  <input type="hidden" name="accion" value="quitar" /><input type="hidden" name="miembro" value={m.id} />
-                  <button class={enlace}>Quitar del equipo</button>
-                </form>
-              </>
-            )}
-          </div>
-        );
-      })}
+      <h2 class="text-[22px] font-bold">Dirección del equipo</h2>
+      <p class="text-sm text-v2-cuerpo">Las personas que ya están en el equipo entran aquí con su correo.</p>
+      <p class="break-all text-sm font-semibold">{Astro.url.host}{base}</p>
+      <button type="button" class="inline-flex min-h-11 items-center self-start rounded-full border border-v2-control px-[18px] text-sm font-semibold" data-copiar={base}>Copiar dirección</button>
     </section>
+    <PersonasEquipo personas={lista} ruta={ruta} puede={puede} />
   </LayoutEquipo>
 )}

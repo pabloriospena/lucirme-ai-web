@@ -1,0 +1,53 @@
+---
+// Enlace de invitación de un equipo de LuciRMe Teams, para mandar por WhatsApp.
+// Pide entrar con el correo. Con correo de la empresa queda en el equipo; si no, el líder recibe la solicitud.
+// Un enlace cambiado, desactivado o de una empresa en prueba responde igual que uno que no existe.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { equipoDeEnlace, unirse } from "../../../lib/equipo-personas.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { campo, principal, seccion, titulo } from "../../../lib/portal-vista.ts";
+
+const { token = "" } = Astro.params;
+const ruta = `/equipo/unirse/${token}`;
+if (!hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = sql();
+const equipo = await equipoDeEnlace(db, token).catch(() => undefined);
+const persona = await personaPortal(Astro.locals);
+let pedido = false;
+
+if (equipo && persona && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const r = await unirse(db, persona, token, f.get("nombre"));
+  if (r.ok && r.como !== "solicitud") return Astro.redirect(`/equipo/${r.equipoId}`, 303);
+  pedido = r.ok;
+}
+if (!equipo) Astro.response.status = 404;
+---
+
+<LayoutEquipo titulo={equipo ? `Únete a ${equipo.nombre}` : "Este enlace ya no sirve"} salir={Boolean(persona)}>
+  {!equipo ? (
+    <>
+    <h1 class={titulo}>Este enlace ya no sirve</h1>
+    <p class="text-v2-cuerpo">Pídele a quien te lo mandó un enlace nuevo, o que te agregue con tu correo.</p>
+    </>
+  ) : pedido ? (
+    <>
+    <h1 class={titulo}>Tu solicitud llegó</h1>
+    <p class="text-v2-cuerpo">El líder de {equipo.nombre} la ve en su equipo. Cuando la apruebe, entras con {persona!.email}.</p>
+    </>
+  ) : !persona ? (
+    <>
+    <h1 class={titulo}>Únete a {equipo.nombre}</h1>
+    <p class="text-v2-cuerpo">Entra con tu correo del trabajo. Puedes entrar con Google o con un código que te llega a ese correo, también si es Outlook o Microsoft 365.</p>
+    <a href={`/v2/entrar?redirect_url=${encodeURIComponent(ruta)}`} class={principal}>Entrar</a>
+    </>
+  ) : (
+    <form method="post" class={seccion}>
+      <h1 class={titulo}>Únete a {equipo.nombre}</h1>
+      <p class="text-v2-cuerpo">Vas a entrar con {persona.email}. Si es un correo de la empresa, entras de inmediato. Si no, le pedimos al líder que te apruebe.</p>
+      <label class="flex flex-col gap-1.5 text-sm font-semibold">Tu nombre<input name="nombre" required maxlength="120" autocomplete="name" class={campo} /></label>
+      <button class={principal}>Unirme al equipo</button>
+    </form>
+  )}
+</LayoutEquipo>
