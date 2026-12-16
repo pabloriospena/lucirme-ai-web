@@ -1,0 +1,54 @@
+---
+// Ayuda según el plan, en lugar del mismo Pidan una sesión con Pablo para todos (definición, mejora 5).
+// Autónomo escribe a Pablo o pasa a Asíncrono. Asíncrono pide revisiones con su cupo del mes. En vivo ve su próxima sesión.
+import type { Ayuda } from "../../lib/equipo-personas.ts";
+import { AYUDA } from "../../lib/equipos-vista.ts";
+import { campo, dia, secundario } from "../../lib/portal-vista.ts";
+interface Props { ayuda: Ayuda; ruta: string; puede: boolean; demo?: boolean }
+const { ayuda, ruta, puede, demo = false } = Astro.props;
+const quedan = ayuda.tipo === "asincrono" ? Math.max(ayuda.cupo - ayuda.usadas, 0) : 0;
+---
+<section class="flex flex-col gap-2" aria-labelledby="ayuda" data-ayuda data-demo={demo ? "1" : undefined}>
+  <h2 id="ayuda" class="text-base font-bold">¿Se atascaron?</h2>
+  {ayuda.tipo === "prueba" && (
+    <>
+    <p class="text-sm text-v2-cuerpo">Mientras tu plan no está activo, escríbele a Pablo y te ayuda a arrancar.</p>
+    <a href={AYUDA} class={secundario} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>
+    </>
+  )}
+  {ayuda.tipo === "autonomo" && (
+    <>
+    <p class="text-sm text-v2-cuerpo">Tu plan es Autónomo. Si necesitan una mirada experta, pídele a Pablo una revisión o una sesión 1 a 1, o pasa al plan Asíncrono, que trae cuatro revisiones al mes.</p>
+    <a href={AYUDA} class={secundario} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>
+    </>
+  )}
+  {ayuda.tipo === "asincrono" && (
+    <>
+    <p class="text-sm text-v2-cuerpo">Van {ayuda.usadas} de {ayuda.cupo} revisiones este mes. Pablo responde en video en 72 horas.</p>
+    {puede && quedan > 0 ? (
+      <form method="post" action={ruta} class="flex flex-col gap-2">
+        <input type="hidden" name="accion" value="revision" />
+        <label class="flex flex-col gap-1.5 text-sm font-semibold">¿Qué quieren que Pablo revise?
+          <textarea name="pedido" required maxlength="1000" rows="3" class={`${campo} py-3`} placeholder="La tarea, qué intentaron y qué no salió"></textarea>
+        </label>
+        <button class={secundario}>Pedir revisión</button>
+      </form>
+    ) : quedan === 0 && <p class="text-sm text-v2-cuerpo">Ya usaron las revisiones de este mes. El cupo vuelve el primer día del mes.</p>}
+    </>
+  )}
+  {ayuda.tipo === "en-vivo" && (
+    ayuda.proxima ? (
+      <p class="text-sm text-v2-cuerpo">Su próxima sesión con Pablo es {ayuda.proxima.titulo}{ayuda.proxima.fecha ? `, el ${dia(ayuda.proxima.fecha)}` : ", con fecha por cuadrar"}. Lleven la tarea en la que van y qué intentaron.</p>
+    ) : (
+      <>
+      <p class="text-sm text-v2-cuerpo">Pidan una sesión con Pablo y cuenten en qué tarea van y qué intentaron.</p>
+      <a href={AYUDA} class={secundario} target="_blank" rel="noopener noreferrer">Pedir ayuda por WhatsApp</a>
+      </>
+    )
+  )}
+</section>
+<script>
+  document.querySelectorAll<HTMLElement>("[data-ayuda][data-demo]").forEach((raiz) => {
+    raiz.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => e.preventDefault()));
+  });
+</script>

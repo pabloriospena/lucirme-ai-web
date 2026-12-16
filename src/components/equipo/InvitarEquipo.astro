@@ -1,0 +1,112 @@
+---
+// Invitar al equipo de LuciRMe Teams: por correo, pegando una lista que se revisa antes de invitar,
+// o con un enlace para mandar por WhatsApp. Lo usan /equipo/[equipo]/personas y la demo de la vista previa.
+import { AREAS } from "../../data/empresas-teams.ts";
+import { ROLES } from "../../lib/equipos.ts";
+import type { Fila } from "../../lib/equipo-personas.ts";
+import { campo, enlace, principal, seccion, secundario } from "../../lib/portal-vista.ts";
+
+interface Props {
+  ruta: string; filas?: Fila[]; sugeridos: Fila[]; enlaceUrl?: string; dominio?: string; hayEnlace: boolean;
+  solicitudes: { id: string; correo: string; nombre: string }[]; correoEncendido: boolean; notaPrecio?: string; demo?: boolean;
+}
+const { ruta, filas, sugeridos, enlaceUrl, dominio, hayEnlace, solicitudes, correoEncendido, notaPrecio, demo = false } = Astro.props;
+const revisar = filas && filas.length > 0;
+const whatsapp = enlaceUrl ? `https://wa.me/?text=${encodeURIComponent(`Te invito a nuestro equipo en LuciRMe Teams. Entra con tu correo del trabajo aquí ${enlaceUrl}`)}` : "";
+---
+
+<div class="flex flex-col gap-5" data-invitar data-demo={demo ? "1" : undefined}>
+  {revisar ? (
+    <form method="post" action={ruta} class={seccion}>
+      <input type="hidden" name="accion" value="invitar" />
+      <h2 class="text-[22px] font-bold">Revisa antes de invitar</h2>
+      <p class="text-sm text-v2-cuerpo">Elige el rol y el área de cada persona. Desmarca a quien no quieras sumar todavía.</p>
+      {filas!.map((f, i) => (
+        <fieldset class="flex flex-col gap-2 border-t border-v2-borde pt-3 first-of-type:border-t-0 first-of-type:pt-0">
+          <legend class="sr-only">{f.correo}</legend>
+          <label class="flex min-h-11 items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" name="incluir" value={i} checked class="h-5 w-5" />
+            <span class="break-all">{f.correo}</span>
+          </label>
+          <input type="hidden" name={`correo_${i}`} value={f.correo} />
+          <div class="grid gap-2 sm:grid-cols-3">
+            <input name={`nombre_${i}`} value={f.nombre} maxlength="120" aria-label={`Nombre de ${f.correo}`} class={campo} />
+            <select name={`rol_${i}`} aria-label={`Rol de ${f.correo}`} class={campo}>
+              {Object.entries(ROLES).map(([v, t]) => <option value={v} selected={v === f.rol}>{t}</option>)}
+            </select>
+            <select name={`area_${i}`} aria-label={`Área de ${f.correo}`} class={campo}>
+              <option value="">Sin área</option>
+              {AREAS.map((a) => <option value={a.clave} selected={a.clave === f.area}>{a.nombre}</option>)}
+            </select>
+          </div>
+        </fieldset>
+      ))}
+      {notaPrecio && <p class="text-sm text-v2-cuerpo">{notaPrecio}</p>}
+      <p class="text-sm text-v2-cuerpo">{correoEncendido ? "Cada persona recibe un correo con el enlace para entrar." : "Todavía no enviamos correo. Al invitarlas, compárteles el enlace del equipo."}</p>
+      <button class={principal}>Invitar a {filas!.length === 1 ? "esta persona" : `estas ${filas!.length} personas`}</button>
+      <a href={ruta} class={enlace}>Cancelar</a>
+    </form>
+  ) : (
+    <form method="post" action={ruta} class={seccion}>
+      <input type="hidden" name="accion" value="revisar" />
+      <h2 class="text-[22px] font-bold">Invitar por correo</h2>
+      {sugeridos.length > 0 && <p class="text-sm text-v2-cuerpo">Ya escribimos a los líderes que dejaste en la bienvenida. Puedes sumar más.</p>}
+      <label class="flex flex-col gap-1.5 text-sm font-semibold">Correos, uno por línea
+        <textarea name="lista" rows="5" maxlength="8000" class={`${campo} min-h-[140px] py-3`} placeholder="Raúl Pérez, raul@tuempresa.com">{sugeridos.map((s) => `${s.nombre}, ${s.correo}${s.area ? `, area:${s.area}` : ""}`).join("\n")}</textarea>
+      </label>
+      <p class="text-sm text-v2-cuerpo">Puedes pegar una lista. En el siguiente paso eliges el rol y el área de cada persona.</p>
+      <button class={principal}>Seguir</button>
+    </form>
+  )}
+
+  <section class={seccion}>
+    <h2 class="text-[22px] font-bold">Enlace de invitación</h2>
+    {hayEnlace && enlaceUrl ? (
+      <>
+      <p class="break-all text-sm font-semibold">{enlaceUrl}</p>
+      <p class="text-sm text-v2-cuerpo">{dominio ? `Entra sola la persona que use un correo de ${dominio}. Las demás te piden entrar y tú decides.` : "Cada persona que lo abra te pide entrar y tú decides, porque tu correo no es de un dominio propio."}</p>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" class={secundario} data-copiar={enlaceUrl}>Copiar enlace</button>
+        <a href={whatsapp} class={secundario} target="_blank" rel="noopener noreferrer">Mandar por WhatsApp</a>
+      </div>
+      <div class="flex flex-wrap gap-x-5">
+        <form method="post" action={ruta}><input type="hidden" name="accion" value="enlace-crear" /><button class={enlace}>Cambiar el enlace</button></form>
+        <form method="post" action={ruta}><input type="hidden" name="accion" value="enlace-quitar" /><button class={enlace}>Desactivarlo</button></form>
+      </div>
+      </>
+    ) : (
+      <>
+      <p class="text-sm text-v2-cuerpo">Un enlace para mandar por WhatsApp. Entra sola la persona con correo de tu empresa. Las demás te piden entrar.</p>
+      <form method="post" action={ruta}><input type="hidden" name="accion" value="enlace-crear" /><button class={secundario}>Crear enlace</button></form>
+      </>
+    )}
+  </section>
+
+  {solicitudes.length > 0 && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Piden entrar</h2>
+      {solicitudes.map((s) => (
+        <div class="flex flex-col gap-2 border-b border-v2-borde pb-3">
+          <p><b>{s.nombre}</b> <span class="break-all text-sm text-v2-cuerpo">{s.correo}</span></p>
+          <div class="flex gap-3">
+            <form method="post" action={ruta}><input type="hidden" name="accion" value="solicitud" /><input type="hidden" name="solicitud" value={s.id} /><input type="hidden" name="decision" value="aprobar" /><button class={secundario}>Aprobar</button></form>
+            <form method="post" action={ruta}><input type="hidden" name="accion" value="solicitud" /><input type="hidden" name="solicitud" value={s.id} /><input type="hidden" name="decision" value="rechazar" /><button class={enlace}>Rechazar</button></form>
+          </div>
+        </div>
+      ))}
+    </section>
+  )}
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-invitar][data-demo]").forEach((raiz) => {
+    raiz.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const aviso = document.createElement("p");
+      aviso.setAttribute("role", "status");
+      aviso.className = "text-sm font-semibold text-v2-accion";
+      aviso.textContent = "Es una demo. Aquí no se guarda nada.";
+      f.append(aviso);
+    }));
+  });
+</script>
