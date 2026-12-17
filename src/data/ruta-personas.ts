@@ -2,7 +2,7 @@
 // secciones 3.2 (preguntas) y 3.3 (seis reglas). Misma respuesta, misma ruta, cero costo por persona.
 // Pablo cambia las reglas pidiéndolo. Cuando haya un camino nuevo, se suma una fila a TEMAS_RUTA.
 // Textos en voz de la web: español neutro, tuteando. Nombres de caminos y pasos salen de caminos.ts y caminos-con-ejemplos.ts.
-import { esGratis, esPago, type Camino, type PasoCamino } from "./caminos.ts";
+import { esGratis, esPago, urlCamino, type Camino, type PasoCamino } from "./caminos.ts";
 import { CAMINOS_VISIBLES } from "./caminos-con-ejemplos.ts";
 import { TEMAS, type Tema } from "./temas.ts";
 
@@ -147,7 +147,8 @@ export const armarRuta = (r: Respuestas): Ruta => {
     pagos: caminos.filter((c) => {
       const ultimo = pasos.filter((x) => x.camino === c).at(-1);
       return ultimo && g.includes(ultimo) && pagoDe(c);
-    }).map((c) => { const p = pagoDe(c)!; return { camino: c, paso: p, url: p.vistaPrevia ?? p.hrefPago ?? p.url }; }),
+    }).map((c) => { const p = pagoDe(c)!; // Lleva a la vista previa o al camino, donde está el momento de pago del Mapa de cobro. Nunca directo a pagar.
+      return { camino: c, paso: p, url: p.vistaPrevia ?? `${urlCamino(c)}#paso-actual` }; }),
   }));
   const generica = !r.temas.length && !r.segmento;
   return { respuestas: r, caminos, pasos, semanas, porque: porque(r, generica), generica };
