@@ -1,0 +1,82 @@
+---
+// Consola de Pablo: el plan de una empresa con acompañamiento (Asíncrono o En vivo) y sus ajustes sugeridos (corte E, definición 3.5).
+// Solo para quien administra. Muestra el plan, no las respuestas ni las evidencias del equipo.
+import LayoutEquipo from "../../../../layouts/LayoutEquipo.astro";
+import Guardado from "../../../../components/portal/Guardado.astro";
+import { AREAS } from "../../../../data/empresas-teams.ts";
+import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
+import { FASES } from "../../../../lib/empresas.ts";
+import { planParaAdmin, sugerirAjuste } from "../../../../lib/plan-ajustes.ts";
+import { personaPortal } from "../../../../lib/portal-sesion.ts";
+import { campo, dia, enlace, secundario, seccion, titulo } from "../../../../lib/portal-vista.ts";
+
+const { empresa = "" } = Astro.params;
+const ruta = `/equipo/admin/plan/${empresa}`;
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent(ruta)}`);
+if (!hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = sql();
+const x = await planParaAdmin(db, persona, empresa);
+if (!x) return new Response("No encontrado", { status: 404 });
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const r = await sugerirAjuste(db, persona, empresa, {
+    iniciativa: f.get("iniciativa"), titulo: f.get("titulo"), como: f.get("como"), fase: f.get("fase"), comentario: f.get("comentario"),
+  });
+  return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}`, 303);
+}
+const area = (a: string) => AREAS.find((y) => y.clave === a)?.nombre ?? a;
+const ESTADO = { pendiente: "Pendiente", aceptado: "Aceptado", descartado: "Descartado" } as const;
+---
+<LayoutEquipo titulo={`Plan de ${x.nombre}`} inicio="/equipo/admin" ancho="amplio">
+  <div class="flex flex-col gap-1">
+    <a href="/equipo/admin" class={enlace}>Volver a la consola</a>
+    <h1 class={titulo}>Plan de {x.nombre}</h1>
+    <p class="text-v2-cuerpo">Plan {x.planTeams === "asincrono" ? "Asíncrono" : "En vivo"}. {x.aprobado ? "La empresa ya lo aprobó. Tus ajustes le llegan para aceptar o descartar." : "Todavía es borrador."}</p>
+  </div>
+  <Guardado />
+
+  <section class={seccion}>
+    <h2 class="text-[22px] font-bold">Contexto de la empresa</h2>
+    <p class="whitespace-pre-line break-words text-sm text-v2-cuerpo">{x.plan.contexto}</p>
+    <details>
+      <summary class={`${enlace} list-none`}>Dejar un comentario sobre el plan en general</summary>
+      <form method="post" class="mt-2 flex flex-col gap-2">
+        <label class="flex flex-col gap-1.5 text-sm font-semibold">Comentario<textarea name="comentario" required maxlength="600" rows="3" class={`${campo} py-3`}></textarea></label>
+        <button class={secundario}>Enviar ajuste</button>
+      </form>
+    </details>
+  </section>
+
+  {x.plan.iniciativas.map((i) => (
+    <section class={seccion}>
+      <p class="text-sm font-semibold text-v2-accion">{area(i.area)}, {FASES[i.fase]}</p>
+      <h2 class="text-lg font-bold">{i.titulo}</h2>
+      <p class="text-sm text-v2-cuerpo">{i.tarea}{i.tiempoHoy ? `. Hoy toma ${i.tiempoHoy}.` : ""}</p>
+      <p class="whitespace-pre-line break-words text-sm">{i.como}</p>
+      <details>
+        <summary class={`${enlace} list-none`}>Sugerir un ajuste</summary>
+        <form method="post" class="mt-2 flex flex-col gap-2">
+          <input type="hidden" name="iniciativa" value={i.id} />
+          <label class="flex flex-col gap-1.5 text-sm font-semibold">Por qué, en una o dos frases<textarea name="comentario" required maxlength="600" rows="2" class={`${campo} py-3`}></textarea></label>
+          <label class="flex flex-col gap-1.5 text-sm font-semibold">Título nuevo, si cambia<input name="titulo" maxlength="140" value={i.titulo} class={campo} /></label>
+          <label class="flex flex-col gap-1.5 text-sm font-semibold">Cómo hacerlo, si cambia<textarea name="como" maxlength="800" rows="4" class={`${campo} py-3`}>{i.como}</textarea></label>
+          <label class="flex flex-col gap-1.5 text-sm font-semibold">Fase
+            <select name="fase" class={campo}>{Object.entries(FASES).map(([v, t]) => <option value={v} selected={v === i.fase}>{t}</option>)}</select>
+          </label>
+          <button class={secundario}>Enviar ajuste</button>
+        </form>
+      </details>
+    </section>
+  ))}
+
+  {x.ajustes.length > 0 && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Ajustes enviados</h2>
+      {x.ajustes.map((a) => (
+        <p class="text-sm">{dia(a.dia)}. <b>{ESTADO[a.estado]}</b>. {a.comentario}</p>
+      ))}
+    </section>
+  )}
+</LayoutEquipo>

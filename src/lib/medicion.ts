@@ -40,3 +40,34 @@ export const capturar = async (evento: EventoMedicion, idCuenta: string, props: 
     console.warn("[medicion] No se pudo enviar", evento, e);
   }
 };
+
+// LuciRMe Teams para empresas (definición del 15 dic 2026, sección 9): eventos del recorrido de cada empresa con producto = teams.
+// El distinct_id es la empresa (teams_<id del equipo>), nunca una persona ni su correo, y la empresa va también como grupo.
+// Sin grabación de pantallas: /equipo no carga PostHog en el navegador. Mismas reglas de producción e internos que arriba.
+export type EventoTeams =
+  | "onboarding_bloque_completado" | "plan_generado" | "plan_generado_fallido" | "plan_aprobado" | "mejorar_plan_abierto"
+  | "pago_iniciado" | "pago_confirmado" | "renovacion" | "plan_cambiado" | "cancelacion" | "invitacion_enviada"
+  | "invitacion_aceptada" | "evidencia_creada" | "evidencia_validada" | "revision_pedida" | "ajuste_plan_resuelto";
+
+export const cuerpoDeEventoTeams = (evento: EventoTeams, equipoId: string, props: Record<string, unknown> = {}, correo?: string) => ({
+  api_key: CLAVE_PUBLICA,
+  event: evento,
+  distinct_id: `teams_${equipoId}`,
+  properties: {
+    $host: "lucirme.com", interno: esInterno(correo), origen_evento: "servidor", producto: "teams", $groups: { empresa: equipoId }, ...props,
+  },
+});
+
+export const capturarTeams = async (evento: EventoTeams, equipoId: string, props: Record<string, unknown> = {}, correo?: string) => {
+  if (!medicionActiva()) return;
+  try {
+    await fetch(DESTINO, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpoDeEventoTeams(evento, equipoId, props, correo)),
+      signal: AbortSignal.timeout(2000),
+    });
+  } catch (e) {
+    console.warn("[medicion] No se pudo enviar", evento, e);
+  }
+};

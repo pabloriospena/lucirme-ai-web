@@ -1,5 +1,6 @@
 ---
 // Inicio del equipo: lo siguiente que te toca. Con el acceso vencido muestra lo hecho, solo lectura.
+import { capturarTeams } from "../../../lib/medicion.ts";
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import Ayuda from "../../../components/equipo/Ayuda.astro";
 import Arranque from "../../../components/equipo/Arranque.astro";
@@ -30,6 +31,7 @@ if (e && Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   if (f.get("accion") === "revision") {
     const r = await pedirRevision(db!, persona!, e.id, f.get("pedido"));
+    if (r.ok) await capturarTeams("revision_pedida", e.id, {}, persona!.email);
     return Astro.redirect(`${base}?${r.ok ? "revision=1" : "error=1"}#ayuda`, 303);
   }
   const r = await iniciarProyecto(db!, persona!, e.id, PLANTILLA);
@@ -67,7 +69,7 @@ const enEspera = proyectos.flatMap((x) => {
   const i = x.tareas.findIndex((t) => t.clave === x.esperando);
   if (i < 0) return [];
   const t = x.tareas[i];
-  const quien = t.estado === "en-revision" ? "Espera la revisión del líder."
+  const quien = t.estado === "en-revision" ? "Espera la revisión del administrador."
     : t.aCargo.length ? `La tiene ${t.aCargo.map((m) => m.nombre).join(", ")}.` : "Nadie tiene ese rol todavía.";
   return [{ proyecto: x.titulo, texto: `Van en la tarea ${i + 1}, ${t.titulo}. ${quien}` }];
 });
@@ -132,7 +134,7 @@ const enEspera = proyectos.flatMap((x) => {
         <h2 class="text-[22px] font-bold">Todavía no hay un proyecto</h2>
         {planPendiente ? <p>Los proyectos guiados empiezan cuando apruebes tu plan.</p> : lider && !e.vencido ? (
           <form method="post"><button class={principal}>Empezar el proyecto guiado</button></form>
-        ) : <p>Cuando tu líder lo empiece, aparece aquí.</p>}
+        ) : <p>Cuando el administrador lo empiece, aparece aquí.</p>}
       </section>
     ) : e.vencido ? proyectos.map((proyecto) => (
       <section class={seccion}>
@@ -153,7 +155,7 @@ const enEspera = proyectos.flatMap((x) => {
               <p class="text-sm font-semibold text-v2-accion">{siguiente.puedoRevisar ? "Te toca revisar" : "Tu siguiente tarea"}</p>
               <h2 class="text-[22px] font-bold">{siguiente.titulo}</h2>
               {varios && <p class="text-sm text-v2-cuerpo">{conSiguiente!.titulo}</p>}
-              {!siguiente.puedoRevisar && siguiente.revision && <p class="text-sm text-v2-cuerpo">Cuando la envíes, tu líder la revisa.</p>}
+              {!siguiente.puedoRevisar && siguiente.revision && <p class="text-sm text-v2-cuerpo">Cuando la envíes, el administrador la revisa.</p>}
               <a href={`${base}/${conSiguiente!.id}/${siguiente.clave}`} class={principal}>{siguiente.puedoRevisar ? "Revisar ahora" : "Abrir tarea"}</a>
             </>
           ) : (
@@ -200,7 +202,7 @@ const enEspera = proyectos.flatMap((x) => {
     )}
 
     {lider && (
-      <nav class="flex flex-wrap gap-4" aria-label="Del líder">
+      <nav class="flex flex-wrap gap-4" aria-label="Del administrador">
         {proyectos.length > 0 && <a href={`${base}/avance`} class={enlace}>Avance del equipo</a>}
         <a href={`${base}/personas`} class={enlace}>Tu equipo e invitar</a>
         {evidencias && <a href={`${base}/evidencias`} class={enlace}>Evidencias</a>}
@@ -216,7 +218,7 @@ const enEspera = proyectos.flatMap((x) => {
       </section>
     ))}
     <p class="text-sm text-v2-suave">
-      {lider ? "Como líder puedes leer las respuestas de tu equipo." : "El líder de tu equipo puede leer tus respuestas."} Pablo ve el avance, no las respuestas.
+      {lider ? "Como administrador puedes leer las respuestas de tu equipo." : "El administrador de tu equipo puede leer tus respuestas."} Pablo ve el avance, no las respuestas.
     </p>
   </LayoutEquipo>
 )}

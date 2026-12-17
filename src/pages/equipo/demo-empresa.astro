@@ -18,6 +18,9 @@ import type { Evidencia } from "../../lib/equipo-evidencias.ts";
 import { hoyBogota, sumarDias, valorPersonas, type Cobro } from "../../lib/pagos-teams.ts";
 import type { Onboarding, Plan } from "../../lib/empresas.ts";
 import { planBase } from "../../lib/plan-ia.ts";
+import { EJEMPLO } from "../../data/empresa-ejemplo.ts";
+import AjustesPlan from "../../components/equipo/AjustesPlan.astro";
+import type { Ajuste } from "../../lib/plan-ajustes.ts";
 
 if (process.env.VERCEL_ENV === "production") return new Response("No encontrado", { status: 404 });
 
@@ -26,36 +29,22 @@ const pantalla = q.get("pantalla") ?? "bienvenida";
 const bloque = Math.min(Math.max(Number(q.get("bloque") ?? 1) || 1, 1), 5);
 const ruta = "/equipo/demo-empresa";
 const nombre = "Ferretería de ejemplo";
-const datos: Onboarding = {
-  sector: "comercial", queHace: "Vendemos materiales de construcción a obras y ferreterías", web: "https://ejemplo.com/",
-  ia: "gemini", planIa: "equipo", herramientas: ["google-workspace", "whatsapp-business"],
-  tareas: { ventas: "Cotizaciones a mano, 5 horas a la semana", operaciones: "Informe semanal de operación, 3 horas" },
-  meta: "Que una cotización salga en menos de 15 minutos",
-};
-const plantillas = { "base-y-contexto-claude": "Tu equipo deja de explicarle lo mismo a la IA" };
-// Plan de ejemplo con la forma que devuelve la IA. Es ilustrativo, no lo armó Gemini.
-const planIa: Plan = {
-  contexto: "Ferretería de ejemplo vende materiales de construcción a obras y ferreterías en Colombia, con 12 personas.\n\nTrabaja con Gemini dentro de Google Workspace y atiende pedidos por WhatsApp Business.\n\nCompleten este documento con sus clientes, su tono y lo que no se debe decir.",
-  iniciativas: [
-    { id: "a", area: "ventas", titulo: "Cotizaciones en 15 minutos con una plantilla en Gemini", tarea: "Cotizaciones a mano", tiempoHoy: "5 horas a la semana", como: "Armen en Gemini una plantilla con la lista de precios y las condiciones. Cada asesor pega el pedido del cliente y revisa la cotización antes de enviarla.", fase: "exploracion" },
-    { id: "b", area: "ventas", titulo: "Seguimiento de cotizaciones por WhatsApp", tarea: "Cotizaciones a mano", tiempoHoy: "5 horas a la semana", como: "Con Gemini preparen tres mensajes de seguimiento en el tono de la empresa y úsenlos con las cotizaciones de la semana.", fase: "piloto" },
-    { id: "c", area: "operaciones", titulo: "Informe semanal armado desde la hoja de pedidos", tarea: "Informe semanal de operación", tiempoHoy: "3 horas", como: "Pásenle a Gemini la hoja de pedidos de la semana y pídanle el informe con el mismo formato de siempre. Comparen con el hecho a mano.", fase: "adopcion" },
-  ],
-  fases: ["exploracion", "piloto", "adopcion", "optimizacion"],
-  proyectos: [{ slug: "base-y-contexto-claude", fase: "exploracion", por: "Antes de cotizar, la IA tiene que conocer la empresa." }],
-  conectores: [{ clave: "google-workspace", por: "Ya trabajan ahí y Gemini lee sus hojas." }, { clave: "whatsapp-business", por: "Es por donde llegan los pedidos." }],
-  primeraVictoria: "Cada asesor arma una cotización real con la plantilla y cuenta cuánto tardó antes y cuánto ahora.",
-};
+const { datos, plantillas, planIa } = EJEMPLO;
 const base = planBase({ empresa: { nombre, personas: 12, pais: "Colombia" }, onboarding: datos, plantillas: [{ slug: "base-y-contexto-claude", titulo: plantillas["base-y-contexto-claude"], intro: "" }] });
 const PANTALLAS = [
   ...[1, 2, 3, 4, 5].map((n) => ({ href: `?pantalla=bienvenida&bloque=${n}`, t: `Bienvenida ${n}` })),
   { href: "?pantalla=armando", t: "Armando" }, { href: "?pantalla=plan", t: "Plan con IA" },
   { href: "?pantalla=plan-base", t: "Plan base" }, { href: "?pantalla=aprobado", t: "Aprobado" },
-  { href: "?pantalla=equipo", t: "Tu equipo" }, { href: "?pantalla=revisar", t: "Revisar invitación" }, { href: "?pantalla=inicio", t: "Inicio del líder" },
+  { href: "?pantalla=equipo", t: "Tu equipo" }, { href: "?pantalla=revisar", t: "Revisar invitación" }, { href: "?pantalla=inicio", t: "Inicio del administrador" },
   { href: "?pantalla=pago", t: "Activar tu plan" }, { href: "?pantalla=pago&moneda=USD", t: "Activar en dólares" },
   { href: "?pantalla=pago-activo", t: "Plan y pago activo" }, { href: "?pantalla=pago-confirmando", t: "Confirmando tu pago" },
-  { href: "?pantalla=lectura", t: "Lectura del líder" }, { href: "?pantalla=evidencias", t: "Evidencias de una persona" },
-  { href: "?pantalla=revisar-evidencias", t: "Revisar evidencias" },
+  { href: "?pantalla=lectura", t: "Lectura del administrador" }, { href: "?pantalla=evidencias", t: "Evidencias de una persona" },
+  { href: "?pantalla=revisar-evidencias", t: "Revisar evidencias" }, { href: "?pantalla=ajustes", t: "Ajustes de Pablo en Asíncrono" },
+];
+// Corte E, ajustes de ejemplo.
+const ajustesDemo: Ajuste[] = [
+  { id: "1", iniciativaId: "b", fase: "exploracion", comentario: "Empiecen por el seguimiento. Es lo que más rápido se nota en ventas.", autor: "Pablo", estado: "pendiente", dia: "2026-12-16" },
+  { id: "2", comentario: "El plan está bien enfocado. Antes de la fase de adopción, midan cuánto toma hoy el informe.", autor: "Pablo", estado: "pendiente", dia: "2026-12-16" },
 ];
 // Corte D, datos de ejemplo.
 const ev = (x: Partial<Evidencia> & { id: string }): Evidencia => ({
@@ -88,7 +77,7 @@ const faltanDemo = { dias: 21, de: 10, a: 14, valor: valorPersonas(21, 10, 14) }
 const monedaDemo = q.get("moneda") === "USD" ? "USD" : "COP";
 // Corte B, datos de ejemplo.
 const personas = [
-  { id: "1", nombre: "Persona líder", correo: "lider@ejemplo.com", rol: "lider" as const, estado: "entro" as const },
+  { id: "1", nombre: "Persona administradora", correo: "lider@ejemplo.com", rol: "lider" as const, estado: "entro" as const },
   { id: "2", nombre: "Persona de ventas", correo: "ventas@ejemplo.com", rol: "integrante" as const, area: "ventas", estado: "entrego" as const },
   { id: "3", nombre: "Persona de operaciones", correo: "operaciones@ejemplo.com", rol: "responsable" as const, area: "operaciones", estado: "invitada" as const },
   { id: "4", nombre: "Persona de finanzas", correo: "finanzas@ejemplo.com", rol: "integrante" as const, area: "finanzas", estado: "inactiva" as const },
@@ -107,7 +96,7 @@ const pasos = [
   { e: "E5", t: "Cierre de arranque y NPS", hecho: false, detalle: "Se cierra al terminar el primer proyecto guiado." },
 ];
 ---
-<LayoutEquipo titulo="Demo de LuciRMe Teams para empresas" inicio={ruta} ancho={pantalla.startsWith("plan") || pantalla === "aprobado" ? "amplio" : "normal"}>
+<LayoutEquipo titulo="Demo de LuciRMe Teams para empresas" inicio={ruta} ancho={pantalla.startsWith("plan") || pantalla === "aprobado" || pantalla === "ajustes" ? "amplio" : "normal"}>
   <div class="flex flex-col gap-2 rounded-[14px] border border-v2-borde bg-v2-chip p-3 text-sm">
     <p>Demo con datos de ejemplo. Solo se ve en la vista previa y no guarda nada. El plan con IA de esta demo es ilustrativo.</p>
     <nav class="flex flex-wrap gap-x-3 gap-y-1">{PANTALLAS.map((p) => <a href={p.href} class="font-semibold text-v2-accion">{p.t}</a>)}</nav>
@@ -148,5 +137,10 @@ const pasos = [
     </>
   )}
   {pantalla === "evidencias" && <Evidencias ruta={ruta} puede revisor={false} mias={[devuelta, ev({ id: "m2" })]} porRevisar={[]} validadas={[]} caso={casoDemo} demo />}
-  {pantalla === "revisar-evidencias" && <Evidencias ruta={ruta} puede revisor mias={[]} porRevisar={porRevisarDemo} validadas={[casoDemo, ev({ id: "v2", autor: "Persona líder", que: "Informe semanal desde la hoja de pedidos", minutos: 180 })]} caso={casoDemo} demo />}
+  {pantalla === "revisar-evidencias" && <Evidencias ruta={ruta} puede revisor mias={[]} porRevisar={porRevisarDemo} validadas={[casoDemo, ev({ id: "v2", autor: "Persona administradora", que: "Informe semanal desde la hoja de pedidos", minutos: 180 })]} caso={casoDemo} demo />}
+  {pantalla === "ajustes" && (
+    <PlanEmpresa nombre={nombre} plan={planIa} origen="ia" estado="aprobado" regeneraciones={1} ruta={ruta} base={ruta} plantillas={plantillas} sinTareas={false} enPrueba={false} aprobadoAt="2026-12-16" demo>
+      <AjustesPlan ajustes={ajustesDemo} plan={planIa} ruta={ruta} puede demo />
+    </PlanEmpresa>
+  )}
 </LayoutEquipo>

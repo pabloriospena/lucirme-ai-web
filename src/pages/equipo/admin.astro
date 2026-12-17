@@ -13,6 +13,7 @@ import { activarEmpresa, empresasParaAdmin, PLANES_TEAMS } from "../../lib/empre
 import { marcarRevisionHecha, revisionesParaAdmin } from "../../lib/equipo-personas.ts";
 import { formato, marcarFacturado, NOMBRE_PLAN, pagosPorFacturar } from "../../lib/pagos-teams.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
+import { planesPorRevisar } from "../../lib/plan-ajustes.ts";
 import { campo, dia, enlace, plural, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
 
 const persona = await personaPortal(Astro.locals);
@@ -29,6 +30,8 @@ const empresas = (await empresasParaAdmin(db, persona).catch(() => undefined)) ?
 const revisiones = (await revisionesParaAdmin(db, persona).catch(() => undefined)) ?? [];
 // Pagos de planes que entraron por la web y falta facturar, con los datos de factura del momento (db/019, decisión 6).
 const porFacturar = (await pagosPorFacturar(db, persona).catch(() => undefined)) ?? [];
+// Planes de empresas Asíncrono para dejar ajustes en 72 horas (db/021).
+const planes = (await planesPorRevisar(db, persona).catch(() => undefined)) ?? [];
 const sesiones = new Map(await Promise.all(
   equipos.map(async (x) => [x.id, await verSesiones(db, persona, x.id).catch(() => undefined)] as const),
 ));
@@ -66,8 +69,8 @@ if (Astro.request.method === "POST") {
     <h2 class="text-[22px] font-bold">Crear equipo</h2>
     <input type="hidden" name="accion" value="crear" />
     <label class="text-sm font-semibold">Nombre del equipo<input name="nombre" required maxlength="120" class={campo} /></label>
-    <label class="text-sm font-semibold">Nombre del líder<input name="liderNombre" required maxlength="120" class={campo} /></label>
-    <label class="text-sm font-semibold">Correo del líder<input name="liderCorreo" type="email" required maxlength="160" class={campo} /></label>
+    <label class="text-sm font-semibold">Nombre del administrador<input name="liderNombre" required maxlength="120" class={campo} /></label>
+    <label class="text-sm font-semibold">Correo del administrador<input name="liderCorreo" type="email" required maxlength="160" class={campo} /></label>
     <label class="text-sm font-semibold">Acceso hasta<input name="hasta" type="date" required class={campo} /></label>
     {plantillas.length > 0 && (
       <fieldset class="flex flex-col gap-2">
@@ -82,6 +85,19 @@ if (Astro.request.method === "POST") {
     )}
     <button class={principal}>Crear equipo</button>
   </form>
+
+  {planes.length > 0 && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Planes Asíncrono por revisar ({planes.filter((x) => x.ajustes === 0).length})</h2>
+      <p class="text-sm text-v2-cuerpo">Tus ajustes al plan llegan a la empresa con Aceptar o Descartar. El compromiso es dejarlos en 72 horas desde que se armó el plan.</p>
+      {planes.map((x) => (
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-v2-borde pb-3">
+          <p class="text-sm"><b>{x.nombre}</b>. {x.ajustes === 0 ? `Sin ajustes todavía, plazo hasta el ${dia(x.limite.slice(0, 10))}.` : `${plural(x.ajustes, "ajuste enviado", "ajustes enviados")}, ${x.pendientes} sin responder.`}</p>
+          <a href={`/equipo/admin/plan/${x.id}`} class={secundario}>Ver el plan</a>
+        </div>
+      ))}
+    </section>
+  )}
 
   {porFacturar.length > 0 && (
     <section class={seccion}>

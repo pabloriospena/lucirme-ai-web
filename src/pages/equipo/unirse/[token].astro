@@ -2,6 +2,7 @@
 // Enlace de invitación de un equipo de LuciRMe Teams, para mandar por WhatsApp.
 // Pide entrar con el correo. Con correo de la empresa queda en el equipo; si no, el líder recibe la solicitud.
 // Un enlace cambiado, desactivado o de una empresa en prueba responde igual que uno que no existe.
+import { capturarTeams } from "../../../lib/medicion.ts";
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { equipoDeEnlace, unirse } from "../../../lib/equipo-personas.ts";
@@ -19,6 +20,7 @@ let pedido = false;
 if (equipo && persona && Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   const r = await unirse(db, persona, token, f.get("nombre"));
+  if (r.ok && r.como !== "miembro") await capturarTeams("invitacion_aceptada", r.equipoId, { por: "enlace", como: r.como }, persona.email);
   if (r.ok && r.como !== "solicitud") return Astro.redirect(`/equipo/${r.equipoId}`, 303);
   pedido = r.ok;
 }
@@ -34,7 +36,7 @@ if (!equipo) Astro.response.status = 404;
   ) : pedido ? (
     <>
     <h1 class={titulo}>Tu solicitud llegó</h1>
-    <p class="text-v2-cuerpo">El líder de {equipo.nombre} la ve en su equipo. Cuando la apruebe, entras con {persona!.email}.</p>
+    <p class="text-v2-cuerpo">El administrador de {equipo.nombre} la ve en su equipo. Cuando la apruebe, entras con {persona!.email}.</p>
     </>
   ) : !persona ? (
     <>
@@ -45,7 +47,7 @@ if (!equipo) Astro.response.status = 404;
   ) : (
     <form method="post" class={seccion}>
       <h1 class={titulo}>Únete a {equipo.nombre}</h1>
-      <p class="text-v2-cuerpo">Vas a entrar con {persona.email}. Si es un correo de la empresa, entras de inmediato. Si no, le pedimos al líder que te apruebe.</p>
+      <p class="text-v2-cuerpo">Vas a entrar con {persona.email}. Si es un correo de la empresa, entras de inmediato. Si no, le pedimos al administrador que te apruebe.</p>
       <label class="flex flex-col gap-1.5 text-sm font-semibold">Tu nombre<input name="nombre" required maxlength="120" autocomplete="name" class={campo} /></label>
       <button class={principal}>Unirme al equipo</button>
     </form>

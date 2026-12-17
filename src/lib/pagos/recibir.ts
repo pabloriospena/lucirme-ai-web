@@ -6,7 +6,16 @@ import { polar } from "./polar.ts";
 import { wompi } from "./wompi.ts";
 import { PRODUCTOS } from "./productos.ts";
 import { aplicarPagoComparopoliza, esReferenciaComparopoliza } from "./comparopoliza.ts";
-import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTeams } from "../pagos-teams.ts";
+import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTeams, type AlAplicar } from "../pagos-teams.ts";
+import { capturarTeams, type EventoTeams } from "../medicion.ts";
+
+// Eventos de Teams según lo que hizo el aviso. Repetidos o ignorados no se miden.
+const EVENTO_TEAMS: Record<string, EventoTeams> = {
+  activado: "pago_confirmado", personas: "pago_confirmado", renovado: "renovacion", subio: "plan_cambiado", bajara: "plan_cambiado",
+  actualizado: "plan_cambiado", cancelado: "cancelacion",
+};
+const medirTeams: AlAplicar = (estado, equipoId, datos) =>
+  EVENTO_TEAMS[estado] ? capturarTeams(EVENTO_TEAMS[estado], equipoId, { ...datos, resultado: estado }) : undefined;
 import type { ProveedorPago } from "./tipos.ts";
 
 const PROVEEDORES: Record<string, ProveedorPago> = { [hotmart.id]: hotmart, [polar.id]: polar, [wompi.id]: wompi };
@@ -31,10 +40,10 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   }
   // Planes de LuciRMe Teams para empresas: referencia lt_ en Wompi, productos de POLAR_TEAMS en Polar. Ver pagos-teams.ts.
   if (proveedor.id === "wompi" && esReferenciaTeams(String(tx?.reference ?? ""))) {
-    return json({ ok: true, teams: await aplicarWompiTeams(sql(), tx) });
+    return json({ ok: true, teams: await aplicarWompiTeams(sql(), tx, medirTeams) });
   }
   if (proveedor.id === "polar" && esAvisoPolarTeams(cuerpo)) {
-    return json({ ok: true, teams: await aplicarPolarTeams(sql(), cuerpo) });
+    return json({ ok: true, teams: await aplicarPolarTeams(sql(), cuerpo, medirTeams) });
   }
   const evento = proveedor.leer(cuerpo);
   if (!evento) return json({ ok: true, ignorado: "evento-sin-accion" });

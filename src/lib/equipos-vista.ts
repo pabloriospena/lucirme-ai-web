@@ -22,7 +22,7 @@ export const quienHace = (t: TareaVista) => {
       ? `Cada integrante. Van ${t.hechas} de ${t.aCargo.length}.`
       : `${ROLES[t.rol]}. Cada persona confirma.`;
   }
-  return t.revision ? `${ROLES[t.rol]}. Revisa el líder.` : ROLES[t.rol];
+  return t.revision ? `${ROLES[t.rol]}. Revisa el administrador.` : ROLES[t.rol];
 };
 
 // Lo que lleva una persona. Solo lo usa el avance del líder, que ve todas las respuestas.
