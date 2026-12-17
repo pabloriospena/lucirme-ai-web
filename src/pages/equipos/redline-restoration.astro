@@ -1,0 +1,487 @@
+---
+// Resumen de la primera conversación con Redline Restoration (17 de diciembre de 2026, virtual).
+// Para que Miguel y Angélica vean todo lo que se habló, los accionables y la propuesta de trabajo.
+// Fuente: grabación y resumen de Fathom de esa reunión. Mismo formato de documento que las guías de clientes (design.md, sección 6).
+// Página privada: noindex y excluida en robots.txt.
+import Layout from "../../layouts/Layout.astro";
+import PromptBox from "../../components/PromptBox.astro";
+
+const fathomUrl = "https://fathom.video/calls/940945575";
+
+const toc = [
+    { id: "resumen", label: "Resumen" },
+    { id: "hoy", label: "1. Dónde está Redline hoy" },
+    { id: "obsidian", label: "2. Migración a Obsidian por fases" },
+    { id: "automatizar", label: "3. Lo que se puede automatizar" },
+    { id: "geo", label: "4. Aparecer en las respuestas de la IA" },
+    { id: "seguridad", label: "5. Seguridad y privacidad" },
+    { id: "propuesta", label: "6. Cómo trabajaríamos juntos" },
+    { id: "accionables", label: "7. Accionables" },
+    { id: "grabacion", label: "8. Grabación de la reunión" },
+];
+
+const situacion = [
+    {
+        titulo: "La estructura del negocio ya existe",
+        detalle:
+            "Miguel tomó lo que aprendió en un seminario de estructura de negocios y lo está pasando a Obsidian. Protocolos, procesos y la forma de trabajar de la compañía. Es mucha información y el avance a mano es lento.",
+    },
+    {
+        titulo: "El chat se quedó sin espacio",
+        detalle:
+            "Toda la migración se hizo en una sola conversación de ChatGPT. Llegó a unos 2.800 pasos y el chat no pudo seguir. Miguel ya pidió la exportación para rescatar solo lo aprobado.",
+    },
+    {
+        titulo: "Las herramientas ya están conectadas",
+        detalle:
+            "ChatGPT ya tiene acceso a Drive, al correo, a QuickBooks y a otros complementos. Falta darle instrucciones claras para que haga el trabajo solo.",
+    },
+    {
+        titulo: "SEO sin resultados claros",
+        detalle:
+            "Pagaron un año de SEO y Google Ads y no está claro cuánto trajo. Hoy la visibilidad se juega cada vez más en las respuestas de la IA.",
+    },
+];
+
+const pasosMigracion = [
+    {
+        titulo: "Una carpeta por fase",
+        detalle:
+            "Separa la información en bloques. Por ejemplo, primero estrategia de ingresos, después aliados, después procesos de operación. Cada bloque va en su propia carpeta de Drive.",
+    },
+    {
+        titulo: "Un archivo de instrucciones dentro de cada carpeta",
+        detalle:
+            "Un archivo de texto, instrucciones.txt, que diga qué hay en la carpeta, cómo se guarda en Obsidian y qué no debe hacer. Así las instrucciones no dependen de la memoria del chat y las puedes cambiar cuando quieras.",
+    },
+    {
+        titulo: "Una conversación nueva por fase",
+        detalle:
+            "Cada fase arranca en un chat limpio dentro de un proyecto. El chat largo gasta contexto y la IA empieza a olvidar y a inventar.",
+    },
+    {
+        titulo: "Revisas y cierras la fase",
+        detalle:
+            "Cuando termina, revisas lo que quedó en Obsidian. Si está bien, das la fase por cerrada y la IA ya no tiene que cargar esa información para seguir.",
+    },
+    {
+        titulo: "Parte de lo aprobado, no del chat viejo",
+        detalle:
+            "Con la exportación de ChatGPT saca solo las decisiones aprobadas y úsalas como fuente de la primera fase. No hace falta repetir los 2.800 pasos.",
+    },
+];
+
+const instruccionesFase = `Proyecto. Migración de la estructura de Redline Restoration a Obsidian.
+Fase actual. [nombre de la fase, por ejemplo Estrategia de ingresos]
+
+Fuente
+Solo los archivos de esta carpeta de Drive. No uses información de otras carpetas ni de otras fases.
+
+Qué hacer
+1. Lee todos los archivos de la carpeta.
+2. Crea una nota en Obsidian por cada [proceso, protocolo o documento].
+3. Usa esta estructura en cada nota [títulos que quieras].
+4. Enlaza cada nota con la nota principal de la fase.
+5. Al terminar, dame una lista de las notas creadas y de lo que no pudiste ubicar.
+
+Qué no hacer
+No inventes información que no esté en los archivos.
+No cambies notas de fases anteriores.
+No me felicites ni me expliques, haz la tarea y dame la lista.
+
+Si algo no está claro, pregúntame antes de seguir.`;
+
+const automatizaciones = [
+    {
+        titulo: "Correos de clientes",
+        detalle:
+            "Cada mañana la IA revisa el correo, identifica qué clientes escribieron y te da un resumen. Si alguien pide una cita, la crea en el calendario y te pide confirmación.",
+    },
+    {
+        titulo: "Proyectos en Obsidian desde correos y reuniones",
+        detalle:
+            "Cuando llega una conversación de un trabajo nuevo, la IA crea el proyecto en Obsidian con lo que ya se habló.",
+    },
+    {
+        titulo: "Reporte de ingresos y egresos",
+        detalle:
+            "El banco avisa por correo cada movimiento. La IA lee esos avisos y arma un tablero mes a mes, sin digitar nada en Drive.",
+    },
+    {
+        titulo: "Seguimiento de pagos en QuickBooks",
+        detalle:
+            "Un reporte de cartera con lo pendiente, lo vencido y a quién no se le ha avisado del cobro. Con un cliente encontramos así pagos represados que nadie estaba siguiendo.",
+    },
+];
+
+const archivosGeo = [
+    {
+        titulo: "robots.txt",
+        detalle: "Dice qué bots pueden leer la web. Ahí se permite la entrada a los de ChatGPT, Claude, Perplexity y Google, y se cierra lo que es privado.",
+    },
+    {
+        titulo: "llms.txt",
+        detalle: "Cuenta quién es Redline, qué servicios ofrece, en qué ciudades y por qué es una fuente confiable. Es lo que la IA lee para saber qué responder.",
+    },
+    {
+        titulo: "Mapa del sitio para IA",
+        detalle: "Un mapa con las páginas y el contexto de cada una, pensado para los agentes de IA y no solo para Google.",
+    },
+];
+
+const capasSeguridad = [
+    {
+        titulo: "Proveedores de nube estándar",
+        detalle:
+            "Google Cloud, Google Workspace o Vercel ya traen capas de seguridad que cumplen con lo que necesita una empresa del tamaño de Redline. Montar y mantener un servidor propio exige un ingeniero pendiente todo el tiempo.",
+    },
+    {
+        titulo: "La información de cada cliente separada",
+        detalle:
+            "Si más adelante construyen una aplicación con datos de clientes, cada cliente vive en su propio espacio y su información no se cruza con la de otros.",
+    },
+    {
+        titulo: "Cifrado cuando el dato es sensible",
+        detalle: "Es una capa más. La información se guarda de forma que, aunque alguien llegue a ella, no la puede leer sin la llave.",
+    },
+    {
+        titulo: "La máquina virtual de Obsidian",
+        detalle:
+            "Obsidian ya guarda todo en el computador, no en una nube. Vale la pena revisar juntos si la máquina virtual aparte suma seguridad real o solo agrega trabajo.",
+    },
+];
+
+const propuesta = [
+    { titulo: "8 sesiones de medio día", detalle: "Cada sesión es de 4 horas. Lo entendemos, lo hacemos juntos y queda instalado en el computador de ustedes." },
+    { titulo: "1 a 2 meses", detalle: "Una o dos sesiones por semana, para que la ejecución no se estire." },
+    { titulo: "12.600.000 COP", detalle: "50% al empezar y 50% después de la sesión 4." },
+];
+
+const incluye = [
+    "Por qué ocho. Las empresas suelen tener entre cuatro y seis procesos para ordenar, y quedan sesiones para la parte de gerencia, como medir de dónde llegan los clientes y armar el tablero para verlo.",
+    "Grupo de WhatsApp para comunicación directa durante todo el ciclo.",
+    "Guías de todo lo que hagamos, con los prompts y las instrucciones, para que lo puedan repetir solos.",
+    "Acceso a la plataforma donde queda todo el proyecto.",
+    "La meta es la autonomía. Al terminar la sesión 8 ustedes siguen sin depender de mí, y yo sigo disponible.",
+];
+
+const accionesRedline = [
+    "Angélica le pasa este resumen a Miguel.",
+    "Conversar la propuesta de las 8 sesiones y avisarme qué deciden.",
+    "Si deciden empezar, revisar agendas para que los dos puedan estar en las sesiones.",
+    "Mientras tanto, sacar de la exportación de ChatGPT solo las decisiones aprobadas.",
+    "Separar la información para Obsidian en carpetas por fase, empezando por una sola.",
+];
+
+const accionesPablo = [
+    "Dejar este resumen con la grabación de la reunión.",
+    "Cuando decidan, acordar la fecha de inicio y el calendario de las sesiones.",
+    "Resolver las dudas que salgan de este documento por WhatsApp.",
+];
+---
+
+<Layout title="Resumen de la primera conversación | Redline Restoration" hideHeader hideFooter noindex>
+    <div class="min-h-screen bg-[#FBFBFA] text-[#37352F] font-sans antialiased selection:bg-slate-200">
+        <!-- BARRA SUPERIOR -->
+        <div class="w-full bg-white border-b border-[#E9E9E7] px-4 py-3 sticky top-0 z-30 flex items-center justify-between text-xs text-[#787774] print:hidden">
+            <div class="flex items-center gap-2 overflow-hidden">
+                <span class="font-medium shrink-0">LuciRMe AI</span>
+                <span>/</span>
+                <span class="font-medium shrink-0">Redline Restoration</span>
+                <span>/</span>
+                <span class="text-[#37352F] font-semibold truncate">Resumen de la primera conversación</span>
+            </div>
+            <button
+                type="button"
+                onclick="window.print()"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#E9E9E7] hover:bg-[#F1F1EF] transition text-[#37352F] font-medium text-xs cursor-pointer shrink-0"
+            >
+                <svg class="w-3.5 h-3.5 text-[#787774]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                </svg>
+                <span class="hidden sm:inline">Exportar / Imprimir</span>
+            </button>
+        </div>
+
+        <div class="max-w-5xl mx-auto px-6 py-10 md:py-14 grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <!-- TABLA DE CONTENIDO -->
+            <aside class="hidden lg:block lg:col-span-3 sticky top-20 self-start text-xs text-[#787774] print:hidden">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#9B9A97] mb-2">En este resumen</div>
+                <nav class="space-y-1 font-medium">
+                    {toc.map((t) => (
+                        <a href={`#${t.id}`} class="block px-2.5 py-1.5 rounded hover:bg-[#F1F1EF] hover:text-[#37352F] transition">
+                            {t.label}
+                        </a>
+                    ))}
+                </nav>
+            </aside>
+
+            <main class="lg:col-span-9 space-y-12 min-w-0">
+                <!-- ENCABEZADO -->
+                <header class="space-y-6 pb-6 border-b border-[#E9E9E7]">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-[#F1F1EF] border border-[#E9E9E7] flex items-center justify-center text-[#37352F] shadow-2xs shrink-0">
+                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <span class="text-xs font-mono uppercase tracking-widest text-[#9B9A97]">Resumen de sesión</span>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#37352F] tracking-tight">
+                                IA para ordenar y automatizar la operación de Redline
+                            </h1>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#F7F7F5] border border-[#E9E9E7] rounded-lg p-4 text-xs space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[#9B9A97] w-24 shrink-0 font-medium">Para:</span>
+                                <span class="text-[#37352F] font-semibold">Miguel y Angélica · Redline Restoration</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[#9B9A97] w-24 shrink-0 font-medium">Sesión:</span>
+                                <span class="text-[#37352F] font-semibold">Primera conversación · 17 de diciembre de 2026</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[#9B9A97] w-24 shrink-0 font-medium">Elaborado por:</span>
+                                <span class="text-[#37352F] font-semibold">Pablo Ríos · LuciRMe AI</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[#9B9A97] w-24 shrink-0 font-medium">Grabación:</span>
+                                <a href={fathomUrl} target="_blank" rel="noopener noreferrer" class="text-teal-700 font-semibold underline underline-offset-2 hover:text-teal-900">
+                                    Ver la reunión en Fathom
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="resumen" class="bg-[#F1F1EF] border border-[#E9E9E7] rounded-lg p-4 flex gap-3 text-xs leading-relaxed">
+                        <div class="shrink-0 pt-0.5">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="space-y-2">
+                            <strong class="font-bold block">Resumen</strong>
+                            <p class="text-[#5A5A58]">
+                                Hablamos de cómo poner la IA a trabajar como el cerebro de Redline, conectada a Obsidian, Drive, el correo y QuickBooks, con ustedes revisando lo que hace.
+                            </p>
+                            <ul class="text-[#5A5A58] list-disc pl-4 space-y-1">
+                                <li><strong class="text-[#37352F]">Obsidian por fases.</strong> La migración se hace en bloques, cada uno con su archivo de instrucciones, para que el chat no se quede sin espacio.</li>
+                                <li><strong class="text-[#37352F]">Automatizaciones.</strong> Correos de clientes, reporte de ingresos y egresos y seguimiento de pagos, sin digitar a mano.</li>
+                                <li><strong class="text-[#37352F]">De SEO a GEO.</strong> Unos archivos de texto en la web hacen que la IA cite a Redline cuando alguien pregunta por restauración en Florida.</li>
+                                <li><strong class="text-[#37352F]">Seguridad.</strong> Apoyarse en proveedores de nube estándar en vez de montar infraestructura propia.</li>
+                                <li><strong class="text-[#37352F]">Propuesta.</strong> 8 sesiones de medio día para dejar el sistema funcionando y al equipo autónomo.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </header>
+
+                <section id="hoy" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">1. Dónde está Redline hoy</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            Miguel se ubica en el segundo nivel de uso de la IA, el de conectarla a las herramientas, y quiere llegar al tercero, el de un sistema que responda y trabaje solo.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {situacion.map((a) => (
+                            <div class="bg-white border border-[#E9E9E7] rounded-lg p-4 space-y-1.5 shadow-2xs">
+                                <h3 class="text-xs font-bold">{a.titulo}</h3>
+                                <p class="text-xs text-[#5A5A58] leading-relaxed">{a.detalle}</p>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
+                <section id="obsidian" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">2. Migración a Obsidian por fases</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            El control lo tienen ustedes, no el chat. Ustedes tienen las fuentes y las instrucciones, y la IA hace el trabajo pesado una fase a la vez.
+                        </p>
+                    </div>
+                    <ol class="space-y-3">
+                        {pasosMigracion.map((p, i) => (
+                            <li class="bg-white border border-[#E9E9E7] rounded-lg p-4 flex gap-3 shadow-2xs">
+                                <div class="w-6 h-6 rounded bg-teal-100 text-teal-800 flex items-center justify-center text-xs font-bold shrink-0">
+                                    {i + 1}
+                                </div>
+                                <div class="space-y-1 min-w-0">
+                                    <h3 class="text-sm font-bold">{p.titulo}</h3>
+                                    <p class="text-xs text-[#5A5A58] leading-relaxed">{p.detalle}</p>
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                    <PromptBox titulo="Plantilla para instrucciones.txt de cada fase" prompt={instruccionesFase} />
+                    <p class="text-xs text-[#787774] leading-relaxed">
+                        Es un punto de partida. Reemplaza lo que está entre corchetes y pruébala con la primera fase antes de usarla en las demás.
+                    </p>
+                </section>
+
+                <section id="automatizar" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">3. Lo que se puede automatizar</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            Con lo que ya tienen conectado se pueden armar estas tareas. Siempre hay una persona en medio que revisa y aprueba.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {automatizaciones.map((a) => (
+                            <div class="bg-white border border-[#E9E9E7] rounded-lg p-4 space-y-1.5 shadow-2xs">
+                                <h3 class="text-xs font-bold">{a.titulo}</h3>
+                                <p class="text-xs text-[#5A5A58] leading-relaxed">{a.detalle}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <div class="bg-[#F1F1EF] border border-[#E9E9E7] rounded-lg p-4 text-xs leading-relaxed space-y-1">
+                        <strong class="font-bold block">Para tener claro qué hizo la IA</strong>
+                        <p class="text-[#5A5A58]">Cada tarea automática termina con un reporte de lo que hizo, para que alguien diga si quedó bien o qué corregir.</p>
+                    </div>
+                </section>
+
+                <section id="geo" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">4. Aparecer en las respuestas de la IA</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            El SEO busca aparecer en Google. El GEO busca que ChatGPT, Claude o Gemini citen a Redline cuando alguien pregunta por un servicio de restauración. Lo que aprendieron con SEO sirve, y se suman unos archivos de texto en la web.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        {archivosGeo.map((a) => (
+                            <div class="bg-white border border-[#E9E9E7] rounded-lg p-4 space-y-1.5 shadow-2xs">
+                                <h3 class="text-xs font-bold font-mono">{a.titulo}</h3>
+                                <p class="text-xs text-[#5A5A58] leading-relaxed">{a.detalle}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <p class="text-xs text-[#787774] leading-relaxed">
+                        Estos archivos los puede escribir la misma IA a partir de la información de la web y dejarlos listos para subir.
+                    </p>
+                </section>
+
+                <section id="seguridad" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">5. Seguridad y privacidad</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            Redline va a manejar datos delicados de clientes. Para una empresa de su tamaño, lo más sensato es empezar por servicios que ya resuelven lo básico y sumar capas a medida que crezca.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {capasSeguridad.map((a) => (
+                            <div class="bg-white border border-[#E9E9E7] rounded-lg p-4 space-y-1.5 shadow-2xs">
+                                <h3 class="text-xs font-bold">{a.titulo}</h3>
+                                <p class="text-xs text-[#5A5A58] leading-relaxed">{a.detalle}</p>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
+                <section id="propuesta" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">6. Cómo trabajaríamos juntos</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            Un ciclo para estructurar la empresa con IA, hacer las migraciones bien y dejar el sistema funcionando en sus computadores.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        {propuesta.map((a) => (
+                            <div class="bg-white border border-[#E9E9E7] rounded-lg p-4 space-y-1.5 shadow-2xs">
+                                <h3 class="text-sm font-bold">{a.titulo}</h3>
+                                <p class="text-xs text-[#5A5A58] leading-relaxed">{a.detalle}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <div class="bg-white border border-[#E9E9E7] rounded-lg p-5 space-y-3 shadow-2xs">
+                        <h3 class="text-sm font-bold">Qué incluye</h3>
+                        <ul class="text-xs text-[#5A5A58] list-disc pl-4 space-y-1.5 leading-relaxed">
+                            {incluye.map((p) => <li>{p}</li>)}
+                        </ul>
+                    </div>
+                    <p class="text-xs text-[#787774] leading-relaxed">
+                        Los proyectos propios, como la fuente de datos para inversiones que mencionó Miguel, van en una conversación aparte.
+                    </p>
+                </section>
+
+                <section id="accionables" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">7. Accionables</h2>
+                        <p class="text-xs text-[#787774] mt-1">Lo que quedó de cada lado al terminar la conversación.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-white border border-[#E9E9E7] rounded-lg p-5 space-y-3 shadow-2xs">
+                            <h3 class="text-sm font-bold">Miguel y Angélica</h3>
+                            <ul class="text-xs text-[#5A5A58] list-disc pl-4 space-y-1.5 leading-relaxed">
+                                {accionesRedline.map((p) => <li>{p}</li>)}
+                            </ul>
+                        </div>
+                        <div class="bg-white border border-[#E9E9E7] rounded-lg p-5 space-y-3 shadow-2xs">
+                            <h3 class="text-sm font-bold">Pablo</h3>
+                            <ul class="text-xs text-[#5A5A58] list-disc pl-4 space-y-1.5 leading-relaxed">
+                                {accionesPablo.map((p) => <li>{p}</li>)}
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="grabacion" class="space-y-5">
+                    <div class="pb-2 border-b border-[#E9E9E7]">
+                        <h2 class="text-lg font-bold">8. Grabación de la reunión</h2>
+                        <p class="text-xs text-[#787774] mt-1">
+                            La conversación completa quedó grabada en Fathom, con la transcripción y el resumen por temas.
+                        </p>
+                    </div>
+                    <a
+                        href={fathomUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="flex items-center justify-between gap-3 bg-white border border-[#E9E9E7] rounded-lg p-4 shadow-2xs hover:bg-[#F7F7F5] transition"
+                    >
+                        <div class="space-y-1 min-w-0">
+                            <h3 class="text-sm font-bold">Primera conversación con Redline Restoration</h3>
+                            <p class="text-xs text-[#5A5A58]">17 de diciembre de 2026 · 1 hora 26 minutos</p>
+                        </div>
+                        <span class="text-xs font-semibold text-teal-700 shrink-0">Abrir en Fathom</span>
+                    </a>
+                </section>
+            </main>
+        </div>
+    </div>
+</Layout>
+
+<!-- AVISO DE COPIADO -->
+<div
+    id="toast"
+    class="fixed bottom-5 right-5 z-50 transform translate-y-10 opacity-0 transition-all duration-200 pointer-events-none print:hidden"
+>
+    <div class="bg-[#37352F] text-white text-xs px-3.5 py-2 rounded-md shadow-lg flex items-center gap-2">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+        </svg>
+        <span>Plantilla copiada al portapapeles</span>
+    </div>
+</div>
+
+<script>
+    const toast = document.getElementById("toast");
+
+    function showToast() {
+        if (!toast) return;
+        toast.classList.remove("translate-y-10", "opacity-0");
+        setTimeout(() => toast.classList.add("translate-y-10", "opacity-0"), 2200);
+    }
+
+    document.querySelectorAll<HTMLButtonElement>(".copy-prompt").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const text = btn.dataset.prompt ?? "";
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast();
+            } catch {
+                // Sin permiso de portapapeles: no se muestra aviso falso.
+            }
+        });
+    });
+</script>
