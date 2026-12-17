@@ -81,7 +81,8 @@ export interface BotonColor {
 }
 
 export const botonColor = (s: SesionV2): BotonColor => {
-  if (!s.conSesion) return { texto: "Empieza gratis", href: "/#caminos", clave: "empieza-gratis" };
+  // Personas, corte A (17 dic 2026): Empieza gratis lleva al arranque de 5 preguntas.
+  if (!s.conSesion) return { texto: "Empieza gratis", href: "/empezar", clave: "empieza-gratis" };
   if (todosTerminados(s.progreso)) return { texto: "Ver recursos nuevos", href: "/recursos", clave: "ver-recursos-nuevos" };
   const sigue = siguientePaso(s.progreso, s.estados);
   if (!hayProgreso(s.progreso) || !sigue) {

@@ -9,7 +9,9 @@
 // Solo puntos, comas, signos de admiración e interrogación (Reglas LuciRMe, sección 1).
 
 // 10 dic 2026, Canal growth: se suman correos (Mi cuenta), caminoEvidencia y avisoClaude. Los tres textos anteriores no cambian.
-export const AUTORIZACION_VERSION = "2026-12-10";
+// 17 dic 2026, Personas corte A: se suma ruta (arranque de 5 preguntas). Texto validado por el asesor legal
+// (Pablo lo confirmó el 17 dic 2026, tal como está). Los textos anteriores no cambian.
+export const AUTORIZACION_VERSION = "2026-12-17";
 
 export const AUTORIZACION = {
   clases: "Autorizo a LuciRMe AI a guardar mi correo y los temas que elijo, y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
@@ -17,6 +19,7 @@ export const AUTORIZACION = {
   comentario: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y mi comentario para decidir qué enseñar.",
   correos: "Autorizo a LuciRMe AI a guardar mi correo y mi avance, y a escribirme con el siguiente paso de mis caminos. Puedo darme de baja cuando quiera.",
   caminoEvidencia: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme sobre el Camino Evidencia. Puedo darme de baja cuando quiera.",
+  ruta: "Autorizo a LuciRMe AI a guardar mis respuestas, también la tarea que me quita tiempo, para armar mi ruta y decidir qué contenido crear. Puedo borrarlas desde Mi cuenta cuando quiera.",
   avisoClaude: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",
 } as const;
 
