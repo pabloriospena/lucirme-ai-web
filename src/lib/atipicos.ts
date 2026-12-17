@@ -2,7 +2,7 @@
 // los puntos atípicos; Pablo los libera o los revoca. Los límites son estimaciones iniciales que se afinan con casos reales.
 // No se detecta todavía: varias cuentas desde el mismo dispositivo o red, porque el sitio no guarda dispositivo ni red.
 import type { Db } from "./cuenta-datos.ts";
-import { PUNTOS_POR_INVITADO, saldoCrudo } from "./puntos.ts";
+import { PUNTOS_POR_INVITADO, hayPremiumConPuntos, saldoCrudo } from "./puntos.ts";
 
 export const LIMITES = {
   primerPasoSegundos: 30,
@@ -128,10 +128,22 @@ export const resolver = async (db: Db, id: string, decision: "liberar" | "revoca
 
 const revocarCanjesSinRespaldo = async (db: Db, usuarioId: string) => {
   const clerk = (await db`select clerk_user_id from usuarios where id = ${usuarioId}`)[0]?.clerk_user_id as string;
+  const conPremium = await hayPremiumConPuntos(db);
   const revocados: string[] = [];
   for (;;) {
     const s = await saldoCrudo(db, clerk);
     if (s.invitacion >= 0 && s.aprendizaje >= 0 && s.redes >= 0) return revocados;
+    // El canje más reciente cae primero, sea un contenido o un mes de Premium pagado con puntos.
+    const mes = conPremium ? (await db`
+      select p.id, p.created_at > coalesce((select max(c.created_at) from canjes c where c.usuario_id = ${usuarioId} and c.revocado_at is null), '-infinity') as es_ultimo
+      from premium_pagos p
+      where p.usuario_id = ${usuarioId} and p.revocado_at is null and p.puntos_invitacion + p.puntos_aprendizaje + p.puntos_redes > 0
+      order by p.created_at desc limit 1`)[0] : undefined;
+    if (mes?.es_ultimo) {
+      await quitarMesPremium(db, usuarioId, mes.id as string);
+      revocados.push("premium");
+      continue;
+    }
     const ultimo = (await db`
       select numero, contenido_slug from canjes where usuario_id = ${usuarioId} and revocado_at is null order by numero desc limit 1`)[0];
     if (!ultimo) return revocados;
@@ -139,4 +151,18 @@ const revocarCanjesSinRespaldo = async (db: Db, usuarioId: string) => {
     await db`update derechos set hasta = now() where usuario_id = ${usuarioId} and contenido_slug = ${ultimo.contenido_slug} and origen = 'invitacion'`;
     revocados.push(ultimo.contenido_slug as string);
   }
+};
+
+/** Revoca un mes de Premium pagado con puntos: el último día pagado retrocede un mes y el acceso se acorta igual, con su gracia. */
+const quitarMesPremium = async (db: Db, usuarioId: string, pagoId: string) => {
+  await db`update premium_pagos set revocado_at = now() where id = ${pagoId}`;
+  const [x] = await db`
+    update premium_personas set pagado_hasta = (pagado_hasta - interval '1 month')::date, updated_at = now()
+    where usuario_id = ${usuarioId} and proveedor <> 'polar' and pagado_hasta is not null
+    returning to_char(pagado_hasta, 'YYYY-MM-DD') as hasta`;
+  if (!x) return;
+  // 7 días de gracia, igual que GRACIA_PREMIUM; se escribe aquí para no traer premium.ts a este archivo.
+  await db`
+    update derechos set hasta = least(hasta, ((${x.hasta}::date + 8)::timestamp at time zone 'America/Bogota'))
+    where usuario_id = ${usuarioId} and origen = 'suscripcion' and hasta is not null`;
 };

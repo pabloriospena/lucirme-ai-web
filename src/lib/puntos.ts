@@ -81,11 +81,14 @@ export const faltan = (costo: number, saldo: Origenes) =>
 const hayTabla = async (db: Db, nombre: string) => (await db`select to_regclass(${nombre}) is not null as hay`)[0]?.hay === true;
 export const hayCanjes = (db: Db) => hayTabla(db, "canjes");
 export const hayPuntosRedes = (db: Db) => hayTabla(db, "puntos_redes");
+/** Meses de Premium canjeados con puntos (migración 024). Sin ella no se ha gastado nada en Premium. */
+export const hayPremiumConPuntos = async (db: Db) =>
+  (await db`select exists (select 1 from information_schema.columns where table_name = 'premium_pagos' and column_name = 'puntos_invitacion') as hay`)[0]?.hay === true;
 
 /** Saldo sin recortar a cero: sirve para saber si una revocación dejó canjes sin respaldo. */
 export const saldoCrudo = async (db: Db, clerkUserId: string) => {
   const conRedes = await hayPuntosRedes(db);
-  const [inv, apr, redes, gas, congelados] = await Promise.all([
+  const [inv, apr, redes, gas, congelados, premium] = await Promise.all([
     // Una invitación cuenta cuando la persona creó su cuenta y hizo su primer paso (Pablo, 9 dic 2026).
     conRedes
       ? db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id
@@ -112,13 +115,19 @@ export const saldoCrudo = async (db: Db, clerkUserId: string) => {
                   (select coalesce(sum(p.puntos), 0) from puntos_congelados c join puntos_redes p on p.id = c.referencia join usuarios u on u.id = c.usuario_id
                    where u.clerk_user_id = ${clerkUserId} and c.estado = 'congelado' and c.origen = 'redes')::int as redes`
       : [],
+    // Meses de Premium con puntos o con el mes de invitados que gastó puntos (Reglas sección 3, 17 dic 2026).
+    hayPremiumConPuntos(db).then((hay) => !hay ? [] : db`
+      select coalesce(sum(p.puntos_invitacion), 0)::int as invitacion, coalesce(sum(p.puntos_aprendizaje), 0)::int as aprendizaje,
+             coalesce(sum(p.puntos_redes), 0)::int as redes
+      from premium_pagos p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkUserId} and p.revocado_at is null`),
   ]);
   const invitados = (inv[0]?.n as number) ?? 0;
+  const gasto = (k: "invitacion" | "aprendizaje" | "redes") => ((gas[0]?.[k] as number) ?? 0) + ((premium[0]?.[k] as number) ?? 0);
   return {
     invitados,
-    invitacion: invitados * PUNTOS_POR_INVITADO - ((gas[0]?.invitacion as number) ?? 0),
-    aprendizaje: ((apr[0]?.n as number) ?? 0) - ((gas[0]?.aprendizaje as number) ?? 0),
-    redes: ((redes[0]?.n as number) ?? 0) - ((gas[0]?.redes as number) ?? 0),
+    invitacion: invitados * PUNTOS_POR_INVITADO - gasto("invitacion"),
+    aprendizaje: ((apr[0]?.n as number) ?? 0) - gasto("aprendizaje"),
+    redes: ((redes[0]?.n as number) ?? 0) - gasto("redes"),
     congelados: ((congelados[0]?.invitados as number) ?? 0) * PUNTOS_POR_INVITADO + ((congelados[0]?.redes as number) ?? 0),
   };
 };

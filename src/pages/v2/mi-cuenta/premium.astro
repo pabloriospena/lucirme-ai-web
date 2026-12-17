@@ -2,7 +2,9 @@
 // Mi suscripción (Personas, corte B, pantalla P12 de la definición del 15 dic 2026): plan, renovación o fin del periodo,
 // pagar el siguiente periodo en pesos, pago fallido con 7 días de gracia y cancelar con el motivo en una línea.
 // Vuelta de Wompi: ?id=<transacción>. La página espera el aviso y se actualiza sola, como Plan y pago de Teams.
-// Para revisar el diseño sin cuenta: ?muestra=activa, polar, por-renovar, gracia, cancelada, vencida, sin o confirmando.
+// Con tus puntos: un mes por 1.200 puntos o gratis con 16 invitados reales en el mes (Reglas sección 3).
+// Para revisar el diseño sin cuenta: ?muestra=activa, polar, por-renovar, gracia, cancelada, vencida, sin, confirmando,
+// con-puntos o mes-gratis.
 import LayoutV2 from "../../../layouts/LayoutV2.astro";
 import { idClerk, leerSesion, RUTA_ENTRAR } from "../../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
@@ -11,6 +13,7 @@ import {
   enlacePolarPremium, estadoPremium, GRACIA_PREMIUM, leerPremium, MESES_PREMIUM, pagoPremiumConfirmado, portalPolarPremium,
   textoPremium, tienePremium, valorPremium, wompiPremiumListo, type MiPremium,
 } from "../../../lib/premium.ts";
+import { INVITADOS_MES_GRATIS, PUNTOS_MES_PREMIUM, leerPuntosPremium, type PuntosPremium } from "../../../lib/premium-puntos.ts";
 
 const RUTA = "/v2/mi-cuenta/premium";
 const q = Astro.url.searchParams;
@@ -32,21 +35,41 @@ const ejemplo = (m: string): MiPremium | undefined => {
   if (m === "gracia") return con("wompi", sumarDias(hoy, -3));
   if (m === "cancelada") return con("wompi", sumarDias(hoy, 25), true);
   if (m === "vencida") return con("wompi", sumarDias(hoy, -20));
+  if (m === "con-puntos" || m === "mes-gratis") {
+    const p = con("puntos" as "wompi", sumarDias(hoy, 12));
+    p.pagos = [{ id: "muestra", proveedor: m === "mes-gratis" ? "invitados" : "puntos", meses: 1, monto: m === "mes-gratis" ? 0 : PUNTOS_MES_PREMIUM, moneda: "PTS" as "COP", dia: sumarDias(hoy, -18), hasta: sumarDias(hoy, 12) }];
+    return p;
+  }
   return undefined;
+};
+const ejemploPuntos = (m: string): PuntosPremium => {
+  const total = m === "con-puntos" ? 1450 : 640;
+  const saldo = { invitados: m === "con-puntos" ? 12 : 5, invitacion: m === "con-puntos" ? 1200 : 500, aprendizaje: m === "con-puntos" ? 210 : 140, redes: m === "con-puntos" ? 40 : 0, total, congelados: 0 };
+  return {
+    saldo, costo: PUNTOS_MES_PREMIUM, alcanza: m === "con-puntos", faltan: m === "con-puntos" ? 0 : 520, mes: hoy.slice(0, 7),
+    invitadosMes: m === "mes-gratis" ? INVITADOS_MES_GRATIS : m === "polar" ? 0 : 7, mesGratisReclamado: false, conPolar: m === "polar",
+  };
 };
 
 const sesion = muestra ? undefined : await leerSesion(Astro);
 if (!muestra && !sesion?.conSesion) return Astro.redirect(`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(RUTA)}`);
 
 let mio: MiPremium | undefined;
+let puntos: PuntosPremium | undefined;
 let usuario: string | undefined;
 let falla = false;
-if (muestra) mio = ejemplo(muestra);
-else if (hayBaseDeDatos()) {
+if (muestra) {
+  mio = ejemplo(muestra);
+  puntos = ejemploPuntos(muestra);
+} else if (hayBaseDeDatos()) {
   try {
     const [u] = await sql()`select id from usuarios where clerk_user_id = ${idClerk(Astro.locals)}`;
     usuario = u?.id as string | undefined;
     mio = usuario ? await leerPremium(sql(), usuario, hoy) : undefined;
+    puntos = usuario ? await leerPuntosPremium(sql(), { id: usuario, clerkUserId: idClerk(Astro.locals)! }, hoy).catch((e) => {
+      console.warn("[premium] No se pudieron leer los puntos", e);
+      return undefined;
+    }) : undefined;
   } catch (e) {
     console.warn("[premium] No se pudo leer Mi suscripción", e);
     falla = true;
@@ -74,7 +97,7 @@ const siguiente = confirmando?.estado === "esperando" && !muestra ? `${RUTA}?id=
 
 const dia = (d: string) => new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 const conPremium = tienePremium(mio?.estado);
-const enPesos = !mio || mio.proveedor === "wompi";
+const enPesos = !mio || mio.proveedor !== "polar";
 const renovar = enPesos || !conPremium;
 const pesosListo = muestra ? true : wompiPremiumListo();
 const portal = portalPolarPremium();
@@ -85,7 +108,14 @@ const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-bor
 const secundario = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
 const primario = "inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
 const nombreMeses = (m: number) => (m === 1 ? "1 mes" : `${m} meses`);
-const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "vencida", "sin", "confirmando"];
+const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "vencida", "sin", "confirmando", "con-puntos", "mes-gratis"];
+const avisoCanje = q.get("canje");
+const miles = (n: number) => new Intl.NumberFormat("es-CO").format(n);
+const nombreMes = (mes: string) => new Intl.DateTimeFormat("es-CO", { month: "long", timeZone: "UTC" }).format(new Date(`${mes}-01T00:00:00Z`));
+const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
+  p.proveedor === "invitados" ? `Gratis por ${INVITADOS_MES_GRATIS} invitados`
+  : p.proveedor === "puntos" ? `${miles(p.monto)} puntos`
+  : `${formato(p.monto, p.moneda as "COP" | "USD")} con ${p.proveedor === "polar" ? "Polar" : "Wompi"}`;
 ---
 
 <LayoutV2 title="Mi suscripción | LuciRMe AI" noindex sesion={sesion}>
@@ -139,7 +169,7 @@ const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "venc
             {mio.estado === "activa" && mio.proveedor === "polar" && (
               <p class="text-v2-cuerpo">Se renueva sola cada mes con Polar{mio.pagadoHasta && mio.pagadoHasta >= hoy ? `. El próximo cobro es el ${dia(mio.pagadoHasta)}` : ""}.</p>
             )}
-            {mio.estado === "activa" && mio.proveedor === "wompi" && mio.pagadoHasta && <p class="text-v2-cuerpo">Pagado hasta el {dia(mio.pagadoHasta)}.</p>}
+            {mio.estado === "activa" && mio.proveedor !== "polar" && mio.pagadoHasta && <p class="text-v2-cuerpo">Pagado hasta el {dia(mio.pagadoHasta)}.</p>}
             {mio.estado === "por-renovar" && mio.pagadoHasta && (
               <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Tu periodo termina el {dia(mio.pagadoHasta)}. Paga el siguiente para seguir sin pausa.</p>
             )}
@@ -183,6 +213,48 @@ const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "venc
         </section>
       )}
 
+      {puntos && (
+        <section id="puntos" class={tarjeta} aria-labelledby="t-puntos">
+          <h2 id="t-puntos" class="text-[22px] font-bold">Con tus puntos</h2>
+          {avisoCanje === "canjeado" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Listo, canjeaste un mes de Premium con tus puntos.</p>}
+          {avisoCanje === "reclamado" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Listo, tu mes gratis ya está en tu Premium.</p>}
+          {avisoCanje === "puntos-insuficientes" && <p role="alert" class="text-sm text-v2-error">Todavía no te alcanzan los puntos para un mes.</p>}
+          {avisoCanje === "faltan-invitados" && <p role="alert" class="text-sm text-v2-error">Todavía no llegas a {INVITADOS_MES_GRATIS} invitados este mes.</p>}
+          {avisoCanje === "ya-reclamado" && <p role="alert" class="text-sm text-v2-error">Ya pediste el mes gratis de este mes.</p>}
+          {(avisoCanje === "reintentar" || avisoCanje === "error") && <p role="alert" class="text-sm text-v2-error">No pudimos hacerlo ahora. Intenta otra vez en un momento.</p>}
+          {avisoCanje === "con-polar" && <p role="alert" class="text-sm text-v2-error">Tu Premium se paga con Polar cada mes, así que no hace falta canjear.</p>}
+          {puntos.conPolar ? (
+            <p class="text-v2-cuerpo">Tu Premium se renueva con Polar. Si un día la cancelas, cuando termine el mes pagado puedes seguir con tus puntos.</p>
+          ) : (
+            <>
+              <div class="flex flex-col gap-2">
+                <p class="text-v2-cuerpo">Un mes de Premium cuesta {miles(PUNTOS_MES_PREMIUM)} puntos. Al menos el 60 % sale de invitar, y lo aprendido y las redes cubren hasta el 20 % cada uno. Tienes {miles(puntos.saldo.total)} puntos.</p>
+                {puntos.alcanza ? (
+                  <form method="post" action="/api/premium/canjear" data-canjear-mes>
+                    <input type="hidden" name="con" value="puntos" />
+                    <button type="submit" class:list={[secundario, "cursor-pointer"]} disabled={Boolean(muestra)}>Canjear un mes por {miles(PUNTOS_MES_PREMIUM)} puntos</button>
+                  </form>
+                ) : (
+                  <p class="text-sm font-semibold text-v2-suave">Te faltan {miles(puntos.faltan)} puntos de invitar para un mes.</p>
+                )}
+              </div>
+              <div class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde pt-4">
+                <p class="text-v2-cuerpo">Si {INVITADOS_MES_GRATIS} personas que invitaste hacen su primer paso en un mismo mes, ese mes de Premium es gratis. En {nombreMes(puntos.mes)} llevas {puntos.invitadosMes} de {INVITADOS_MES_GRATIS}.</p>
+                {puntos.mesGratisReclamado ? (
+                  <p class="text-sm font-semibold text-v2-suave">Ya pediste tu mes gratis de {nombreMes(puntos.mes)}.</p>
+                ) : puntos.invitadosMes >= INVITADOS_MES_GRATIS ? (
+                  <form method="post" action="/api/premium/canjear" data-mes-gratis>
+                    <input type="hidden" name="con" value="invitados" />
+                    <button type="submit" class:list={[secundario, "cursor-pointer"]} disabled={Boolean(muestra)}>Pedir mi mes gratis</button>
+                  </form>
+                ) : null}
+              </div>
+              <a href="/v2/mi-cuenta#t-invitaciones" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Ver mis puntos y mi enlace para invitar</a>
+            </>
+          )}
+        </section>
+      )}
+
       {mio && mio.pagos.length > 0 && (
         <section class={tarjeta} aria-labelledby="t-pagos">
           <h2 id="t-pagos" class="text-[22px] font-bold">Tus pagos</h2>
@@ -190,7 +262,7 @@ const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "venc
             {mio.pagos.map((p) => (
               <li class="flex flex-wrap items-baseline justify-between gap-2 border-t-[0.8px] border-v2-borde py-3">
                 <span class="text-[15px] font-semibold">{dia(p.dia)}, {nombreMeses(p.meses)}</span>
-                <span class="text-sm text-v2-cuerpo">{formato(p.monto, p.moneda)} con {p.proveedor === "polar" ? "Polar" : "Wompi"}, hasta el {dia(p.hasta)}</span>
+                <span class="text-sm text-v2-cuerpo">{comoPago(p)}, hasta el {dia(p.hasta)}</span>
               </li>
             ))}
           </ul>
