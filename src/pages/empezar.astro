@@ -1,5 +1,189 @@
 ---
-// /empezar ya no tiene página propia: la elección vive en el inicio, en la sección de caminos.
-// Redirección temporal (302) hasta que Pablo apruebe la salida gradual. La página anterior sigue en el historial de git.
-return Astro.redirect("/#caminos", 302);
+// Arranque de personas (corte A, 17 dic 2026; Notion, Definición · Flujo y plan para personas, 3.1 y 3.2, P2).
+// Cinco preguntas, una por pantalla, con botones y barra de 5 tramos, sin cuenta. Estilo del lienzo Equipos rediseño.
+// ?tema= salta la pregunta 2 (por ejemplo /empezar?tema=carrera). Sin JavaScript se ven las cinco y un botón al final.
+// La tarea que quita tiempo y la casilla quedan en el navegador (lucirme-ruta) y nunca viajan en la dirección.
+// PENDIENTE LEGAL: el texto de la casilla (AUTORIZACION.ruta) lo valida el asesor antes de publicar.
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import { AUTORIZACION } from "../data/autorizacion.ts";
+import { IAS, leerRespuestas, MAX_TAREA, RITMOS, SEGMENTOS, TEMAS_RUTA } from "../data/ruta-personas.ts";
+
+const q = Astro.url.searchParams;
+const previas = leerRespuestas(q);
+const tema = TEMAS_RUTA.find((x) => x.clave === q.get("tema"))?.clave;
+const temasMarcados = tema ? [tema] : previas.temas;
+const cambiar = q.has("cambiar");
+
+const opcion = "flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] border-v2-borde bg-v2-tarjeta px-4 py-3 text-base font-semibold hover:border-v2-accion has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte has-[:checked]:text-v2-accion has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-v2-foco";
+const marca = "grid h-6 w-6 flex-none place-items-center rounded-full border-[1.6px] border-v2-control peer-checked:border-[7px] peer-checked:border-v2-accion";
+const preguntas = [
+  { n: 1, titulo: "¿En qué trabajas?" },
+  { n: 2, titulo: "¿Qué quieres resolver primero?", ayuda: "Elige hasta dos." },
+  { n: 3, titulo: "¿Qué IA usas hoy?" },
+  { n: 4, titulo: "¿Cuánto tiempo le puedes dar a la semana?" },
+  { n: 5, titulo: "¿Qué tarea te quita más tiempo cada semana?", ayuda: "Una línea. Por ejemplo: armar el informe del lunes, responder los mismos correos, preparar la presentación del mes." },
+];
+const boton = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const quieto = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-4 text-sm font-semibold text-v2-cuerpo hover:text-v2-texto";
 ---
+
+<LayoutV2 title="Arma tu ruta en un minuto | LuciRMe AI" description="Responde cinco preguntas y recibe tu ruta con los caminos gratis de LuciRMe AI.">
+  <div class="min-h-[70vh] bg-v2-lienzo px-4 pb-16 pt-8 sm:px-8">
+    <main class="mx-auto flex w-full max-w-[640px] flex-col gap-6">
+      <div class="flex flex-col gap-2">
+        <span class="inline-flex self-start rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-0.5 text-xs font-bold text-v2-accion">Gratis, sin cuenta</span>
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] md:text-[40px] md:tracking-[-1px]">{cambiar ? "Cambia tu ruta" : "Arma tu ruta en un minuto"}</h1>
+        <p class="text-base text-v2-cuerpo">Cinco preguntas cortas y te mostramos por dónde empezar, con los caminos gratis.{cambiar && " Tu avance no se pierde."}</p>
+      </div>
+
+      <div class="flex flex-col gap-2" data-barra hidden>
+        <div class="flex justify-between text-sm"><b data-barra-texto>Pregunta 1 de 5</b></div>
+        <div class="flex gap-1" aria-hidden="true">
+          {preguntas.map((p) => <div class="h-2 flex-1 rounded-full bg-v2-barra-fondo" data-tramo={p.n}></div>)}
+        </div>
+      </div>
+
+      <form method="get" action="/empezar/ruta" class="flex flex-col gap-6" data-arranque data-tema={tema}>
+        {cambiar && <input type="hidden" name="cambiada" value="1" />}
+        {preguntas.map((p) => (
+          <fieldset class="flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6" data-pregunta={p.n}>
+            <legend class="sr-only">{p.titulo}</legend>
+            <div class="flex flex-col gap-1">
+              <span class="text-[13px] font-bold text-v2-accion">Pregunta {p.n} de 5</span>
+              <h2 class="text-[22px] font-bold leading-snug" aria-hidden="true">{p.titulo}</h2>
+              {p.ayuda && <p class="text-sm text-v2-cuerpo">{p.ayuda}</p>}
+            </div>
+
+            {p.n === 1 && (
+              <div class="flex flex-col gap-2.5">
+                {SEGMENTOS.map((o) => (
+                  <label class={opcion}><input type="radio" name="s" value={o.clave} class="peer sr-only" checked={previas.segmento === o.clave} /><span class={marca} aria-hidden="true"></span>{o.texto}</label>
+                ))}
+              </div>
+            )}
+            {p.n === 2 && (
+              <div class="flex flex-col gap-2.5" data-temas>
+                {TEMAS_RUTA.map((o) => (
+                  <label class={opcion}><input type="checkbox" value={o.clave} class="peer sr-only" checked={temasMarcados.includes(o.clave)} data-tema-casilla /><span class="grid h-6 w-6 flex-none place-items-center rounded-md border-[1.6px] border-v2-control text-transparent peer-checked:border-v2-accion peer-checked:bg-v2-accion peer-checked:text-v2-accion-texto" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg></span>{o.tema}</label>
+                ))}
+                <input type="hidden" name="t" value={temasMarcados.join(",")} data-temas-valor />
+                <p class="hidden text-sm font-semibold text-v2-accion" role="status" data-temas-aviso>Puedes elegir hasta dos.</p>
+              </div>
+            )}
+            {p.n === 3 && (
+              <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {IAS.map((o) => (
+                  <label class={opcion}><input type="radio" name="ia" value={o.clave} class="peer sr-only" checked={previas.ia === o.clave} /><span class={marca} aria-hidden="true"></span>{o.texto}</label>
+                ))}
+              </div>
+            )}
+            {p.n === 4 && (
+              <div class="flex flex-col gap-2.5">
+                {RITMOS.map((o) => (
+                  <label class={opcion}><input type="radio" name="r" value={o.clave} class="peer sr-only" checked={previas.ritmo === o.clave} /><span class={marca} aria-hidden="true"></span>{o.texto}</label>
+                ))}
+              </div>
+            )}
+            {p.n === 5 && (
+              <div class="flex flex-col gap-4">
+                <label class="flex flex-col gap-1.5 text-sm font-semibold">Tu respuesta, opcional
+                  <textarea rows="3" maxlength={MAX_TAREA} class="min-h-[52px] w-full rounded-[14px] border border-v2-control bg-v2-fondo px-3.5 py-3 text-base font-normal" data-tarea></textarea>
+                </label>
+                <p class="text-sm text-v2-cuerpo">Lo que respondes arma tu ruta y nos ayuda a decidir qué contenido crear. No compartimos tus respuestas.</p>
+                <label class="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+                  <input type="checkbox" class="mt-0.5 h-6 w-6 flex-none accent-v2-accion" data-autoriza />
+                  <span>{AUTORIZACION.ruta}</span>
+                </label>
+              </div>
+            )}
+
+            <div class="flex flex-wrap items-center gap-2 pt-1" data-controles hidden>
+              {p.n > 1 && <button type="button" class={quieto} data-atras>Atrás</button>}
+              <span class="flex-1"></span>
+              <button type="button" class={quieto} data-saltar>{p.n === 5 ? "Saltar y ver mi ruta" : "Saltar"}</button>
+              {p.n === 2 && <button type="button" class={boton} data-siguiente>Siguiente</button>}
+              {p.n === 5 && <button type="submit" class={boton}>Ver mi ruta</button>}
+            </div>
+          </fieldset>
+        ))}
+        <button type="submit" class={`${boton} self-start`} data-sin-js>Ver mi ruta</button>
+      </form>
+      <p class="text-sm text-v2-suave">Si ya sabes qué quieres, <a href="/#caminos" class="font-semibold text-v2-accion">elige un camino directo</a>.</p>
+    </main>
+  </div>
+</LayoutV2>
+
+<script>
+  // Una pregunta por pantalla. Las de botones avanzan solas al elegir. Los eventos van con producto = personas.
+  const form = document.querySelector<HTMLFormElement>("[data-arranque]");
+  if (form) {
+    const preguntas = [...form.querySelectorAll<HTMLFieldSetElement>("[data-pregunta]")];
+    const barra = document.querySelector<HTMLElement>("[data-barra]")!;
+    const barraTexto = document.querySelector<HTMLElement>("[data-barra-texto]")!;
+    const tramos = [...document.querySelectorAll<HTMLElement>("[data-tramo]")];
+    const capturar = (evento: string, props: Record<string, unknown> = {}) => (window as any).posthog?.capture(evento, { producto: "personas", ...props });
+    const saltaTema = Boolean(form.dataset.tema);
+    let actual = 0;
+    let empezado = false;
+    const mostrar = (i: number, enfocar = true) => {
+      if (saltaTema && i === 1) i = actual < 1 ? 2 : 0;
+      actual = Math.max(0, Math.min(i, preguntas.length - 1));
+      preguntas.forEach((p, n) => (p.hidden = n !== actual));
+      barraTexto.textContent = `Pregunta ${actual + 1} de 5`;
+      tramos.forEach((t, n) => {
+        t.classList.toggle("bg-v2-barra-relleno", n < actual);
+        t.classList.toggle("bg-v2-marca-borde", n === actual);
+        t.classList.toggle("bg-v2-barra-fondo", n > actual);
+      });
+      if (enfocar) preguntas[actual].querySelector<HTMLElement>("h2")?.focus?.();
+    };
+    const empezar = () => { if (!empezado) { empezado = true; capturar("arranque_empezado", { tema_entrada: form.dataset.tema ?? null }); } };
+    const avanzar = (saltada: boolean) => {
+      empezar();
+      capturar("arranque_pregunta", { pregunta: actual + 1, saltada });
+      if (actual === preguntas.length - 1) form.requestSubmit(); else mostrar(actual + 1);
+    };
+    barra.hidden = false;
+    form.querySelectorAll<HTMLElement>("[data-controles]").forEach((c) => (c.hidden = false));
+    form.querySelector<HTMLElement>("[data-sin-js]")!.hidden = true;
+    preguntas.forEach((p) => p.querySelector("h2")?.setAttribute("tabindex", "-1"));
+
+    // Radios: elegir avanza.
+    form.querySelectorAll<HTMLInputElement>("input[type=radio]").forEach((r) => r.addEventListener("change", () => setTimeout(() => avanzar(false), 160)));
+    // Temas: hasta dos.
+    const casillas = [...form.querySelectorAll<HTMLInputElement>("[data-tema-casilla]")];
+    const valor = form.querySelector<HTMLInputElement>("[data-temas-valor]")!;
+    const aviso = form.querySelector<HTMLElement>("[data-temas-aviso]")!;
+    const orden: string[] = casillas.filter((c) => c.checked).map((c) => c.value);
+    casillas.forEach((c) => c.addEventListener("change", () => {
+      if (c.checked) {
+        orden.push(c.value);
+        if (orden.length > 2) { const fuera = orden.shift(); casillas.find((x) => x.value === fuera)!.checked = false; aviso.classList.remove("hidden"); }
+      } else orden.splice(orden.indexOf(c.value), 1);
+      valor.value = orden.join(",");
+    }));
+    form.querySelectorAll("[data-siguiente]").forEach((b) => b.addEventListener("click", () => avanzar(false)));
+    form.querySelectorAll("[data-saltar]").forEach((b) => b.addEventListener("click", () => {
+      preguntas[actual].querySelectorAll<HTMLInputElement>("input[type=radio], [data-tema-casilla]").forEach((x) => (x.checked = false));
+      if (actual === 1) { orden.length = 0; valor.value = ""; }
+      avanzar(true);
+    }));
+    form.querySelectorAll("[data-atras]").forEach((b) => b.addEventListener("click", () => mostrar(actual - 1)));
+
+    // La tarea y la casilla se quedan en el navegador. Pasan a la cuenta al guardar la ruta.
+    const tarea = form.querySelector<HTMLTextAreaElement>("[data-tarea]")!;
+    const autoriza = form.querySelector<HTMLInputElement>("[data-autoriza]")!;
+    try {
+      const previo = JSON.parse(localStorage.getItem("lucirme-ruta") ?? "{}");
+      if (previo.tarea) tarea.value = previo.tarea;
+      if (previo.autoriza) autoriza.checked = true;
+    } catch {}
+    form.addEventListener("submit", () => {
+      try { localStorage.setItem("lucirme-ruta", JSON.stringify({ tarea: tarea.value.trim(), autoriza: autoriza.checked })); } catch {}
+      capturar("arranque_terminado", { con_tarea: Boolean(tarea.value.trim()), autoriza: autoriza.checked });
+      // Sin temas marcados no se manda t vacío.
+      if (!valor.value) valor.disabled = true;
+    });
+    mostrar(0, false);
+  }
+</script>

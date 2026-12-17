@@ -19,6 +19,9 @@ import BarraProgreso from "../../components/v2/BarraProgreso.astro";
 import RachaPuntos from "../../components/v2/RachaPuntos.astro";
 import ContadorPuntos from "../../components/v2/ContadorPuntos.astro";
 import EstadoAcceso from "../../components/v2/EstadoAcceso.astro";
+import Segmentos from "../../components/equipo/Segmentos.astro";
+import { armarRuta, parametros, siguienteDeRuta, type Respuestas } from "../../data/ruta-personas.ts";
+import { leerRuta } from "../../lib/ruta-db.ts";
 import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
 import { textoPrecio } from "../../data/precios.ts";
 import { codigoDe } from "../../lib/invitaciones.ts";
@@ -93,7 +96,23 @@ const idCanjes = pedidaMuestra ? undefined : idClerk(Astro.locals);
 const canjes = idCanjes && hayBaseDeDatos() ? await misCanjes(sql(), idCanjes).catch(() => []) : [];
 const casillas = [NOMBRE_AL_INVITAR, CORREOS];
 
-const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+// Tu ruta (Personas, corte A, 17 dic 2026): arriba de todo, la semana actual, el siguiente paso con un solo botón y la
+// barra de la ruta. La ruta se vuelve a armar con las reglas desde las respuestas guardadas (db/022). Si la tabla todavía
+// no existe, Mi cuenta sigue como antes y muestra Arma tu ruta.
+const RUTA_MUESTRA: Respuestas = { segmento: "empresa", temas: ["presentar", "prompts"], ia: "chatgpt", ritmo: "1h" };
+const idRuta = pedidaMuestra ? undefined : idClerk(Astro.locals);
+const respuestasRuta = pedidaMuestra
+  ? (estado === "nueva" ? undefined : RUTA_MUESTRA)
+  : idRuta && hayBaseDeDatos() ? await leerRuta(sql(), idRuta).catch(() => undefined) : undefined;
+const miRuta = respuestasRuta && armarRuta(respuestasRuta);
+const estadosRuta: Record<string, string> = pedidaMuestra && miRuta
+  ? Object.fromEntries(miRuta.pasos.slice(0, estado === "terminado" ? miRuta.pasos.length : estado === "mitad" ? 3 : 1).map((x) => [x.paso.slug, "aplicada"]))
+  : sesion.estados ?? {};
+const sigueRuta = miRuta && siguienteDeRuta(miRuta, estadosRuta);
+const hechosRuta = miRuta ? miRuta.pasos.filter((x) => estadosRuta[x.paso.slug] === "aplicada").length : 0;
+const avisoRuta = Astro.url.searchParams.get("ruta");
+
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5";
 const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
 const secundario =
   "inline-flex h-11 items-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto transition-colors duration-150 hover:bg-v2-chip";
@@ -121,6 +140,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
   </div>
   )}
 
+  <div class="bg-v2-lienzo">
   <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-2 px-4 pt-12 sm:px-8">
     <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px] md:tracking-[-1px]">Mi cuenta</h1>
     <p class="text-base leading-6 text-v2-cuerpo">Tu progreso, tus accesos y tus datos en un solo lugar.</p>
@@ -128,6 +148,47 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
 
   <main class="mx-auto flex w-full max-w-[1120px] flex-wrap items-start gap-8 px-4 py-8 sm:px-8">
     <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-8">
+      <section id="tu-ruta" aria-labelledby="t-ruta" class:list={["flex flex-col gap-4 rounded-[28px] border-[0.8px] p-5 sm:p-7", miRuta ? "v2-hero border-v2-marca-borde" : "border-v2-borde bg-v2-tarjeta"]}>
+        {avisoRuta === "guardada" && <p role="status" class="text-sm font-semibold text-v2-accion">Tu ruta quedó guardada.</p>}
+        {avisoRuta === "borrada" && <p role="status" class="text-sm font-semibold text-v2-accion">Borramos tus respuestas. Tu avance sigue igual.</p>}
+        {avisoRuta === "error" && <p role="alert" class="text-sm font-semibold text-v2-error">No pudimos hacer el cambio. Vuelve a intentarlo.</p>}
+        {miRuta ? (
+          <>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="t-ruta" class={h2}>Tu ruta</h2>
+              <span class="text-sm font-bold">{hechosRuta} de {miRuta.pasos.length} pasos</span>
+            </div>
+            <p class="text-sm text-v2-cuerpo">{miRuta.caminos.map((c) => c.titulo).join(" y ")}. {miRuta.porque}</p>
+            <Segmentos estados={miRuta.pasos.map((x) => (estadosRuta[x.paso.slug] === "aplicada" ? "lista" : x.paso.slug === sigueRuta?.paso.slug ? "en-curso" : "pendiente"))} etiqueta={`Tu ruta, ${hechosRuta} de ${miRuta.pasos.length} pasos aplicados`} />
+            {sigueRuta ? (
+              <div class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+                <span class="text-[13px] font-bold text-v2-accion">Semana {sigueRuta.semana} de {miRuta.semanas.length}, tu siguiente paso</span>
+                <span class="text-[22px] font-bold leading-7 text-v2-texto">{sigueRuta.paso.titulo}</span>
+                <p class="text-sm text-v2-cuerpo">{sigueRuta.camino.titulo}, Paso {sigueRuta.numero}.</p>
+                <div><a href={sigueRuta.url} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={evento("siguiente-paso-ruta")}>Seguir mi ruta</a></div>
+              </div>
+            ) : (
+              <p class="font-semibold">Terminaste los pasos gratis de tu ruta.</p>
+            )}
+            <div class="flex flex-wrap items-center gap-x-4">
+              <a href={`/empezar/ruta?${parametros(miRuta.respuestas)}`} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Ver mi ruta completa</a>
+              <a href={`/empezar?${parametros(miRuta.respuestas)}&cambiar=1`} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Cambiar mi ruta</a>
+              {!pedidaMuestra && (
+                <form method="post" action="/api/cuenta/ruta">
+                  <button class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-v2-cuerpo hover:text-v2-texto">Borrar mis respuestas</button>
+                </form>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 id="t-ruta" class={h2}>Arma tu ruta en un minuto</h2>
+            <p class="text-sm text-v2-cuerpo">Cinco preguntas cortas y te decimos por dónde empezar, con los caminos gratis.</p>
+            <div><a href="/empezar" class={secundario} onclick={evento("armar-ruta")}>Armar mi ruta</a></div>
+          </>
+        )}
+      </section>
+
       <section aria-labelledby="t-progreso" class="flex flex-col gap-4">
         <h2 id="t-progreso" class={h2}>Mi progreso</h2>
 
@@ -163,7 +224,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
         }
 
         {
-          sigue && (
+          sigue && !sigueRuta && (
             <div class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
               <span class={`${etiqueta} !text-v2-accion`}>Tu siguiente paso</span>
               <span class="text-[22px] font-bold leading-7 text-v2-texto">{sigue.paso.titulo}</span>
@@ -374,6 +435,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
       </section>
     </div>
   </main>
+  </div>
   <script is:inline define:vars={{ muestra: pedidaMuestra }}>
     (function () {
       // La vista de muestra no guarda ni borra nada.

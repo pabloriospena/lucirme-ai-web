@@ -1,0 +1,174 @@
+---
+// Tu ruta (Personas, corte A, 17 dic 2026; Notion, Definición · Flujo y plan para personas, 3.4, P3).
+// Se ve sin cuenta (decisión 10 de Pablo): caminos por semana, por qué esta ruta, Empezar el Paso 0 y Guardar mi ruta.
+// Las respuestas llegan en la dirección. Sin cuenta, Guardar lleva a Entrar y vuelve aquí con ?guardar=1, donde la ruta
+// se guarda sola con la tarea y la casilla que quedaron en el navegador. El ref de invitación sigue como hoy (LayoutV2).
+// Estilo del lienzo Equipos rediseño. Sin indexar.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import PuntoTarea from "../../components/equipo/PuntoTarea.astro";
+import Segmentos from "../../components/equipo/Segmentos.astro";
+import { armarRuta, leerRespuestas, parametros, siguienteDeRuta } from "../../data/ruta-personas.ts";
+import { idClerk, leerSesion, RUTA_ENTRAR, RUTA_MI_CUENTA } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
+import { usuarioId } from "../../lib/progreso-db.ts";
+import { guardarRuta } from "../../lib/ruta-db.ts";
+
+const sesion = await leerSesion(Astro);
+let error = "";
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const r = leerRespuestas(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
+  const clerkUserId = idClerk(Astro.locals);
+  if (!clerkUserId) return Astro.redirect(`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(`/empezar/ruta?${parametros(r)}&guardar=1`)}`, 303);
+  try {
+    const u = await (Astro.locals as any).currentUser?.();
+    const email = u?.primaryEmailAddress?.emailAddress ?? u?.emailAddresses?.[0]?.emailAddress;
+    if (!email || !hayBaseDeDatos()) throw new Error("Sin correo o sin base");
+    const autoriza = f.get("autoriza") === "1";
+    await guardarRuta(sql(), await usuarioId({ clerkUserId, email }), r, String(f.get("tarea") ?? ""), autoriza);
+    if (autoriza) await registrarAutorizacion(email, "ruta");
+    return Astro.redirect(`${RUTA_MI_CUENTA}?ruta=guardada`, 303);
+  } catch (e) {
+    console.warn("No se pudo guardar la ruta", e);
+    error = "No pudimos guardar tu ruta. Vuelve a intentarlo en un momento.";
+  }
+}
+
+const respuestas = leerRespuestas(Astro.url.searchParams);
+const ruta = armarRuta(respuestas);
+const estados = sesion.conSesion ? sesion.estados ?? {} : {};
+const sigue = siguienteDeRuta(ruta, estados) ?? { ...ruta.pasos[0], indice: 0, semana: 1 };
+const hechos = ruta.pasos.filter((x) => estados[x.paso.slug] === "aplicada").length;
+const params = parametros(respuestas);
+const aqui = `/empezar/ruta${params ? `?${params}` : ""}`;
+const entrar = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(`${aqui}${params ? "&" : "?"}guardar=1`)}`;
+const guardar = sesion.conSesion && Astro.url.searchParams.has("guardar") && !error;
+const nombres = ruta.caminos.map((c) => c.titulo);
+const estadoDe = (slug: string) => (estados[slug] === "aplicada" ? "lista" : slug === sigue.paso.slug ? "en-curso" : "pendiente");
+const secundario = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
+---
+
+<LayoutV2 title="Tu ruta | LuciRMe AI" noindex sesion={sesion}>
+  <div class="bg-v2-lienzo px-4 pb-16 pt-8 sm:px-8">
+    <main class="mx-auto flex w-full max-w-[1120px] flex-col gap-6" data-ruta data-caminos={ruta.caminos.map((c) => c.slug).join(",")} data-generica={ruta.generica ? "1" : undefined}>
+      <section class="v2-hero grid gap-6 rounded-[28px] border-[0.8px] border-v2-marca-borde p-5 sm:p-7 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" aria-labelledby="tu-ruta">
+        <div class="flex flex-col gap-4">
+          <span class="text-[13px] font-bold text-v2-accion">Tu ruta</span>
+          <h1 id="tu-ruta" class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] md:text-[40px] md:tracking-[-1px]">{nombres.join(" y ")}</h1>
+          <p class="text-lg text-v2-cuerpo">{ruta.porque}</p>
+          <dl class="grid grid-cols-3 gap-3">
+            <div class="flex flex-col-reverse justify-end gap-1"><dt class="text-[13px] text-v2-cuerpo">pasos gratis</dt><dd class="text-[30px] font-extrabold leading-none tracking-[-0.8px] sm:text-[40px]">{ruta.pasos.length}</dd></div>
+            <div class="flex flex-col-reverse justify-end gap-1"><dt class="text-[13px] text-v2-cuerpo">{ruta.semanas.length === 1 ? "semana" : "semanas"}</dt><dd class="text-[30px] font-extrabold leading-none tracking-[-0.8px] sm:text-[40px]">{ruta.semanas.length}</dd></div>
+            <div class="flex flex-col-reverse justify-end gap-1"><dt class="text-[13px] text-v2-cuerpo">{ruta.caminos.length === 1 ? "camino" : "caminos"}</dt><dd class="text-[30px] font-extrabold leading-none tracking-[-0.8px] sm:text-[40px]">{ruta.caminos.length}</dd></div>
+          </dl>
+          <Segmentos estados={ruta.pasos.map((x) => estadoDe(x.paso.slug))} etiqueta={`Tu ruta, ${hechos} de ${ruta.pasos.length} pasos aplicados`} />
+          {ruta.generica && <p class="text-sm text-v2-cuerpo">Tu ruta mejora si respondes las preguntas. <a href="/empezar" class="font-semibold text-v2-accion">Responderlas</a></p>}
+        </div>
+        <div class="flex flex-col gap-3.5 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-[22px]">
+          <p class="text-[13px] font-bold text-v2-accion">Semana {sigue.semana}, tu primer paso</p>
+          <p class="text-xl font-bold leading-snug">{sigue.paso.titulo}</p>
+          <p class="text-sm text-v2-cuerpo">{sigue.camino.titulo}, Paso {sigue.numero}. Gratis.</p>
+          <a href={sigue.url} class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover" data-empezar>
+            Empezar el Paso {sigue.numero}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          <div class="flex-1"></div>
+          {error && <p role="alert" class="text-sm font-semibold text-v2-error">{error}</p>}
+          {sesion.conSesion ? (
+            <form method="post" class="flex flex-col gap-2" data-guardar={guardar ? "auto" : "1"}>
+              {respuestas.segmento && <input type="hidden" name="s" value={respuestas.segmento} />}
+              {respuestas.temas.length > 0 && <input type="hidden" name="t" value={respuestas.temas.join(",")} />}
+              {respuestas.ia && <input type="hidden" name="ia" value={respuestas.ia} />}
+              {respuestas.ritmo && <input type="hidden" name="r" value={respuestas.ritmo} />}
+              <input type="hidden" name="tarea" value="" data-tarea />
+              <input type="hidden" name="autoriza" value="" data-autoriza />
+              {guardar && <p role="status" class="text-sm font-semibold text-v2-accion">Tu cuenta está lista. Guardando tu ruta.</p>}
+              <button class={secundario}>Guardar mi ruta</button>
+            </form>
+          ) : (
+            <div class="flex flex-col gap-2">
+              <p class="text-sm text-v2-cuerpo">Crea tu cuenta con Google o con un código al correo. Guardas tu ruta y tu avance.</p>
+              <a href={entrar} class={secundario} data-guardar-entrar>Guardar mi ruta</a>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-4" aria-labelledby="semanas">
+        <div class="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="semanas" class="text-[22px] font-bold">Semana a semana</h2>
+          <a href={`/empezar?${params}${params ? "&" : ""}cambiar=1`} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion" data-cambiar>Cambiar mis respuestas</a>
+        </div>
+        <ol class="grid gap-4 md:grid-cols-2">
+          {ruta.semanas.map((s) => (
+            <li class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+              <div class="flex items-baseline justify-between gap-3">
+                <h3 class="text-lg font-bold">Semana {s.n}</h3>
+                <span class="text-sm text-v2-cuerpo">{s.pasos.length === 1 ? "1 paso" : `${s.pasos.length} pasos`}</span>
+              </div>
+              <ul class="flex flex-col">
+                {s.pasos.map((x) => {
+                  const e = estadoDe(x.paso.slug);
+                  return (
+                    <li>
+                      <a href={x.url} class:list={["flex min-h-14 items-center gap-3 rounded-[14px] border-[1.5px] px-2 py-2", e === "en-curso" ? "border-v2-accion bg-v2-marca-tinte" : "border-transparent hover:bg-v2-chip"]}>
+                        <PuntoTarea estado={e} n={x.numero} />
+                        <span class="flex min-w-0 flex-col">
+                          <span class="text-[13px] text-v2-suave">{x.camino.titulo}, Paso {x.numero}</span>
+                          <span class:list={["text-[15px] leading-snug", e === "en-curso" ? "font-extrabold" : "font-semibold"]}>{x.paso.titulo}</span>
+                        </span>
+                        <span class="sr-only">{e === "lista" ? ", aplicado" : e === "en-curso" ? ", tu siguiente paso" : ""}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+                {s.pagos.map((p) => (
+                  <li>
+                    <a href={p.url} class="mt-1 flex min-h-14 items-center gap-3 rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-2 py-2">
+                      <span class="grid h-8 w-8 flex-none place-items-center rounded-full text-v2-pago-texto" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                      </span>
+                      <span class="flex min-w-0 flex-col">
+                        <span class="text-[13px] font-semibold text-v2-pago-texto">{p.camino.titulo}, de pago</span>
+                        <span class="text-[15px] font-semibold leading-snug">{p.paso.titulo}</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <p class="text-sm text-v2-suave">Tu ruta trae solo pasos gratis. Al final de cada camino ves su parte de pago, por si quieres seguir.</p>
+    </main>
+  </div>
+</LayoutV2>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>("[data-ruta]");
+  const capturar = (evento: string, props: Record<string, unknown> = {}) => (window as any).posthog?.capture(evento, { producto: "personas", ...props });
+  if (raiz) {
+    const caminos = raiz.dataset.caminos?.split(",") ?? [];
+    const params = new URLSearchParams(location.search);
+    capturar("ruta_vista", { caminos, generica: Boolean(raiz.dataset.generica) });
+    if (params.has("cambiada")) capturar("ruta_cambiada", { caminos });
+    const form = raiz.querySelector<HTMLFormElement>("[data-guardar]");
+    if (form) {
+      // La tarea y la casilla vienen del navegador. Sin casilla, la tarea no se guarda.
+      try {
+        const previo = JSON.parse(localStorage.getItem("lucirme-ruta") ?? "{}");
+        if (previo.autoriza) {
+          form.querySelector<HTMLInputElement>("[data-autoriza]")!.value = "1";
+          form.querySelector<HTMLInputElement>("[data-tarea]")!.value = String(previo.tarea ?? "").slice(0, 300);
+        }
+      } catch {}
+      form.addEventListener("submit", () => {
+        capturar("ruta_guardada", { caminos });
+        try { localStorage.removeItem("lucirme-ruta"); } catch {}
+      });
+      if (form.dataset.guardar === "auto") form.requestSubmit();
+    }
+  }
+</script>

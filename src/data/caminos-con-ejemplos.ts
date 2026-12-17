@@ -4,7 +4,7 @@
 // Sigue con otro camino, con CAMINOS_VISIBLES (Pablo, 10 dic 2026).
 import { CAMINOS, type Camino, type PasoCamino } from "./caminos.ts";
 import { RUTA_CLAUDE_DATA } from "./ruta-claude.ts";
-import { RUTA_EVIDENCIA_DATA } from "./ruta-evidencia";
+import { RUTA_EVIDENCIA_DATA } from "./ruta-evidencia.ts";
 import { PASOS_WEB, urlPasoWeb, WEB_PORTADA } from "./web-camino.ts";
 import { ofertaDe, SLUG_PASOS_5_A_7_CLAUDE, SLUG_KIT_EVIDENCIA } from "./oferta-caminos.ts";
 import { PASO_CON_PLAN_DE_CLAUDE } from "./ruta-claude.ts";
