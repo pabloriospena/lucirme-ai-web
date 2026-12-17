@@ -9,6 +9,8 @@ import { POSES } from "../../data/personaje.ts";
 import { PUNTOS, type Avance } from "../../lib/avance.ts";
 import { avanceMuestra, idClerk, leerSesion, type SesionV2 } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { armarRuta, siguienteDeRuta } from "../../data/ruta-personas.ts";
+import { leerRuta } from "../../lib/ruta-db.ts";
 
 const muestra = Astro.url.searchParams.get("muestra");
 const slug = muestra ? "ruta-product-paso-2" : (Astro.url.searchParams.get("paso") ?? "");
@@ -20,6 +22,9 @@ let sesion: SesionV2 = await leerSesion(Astro);
 let cerrado = muestra === "camino";
 let aplicados = muestra === "camino" ? gratis.length : 3;
 let siguiente = muestra ? 3 : -1;
+// Personas, corte A: si el paso está en la ruta de la persona, lo que sigue es el siguiente de su ruta, no el del camino.
+let deRuta: ReturnType<typeof siguienteDeRuta>;
+let enRuta = false;
 let avance: Avance | undefined = muestra
   ? { ...avanceMuestra("mitad"), racha: 4, hoyCuenta: true, puntos: muestra === "camino" ? 105 : 35, dias: ["hecho", "hecho", "libre", "hecho", "hecho", "pendiente", "pendiente"] }
   : undefined;
@@ -39,6 +44,12 @@ if (!muestra) {
   aplicados = gratis.filter((p) => estados[p.slug] === "aplicada").length;
   siguiente = gratis.findIndex((p) => estados[p.slug] !== "aplicada" && !p.proximamente);
   avance = sesion.avance;
+  const respuestas = await leerRuta(sql(), clerkId).catch(() => undefined);
+  if (respuestas) {
+    const ruta = armarRuta(respuestas);
+    enRuta = ruta.pasos.some((x) => x.paso.slug === slug);
+    if (enRuta) deRuta = siguienteDeRuta(ruta, estados);
+  }
 }
 const total = gratis.length;
 const faltan = total - aplicados;
@@ -50,6 +61,7 @@ const colores = ["bg-v2-accion", "bg-v2-marca-borde", "bg-v2-accion-hover"];
 // Posiciones fijas para que la lluvia se vea igual cada vez, con hasta 250 ms de retraso.
 const confeti = Array.from({ length: 28 }, (_, i) => ({ x: (i * 37) % 97, ms: (i * 89) % 251 }));
 const evento = `if (window.posthog) { window.posthog.capture('${cerrado ? "camino_cerrado_visto" : "logro_paso_visto"}', { camino: '${camino.slug}' }); }`;
+const eventoRuta = enRuta ? `if (window.posthog) { window.posthog.capture('paso_ruta_completado', { producto: 'personas', camino: '${camino.slug}', paso: '${slug}' }); }` : "";
 ---
 
 <LayoutV2 title={`${cerrado ? "Camino cerrado" : "Paso aplicado"} | LuciRMe AI`} noindex sesion={sesion} sinAvance>
@@ -82,7 +94,9 @@ const evento = `if (window.posthog) { window.posthog.capture('${cerrado ? "camin
     {cerrado ? (
       <>
         <p class="v2-pop self-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-2 text-base font-bold text-v2-accion">+{PUNTOS.camino} puntos. Llevas {avance!.puntos}.</p>
-        <a href="/#caminos" class={color} data-accion-principal>Elegir mi siguiente camino</a>
+        {deRuta
+          ? <a href={deRuta.url} class={color} data-accion-principal>Seguir mi ruta, {deRuta.camino.titulo} Paso {deRuta.numero}</a>
+          : <a href="/#caminos" class={color} data-accion-principal>Elegir mi siguiente camino</a>}
         {slug === "crear-imagenes-ia" && <OfertaAtajosVisuales />}
       </>
     ) : (
@@ -92,17 +106,26 @@ const evento = `if (window.posthog) { window.posthog.capture('${cerrado ? "camin
           <p class="text-[22px] font-bold leading-[1.2] text-v2-texto">{avance!.racha === 1 ? "1 día seguido" : `${avance!.racha} días seguidos`}. Hoy ya cuenta!</p>
           <SemanaRacha dias={avance!.dias} />
         </section>
-        {sigue && (
+        {deRuta && (
+          <section aria-labelledby="t-sigue" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde p-5">
+            <h2 id="t-sigue" class="text-sm font-semibold text-v2-suave">Sigue en tu ruta, semana {deRuta.semana}</h2>
+            <p class="text-lg font-bold text-v2-texto">{deRuta.paso.titulo}</p>
+            <p class="text-base text-v2-cuerpo">{deRuta.camino.titulo}, Paso {deRuta.numero}. Gratis</p>
+          </section>
+        )}
+        {deRuta && <a href={deRuta.url} class={color} data-accion-principal>Seguir mi ruta</a>}
+        {!enRuta && sigue && (
           <section aria-labelledby="t-sigue" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde p-5">
             <h2 id="t-sigue" class="text-sm font-semibold text-v2-suave">Sigue</h2>
             <p class="text-lg font-bold text-v2-texto">{sigue.titulo}</p>
             <p class="text-base text-v2-cuerpo">Gratis</p>
           </section>
         )}
-        {sigue && <a href={sigue.url} class={color} data-accion-principal>Seguir con el paso {siguiente + 1}</a>}
+        {!enRuta && sigue && <a href={sigue.url} class={color} data-accion-principal>Seguir con el paso {siguiente + 1}</a>}
         <a href={urlCamino(camino)} class={secundario}>Por hoy está bien</a>
       </>
     )}
   </main>
   <script is:inline set:html={evento}></script>
+  {eventoRuta && <script is:inline set:html={eventoRuta}></script>}
 </LayoutV2>
