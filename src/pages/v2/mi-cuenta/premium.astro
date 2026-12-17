@@ -1,0 +1,227 @@
+---
+// Mi suscripción (Personas, corte B, pantalla P12 de la definición del 15 dic 2026): plan, renovación o fin del periodo,
+// pagar el siguiente periodo en pesos, pago fallido con 7 días de gracia y cancelar con el motivo en una línea.
+// Vuelta de Wompi: ?id=<transacción>. La página espera el aviso y se actualiza sola, como Plan y pago de Teams.
+// Para revisar el diseño sin cuenta: ?muestra=activa, polar, por-renovar, gracia, cancelada, vencida, sin o confirmando.
+import LayoutV2 from "../../../layouts/LayoutV2.astro";
+import { idClerk, leerSesion, RUTA_ENTRAR } from "../../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { formato, hoyBogota, sumarDias, sumarMeses } from "../../../lib/pagos-teams.ts";
+import {
+  enlacePolarPremium, estadoPremium, GRACIA_PREMIUM, leerPremium, MESES_PREMIUM, pagoPremiumConfirmado, portalPolarPremium,
+  textoPremium, tienePremium, valorPremium, wompiPremiumListo, type MiPremium,
+} from "../../../lib/premium.ts";
+
+const RUTA = "/v2/mi-cuenta/premium";
+const q = Astro.url.searchParams;
+const muestra = q.get("muestra");
+const hoy = hoyBogota();
+
+const ejemplo = (m: string): MiPremium | undefined => {
+  const pagos = (hasta: string, proveedor = "wompi") => [{
+    id: "muestra", proveedor, meses: proveedor === "wompi" ? 3 : 1, monto: proveedor === "wompi" ? 78000 : 8,
+    moneda: (proveedor === "wompi" ? "COP" : "USD") as "COP" | "USD", dia: sumarDias(hasta, proveedor === "wompi" ? -89 : -29), hasta,
+  }];
+  const con = (proveedor: "wompi" | "polar", hasta: string, cancelada = false): MiPremium => ({
+    proveedor, pagadoHasta: hasta, cancelada, estado: estadoPremium(proveedor, hasta, cancelada, hoy),
+    accesoHasta: proveedor === "wompi" ? sumarDias(hasta, GRACIA_PREMIUM) : undefined, pagos: pagos(hasta, proveedor),
+  });
+  if (m === "activa") return con("wompi", sumarMeses(hoy, 2));
+  if (m === "polar") return con("polar", sumarDias(hoy, 20));
+  if (m === "por-renovar") return con("wompi", sumarDias(hoy, 4));
+  if (m === "gracia") return con("wompi", sumarDias(hoy, -3));
+  if (m === "cancelada") return con("wompi", sumarDias(hoy, 25), true);
+  if (m === "vencida") return con("wompi", sumarDias(hoy, -20));
+  return undefined;
+};
+
+const sesion = muestra ? undefined : await leerSesion(Astro);
+if (!muestra && !sesion?.conSesion) return Astro.redirect(`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(RUTA)}`);
+
+let mio: MiPremium | undefined;
+let usuario: string | undefined;
+let falla = false;
+if (muestra) mio = ejemplo(muestra);
+else if (hayBaseDeDatos()) {
+  try {
+    const [u] = await sql()`select id from usuarios where clerk_user_id = ${idClerk(Astro.locals)}`;
+    usuario = u?.id as string | undefined;
+    mio = usuario ? await leerPremium(sql(), usuario, hoy) : undefined;
+  } catch (e) {
+    console.warn("[premium] No se pudo leer Mi suscripción", e);
+    falla = true;
+  }
+}
+
+// Vuelta de Wompi: si el aviso no llegó, se pregunta a Wompi si la rechazó y si no, se espera hasta 10 minutos.
+let confirmando: { estado: "esperando" | "listo" | "rechazado" | "tarde"; transaccion: string } | undefined;
+const transaccion = q.get("id") ?? "";
+const intento = Math.min(Number(q.get("intento")) || 0, 1000);
+if (muestra === "confirmando") confirmando = { estado: "esperando", transaccion: "muestra" };
+else if (usuario && /^[A-Za-z0-9_-]{4,80}$/.test(transaccion)) {
+  if (await pagoPremiumConfirmado(sql(), usuario, transaccion).catch(() => false)) confirmando = { estado: "listo", transaccion };
+  else {
+    let rechazado = false;
+    try {
+      const r = await fetch(`https://production.wompi.co/v1/transactions/${encodeURIComponent(transaccion)}`, { signal: AbortSignal.timeout(4000) });
+      const estado = r.ok ? (await r.json())?.data?.status : undefined;
+      rechazado = estado === "DECLINED" || estado === "VOIDED" || estado === "ERROR";
+    } catch {}
+    confirmando = { estado: rechazado ? "rechazado" : intento >= 120 ? "tarde" : "esperando", transaccion };
+  }
+}
+const siguiente = confirmando?.estado === "esperando" && !muestra ? `${RUTA}?id=${encodeURIComponent(transaccion)}&intento=${intento + 1}` : undefined;
+
+const dia = (d: string) => new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+const conPremium = tienePremium(mio?.estado);
+const enPesos = !mio || mio.proveedor === "wompi";
+const renovar = enPesos || !conPremium;
+const pesosListo = muestra ? true : wompiPremiumListo();
+const portal = portalPolarPremium();
+const avisoCancelar = q.get("cancelar");
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
+const secundario = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
+const primario = "inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const nombreMeses = (m: number) => (m === 1 ? "1 mes" : `${m} meses`);
+const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "vencida", "sin", "confirmando"];
+---
+
+<LayoutV2 title="Mi suscripción | LuciRMe AI" noindex sesion={sesion}>
+  {muestra && (
+    <div class="bg-v2-superficie px-4 py-2 text-center text-xs text-v2-cuerpo">
+      <p>Vista de ejemplo para revisar el diseño. Datos de muestra, sin cuenta real.</p>
+      <nav aria-label="Estados de muestra" class="mt-1 flex flex-wrap justify-center gap-x-4">
+        {muestras.map((m) => <a href={`?muestra=${m}`} class:list={["inline-flex min-h-11 items-center font-semibold", m === muestra ? "text-v2-texto underline" : "text-v2-accion"]}>{m}</a>)}
+      </nav>
+    </div>
+  )}
+  <div class="bg-v2-lienzo px-4 pb-16 pt-8 sm:px-8">
+    <main class="mx-auto flex w-full max-w-[760px] flex-col gap-6" data-mi-premium data-estado={mio?.estado ?? "sin"}>
+      <div class="flex flex-col gap-1">
+        <a href="/v2/mi-cuenta" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Volver a Mi cuenta</a>
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">Mi suscripción</h1>
+      </div>
+
+      {confirmando && (
+        confirmando.estado === "esperando" ? (
+          <section class={tarjeta} role="status">
+            <h2 class="text-[22px] font-bold">Confirmando tu pago</h2>
+            <p class="text-v2-cuerpo">Esta página se actualiza sola. Apenas Wompi nos avise, tu Premium queda activo.</p>
+          </section>
+        ) : confirmando.estado === "listo" ? (
+          <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Tu pago quedó. Ya tienes Premium.</p>
+        ) : confirmando.estado === "rechazado" ? (
+          <p role="alert" class="text-sm text-v2-error">Tu pago no pasó. Puedes intentar otra vez o con otro medio de pago.</p>
+        ) : (
+          <p role="alert" class="text-sm text-v2-error">Tu pago todavía no se confirma. Escríbele a Pablo con la referencia {confirmando.transaccion} y lo revisa contigo.</p>
+        )
+      )}
+      {avisoCancelar === "ok" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Listo, cancelaste Premium. Sigues con todo hasta el final de lo que pagaste.</p>}
+      {avisoCancelar === "portal" && <p role="alert" class="text-sm text-v2-error">Anotamos tu motivo. Para detener la renovación en dólares, escríbele a Pablo y lo hace contigo.</p>}
+      {avisoCancelar === "error" && <p role="alert" class="text-sm text-v2-error">No pudimos cancelar ahora. Intenta otra vez en un momento.</p>}
+      {falla && <p role="alert" class="text-sm text-v2-error">No pudimos leer tu suscripción. Recarga la página en un momento.</p>}
+
+      <section class:list={[tarjeta, conPremium && "v2-hero border-v2-marca-borde"]} aria-labelledby="t-plan">
+        <span class="text-[13px] font-bold text-v2-accion">Premium</span>
+        {!mio ? (
+          <>
+            <h2 id="t-plan" class="text-[22px] font-bold">Todavía no tienes Premium</h2>
+            <p class="text-v2-cuerpo">Todo el contenido de pago de los caminos, la sesión en vivo de cada semana y todas sus grabaciones, por {textoPremium("COP")} o {textoPremium("USD")}.</p>
+            <div><a href="/premium?desde=mi-suscripcion" class={primario}>Ver Premium</a></div>
+          </>
+        ) : (
+          <>
+            <h2 id="t-plan" class="text-[22px] font-bold">
+              {conPremium ? "Tienes Premium" : "Tu Premium terminó"}
+            </h2>
+            {mio.estado === "activa" && mio.proveedor === "polar" && (
+              <p class="text-v2-cuerpo">Se renueva sola cada mes con Polar{mio.pagadoHasta && mio.pagadoHasta >= hoy ? `. El próximo cobro es el ${dia(mio.pagadoHasta)}` : ""}.</p>
+            )}
+            {mio.estado === "activa" && mio.proveedor === "wompi" && mio.pagadoHasta && <p class="text-v2-cuerpo">Pagado hasta el {dia(mio.pagadoHasta)}.</p>}
+            {mio.estado === "por-renovar" && mio.pagadoHasta && (
+              <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Tu periodo termina el {dia(mio.pagadoHasta)}. Paga el siguiente para seguir sin pausa.</p>
+            )}
+            {mio.estado === "gracia" && mio.pagadoHasta && mio.accesoHasta && (
+              <p role="alert" class="text-sm text-v2-error">Lo pagado terminó el {dia(mio.pagadoHasta)}. Sigues con Premium {GRACIA_PREMIUM} días más, hasta el {dia(mio.accesoHasta)}. Paga el siguiente periodo para no perder el acceso.</p>
+            )}
+            {mio.estado === "cancelada" && mio.pagadoHasta && (
+              <p class="text-v2-cuerpo">Cancelaste Premium. Sigues con todo hasta el {dia(mio.pagadoHasta)} y nada se borra.</p>
+            )}
+            {(mio.estado === "vencida" || mio.estado === "terminada") && (
+              <p class="text-v2-cuerpo">Sigues con tu cuenta, tu ruta, tu avance, tus puntos y lo que compraste suelto. Si vuelves a Premium, todo sigue donde estaba.</p>
+            )}
+            {mio.proveedor === "polar" && portal && conPremium && (
+              <div><a href={portal} class={secundario}>Cambiar mi medio de pago en Polar</a></div>
+            )}
+          </>
+        )}
+      </section>
+
+      {mio && renovar && (
+        <section class={tarjeta} aria-labelledby="t-renovar">
+          <h2 id="t-renovar" class="text-[22px] font-bold">{conPremium ? "Pagar el siguiente periodo" : "Volver a Premium"}</h2>
+          {pesosListo ? (
+            <form method="get" action="/api/premium/pagar" class="flex flex-col gap-3" data-pagar>
+              <input type="hidden" name="con" value="wompi" />
+              <fieldset class="flex flex-col gap-2">
+                <legend class="mb-1 text-sm font-semibold">{conPremium ? "Se suma al final de lo que ya pagaste" : "Pagas por adelantado"}</legend>
+                {MESES_PREMIUM.map((m, i) => (
+                  <label class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] border-v2-borde px-3 py-2 has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
+                    <input type="radio" name="meses" value={m} checked={i === 0} class="h-5 w-5 accent-[var(--color-v2-accion)]" />
+                    <span class="text-[15px] font-bold">{nombreMeses(m)}, {formato(valorPremium(m, "COP"), "COP")}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <button type="submit" class:list={[mio.estado === "activa" || mio.estado === "cancelada" ? secundario : primario, "cursor-pointer"]}>Pagar con Wompi</button>
+            </form>
+          ) : (
+            <p class="text-sm font-semibold text-v2-suave">El pago en pesos abre pronto.</p>
+          )}
+          {!conPremium && enlacePolarPremium() && <a href="/premium?moneda=USD" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Pagar en dólares desde otro país</a>}
+        </section>
+      )}
+
+      {mio && mio.pagos.length > 0 && (
+        <section class={tarjeta} aria-labelledby="t-pagos">
+          <h2 id="t-pagos" class="text-[22px] font-bold">Tus pagos</h2>
+          <ul class="flex flex-col">
+            {mio.pagos.map((p) => (
+              <li class="flex flex-wrap items-baseline justify-between gap-2 border-t-[0.8px] border-v2-borde py-3">
+                <span class="text-[15px] font-semibold">{dia(p.dia)}, {nombreMeses(p.meses)}</span>
+                <span class="text-sm text-v2-cuerpo">{formato(p.monto, p.moneda)} con {p.proveedor === "polar" ? "Polar" : "Wompi"}, hasta el {dia(p.hasta)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {mio && conPremium && !mio.cancelada && (
+        <section id="cancelar" class={tarjeta} aria-labelledby="t-cancelar">
+          <h2 id="t-cancelar" class="text-[22px] font-bold">Cancelar Premium</h2>
+          <p class="text-v2-cuerpo">
+            {mio.proveedor === "polar"
+              ? "Sigues con Premium hasta el final del mes pagado. Después de contarnos por qué, te llevamos a Polar para detener la renovación."
+              : "Sigues con Premium hasta el final de lo que pagaste. Nada se borra."}
+          </p>
+          <form method="post" action="/api/premium/cancelar" class="flex flex-col gap-3" data-cancelar>
+            <label for="motivo" class="text-sm font-semibold">¿Por qué cancelas?</label>
+            <input id="motivo" name="motivo" required maxlength="300" class="min-h-11 rounded-[12px] border-[0.8px] border-v2-control bg-v2-fondo px-3 text-base" />
+            {avisoCancelar === "motivo" && <p role="alert" class="text-sm text-v2-error">Cuéntanos el motivo en una línea para poder cancelar.</p>}
+            <div><button type="submit" class:list={[secundario, "cursor-pointer"]} disabled={Boolean(muestra)}>Cancelar mi suscripción</button></div>
+          </form>
+        </section>
+      )}
+    </main>
+  </div>
+  {siguiente && <div data-recargar={siguiente} hidden></div>}
+</LayoutV2>
+
+<script>
+  const r = document.querySelector<HTMLElement>("[data-recargar]");
+  if (r) setTimeout(() => location.replace(r.dataset.recargar!), 5000);
+  const raiz = document.querySelector<HTMLElement>("[data-mi-premium]");
+  raiz?.querySelector("form[data-pagar]")?.addEventListener("submit", (ev) => {
+    const meses = new FormData(ev.target as HTMLFormElement).get("meses");
+    (window as any).posthog?.capture("suscripcion_iniciada", { producto: "personas", proveedor: "wompi", meses: Number(meses) || undefined, origen: "mi-suscripcion" });
+  });
+</script>

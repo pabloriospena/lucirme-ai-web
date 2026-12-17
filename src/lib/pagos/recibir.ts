@@ -7,7 +7,8 @@ import { wompi } from "./wompi.ts";
 import { PRODUCTOS } from "./productos.ts";
 import { aplicarPagoComparopoliza, esReferenciaComparopoliza } from "./comparopoliza.ts";
 import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTeams, type AlAplicar } from "../pagos-teams.ts";
-import { capturarTeams, type EventoTeams } from "../medicion.ts";
+import { capturar, capturarTeams, type EventoTeams } from "../medicion.ts";
+import { anotarPolarPremium, aplicarWompiPremium, esAvisoPolarPremium, esReferenciaPremium } from "../premium.ts";
 
 // Eventos de Teams según lo que hizo el aviso. Repetidos o ignorados no se miden.
 const EVENTO_TEAMS: Record<string, EventoTeams> = {
@@ -45,10 +46,23 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   if (proveedor.id === "polar" && esAvisoPolarTeams(cuerpo)) {
     return json({ ok: true, teams: await aplicarPolarTeams(sql(), cuerpo, medirTeams) });
   }
+  // Premium de personas en pesos: referencia lp_. Ver premium.ts.
+  if (proveedor.id === "wompi" && esReferenciaPremium(String(tx?.reference ?? ""))) {
+    const r = await aplicarWompiPremium(sql(), tx);
+    if (r.usuarioId && (r.estado === "activado" || r.estado === "renovado")) {
+      await capturar("suscripcion_confirmada", r.usuarioId, { producto: "personas", proveedor: "wompi", meses: r.meses, resultado: r.estado });
+    }
+    return json({ ok: true, premium: r.estado });
+  }
+  // Premium en dólares: se anota el estado para Mi suscripción y el acceso sigue por aplicarEvento, como desde el 9 dic.
+  let premium: string | undefined;
+  if (proveedor.id === "polar" && esAvisoPolarPremium(cuerpo)) {
+    try { premium = await anotarPolarPremium(sql(), cuerpo); } catch (e) { console.warn("[premium] No se anotó el aviso de Polar", e); }
+  }
   const evento = proveedor.leer(cuerpo);
-  if (!evento) return json({ ok: true, ignorado: "evento-sin-accion" });
+  if (!evento) return json({ ok: true, ignorado: "evento-sin-accion", premium });
   const lista = PRODUCTOS[proveedor.id] ?? {};
   const producto = Object.hasOwn(lista, evento.productoId) ? lista[evento.productoId] : undefined;
   if (!producto) return json({ ok: true, ignorado: "producto-sin-contenido" });
-  return json({ ok: true, estado: await aplicarEvento(sql(), proveedor.id, evento, producto) });
+  return json({ ok: true, estado: await aplicarEvento(sql(), proveedor.id, evento, producto), premium });
 };

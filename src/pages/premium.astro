@@ -1,0 +1,164 @@
+---
+// Premium (Personas, corte B, pantalla P8 de la definición del 15 dic 2026). Qué incluye, precio según el país,
+// la sesión de cada semana, preguntas frecuentes y Suscribirme. Estilo del lienzo Equipos rediseño (17 dic 2026).
+// Precio y pago: Reglas sección 3 (8 USD al mes con Polar; 26.000 COP al mes con Wompi, por adelantado 1, 3 o 12 meses,
+// 12 al precio de 10). Día y hora de la sesión: Pablo los decide antes de la primera (decisiones 7 y 12), aquí no van.
+// Sin indexar: la suscripción no se menciona en redes ni en la web hasta que Pablo la lance (Reglas sección 3).
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import { idClerk, leerSesion, RUTA_ENTRAR } from "../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../lib/db.ts";
+import { formato, mesesCobrados } from "../lib/pagos-teams.ts";
+import {
+  enlacePolarPremium, leerPremium, MESES_PREMIUM, monedaDe, PRECIO_PREMIUM, textoPremium, tienePremium, valorPremium, wompiPremiumListo,
+} from "../lib/premium.ts";
+
+const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"), Astro.url.searchParams.get("moneda"));
+const sesion = await leerSesion(Astro);
+const clerkId = idClerk(Astro.locals);
+let yaPremium = false;
+if (sesion.conSesion && clerkId && hayBaseDeDatos()) {
+  try {
+    const [u] = await sql()`select id from usuarios where clerk_user_id = ${clerkId}`;
+    const p = u ? await leerPremium(sql(), u.id as string) : undefined;
+    yaPremium = tienePremium(p?.estado);
+  } catch {}
+}
+const pagoListo = moneda === "COP" ? wompiPremiumListo() : Boolean(enlacePolarPremium());
+const entrar = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(`/premium?moneda=${moneda}`)}`;
+const otraMoneda = moneda === "COP" ? { href: "?moneda=USD", texto: "¿Pagas desde otro país? Ver en dólares" } : { href: "?moneda=COP", texto: "¿Estás en Colombia? Ver en pesos" };
+const nombreMeses = (m: number) => (m === 1 ? "1 mes" : `${m} meses`);
+
+const incluye = [
+  "Todo el contenido de pago de los caminos, mientras sigas en Premium.",
+  "Una sesión en vivo con Pablo cada semana, solo para Premium.",
+  "Las grabaciones de todas las sesiones, también las de las sesiones gratis.",
+];
+const preguntas = [
+  {
+    p: "¿Se renueva sola?",
+    r: moneda === "USD"
+      ? "Sí. En dólares, Polar la cobra cada mes hasta que la canceles."
+      : "No. En pesos pagas por adelantado 1, 3 o 12 meses. Siete días antes del final te avisamos en Mi cuenta para pagar el siguiente periodo.",
+  },
+  { p: "¿Puedo cancelar?", r: "Sí, cuando quieras, desde Mi suscripción. Sigues con Premium hasta el final de lo que pagaste." },
+  {
+    p: "¿Qué pasa si se termina?",
+    r: "Te quedas con tu cuenta, tu ruta, tu avance, tus puntos y lo que hayas comprado suelto. Dejas de ver el contenido que abría Premium y las grabaciones. Si vuelves, todo sigue donde estaba.",
+  },
+  { p: "¿Puedo seguir comprando cada contenido suelto?", r: "Sí. Cada contenido de pago se sigue pudiendo comprar suelto o abrir con puntos." },
+  { p: "¿Qué no incluye por ahora?", r: "La Revisión asíncrona, que sigue aparte con su precio." },
+];
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
+---
+
+<LayoutV2 title="Premium | LuciRMe AI" description="Todo el contenido de pago de los caminos, la sesión en vivo de cada semana y sus grabaciones." noindex sesion={sesion}>
+  <div class="bg-v2-lienzo px-4 pb-16 pt-8 sm:px-8">
+    <main class="mx-auto flex w-full max-w-[1120px] flex-col gap-6" data-premium data-moneda={moneda}>
+      <section class="v2-hero grid gap-6 rounded-[28px] border-[0.8px] border-v2-marca-borde p-5 sm:p-7 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" aria-labelledby="t-premium">
+        <div class="flex flex-col gap-4">
+          <span class="text-[13px] font-bold text-v2-accion">Premium</span>
+          <h1 id="t-premium" class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] md:text-[40px] md:tracking-[-1px]">Ábrelo todo con Premium</h1>
+          <p class="text-lg text-v2-cuerpo">Todo el contenido de pago de los caminos, la sesión en vivo de cada semana y todas sus grabaciones.</p>
+          <ul class="flex flex-col gap-2.5">
+            {incluye.map((i) => (
+              <li class="flex items-start gap-2.5 text-base leading-6">
+                <span class="mt-0.5 flex-none text-v2-accion" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+                </span>
+                {i}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div class="flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-[22px]" aria-labelledby="t-precio">
+          <h2 id="t-precio" class="sr-only">Precio</h2>
+          <p class="flex items-baseline gap-2">
+            <span class="text-[34px] font-extrabold leading-none tracking-[-0.9px]">{formato(PRECIO_PREMIUM[moneda], moneda)}</span>
+            <span class="text-sm text-v2-cuerpo">al mes</span>
+          </p>
+          {yaPremium ? (
+            <>
+              <p class="text-base font-bold">Ya tienes Premium.</p>
+              <a href="/v2/mi-cuenta/premium" class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Ver mi suscripción</a>
+            </>
+          ) : moneda === "COP" ? (
+            <form method="get" action="/api/premium/pagar" class="flex flex-col gap-3" data-pagar>
+              <input type="hidden" name="con" value="wompi" />
+              <fieldset class="flex flex-col gap-2" disabled={sesion.conSesion && !pagoListo}>
+                <legend class="mb-1 text-sm font-semibold">Pagas por adelantado</legend>
+                {MESES_PREMIUM.map((m, i) => (
+                  <label class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] border-v2-borde px-3 py-2 has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
+                    <input type="radio" name="meses" value={m} checked={i === 0} class="h-5 w-5 accent-[var(--color-v2-accion)]" />
+                    <span class="flex flex-1 flex-col">
+                      <span class="text-[15px] font-bold">{nombreMeses(m)}, {formato(valorPremium(m, "COP"), "COP")}</span>
+                      {mesesCobrados(m) < m && <span class="text-[13px] text-v2-cuerpo">Pagas 10 meses y tienes 12</span>}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              {!sesion.conSesion ? (
+                <a href={entrar} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Crear mi cuenta para suscribirme</a>
+              ) : pagoListo ? (
+                <button type="submit" class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Pagar con Wompi</button>
+              ) : (
+                <p class="text-sm font-semibold text-v2-suave">El pago en pesos abre pronto.</p>
+              )}
+              <p class="text-sm text-v2-cuerpo">No se renueva sola. Siete días antes del final te avisamos para pagar el siguiente periodo.</p>
+            </form>
+          ) : (
+            <div class="flex flex-col gap-3" data-pagar>
+              {!sesion.conSesion ? (
+                <a href={entrar} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Crear mi cuenta para suscribirme</a>
+              ) : pagoListo ? (
+                <a href="/api/premium/pagar?con=polar" class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover" data-suscribirme>Suscribirme con Polar</a>
+              ) : (
+                <p class="text-sm font-semibold text-v2-suave">El pago en dólares abre pronto.</p>
+              )}
+              <p class="text-sm text-v2-cuerpo">Se renueva sola cada mes con Polar. La cancelas cuando quieras.</p>
+            </div>
+          )}
+          {!yaPremium && <a href={otraMoneda.href} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">{otraMoneda.texto}</a>}
+        </div>
+      </section>
+
+      <section class="grid gap-6 md:grid-cols-2">
+        <div class={tarjeta}>
+          <h2 class="text-[22px] font-bold">La sesión de cada semana</h2>
+          <p class="text-v2-cuerpo">Una sesión en vivo con Pablo cada semana, solo para Premium.</p>
+          <p class="text-v2-cuerpo">El día y la hora se anuncian antes de la primera sesión.</p>
+        </div>
+        <div class={tarjeta}>
+          <h2 class="text-[22px] font-bold">Las grabaciones</h2>
+          <p class="text-v2-cuerpo">Las sesiones Premium quedan grabadas para ti. Las sesiones gratis son en vivo para todos, y su repetición es solo para Premium.</p>
+        </div>
+      </section>
+
+      <section class={tarjeta} aria-labelledby="t-preguntas">
+        <h2 id="t-preguntas" class="text-[22px] font-bold">Preguntas frecuentes</h2>
+        <div class="flex flex-col">
+          {preguntas.map((x) => (
+            <details class="border-t-[0.8px] border-v2-borde py-3">
+              <summary class="flex min-h-11 cursor-pointer items-center text-base font-bold">{x.p}</summary>
+              <p class="pt-1 text-v2-cuerpo">{x.r}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+      <p class="text-sm text-v2-suave">Precio en {moneda === "COP" ? "pesos colombianos" : "dólares"}: {textoPremium(moneda)}.</p>
+    </main>
+  </div>
+</LayoutV2>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>("[data-premium]");
+  const medir = (e: string, p: Record<string, unknown> = {}) => (window as any).posthog?.capture(e, { producto: "personas", moneda: raiz?.dataset.moneda, ...p });
+  if (raiz) {
+    medir("premium_visto", { origen: new URLSearchParams(location.search).get("desde") ?? undefined });
+    raiz.querySelector("form[data-pagar]")?.addEventListener("submit", (ev) => {
+      const meses = new FormData(ev.target as HTMLFormElement).get("meses");
+      medir("suscripcion_iniciada", { proveedor: "wompi", meses: Number(meses) || undefined });
+    });
+    raiz.querySelector("[data-suscribirme]")?.addEventListener("click", () => medir("suscripcion_iniciada", { proveedor: "polar", meses: 1 }));
+  }
+</script>
