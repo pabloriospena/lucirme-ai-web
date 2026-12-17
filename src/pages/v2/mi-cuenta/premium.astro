@@ -78,6 +78,8 @@ const enPesos = !mio || mio.proveedor === "wompi";
 const renovar = enPesos || !conPremium;
 const pesosListo = muestra ? true : wompiPremiumListo();
 const portal = portalPolarPremium();
+// Con el periodo al día, pagar el siguiente no es la acción principal: el botón queda secundario.
+const tranquila = mio?.estado === "activa" || mio?.estado === "cancelada";
 const avisoCancelar = q.get("cancelar");
 const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
 const secundario = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
@@ -127,7 +129,7 @@ const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "venc
           <>
             <h2 id="t-plan" class="text-[22px] font-bold">Todavía no tienes Premium</h2>
             <p class="text-v2-cuerpo">Todo el contenido de pago de los caminos, la sesión en vivo de cada semana y todas sus grabaciones, por {textoPremium("COP")} o {textoPremium("USD")}.</p>
-            <div><a href="/premium?desde=mi-suscripcion" class={primario}>Ver Premium</a></div>
+            <div><a href="/premium?desde=mi-suscripcion" class={primario} data-accion-principal>Ver Premium</a></div>
           </>
         ) : (
           <>
@@ -164,7 +166,7 @@ const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "venc
             <form method="get" action="/api/premium/pagar" class="flex flex-col gap-3" data-pagar>
               <input type="hidden" name="con" value="wompi" />
               <fieldset class="flex flex-col gap-2">
-                <legend class="mb-1 text-sm font-semibold">{conPremium ? "Se suma al final de lo que ya pagaste" : "Pagas por adelantado"}</legend>
+                <legend class="mb-1 text-sm font-semibold">{mio.pagadoHasta && mio.pagadoHasta >= hoy ? "Se suma al final de lo que ya pagaste" : "Empieza hoy, por adelantado"}</legend>
                 {MESES_PREMIUM.map((m, i) => (
                   <label class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] border-v2-borde px-3 py-2 has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
                     <input type="radio" name="meses" value={m} checked={i === 0} class="h-5 w-5 accent-[var(--color-v2-accion)]" />
@@ -172,7 +174,7 @@ const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "venc
                   </label>
                 ))}
               </fieldset>
-              <button type="submit" class:list={[mio.estado === "activa" || mio.estado === "cancelada" ? secundario : primario, "cursor-pointer"]}>Pagar con Wompi</button>
+              <button type="submit" class:list={[tranquila ? secundario : primario, "cursor-pointer"]} data-accion-principal={tranquila ? undefined : ""}>Pagar con Wompi</button>
             </form>
           ) : (
             <p class="text-sm font-semibold text-v2-suave">El pago en pesos abre pronto.</p>
