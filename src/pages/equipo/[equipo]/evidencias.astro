@@ -1,5 +1,6 @@
 ---
 // Evidencias del equipo (corte D): cada persona sube y corrige las suyas; el líder y el líder de área revisan y eligen el caso de la semana.
+import { capturarTeams } from "../../../lib/medicion.ts";
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import Entrar from "../../../components/equipo/Entrar.astro";
 import Evidencias from "../../../components/equipo/Evidencias.astro";
@@ -28,6 +29,8 @@ if (v && Astro.request.method === "POST") {
     : accion === "revisar" ? await revisarEvidencia(db!, persona!, equipo, id, f.get("decision"), f.get("nota"))
     : accion === "caso" ? await elegirCaso(db!, persona!, equipo, id)
     : { ok: false };
+  if (r.ok && accion === "evidencia") await capturarTeams("evidencia_creada", equipo, { rol: v.rol, minutos: Number(f.get("minutos")) || 0 }, persona!.email);
+  if (r.ok && accion === "revisar" && f.get("decision") === "validar") await capturarTeams("evidencia_validada", equipo, { rol: v.rol }, persona!.email);
   const ancla = accion === "revisar" ? "#revisar" : accion === "caso" ? "#validadas" : "#mias";
   return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}${ancla}`, 303);
 }
@@ -41,8 +44,8 @@ if (v && Astro.request.method === "POST") {
       <p class="text-v2-cuerpo">Lo que el equipo ya hace con IA y cuánto tiempo le ahorra.</p>
     </div>
     <Guardado />
-    {v.rol === "lider-area" && !v.area && <p role="status" class="text-sm font-semibold text-v2-accion">Eres líder de área, pero todavía no tienes un área. Pídele a tu líder que te la asigne en Tu equipo para revisar las evidencias de tu área.</p>}
+    {v.rol === "lider-area" && !v.area && <p role="status" class="text-sm font-semibold text-v2-accion">Eres líder de área, pero todavía no tienes un área. Pídele al administrador que te la asigne en Tu equipo para revisar las evidencias de tu área.</p>}
     <Evidencias ruta={ruta} puede={v.puede} revisor={v.revisor} mias={v.mias} porRevisar={v.porRevisar} validadas={v.validadas} caso={v.caso} />
-    <p class="text-sm text-v2-suave">{v.revisor ? "Ves las evidencias de tu equipo que te toca revisar." : "Tu líder y el líder de tu área ven tus evidencias."} Pablo no las ve.</p>
+    <p class="text-sm text-v2-suave">{v.revisor ? "Ves las evidencias de tu equipo que te toca revisar." : "El administrador y el líder de tu área ven tus evidencias."} Pablo no las ve.</p>
   </LayoutEquipo>
 )}

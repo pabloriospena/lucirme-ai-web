@@ -3,15 +3,16 @@
 // La usan /equipo/[equipo]/plan y la demo de la vista previa (demo = sin enviar nada).
 import { AREAS, CONECTORES } from "../../data/empresas-teams.ts";
 import { FASES, MAX_REGENERACIONES, type Plan } from "../../lib/empresas.ts";
-import { AYUDA } from "../../lib/equipos-vista.ts";
 import { campo, dia, enlace, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
 
 interface Props {
   nombre: string; plan: Plan; origen: "ia" | "base"; estado: "borrador" | "aprobado"; regeneraciones: number;
   ruta: string; base: string; plantillas: Record<string, string>; sinTareas: boolean; enPrueba: boolean;
   aprobadoAt?: string; demo?: boolean; aviso?: string;
+  // Ejemplo público en /empresas/ejemplo: sin volver al inicio y con la invitación a armar el de la propia empresa.
+  ejemplo?: boolean;
 }
-const { nombre, plan, origen, estado, regeneraciones, ruta, base, plantillas, sinTareas, enPrueba, aprobadoAt, demo = false, aviso = "" } = Astro.props;
+const { nombre, plan, origen, estado, regeneraciones, ruta, base, plantillas, sinTareas, enPrueba, aprobadoAt, demo = false, aviso = "", ejemplo = false } = Astro.props;
 const borrador = estado === "borrador";
 const quedan = MAX_REGENERACIONES - regeneraciones;
 const area = (a: string) => AREAS.find((x) => x.clave === a)?.nombre ?? a;
@@ -25,9 +26,11 @@ const AVISOS: Record<string, string> = {
 
 <div class="flex flex-col gap-5" data-plan-empresa data-demo={demo ? "1" : undefined}>
   <div class="flex flex-col gap-2">
-    <a href={base} class={enlace}>Volver al inicio</a>
+    {!ejemplo && <a href={base} class={enlace}>Volver al inicio</a>}
     <h1 class={titulo}>Plan de adopción de IA de {nombre}</h1>
-    {borrador ? (
+    {ejemplo ? (
+      <span class={`${pastilla} border-v2-neutro bg-v2-chip text-v2-cuerpo`}>Ejemplo con una empresa inventada</span>
+    ) : borrador ? (
       origen === "ia"
         ? <span class={`${pastilla} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>Armado con IA, revísalo</span>
         : <span class={`${pastilla} border-v2-neutro bg-v2-chip text-v2-cuerpo`}>Plan base por sector</span>
@@ -36,6 +39,7 @@ const AVISOS: Record<string, string> = {
     )}
     {AVISOS[aviso] && <p role="alert" class="text-sm font-semibold text-v2-error">{AVISOS[aviso]}</p>}
   </div>
+  <slot />
 
   {borrador && origen === "base" && (
     <section class={seccion} role="status">
@@ -163,7 +167,13 @@ const AVISOS: Record<string, string> = {
     </details>
   </section>
 
-  {borrador ? (
+  {ejemplo ? (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">¿Quieres el plan de tu empresa?</h2>
+      <p class="text-v2-cuerpo">Creas la cuenta en tres pasos, nos cuentas qué les quita tiempo y en minutos ves tu plan. Armarlo y verlo no cuesta.</p>
+      <a href="/empresas/empezar" data-ir-empezar="ejemplo" class={principal}>Armar el plan de mi empresa</a>
+    </section>
+  ) : borrador ? (
     <section class={seccion}>
       <h2 class="text-[22px] font-bold">Aprobar el plan</h2>
       <p class="text-v2-cuerpo">Al aprobarlo, el plan queda listo para tu equipo y empiezan sus proyectos guiados. Después ya no se edita desde aquí.</p>
@@ -178,8 +188,8 @@ const AVISOS: Record<string, string> = {
       <a href={base} class={principal}>Ir al inicio del equipo</a>
       {enPrueba && (
         <>
-        <p class="text-v2-cuerpo">Para sumar a tu equipo hace falta activar tu plan. Escríbele a Pablo y lo activa contigo.</p>
-        <a href={AYUDA} class={secundario} target="_blank" rel="noopener">Escribir por WhatsApp</a>
+        <p class="text-v2-cuerpo">Para sumar a tu equipo, activa tu plan. Lo pagas aquí mismo.</p>
+        <a href={`${base}/plan-y-pago`} class={secundario}>Activar mi plan</a>
         </>
       )}
     </section>

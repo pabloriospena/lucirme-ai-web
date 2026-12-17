@@ -1,5 +1,6 @@
 ---
 // Bienvenida de una empresa que llegó por /empresas/empezar. Solo su líder la ve. Al terminar va al plan.
+import { capturarTeams } from "../../../lib/medicion.ts";
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import Bienvenida from "../../../components/equipo/Bienvenida.astro";
 import Entrar from "../../../components/equipo/Entrar.astro";
@@ -33,6 +34,7 @@ if (e && Astro.request.method === "POST") {
   }
   const r = await guardarBloque(db!, persona!, e.id, n, datos, accion === "saltar");
   if (!r.ok) return Astro.redirect(`${ruta}?bloque=${n}&error=1`, 303);
+  await capturarTeams("onboarding_bloque_completado", e.id, { bloque: n, saltado: accion === "saltar" }, persona!.email);
   return Astro.redirect(r.siguiente > 5 ? `${base}/plan` : `${ruta}?bloque=${r.siguiente}`, 303);
 }
 

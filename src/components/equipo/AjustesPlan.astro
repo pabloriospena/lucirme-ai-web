@@ -1,0 +1,45 @@
+---
+// Ajustes que Pablo sugiere al plan en el plan Asíncrono. El administrador acepta o descarta cada uno.
+import type { Ajuste } from "../../lib/plan-ajustes.ts";
+import { FASES, type Plan } from "../../lib/empresas.ts";
+import { secundario, seccion } from "../../lib/portal-vista.ts";
+interface Props { ajustes: Ajuste[]; plan: Plan; ruta: string; puede: boolean; demo?: boolean }
+const { ajustes, plan, ruta, puede, demo = false } = Astro.props;
+const pendientes = ajustes.filter((a) => a.estado === "pendiente");
+const resueltos = ajustes.filter((a) => a.estado !== "pendiente");
+const nombre = (id?: string) => (id ? plan.iniciativas.find((i) => i.id === id)?.titulo : undefined);
+---
+{ajustes.length > 0 && (
+  <section class={`${seccion} border-v2-marca-borde`} aria-labelledby="ajustes" data-ajustes data-demo={demo ? "1" : undefined}>
+    <p class="text-sm font-semibold text-v2-accion">Ajustes de Pablo</p>
+    <h2 id="ajustes" class="text-[22px] font-bold">{pendientes.length === 0 ? "Ya resolviste los ajustes de Pablo" : pendientes.length === 1 ? "Pablo te sugiere un ajuste" : `Pablo te sugiere ${pendientes.length} ajustes`}</h2>
+    {pendientes.map((a) => (
+      <div class="flex flex-col gap-2 border-b border-v2-borde pb-4">
+        <p class="text-sm font-semibold">{nombre(a.iniciativaId) ? `En ${nombre(a.iniciativaId)}` : "Sobre el plan en general"}</p>
+        <p class="whitespace-pre-line break-words">{a.comentario}</p>
+        {a.titulo && <p class="text-sm text-v2-cuerpo">Nuevo título. {a.titulo}</p>}
+        {a.como && <p class="whitespace-pre-line break-words text-sm text-v2-cuerpo">Nuevo cómo hacerlo. {a.como}</p>}
+        {a.fase && <p class="text-sm text-v2-cuerpo">Pasa a la fase {FASES[a.fase]}.</p>}
+        {puede && (
+          <div class="flex flex-wrap gap-2">
+            {["aceptar", "descartar"].map((d) => (
+              <form method="post" action={demo ? undefined : ruta}>
+                <input type="hidden" name="accion" value="ajuste" /><input type="hidden" name="ajuste" value={a.id} /><input type="hidden" name="decision" value={d} />
+                <button class={secundario}>{d === "aceptar" ? (a.titulo || a.como || a.fase ? "Aceptar el cambio" : "Entendido") : "Descartar"}</button>
+              </form>
+            ))}
+          </div>
+        )}
+      </div>
+    ))}
+    {resueltos.length > 0 && <p class="text-sm text-v2-cuerpo">{resueltos.filter((a) => a.estado === "aceptado").length} aceptados y {resueltos.filter((a) => a.estado === "descartado").length} descartados.</p>}
+  </section>
+)}
+<script>
+  document.querySelectorAll<HTMLElement>("[data-ajustes][data-demo]").forEach((raiz) => {
+    raiz.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      f.appendChild(Object.assign(document.createElement("p"), { className: "text-sm font-semibold text-v2-accion", textContent: "En la demo no se guarda nada." }));
+    }, { once: true }));
+  });
+</script>

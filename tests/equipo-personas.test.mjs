@@ -15,7 +15,7 @@ const EMPRESA = { empresa: "Ferretería", nombre: "Ana", cargo: "Gerente", perso
 
 const preparar = async ({ activa = true } = {}) => {
   const pg = new PGlite();
-  for (const m of ["012_equipos.sql", "016_equipo_sesiones.sql", "017_empresas_teams.sql", "018_equipo_invitar.sql", "019_equipo_cobro.sql", "020_equipo_evidencias.sql"]) {
+  for (const m of ["012_equipos.sql", "016_equipo_sesiones.sql", "017_empresas_teams.sql", "018_equipo_invitar.sql", "019_equipo_cobro.sql", "020_equipo_evidencias.sql", "021_plan_ajustes.sql"]) {
     const sql = readFileSync(new URL(`../db/${m}`, import.meta.url), "utf8");
     await pg.exec(sql);
     await pg.exec(sql);

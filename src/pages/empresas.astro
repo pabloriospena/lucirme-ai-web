@@ -86,7 +86,7 @@ const datosCliente = {
           <p class="text-lg leading-8 text-v2-cuerpo">Para pymes de 10 a 50 personas. Un plan por área, evidencias de uso real y el tiempo que el equipo recupera, todo en un solo lugar y con el método de LuciRMe AI.</p>
           <div class="flex flex-col gap-3 sm:flex-row">
             <a href="/empresas/empezar" data-ir-empezar="hero" data-accion-principal class={primario}>Empezar con mi equipo</a>
-            <a href="#como-funciona" class={secundario}>Ver cómo funciona</a>
+            <a href="/empresas/ejemplo" data-ir-ejemplo="hero" class={secundario}>Ver una empresa de ejemplo</a>
           </div>
           <p class="text-sm leading-6 text-v2-cuerpo">Trabaja con las cuentas de ChatGPT, Claude o Gemini que tu empresa ya tiene. No vendemos licencias de IA.</p>
         </div>
@@ -391,6 +391,7 @@ const datosCliente = {
             </article>
           ))}
         </div>
+        <p class="text-base text-v2-cuerpo">¿Quieres ver el plan que recibe una empresa antes de dar tu correo? <a href="/empresas/ejemplo" data-ir-ejemplo="planes" class="font-bold text-v2-accion underline">Ver una empresa de ejemplo</a></p>
         <p class={aviso}>Los planes no incluyen licencias ni suscripciones de ChatGPT, Claude o Gemini. LuciRMe Teams trabaja sobre las cuentas que tu empresa ya tiene.</p>
 
         <!-- Formación puntual, separada de los planes -->
@@ -940,6 +941,8 @@ const datosCliente = {
 
     document.addEventListener("click", (e) => {
       const ir = (e.target as HTMLElement).closest<HTMLElement>("[data-ir-empezar]");
+      const ej = (e.target as HTMLElement).closest<HTMLElement>("[data-ir-ejemplo]");
+      if (ej) { ph()?.capture("empresas_ejemplo_click", { producto: "teams", ubicacion: ej.dataset.irEjemplo }); return; }
       if (ir) { ph()?.capture("empresas_empezar_click", { producto: "teams", ubicacion: ir.dataset.irEmpezar, plan: ir.dataset.plan || null }); return; }
       const a = (e.target as HTMLElement).closest<HTMLElement>("[data-abrir-empezar], [data-abrir-cotizacion]");
       if (!a) return;

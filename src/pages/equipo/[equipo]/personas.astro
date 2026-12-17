@@ -2,6 +2,7 @@
 // Tu equipo: invitar por correo o por enlace, aprobar a quien pide entrar, y ver el rol, el área y el estado de cada persona.
 // Solo el líder (y quien administra, desde su panel) puede cambiarlos. Una empresa en prueba no suma personas.
 // El correo de invitación lo manda Clerk solo si EQUIPO_INVITAR_CORREO=1 (src/lib/invitar-clerk.ts).
+import { capturarTeams } from "../../../lib/medicion.ts";
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import Entrar from "../../../components/equipo/Entrar.astro";
 import Guardado from "../../../components/portal/Guardado.astro";
@@ -45,6 +46,7 @@ if (e && Astro.request.method === "POST") {
     const r = await invitar(d, p, e.id, filas, enviarInvitacion(Astro, e.id));
     if (!r.ok) return Astro.redirect(`${ruta}?error=1`, 303);
     const n = (est: string) => r.resultados.filter((x) => x.estado === est).length;
+    if (n("agregada") > 0) await capturarTeams("invitacion_enviada", e.id, { personas: n("agregada"), por: "correo" }, p.email);
     const enviadas = r.resultados.filter((x) => x.envio === "enviada").length;
     return Astro.redirect(`${ruta}?invitadas=${n("agregada")}&ya=${n("ya-estaba")}&fallaron=${n("error")}&correos=${enviadas}`, 303);
   } else {

@@ -2,6 +2,7 @@
 // Plan y pago del líder (corte C, definición 3.6, 3.9 y 3.10). Solo el líder entra; los demás vuelven al inicio.
 // Wompi vuelve aquí con ?id=<transacción>: la página espera el aviso y se recarga sola hasta 10 minutos.
 // Las llaves de Wompi solo existen en producción, así que en vista previa el pago en pesos no aparece. Ver pagos-teams.ts.
+import { capturarTeams } from "../../../lib/medicion.ts";
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import Entrar from "../../../components/equipo/Entrar.astro";
 import Guardado from "../../../components/portal/Guardado.astro";
@@ -39,14 +40,17 @@ if (a && Astro.request.method === "POST") {
       ? { proveedor: "wompi", plan: f.get("plan"), meses: f.get("meses"), personas: f.get("personas") }
       : { proveedor: "wompi-personas", plan: undefined });
     const url = r.ok && r.proveedor === "wompi" ? urlWompi(r.referencia, p.email, new URL(ruta, Astro.url).href) : null;
+    if (url) await capturarTeams("pago_iniciado", a.id, { proveedor: "wompi", concepto: accion === "pagar-wompi" ? "plan" : "personas", plan: f.get("plan"), meses: f.get("meses") }, p.email);
     return Astro.redirect(url ?? `${ruta}?error=1`, 303);
   }
   if (accion === "pagar-polar") {
     const r = await prepararPago(d, p, a.id, { proveedor: "polar", plan: f.get("plan") });
+    if (r.ok) await capturarTeams("pago_iniciado", a.id, { proveedor: "polar", concepto: "plan", plan: f.get("plan") }, p.email);
     return Astro.redirect(r.ok && r.proveedor === "polar" ? r.enlace : `${ruta}?moneda=USD&error=1`, 303);
   }
   if (accion === "cancelar") {
     const r = await cancelar(d, p, a.id, f.get("motivo"));
+    if (r.ok) await capturarTeams("cancelacion", a.id, { proveedor: "wompi" }, p.email);
     return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}`, 303);
   }
   return Astro.redirect(`${ruta}?error=1`, 303);
@@ -76,6 +80,9 @@ if (a && /^[A-Za-z0-9_-]{4,80}$/.test(transaccion)) {
 }
 const siguiente = confirmando?.estado === "esperando" ? `${ruta}?id=${encodeURIComponent(transaccion)}&intento=${intento + 1}` : undefined;
 const planesPolar = Object.keys(polarTeams()) as PlanPago[];
+if (a && !transaccion && !Astro.url.searchParams.has("ok") && !Astro.url.searchParams.has("error")) {
+  await capturarTeams("mejorar_plan_abierto", a.id, { estado: cobro!.estado, plan: cobro!.plan ?? "sin-elegir", moneda }, persona!.email);
+}
 ---
 
 {!persona ? <Entrar destino={ruta} /> : !a ? <SinAcceso correo={persona.email} destino={base} /> : (

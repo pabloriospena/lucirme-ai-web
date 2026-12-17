@@ -7,7 +7,7 @@
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import { esAdmin, type Db, type Persona } from "./portal.ts";
 
-export const ROLES = { lider: "Líder", "lider-area": "Líder de área", responsable: "Responsable de la herramienta", integrante: "Integrante" } as const;
+export const ROLES = { lider: "Administrador", "lider-area": "Líder de área", responsable: "Responsable de la herramienta", integrante: "Integrante" } as const;
 export type Rol = keyof typeof ROLES;
 
 export interface Campo { clave: string; etiqueta: string; tipo: "texto" | "fecha" }

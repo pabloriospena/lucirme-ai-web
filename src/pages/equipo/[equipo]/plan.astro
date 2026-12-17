@@ -1,11 +1,14 @@
 ---
 // Tu plan, de LuciRMe Teams. Si todavía no existe, se arma con Gemini al abrir la página (o el plan base si la IA no responde).
 // Solo el líder de una empresa que llegó por /empresas/empezar lo ve y lo cambia.
+import { capturarTeams } from "../../../lib/medicion.ts";
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import ArmandoPlan from "../../../components/equipo/ArmandoPlan.astro";
 import Entrar from "../../../components/equipo/Entrar.astro";
 import PlanEmpresa from "../../../components/equipo/PlanEmpresa.astro";
 import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import AjustesPlan from "../../../components/equipo/AjustesPlan.astro";
+import { ajustesDe, resolverAjuste } from "../../../lib/plan-ajustes.ts";
 import { AREAS } from "../../../data/empresas-teams.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import {
@@ -31,8 +34,16 @@ if (e && Astro.request.method === "POST") {
   const p = persona!, d = db!;
   // Armar la primera vez solo si no hay plan: recargar la espera no gasta otra versión.
   if (accion === "armar") {
-    if (!e.planIa) await armarPlan(d, p, e.id, (c) => armarConGemini(c));
+    if (!e.planIa) {
+      const x = await armarPlan(d, p, e.id, (c) => armarConGemini(c));
+      if (x.ok) await capturarTeams(x.origen === "ia" ? "plan_generado" : "plan_generado_fallido", e.id, { vez: "primera" }, p.email);
+    }
     return Astro.redirect(ruta, 303);
+  }
+  if (accion === "ajuste") {
+    const x = await resolverAjuste(d, p, e.id, String(f.get("ajuste") ?? ""), f.get("decision"));
+    if (x.ok) await capturarTeams("ajuste_plan_resuelto", e.id, { decision: f.get("decision") }, p.email);
+    return Astro.redirect(`${ruta}?${x.ok ? "ok=1" : "aviso=error"}#ajustes`, 303);
   }
   const r = accion === "rearmar" ? await armarPlan(d, p, e.id, (c) => armarConGemini(c))
     : accion === "otra" ? await otraVersion(d, p, e.id, id, (c, plan, actual) => otraIniciativaConGemini(c, plan, actual))
@@ -42,6 +53,8 @@ if (e && Astro.request.method === "POST") {
     : accion === "contexto" ? await editarContexto(d, p, e.id, f.get("contexto"))
     : accion === "aprobar" ? await aprobarPlan(d, p, e.id)
     : { ok: false as const, error: "datos" as const };
+  if (r.ok && accion === "aprobar") await capturarTeams("plan_aprobado", e.id, { plan: e.plan ?? "sin-elegir" }, p.email);
+  if (r.ok && accion === "rearmar" && "origen" in r) await capturarTeams(r.origen === "ia" ? "plan_generado" : "plan_generado_fallido", e.id, { vez: "otra" }, p.email);
   if (r.ok) return Astro.redirect(accion === "aprobar" ? `${ruta}?aprobado=1` : `${ruta}?ok=1`, 303);
   const aviso = r.error === "sin-permiso" ? "tope" : accion === "otra" ? "otra" : "error";
   return Astro.redirect(`${ruta}?aviso=${aviso}`, 303);
@@ -54,6 +67,8 @@ if (e?.planIa) {
   const f = await db!`select slug, titulo from equipo_plantillas where slug = any(${e.planIa.datos.proyectos.map((x) => x.slug)})`;
   for (const x of f) plantillas[x.slug as string] = x.titulo as string;
 }
+// Ajustes de Pablo en el plan Asíncrono (db/021). Sin la tabla, el plan se ve como antes.
+const ajustes = e?.planIa ? ((await ajustesDe(db!, persona!, e.id).catch(() => undefined)) ?? []) : [];
 const areas = AREAS.filter((a) => e?.onboarding.tareas?.[a.clave]).map((a) => a.nombre);
 ---
 
@@ -65,7 +80,9 @@ const areas = AREAS.filter((a) => e?.onboarding.tareas?.[a.clave]).map((a) => a.
         regeneraciones={e.planIa.regeneraciones} ruta={ruta} base={base} plantillas={plantillas}
         sinTareas={areas.length === 0} enPrueba={e.estado === "prueba"} aprobadoAt={e.planIa.aprobadoAt}
         aviso={Astro.url.searchParams.get("aviso") ?? ""}
-      />
+      >
+        <AjustesPlan ajustes={ajustes} plan={e.planIa.datos} ruta={ruta} puede={!e.vencido} />
+      </PlanEmpresa>
     )}
   </LayoutEquipo>
 )}

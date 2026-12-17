@@ -1,0 +1,32 @@
+---
+// Empresa de ejemplo de LuciRMe Teams (definición del 15 dic 2026, P2): el plan que recibe una empresa, antes de dar su correo.
+// La empresa es inventada y el plan es ilustrativo. Mismo componente que ve una empresa real, sin formularios.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import PlanEmpresa from "../../components/equipo/PlanEmpresa.astro";
+import { EJEMPLO } from "../../data/empresa-ejemplo.ts";
+
+const contenedor = "mx-auto flex w-full max-w-[960px] flex-col gap-6 px-5 py-10 sm:px-8";
+---
+
+<LayoutV2
+  title="Una empresa de ejemplo | LuciRMe Teams"
+  description="Así se ve el plan de adopción de IA que arma LuciRMe Teams para una empresa, con iniciativas por área, fases y la primera tarea de cada persona."
+  sinChat
+>
+  <main class={contenedor}>
+    <div class="flex flex-col gap-2">
+      <a href="/empresas" class="text-sm font-semibold text-v2-accion">LuciRMe Teams</a>
+      <p class="text-base leading-7 text-v2-cuerpo">Esta es una ferretería inventada. Contó qué les quita tiempo a ventas y a operaciones, y este es el plan que recibió. Con tu empresa pasa lo mismo, con tus áreas, tus herramientas y tu IA.</p>
+    </div>
+    <PlanEmpresa
+      nombre={EJEMPLO.nombre} plan={EJEMPLO.planIa} origen="ia" estado="aprobado" regeneraciones={0}
+      ruta="/empresas/ejemplo" base="/empresas" plantillas={EJEMPLO.plantillas} sinTareas={false} enPrueba={false} ejemplo
+    />
+  </main>
+</LayoutV2>
+
+<script>
+  document.querySelector("[data-ir-empezar]")?.addEventListener("click", () => {
+    (window as any).posthog?.capture("empresas_empezar_click", { producto: "teams", ubicacion: "ejemplo" });
+  });
+</script>

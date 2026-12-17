@@ -279,21 +279,29 @@ export const sincronizarPlan = async (db: Db, equipoId: string, hoy = hoyBogota(
 };
 
 // Aviso de Wompi ya autenticado. Recalcula el monto desde la referencia: si no coincide, no aplica nada.
-export const aplicarWompiTeams = async (db: Db, t: any): Promise<string> => {
+// Para medir: quien recibe el aviso pasa esta función y se entera de qué pasó y en qué empresa.
+export type AlAplicar = (estado: string, equipoId: string, datos: Record<string, unknown>) => Promise<void> | void;
+const avisar = async (alAplicar: AlAplicar | undefined, estado: string, equipoId: string, datos: Record<string, unknown>) => {
+  try { await alAplicar?.(estado, equipoId, datos); } catch {}
+  return estado;
+};
+
+export const aplicarWompiTeams = async (db: Db, t: any, alAplicar?: AlAplicar): Promise<string> => {
   const ref = String(t?.reference ?? "");
   const y = leerReferenciaPersonas(ref);
   if (y) {
     if (t?.status !== "APPROVED") return "sin-aprobar";
     const monto = valorPersonas(y.dias, y.de, y.a);
     if (t?.currency !== "COP" || Number(t?.amount_in_cents) !== monto * 100) return "monto-distinto";
-    return aplicarPersonas(db, { id: `wompi:${String(t.id)}`, equipoId: y.equipoId, personas: y.a, monto, referencia: ref });
+    return avisar(alAplicar, await aplicarPersonas(db, { id: `wompi:${String(t.id)}`, equipoId: y.equipoId, personas: y.a, monto, referencia: ref }), y.equipoId, { proveedor: "wompi", concepto: "personas", personas: y.a });
   }
   const x = leerReferencia(ref);
   if (!x) return "referencia-ajena";
   if (t?.status !== "APPROVED") return "sin-aprobar";
   const monto = valorPeriodo(x.plan, x.meses, x.personas, "COP");
   if (t?.currency !== "COP" || Number(t?.amount_in_cents) !== monto * 100) return "monto-distinto";
-  return aplicarPago(db, { id: `wompi:${String(t.id)}`, equipoId: x.equipoId, proveedor: "wompi", plan: x.plan, meses: x.meses, personas: x.personas, monto, moneda: "COP", referencia: String(t.reference) });
+  const estado = await aplicarPago(db, { id: `wompi:${String(t.id)}`, equipoId: x.equipoId, proveedor: "wompi", plan: x.plan, meses: x.meses, personas: x.personas, monto, moneda: "COP", referencia: String(t.reference) });
+  return avisar(alAplicar, estado, x.equipoId, { proveedor: "wompi", plan: x.plan, meses: x.meses, personas: x.personas });
 };
 
 const planDeProducto = (producto: string): PlanPago | undefined => {
@@ -305,7 +313,7 @@ export const esAvisoPolarTeams = (cuerpo: any) => Boolean(planDeProducto(String(
 // Aviso de Polar ya autenticado, de un producto de Teams.
 // El primer cobro de la suscripción se reconoce por el correo de quien abrió el pago en los últimos 3 días.
 // Los siguientes, por el id de la suscripción.
-export const aplicarPolarTeams = async (db: Db, cuerpo: any): Promise<string> => {
+export const aplicarPolarTeams = async (db: Db, cuerpo: any, alAplicar?: AlAplicar): Promise<string> => {
   const d = cuerpo?.data;
   const plan = planDeProducto(String(d?.product_id ?? d?.product?.id ?? ""));
   if (!plan) return "producto-ajeno";
@@ -327,10 +335,11 @@ export const aplicarPolarTeams = async (db: Db, cuerpo: any): Promise<string> =>
       if (suscripcion) await db`update equipo_empresas set polar_suscripcion = ${suscripcion} where equipo_id = ${equipoId}`;
     }
     const [m] = await db`select count(*)::int as n from equipo_miembros where equipo_id = ${equipoId} and archivado_at is null`;
-    return aplicarPago(db, {
+    const estado = await aplicarPago(db, {
       id: `polar:${String(d?.id ?? "")}`, equipoId, proveedor: "polar", plan, meses: 1, personas: Math.max(m?.n ?? 1, 1),
       monto: Math.round(Number(d?.total_amount ?? d?.amount ?? 0) / 100), moneda: "USD", referencia: suscripcion,
     });
+    return avisar(alAplicar, estado, equipoId, { proveedor: "polar", plan, meses: 1 });
   }
   const equipoId = await porSuscripcion();
   if (!equipoId) return "sin-equipo";
@@ -338,11 +347,11 @@ export const aplicarPolarTeams = async (db: Db, cuerpo: any): Promise<string> =>
   if (tipo === "subscription.updated") {
     await db`update equipo_empresas set plan = ${plan}, plan_siguiente = null, cambio_el = null where equipo_id = ${equipoId}`;
     if (d?.cancel_at_period_end) await db`update equipo_empresas set cancelada_at = coalesce(cancelada_at, now()) where equipo_id = ${equipoId}`;
-    return "actualizado";
+    return avisar(alAplicar, d?.cancel_at_period_end ? "cancelado" : "actualizado", equipoId, { proveedor: "polar", plan });
   }
   if (tipo === "subscription.canceled" || tipo === "subscription.revoked") {
     await db`update equipo_empresas set cancelada_at = coalesce(cancelada_at, now()) where equipo_id = ${equipoId}`;
-    return "cancelado";
+    return avisar(alAplicar, "cancelado", equipoId, { proveedor: "polar", plan });
   }
   return "sin-accion";
 };
