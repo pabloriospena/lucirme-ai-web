@@ -6,7 +6,10 @@
 // interno a quien esté en POSTHOG_EXCLUIR_CORREOS (lista separada por comas). El correo no se envía a PostHog.
 // El distinct_id es el id de la cuenta en Neon, nunca el correo. Si PostHog falla, la web sigue igual.
 
-export type EventoMedicion = "registro_cuenta" | "primer_paso" | "invitacion_con_cuenta" | "canje_hecho";
+export type EventoMedicion =
+  | "registro_cuenta" | "primer_paso" | "invitacion_con_cuenta" | "canje_hecho"
+  // Premium de personas (corte B, 17 dic 2026): solo el servidor sabe cuándo se confirma o se cancela.
+  | "suscripcion_confirmada" | "suscripcion_cancelada";
 
 const CLAVE_PUBLICA = "phc_kSyqfd9vkMePJjoH95yV9oPupWgV3de8zftzZLPtzzM7";
 const DESTINO = "https://us.i.posthog.com/capture/";

@@ -1,0 +1,13 @@
+---
+// Tercera salida en la vista de pago (Personas, corte B, momento 4 del Mapa de cobro, definición 3.6, línea 3):
+// debajo de puntos y compra suelta, siempre: O ábrelo todo con Premium, con el precio del mes según el país.
+// La próxima sesión en vivo no se muestra hasta que Pablo fije día y hora (decisiones 7 y 12).
+import { monedaDe, textoPremium } from "../../lib/premium.ts";
+interface Props { desde: string }
+const { desde } = Astro.props;
+const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"));
+---
+<p class="border-t-[0.8px] border-v2-borde pt-3 text-sm leading-5 text-v2-cuerpo" data-linea-premium>
+  O ábrelo todo con Premium, por {textoPremium(moneda)}.
+  <a href={`/premium?desde=${encodeURIComponent(desde)}`} class="font-semibold text-v2-accion underline" onclick={`if (window.posthog) { window.posthog.capture('premium_click', { producto: 'personas', desde: '${desde}' }); }`}>Ver qué incluye Premium</a>
+</p>

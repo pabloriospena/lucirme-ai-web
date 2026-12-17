@@ -22,6 +22,8 @@ import EstadoAcceso from "../../components/v2/EstadoAcceso.astro";
 import Segmentos from "../../components/equipo/Segmentos.astro";
 import { armarRuta, parametros, siguienteDeRuta, type Respuestas } from "../../data/ruta-personas.ts";
 import { leerRuta } from "../../lib/ruta-db.ts";
+import { estadoPremium, leerPremium, monedaDe, textoPremium, tienePremium, type MiPremium } from "../../lib/premium.ts";
+import { hoyBogota, sumarDias } from "../../lib/pagos-teams.ts";
 import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
 import { textoPrecio } from "../../data/precios.ts";
 import { codigoDe } from "../../lib/invitaciones.ts";
@@ -111,6 +113,27 @@ const estadosRuta: Record<string, string> = pedidaMuestra && miRuta
 const sigueRuta = miRuta && siguienteDeRuta(miRuta, estadosRuta);
 const hechosRuta = miRuta ? miRuta.pasos.filter((x) => estadosRuta[x.paso.slug] === "aplicada").length : 0;
 const avisoRuta = Astro.url.searchParams.get("ruta");
+
+// Premium (Personas, corte B, 17 dic 2026): una tarjeta con el estado y un enlace a Mi suscripción, o a Premium si no lo tiene.
+// En la vista de muestra, camino a la mitad tiene Premium en pesos por renovar, para ver el aviso.
+let miPremium: MiPremium | undefined;
+if (pedidaMuestra && estado === "mitad") {
+  const hasta = sumarDias(hoyBogota(), 4);
+  miPremium = { proveedor: "wompi", pagadoHasta: hasta, cancelada: false, estado: estadoPremium("wompi", hasta, false), pagos: [] };
+} else if (!pedidaMuestra && clerkId && hayBaseDeDatos()) {
+  try {
+    const [u] = await sql()`select id from usuarios where clerk_user_id = ${clerkId}`;
+    miPremium = u ? await leerPremium(sql(), u.id as string) : undefined;
+  } catch {}
+}
+const conPremium = tienePremium(miPremium?.estado);
+const fechaPremium = (d: string) => new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+const lineaPremium = !miPremium ? `Todo el contenido de pago, la sesión en vivo de cada semana y sus grabaciones, por ${textoPremium(monedaDe(Astro.request.headers.get("x-vercel-ip-country")))}.`
+  : miPremium.estado === "por-renovar" && miPremium.pagadoHasta ? `Tu periodo termina el ${fechaPremium(miPremium.pagadoHasta)}. Paga el siguiente para seguir sin pausa.`
+  : miPremium.estado === "gracia" ? "Lo pagado terminó. Paga el siguiente periodo para no perder el acceso."
+  : miPremium.estado === "cancelada" && miPremium.pagadoHasta ? `Cancelaste. Sigues con todo hasta el ${fechaPremium(miPremium.pagadoHasta)}.`
+  : conPremium ? (miPremium.proveedor === "polar" ? "Se renueva sola cada mes con Polar." : miPremium.pagadoHasta ? `Pagado hasta el ${fechaPremium(miPremium.pagadoHasta)}.` : "Activo.")
+  : "Tu Premium terminó. Tu avance y lo que compraste siguen en tu cuenta.";
 
 const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5";
 const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
@@ -327,6 +350,18 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
     </div>
 
     <div class="flex min-w-0 max-w-[420px] flex-[1_1_340px] flex-col gap-6">
+      <section aria-labelledby="t-premium" class={tarjeta} data-premium-cuenta>
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="t-premium" class={h2}>Premium</h2>
+          {conPremium && <span class={`${chip} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>Activo</span>}
+        </div>
+        <p role={miPremium?.estado === "gracia" ? "alert" : undefined} class:list={["text-sm leading-5", miPremium?.estado === "gracia" ? "text-v2-error" : "text-v2-cuerpo"]}>{lineaPremium}</p>
+        <div>
+          <a href={miPremium ? "/v2/mi-cuenta/premium" : "/premium?desde=mi-cuenta"} class={secundario} onclick={evento(miPremium ? "mi-suscripcion" : "premium")}>
+            {miPremium ? "Ver mi suscripción" : "Ver Premium"}
+          </a>
+        </div>
+      </section>
       {(pedidaMuestra || enlaceInvitacion) && (
       <section aria-labelledby="t-invitaciones" class={tarjeta}>
         <h2 id="t-invitaciones" class={h2}>Mis puntos</h2>
