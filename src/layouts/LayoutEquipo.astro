@@ -1,12 +1,59 @@
 ---
 // Plantilla del producto para equipos. Es privada: sin analítica, sin chat, sin indexar y fuera del menú.
+// Diseño del lienzo Equipos rediseño (17 dic 2026): menú lateral fijo en escritorio, cabecera con migas y modo oscuro,
+// y barra inferior en el celular. Con `equipo` arma el menú del equipo; sin él queda la cabecera simple (entrar, unirse, admin).
+// `compacto` encoge el menú a íconos para dar espacio, como en los pasos del proyecto guiado.
 import { SignOutButton } from "@clerk/astro/components";
 import "../styles/global.css";
-const { titulo, inicio = "/equipo", salir = true, ancho = "normal" } = Astro.props;
-// Las páginas de una columna van a 640 px. La del proyecto guiado, con dos columnas, va a 960 px como el portal.
-const max = ancho === "amplio" ? "max-w-[960px]" : "max-w-[640px]";
+import { hayBaseDeDatos, sql } from "../lib/db.ts";
+import { ROLES, verEquipo } from "../lib/equipos.ts";
+import { personaPortal } from "../lib/portal-sesion.ts";
+
+interface Props {
+  titulo: string;
+  inicio?: string;
+  salir?: boolean;
+  ancho?: "normal" | "amplio" | "lleno";
+  equipo?: string;
+  datos?: Awaited<ReturnType<typeof verEquipo>>;
+  actual?: "inicio" | "proyecto" | "evidencias" | "avance" | "personas" | "";
+  progreso?: { listas: number; total: number };
+  compacto?: boolean;
+  miga?: string;
+}
+const { titulo, inicio = "/equipo", salir = true, ancho = "normal", equipo, datos, actual = "", progreso, compacto = false, miga } = Astro.props;
 Astro.response.headers.set("Cache-Control", "private, no-store");
 const Salir = SignOutButton as any;
+
+// El equipo para el menú. Si la página ya lo leyó lo pasa en `datos`; si no, se lee aquí. Si falla, queda la cabecera simple.
+let e = datos;
+if (!e && equipo && hayBaseDeDatos()) {
+  const persona = await personaPortal(Astro.locals);
+  e = persona ? await verEquipo(sql(), persona, equipo).catch(() => undefined) : undefined;
+}
+const base = e ? `/equipo/${e.id}` : inicio;
+const lider = e?.rol === "lider";
+const yo = e?.miembros.find((m) => m.id === e!.miembroId);
+const iniciales = (texto = "") => texto.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
+const proyecto = e?.proyectos[0];
+
+const ICONOS = {
+  inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  proyecto: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/>',
+  avance: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  evidencias: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 15l2 2 4-4"/>',
+  personas: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+} as const;
+type Clave = keyof typeof ICONOS;
+const menu: { clave: Clave; href: string; texto: string; corto: string; insignia?: string }[] = e ? [
+  { clave: "inicio", href: base, texto: "Inicio", corto: "Inicio" },
+  ...(proyecto ? [{ clave: "proyecto" as const, href: `${base}/${proyecto.id}`, texto: "Proyecto guiado", corto: "Tareas", insignia: progreso ? `${progreso.listas} de ${progreso.total}` : undefined }] : []),
+  ...(lider && proyecto ? [{ clave: "avance" as const, href: `${base}/avance`, texto: "Avance del equipo", corto: "Avance" }] : []),
+  { clave: "evidencias", href: `${base}/evidencias`, texto: "Evidencias", corto: "Evidencias" },
+  ...(lider ? [{ clave: "personas" as const, href: `${base}/personas`, texto: "Tu equipo e invitar", corto: "Equipo" }] : []),
+] : [];
+const max = ancho === "amplio" ? "max-w-[1184px]" : ancho === "lleno" ? "" : "max-w-[720px]";
+const relleno = ancho === "lleno" ? "" : "px-4 pt-6 sm:px-6 lg:px-10 lg:pt-8";
 ---
 
 <!doctype html>
@@ -16,24 +63,107 @@ const Salir = SignOutButton as any;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>{titulo} | LuciRMe Teams</title>
+    <script is:inline>
+      // Aplica el modo guardado antes de pintar, para que no parpadee. Es la misma opción de la web (lucirme-tema).
+      try { if (localStorage.getItem("lucirme-tema") === "oscuro") document.documentElement.setAttribute("data-tema", "oscuro"); } catch (e) {}
+    </script>
   </head>
-  <body class="bg-v2-fondo text-v2-texto">
-    <header class="border-b border-v2-borde">
-      <div class={`mx-auto flex w-full ${max} items-center justify-between gap-4 px-4 py-2.5`}>
-        <a href={inicio} class="inline-flex min-h-11 items-center" aria-label="LuciRMe Teams, inicio del equipo">
-          <img src="/logo-lucirme-ai.svg" alt="LuciRMe AI" class="h-10 w-auto" />
-          <span class="ml-2 text-sm font-bold text-v2-accion">Teams</span>
-        </a>
-        {salir && (
-          <Salir redirectUrl="/" asChild>
-            <button type="button" class="min-h-11 cursor-pointer px-1.5 text-sm font-semibold text-v2-accion">Salir</button>
-          </Salir>
-        )}
+  <body class="bg-v2-lienzo text-v2-texto">
+    <div class="lg:flex lg:min-h-screen">
+      {e && (
+        <aside class:list={["sticky top-0 hidden h-screen flex-none flex-col border-r-[0.8px] border-v2-borde bg-v2-fondo lg:flex", compacto ? "w-[72px] items-center gap-2 px-0 py-4" : "w-64 gap-5 px-4 py-5"]} aria-label="LuciRMe Teams">
+          {compacto ? (
+            <span class="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-v2-accion text-sm font-extrabold text-v2-accion-texto" title={e.nombre} aria-hidden="true">{iniciales(e.nombre)}</span>
+          ) : (
+            <>
+              <a href={base} class="flex min-h-11 items-center gap-2 px-2" aria-label="LuciRMe Teams, inicio del equipo">
+                <img src="/logo-lucirme-ai.svg" alt="LuciRMe AI" class="v2-logo-claro h-9 w-auto" />
+                <img src="/logo-lucirme-ai-oscuro.svg" alt="LuciRMe AI" class="v2-logo-oscuro h-9 w-auto" />
+                <span class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-2.5 py-0.5 text-xs font-bold text-v2-accion">Teams</span>
+              </a>
+              <div class="flex min-h-14 items-center gap-3 rounded-2xl border-[0.8px] border-v2-borde bg-v2-tarjeta px-3 py-2.5">
+                <span class="grid h-9 w-9 flex-none place-items-center rounded-[10px] bg-v2-accion text-sm font-extrabold text-v2-accion-texto" aria-hidden="true">{iniciales(e.nombre)}</span>
+                <span class="flex min-w-0 flex-col">
+                  <span class="truncate text-[15px] font-bold">{e.nombre}</span>
+                  <span class="text-[13px] text-v2-suave">{ROLES[e.rol]}</span>
+                </span>
+              </div>
+            </>
+          )}
+          <nav aria-label="Equipo" class:list={["flex flex-col gap-1", compacto ? "items-center" : ""]}>
+            {menu.map((m) => (
+              <a
+                href={m.href}
+                aria-current={actual === m.clave ? "page" : undefined}
+                aria-label={compacto ? m.texto : undefined}
+                title={compacto ? m.texto : undefined}
+                class:list={[
+                  "flex items-center rounded-xl text-[15px]",
+                  compacto ? "h-11 w-11 justify-center" : "h-11 gap-3 px-3",
+                  actual === m.clave ? "bg-v2-marca-tinte font-bold text-v2-accion" : "font-medium text-v2-cuerpo hover:bg-v2-chip hover:text-v2-texto",
+                ]}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none" set:html={ICONOS[m.clave]} />
+                {!compacto && <span class="flex-1 whitespace-nowrap">{m.texto}</span>}
+                {!compacto && m.insignia && <span class="whitespace-nowrap rounded-full bg-v2-chip px-2 py-px text-xs font-bold text-v2-cuerpo">{m.insignia}</span>}
+              </a>
+            ))}
+          </nav>
+          <div class="flex-1"></div>
+          {salir && (
+            <Salir redirectUrl="/" asChild>
+              <button type="button" aria-label={compacto ? "Salir" : undefined} title={compacto ? "Salir" : undefined} class:list={["flex h-11 cursor-pointer items-center gap-3 rounded-xl text-sm font-medium text-v2-suave hover:text-v2-texto", compacto ? "w-11 justify-center" : "px-3"]}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>
+                {!compacto && "Salir"}
+              </button>
+            </Salir>
+          )}
+        </aside>
+      )}
+
+      <div class="flex min-w-0 flex-1 flex-col">
+        <header class="sticky top-0 z-20 border-b-[0.8px] border-v2-borde bg-v2-fondo">
+          <div class:list={["flex h-16 items-center gap-3 px-4 sm:px-6", e ? "lg:px-10" : `mx-auto w-full ${max || "max-w-[1184px]"}`]}>
+            <a href={base} class:list={["inline-flex min-h-11 items-center gap-2", e && "lg:hidden"]} aria-label="LuciRMe Teams, inicio del equipo">
+              <img src="/logo-lucirme-ai.svg" alt="LuciRMe AI" class="v2-logo-claro h-9 w-auto" />
+              <img src="/logo-lucirme-ai-oscuro.svg" alt="LuciRMe AI" class="v2-logo-oscuro h-9 w-auto" />
+              <span class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-2 py-px text-xs font-bold text-v2-accion">Teams</span>
+            </a>
+            {e && (
+              <p class="hidden min-w-0 flex-1 truncate text-sm text-v2-suave lg:block">
+                {e.nombre}<span class="px-1.5" aria-hidden="true">/</span><span class="font-semibold text-v2-texto">{miga ?? (titulo === e.nombre ? "Inicio" : titulo)}</span>
+              </p>
+            )}
+            <div class:list={["flex-1", e && "lg:hidden"]}></div>
+            <slot name="cabecera" />
+            <button type="button" class="grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-full border-[0.8px] border-v2-borde text-v2-cuerpo hover:text-v2-texto" aria-label="Modo oscuro" aria-pressed="false" data-tema-boton>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            </button>
+            {yo && <span class="hidden h-10 w-10 flex-none place-items-center rounded-full bg-v2-chip text-sm font-bold sm:grid" title={yo.nombre} aria-hidden="true">{iniciales(yo.nombre)}</span>}
+            {salir && (
+              <Salir redirectUrl="/" asChild>
+                <button type="button" class:list={["min-h-11 cursor-pointer px-1.5 text-sm font-semibold text-v2-accion", e && "lg:hidden"]}>Salir</button>
+              </Salir>
+            )}
+          </div>
+        </header>
+        <main class:list={["flex w-full flex-col gap-5", e ? "pb-28 lg:pb-12" : "mx-auto pb-12", max, relleno]}>
+          <slot />
+        </main>
       </div>
-    </header>
-    <main class={`mx-auto flex w-full ${max} flex-col gap-5 px-4 pb-12 pt-5`}>
-      <slot />
-    </main>
+    </div>
+
+    {e && (
+      <nav aria-label="Equipo en el celular" class="fixed inset-x-0 bottom-0 z-30 grid border-t-[0.8px] border-v2-borde bg-v2-fondo lg:hidden" style={`grid-template-columns: repeat(${menu.length}, minmax(0, 1fr))`}>
+        {menu.map((m) => (
+          <a href={m.href} aria-current={actual === m.clave ? "page" : undefined} class:list={["flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs", actual === m.clave ? "font-bold text-v2-accion" : "font-medium text-v2-cuerpo"]}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={ICONOS[m.clave]} />
+            {m.corto}
+          </a>
+        ))}
+      </nav>
+    )}
+
     <script>
       document.querySelectorAll<HTMLButtonElement>("[data-copiar]").forEach((boton) => {
         boton.addEventListener("click", async () => {
@@ -46,6 +176,17 @@ const Salir = SignOutButton as any;
           }
         });
       });
+      // Modo oscuro: solo con esta opción, guardado en el navegador. Sin prefers-color-scheme.
+      const raiz = document.documentElement;
+      const botones = document.querySelectorAll<HTMLButtonElement>("[data-tema-boton]");
+      const pintar = (oscuro: boolean) => botones.forEach((b) => b.setAttribute("aria-pressed", oscuro ? "true" : "false"));
+      pintar(raiz.getAttribute("data-tema") === "oscuro");
+      botones.forEach((b) => b.addEventListener("click", () => {
+        const oscuro = raiz.getAttribute("data-tema") !== "oscuro";
+        if (oscuro) raiz.setAttribute("data-tema", "oscuro"); else raiz.removeAttribute("data-tema");
+        try { localStorage.setItem("lucirme-tema", oscuro ? "oscuro" : "claro"); } catch {}
+        pintar(oscuro);
+      }));
     </script>
   </body>
 </html>

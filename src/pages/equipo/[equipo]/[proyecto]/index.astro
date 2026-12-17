@@ -6,18 +6,22 @@ import ProyectoGuiado from "../../../../components/equipo/ProyectoGuiado.astro";
 import SinAcceso from "../../../../components/equipo/SinAcceso.astro";
 import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
 import { verProyecto } from "../../../../lib/equipos.ts";
+import { demoEquipo, demoProyecto, esDemo } from "../../../../data/equipo-demo.ts";
 import { personaPortal } from "../../../../lib/portal-sesion.ts";
 
 const { equipo = "", proyecto: id = "" } = Astro.params;
 const base = `/equipo/${equipo}`;
 const ruta = `${base}/${id}`;
-const persona = await personaPortal(Astro.locals);
-if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
-const p = persona ? await verProyecto(sql(), persona, equipo, id) : undefined;
+// Equipo de ejemplo para revisar el diseño sin entrar. Solo en vistas previas y en local (src/data/equipo-demo.ts).
+const demo = esDemo(equipo);
+const rolDemo = Astro.url.searchParams.get("rol") === "integrante" ? "integrante" : "lider";
+const persona = demo ? { email: "demo@ejemplo.invalid" } : await personaPortal(Astro.locals);
+if (persona && !demo && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const p = demo ? (demoProyecto(rolDemo) as any) : persona ? await verProyecto(sql(), persona, equipo, id) : undefined;
 ---
 
 {!persona ? <Entrar destino={ruta} /> : !p ? <SinAcceso correo={persona.email} destino={base} /> : (
-  <LayoutEquipo titulo={p.titulo} inicio={base} ancho="amplio">
+  <LayoutEquipo titulo="Proyecto guiado" inicio={base} ancho="amplio" equipo={equipo} datos={demo ? (demoEquipo(rolDemo) as any) : undefined} actual="proyecto" progreso={p.progreso}>
     <ProyectoGuiado p={p} base={base} ruta={ruta} />
   </LayoutEquipo>
 )}

@@ -1,23 +1,35 @@
 ---
 // Una tarea: instrucciones, texto para copiar, respuesta, y para el líder aprobar o devolver.
+// Diseño del lienzo Equipos rediseño (17 dic 2026): menú encogido a íconos, columna de tareas con el avance,
+// la tarea al centro con un solo botón de color y, a la derecha, quién va en esta tarea.
 import LayoutEquipo from "../../../../layouts/LayoutEquipo.astro";
 import Ayuda from "../../../../components/equipo/Ayuda.astro";
 import Entrar from "../../../../components/equipo/Entrar.astro";
 import Estado from "../../../../components/equipo/Estado.astro";
+import PuntoTarea from "../../../../components/equipo/PuntoTarea.astro";
+import Segmentos from "../../../../components/equipo/Segmentos.astro";
 import SinAcceso from "../../../../components/equipo/SinAcceso.astro";
+import TareasLado from "../../../../components/equipo/TareasLado.astro";
 import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
 import { entregar, revisar, verEquipo, verProyecto } from "../../../../lib/equipos.ts";
+import { ESTADOS } from "../../../../lib/equipos-vista.ts";
+import { demoEquipo, demoProyecto, esDemo } from "../../../../data/equipo-demo.ts";
 import { personaPortal } from "../../../../lib/portal-sesion.ts";
-import { campo, dia, enlace, principal, seccion, secundario, titulo } from "../../../../lib/portal-vista.ts";
+import { campo, dia, enlace, principal, secundario } from "../../../../lib/portal-vista.ts";
 
 const { equipo = "", proyecto: id = "", tarea = "" } = Astro.params;
 const base = `/equipo/${equipo}`;
 const lista = `${base}/${id}`;
 const ruta = `${lista}/${tarea}`;
-const persona = await personaPortal(Astro.locals);
-if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
-const db = persona ? sql() : undefined;
-const [e, p] = persona ? await Promise.all([verEquipo(db!, persona, equipo), verProyecto(db!, persona, equipo, id)]) : [];
+// Equipo de ejemplo para revisar el diseño sin entrar. Solo en vistas previas y en local (src/data/equipo-demo.ts).
+const demo = esDemo(equipo);
+const rolDemo = Astro.url.searchParams.get("rol") === "integrante" ? "integrante" : "lider";
+const persona = demo ? { email: "demo@ejemplo.invalid" } : await personaPortal(Astro.locals);
+if (persona && !demo && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona && !demo ? sql() : undefined;
+type E = Awaited<ReturnType<typeof verEquipo>>;
+type P = Awaited<ReturnType<typeof verProyecto>>;
+const [e, p]: [E, P] | [] = demo ? [demoEquipo(rolDemo) as any, demoProyecto(rolDemo) as any] : persona ? await Promise.all([verEquipo(db!, persona, equipo), verProyecto(db!, persona, equipo, id)]) : [];
 const t = p?.tareas.find((x) => x.clave === tarea);
 const n = (p?.tareas.findIndex((x) => x.clave === tarea) ?? 0) + 1;
 
@@ -25,6 +37,7 @@ const n = (p?.tareas.findIndex((x) => x.clave === tarea) ?? 0) + 1;
 let aviso = "";
 let escrito: Record<string, string> = {};
 let notaEscrita = "";
+if (demo && Astro.request.method === "POST") return Astro.redirect(`${ruta}?ok=1`, 303);
 if (e && t && Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   const accion = String(f.get("accion"));
@@ -50,77 +63,170 @@ const boton = t?.revision ? (devuelta ? "Enviar de nuevo" : "Enviar a revisión"
   : t?.modo === "cada-uno" ? "Ya lo abrí desde mi cuenta" : "Marcar como lista";
 const cargo = t?.aCargo.map((m) => m.nombre).join(", ") ?? "";
 const campoDe = (clave: string) => t?.campos.find((c) => c.clave === clave);
+const anterior = p?.tareas[n - 2];
+const siguienteT = p?.tareas[n];
+
+// Quién va en esta tarea. El estado de cada persona solo se muestra si ya lo puedes ver: el administrador ve todas las
+// respuestas, el resto solo la suya. Así no se muestra nada que hoy la web no comparta.
+const iniciales = (texto = "") => texto.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
+const personas = (t?.aCargo ?? []).map((m) => {
+  const r = t!.modo === "una" ? t!.respuestas[0] : t!.respuestas.find((x) => x.miembroId === m.id);
+  const veo = e?.rol === "lider" || m.id === e?.miembroId || t!.modo === "una";
+  const estado = t!.modo === "una" ? t!.estado : r?.estado ?? "pendiente";
+  return { nombre: m.id === e?.miembroId ? `${m.nombre} (tú)` : m.nombre, iniciales: iniciales(m.nombre), estado: veo ? estado : undefined };
+});
+const chipPersona = {
+  lista: "bg-v2-exito-fondo text-v2-exito",
+  "en-revision": "bg-v2-pago-fondo text-v2-pago-texto",
+  "en-curso": "bg-v2-marca-tinte text-v2-accion",
+  devuelta: "bg-v2-fondo text-v2-error",
+  pendiente: "bg-v2-chip text-v2-cuerpo",
+} as Record<string, string>;
+const paso = "inline-flex min-h-10 items-center gap-1.5 rounded-full border-[0.8px] border-v2-borde px-3.5 text-sm font-semibold text-v2-cuerpo hover:text-v2-texto";
 ---
 
 {!persona ? <Entrar destino={ruta} /> : !e || !p || !t ? <SinAcceso correo={persona.email} destino={base} /> : (
-  <LayoutEquipo titulo={t.titulo} inicio={base}>
-    <div class="flex flex-col gap-1.5">
-      <a href={lista} class={enlace}>Volver a las tareas</a>
-      <p class="text-sm text-v2-suave">Tarea {n} de {p.tareas.length}.{cargo && ` A cargo de ${cargo}.`}{t.revision && " La revisa el administrador."}</p>
-      <h1 class={titulo}>{t.titulo}</h1>
-      <Estado estado={t.estado} />
-    </div>
-    {Astro.url.searchParams.has("ok") && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Quedó guardado.</p>}
-    {aviso && <p role="alert" class="text-sm font-semibold text-v2-error">{aviso}</p>}
-    {e.vencido && <p role="status" class="text-sm font-semibold">El acceso terminó el {dia(e.hasta)}. Solo lectura.</p>}
+  <LayoutEquipo titulo={t.titulo} miga={`Proyecto guiado / Tarea ${n} de ${p.tareas.length}`} inicio={base} ancho="lleno" datos={e} actual="proyecto" progreso={p.progreso} compacto>
+    <Fragment slot="cabecera">
+      {anterior && <a href={`${lista}/${anterior.clave}`} class={`${paso} hidden lg:inline-flex`}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Anterior</a>}
+      {siguienteT && <a href={`${lista}/${siguienteT.clave}`} class={`${paso} hidden lg:inline-flex`}>Siguiente<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></a>}
+    </Fragment>
 
-    {devuelta && (
-      <section class="flex flex-col gap-2 rounded-[20px] border-[1.5px] border-v2-accion p-5">
-        <h2 class="text-base font-bold">El administrador pidió un ajuste</h2>
-        <p class="whitespace-pre-wrap break-words">{mia!.nota}</p>
-      </section>
-    )}
+    <div class="lg:flex lg:min-h-[calc(100vh-64px)]">
+      <aside aria-label="Tareas del proyecto" class="hidden w-[344px] flex-none flex-col gap-3 border-r-[0.8px] border-v2-borde bg-v2-fondo px-5 pb-7 pt-5 lg:flex">
+        <a href={base} class="inline-flex min-h-9 items-center gap-1.5 self-start text-sm font-semibold text-v2-accion">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Volver al inicio
+        </a>
+        <TareasLado p={p} ruta={lista} actual={t.clave} />
+      </aside>
 
-    <p class="whitespace-pre-line break-words">{t.instrucciones}</p>
-    {t.copiar && (
-      <div class="flex flex-col gap-3 rounded-[14px] border border-v2-borde bg-v2-chip p-4">
-        <p class="whitespace-pre-wrap break-words text-sm">{t.copiar}</p>
-        <button type="button" class={secundario} data-copiar={t.copiar}>Copiar texto</button>
-      </div>
-    )}
-    <p class="text-sm text-v2-cuerpo">{t.listoCuando}</p>
-
-    {t.respuestas.filter((r) => !(mostrarFormulario && r === mia)).map((r) => (
-      <section class={seccion}>
-        <h2 class="text-base font-bold">{r.miembroId === e.miembroId ? "Tu respuesta" : `Envió ${r.nombre}`}</h2>
-        {Object.entries(r.datos).map(([clave, v]) => (
-          <div>
-            <p class="text-sm text-v2-suave">{campoDe(clave)?.etiqueta ?? clave}</p>
-            <p class="whitespace-pre-wrap break-words">{campoDe(clave)?.tipo === "fecha" ? dia(v) : v}</p>
-          </div>
-        ))}
-        {Object.keys(r.datos).length === 0 && <p class="text-sm text-v2-cuerpo">Confirmado.</p>}
-      </section>
-    ))}
-
-    {t.puedoRevisar && (
-      <>
-        <form method="post"><input type="hidden" name="accion" value="aprobar" /><button class={`${principal} w-full`}>Aprobar</button></form>
-        <form method="post" class="flex flex-col gap-3">
-          <input type="hidden" name="accion" value="devolver" />
-          <label class="text-sm font-semibold">Qué hay que ajustar<textarea name="nota" rows="4" maxlength="2000" required class={campo}>{notaEscrita}</textarea></label>
-          <button class={secundario}>Devolver con esta nota</button>
-        </form>
-      </>
-    )}
-
-    {(mostrarFormulario || puedeEditar) && (
-      <details open={mostrarFormulario}>
-        <summary class={mostrarFormulario ? "hidden" : `${enlace} list-none`}>Cambiar lo que envié</summary>
-        <form method="post" class="flex flex-col gap-3.5">
-          <input type="hidden" name="accion" value="entregar" />
-          {t.campos.map((c) => (
-            <label class="text-sm font-semibold">{c.etiqueta}
-              {c.tipo === "fecha"
-                ? <input type="date" name={`campo-${c.clave}`} required value={valor(c.clave)} class={campo} />
-                : <textarea name={`campo-${c.clave}`} rows="4" maxlength="2000" required class={campo}>{valor(c.clave)}</textarea>}
-            </label>
+      <div class="flex flex-col gap-3 border-b-[0.8px] border-v2-borde bg-v2-fondo px-4 pb-3.5 pt-2 sm:px-6 lg:hidden">
+        <div class="flex min-h-11 items-center gap-2">
+          <a href={lista} class={`${enlace} flex-1`}>Volver a las tareas</a>
+          <b class="text-sm">{p.progreso.listas} de {p.progreso.total}</b>
+        </div>
+        <ol aria-label="Tareas" class="flex items-center">
+          {p.tareas.map((x, i) => (
+            <li class:list={["flex items-center", i < p.tareas.length - 1 && "flex-1"]}>
+              <a href={`${lista}/${x.clave}`} aria-label={`Tarea ${i + 1}, ${x.titulo}, ${ESTADOS[x.estado]}`} aria-current={x.clave === t.clave ? "step" : undefined} class:list={["grid min-h-11 min-w-11 place-items-center rounded-full", x.clave === t.clave && "ring-2 ring-v2-accion ring-offset-1 ring-offset-v2-fondo"]}>
+                <PuntoTarea estado={x.estado} n={i + 1} />
+              </a>
+              {i < p.tareas.length - 1 && <span class:list={["mx-0.5 h-0.5 flex-1", x.estado === "lista" ? "bg-v2-accion" : "bg-v2-borde"]}></span>}
+            </li>
           ))}
-          {t.campos.length > 0 && <p class="text-sm text-v2-suave">Máximo 2000 caracteres. {privacidad}</p>}
-          <button class={principal}>{boton}</button>
-        </form>
-      </details>
-    )}
-    {!e.vencido && <Ayuda />}
+        </ol>
+        <details class="rounded-[14px] border-[0.8px] border-v2-borde bg-v2-lienzo">
+          <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between px-3.5 text-sm font-semibold">Ver las {p.tareas.length} tareas y quién va
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="text-v2-cuerpo"><path d="M6 9l6 6 6-6" /></svg>
+          </summary>
+          <div class="px-3.5 pb-4 pt-1"><TareasLado p={p} ruta={lista} actual={t.clave} /></div>
+        </details>
+      </div>
+
+      <div class="grid min-w-0 flex-1 items-start gap-6 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8 xl:grid-cols-[minmax(0,1fr)_280px] xl:gap-8">
+        <article class="flex min-w-0 max-w-[720px] flex-col gap-6">
+          <div class="flex flex-col gap-3">
+            <span class="text-[13px] font-bold text-v2-accion">Tarea {n} de {p.tareas.length}</span>
+            <h1 class="text-[28px] font-extrabold leading-tight tracking-[-0.8px] lg:text-4xl lg:tracking-[-0.9px]">{t.titulo}</h1>
+            <div class="flex flex-wrap items-center gap-2">
+              <Estado estado={t.estado} />
+              {cargo && <span class="rounded-full bg-v2-chip px-3 py-1 text-[13px] text-v2-cuerpo">A cargo de {cargo}</span>}
+              {t.revision && <span class="rounded-full bg-v2-chip px-3 py-1 text-[13px] text-v2-cuerpo">La revisa el administrador</span>}
+            </div>
+          </div>
+          {Astro.url.searchParams.has("ok") && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Quedó guardado.</p>}
+          {aviso && <p role="alert" class="text-sm font-semibold text-v2-error">{aviso}</p>}
+          {e.vencido && <p role="status" class="text-sm font-semibold">El acceso terminó el {dia(e.hasta)}. Solo lectura.</p>}
+
+          {devuelta && (
+            <section class="flex flex-col gap-2 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-tarjeta p-5">
+              <h2 class="text-base font-bold">El administrador pidió un ajuste</h2>
+              <p class="whitespace-pre-wrap break-words">{mia!.nota}</p>
+            </section>
+          )}
+
+          <section class="flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6">
+            <p class="whitespace-pre-line break-words text-[17px] text-v2-cuerpo">{t.instrucciones}</p>
+            {t.copiar && (
+              <div class="overflow-hidden rounded-2xl border-[0.8px] border-v2-borde bg-v2-lienzo">
+                <div class="flex items-center justify-between gap-3 border-b-[0.8px] border-v2-borde py-1.5 pl-4 pr-1.5">
+                  <span class="text-[13px] font-semibold text-v2-suave">Texto para pegar</span>
+                  <button type="button" class={secundario} data-copiar={t.copiar}>Copiar texto</button>
+                </div>
+                <p class="whitespace-pre-wrap break-words p-4 font-mono text-sm leading-relaxed">{t.copiar}</p>
+              </div>
+            )}
+            {t.listoCuando && (
+              <div class="flex gap-3 rounded-[14px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-3.5">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 flex-none text-v2-accion"><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></svg>
+                <p class="text-[15px]">{t.listoCuando}</p>
+              </div>
+            )}
+          </section>
+
+          {t.respuestas.filter((r) => !(mostrarFormulario && r === mia)).map((r) => (
+            <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+              <h2 class="text-base font-bold">{r.miembroId === e.miembroId ? "Tu respuesta" : `Envió ${r.nombre}`}</h2>
+              {Object.entries(r.datos).map(([clave, v]) => (
+                <div>
+                  <p class="text-sm text-v2-suave">{campoDe(clave)?.etiqueta ?? clave}</p>
+                  <p class="whitespace-pre-wrap break-words">{campoDe(clave)?.tipo === "fecha" ? dia(v) : v}</p>
+                </div>
+              ))}
+              {Object.keys(r.datos).length === 0 && <p class="text-sm text-v2-cuerpo">Confirmado.</p>}
+            </section>
+          ))}
+
+          {t.puedoRevisar && (
+            <section class="flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6">
+              <form method="post"><input type="hidden" name="accion" value="aprobar" /><button class={`${principal} w-full sm:w-auto`}>Aprobar</button></form>
+              <form method="post" class="flex flex-col gap-3">
+                <input type="hidden" name="accion" value="devolver" />
+                <label class="flex flex-col gap-1.5 text-sm font-semibold">Qué hay que ajustar<textarea name="nota" rows="4" maxlength="2000" required class={campo}>{notaEscrita}</textarea></label>
+                <button class={`${secundario} self-start`}>Devolver con esta nota</button>
+              </form>
+            </section>
+          )}
+
+          {(mostrarFormulario || puedeEditar) && (
+            <details open={mostrarFormulario} class:list={[mostrarFormulario && "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6"]}>
+              <summary class={mostrarFormulario ? "hidden" : `${enlace} list-none`}>Cambiar lo que envié</summary>
+              <form method="post" class="flex flex-col gap-3.5">
+                <input type="hidden" name="accion" value="entregar" />
+                {t.campos.map((c) => (
+                  <label class="flex flex-col gap-1.5 text-base font-bold">{c.etiqueta}
+                    {c.tipo === "fecha"
+                      ? <input type="date" name={`campo-${c.clave}`} required value={valor(c.clave)} class={`${campo} font-normal`} />
+                      : <textarea name={`campo-${c.clave}`} rows="4" maxlength="2000" required class={`${campo} py-3 font-normal`}>{valor(c.clave)}</textarea>}
+                  </label>
+                ))}
+                {t.campos.length > 0 && <p class="text-sm text-v2-suave">Máximo 2000 caracteres. {privacidad}</p>}
+                <button class={`${principal} self-start`}>{boton}</button>
+              </form>
+            </details>
+          )}
+          {!e.vencido && <div><Ayuda /></div>}
+        </article>
+
+        {personas.length > 0 && (
+          <aside class="flex flex-col gap-2.5 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 xl:sticky xl:top-24" aria-labelledby="quien-va">
+            <div class="flex items-baseline justify-between gap-3">
+              <h2 id="quien-va" class="text-base font-bold">Quién va</h2>
+              {t.modo === "cada-uno" && <span class="text-sm font-bold">{t.hechas} de {personas.length}</span>}
+            </div>
+            {t.modo === "cada-uno" && <Segmentos estados={personas.map((x, i) => (i < t.hechas ? "lista" : "pendiente"))} etiqueta="Personas que ya la dejaron lista" alto="h-1.5" />}
+            <ul class="flex flex-col">
+              {personas.map((x) => (
+                <li class="flex min-h-11 items-center gap-2.5">
+                  <span class="grid h-8 w-8 flex-none place-items-center rounded-full bg-v2-chip text-xs font-bold" aria-hidden="true">{x.iniciales}</span>
+                  <span class="min-w-0 flex-1 truncate text-sm font-semibold">{x.nombre}</span>
+                  {x.estado && <span class={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${chipPersona[x.estado]}`}>{ESTADOS[x.estado as keyof typeof ESTADOS]}</span>}
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
+    </div>
   </LayoutEquipo>
 )}

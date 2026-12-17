@@ -1,0 +1,15 @@
+---
+// El círculo de una tarea: visto si está lista, número con anillo teal si va en curso, número con anillo gris si falta.
+// El estado también va en texto al lado, no solo en color.
+interface Props { estado: string; n: number; tam?: "chico" | "grande" }
+const { estado, n, tam = "grande" } = Astro.props;
+const lista = estado === "lista";
+const va = !lista && estado !== "pendiente";
+const caja = tam === "grande" ? "h-8 w-8 text-[13px]" : "h-5 w-5 text-[11px]";
+---
+<span class:list={["grid flex-none place-items-center rounded-full font-extrabold", caja,
+  lista ? "bg-v2-accion text-v2-accion-texto" : va ? "border-2 border-v2-accion bg-v2-marca-tinte text-v2-accion" : "border-[1.6px] border-v2-control text-v2-cuerpo"]} aria-hidden="true">
+  {lista
+    ? <svg width={tam === "grande" ? 16 : 12} height={tam === "grande" ? 16 : 12} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+    : tam === "grande" ? n : null}
+</span>

@@ -1,50 +1,69 @@
 ---
 // Lectura de la semana del líder (definición 3.8 y mejora 7): horas recuperadas, una acción para hoy y quién está quieto.
 // Las horas salen de los minutos por semana de las evidencias validadas. Es lo que declara cada persona, no una medición.
+// Diseño del lienzo Equipos rediseño (17 dic 2026): abre el inicio y absorbe ¿Qué hiciste con IA esta semana?
+// La gráfica de minutos por día del lienzo no va hasta que la web guarde ese dato: no se dibuja con cifras inventadas.
 import type { Quieta } from "../../lib/equipo-evidencias.ts";
-import { principal, seccion } from "../../lib/portal-vista.ts";
 interface Props {
   base: string;
   lectura: {
     horas: number; validadasMes: number; porRevisar: number; quietas: Quieta[];
     porArea: { area: string; nombre: string; personas: number; validadas: number; horas: number }[];
     accion: { tipo: string; texto: string };
+    personas?: number; subieron?: number;
   };
 }
 const { base, lectura: l } = Astro.props;
 const MOTIVO = { "no-entro": "todavía no entra", "sin-entrar-14": "no entra hace más de 14 días", "sin-evidencia": "entró y no ha subido evidencia" } as const;
 const destino = l.accion.tipo === "invitar" ? `${base}/personas` : `${base}/evidencias`;
 const boton = { revisar: "Revisar evidencias", invitar: "Ver tu equipo", caso: "Elegir el caso", subir: "Subir evidencia", evidencia: "Ver evidencias", preguntar: "Ver evidencias" }[l.accion.tipo] ?? "Ver evidencias";
+const cifras: { valor: string; de?: string; texto: string }[] = [
+  { valor: `${l.horas} h`, texto: "al mes recuperadas por tu equipo" },
+  { valor: String(l.validadasMes), texto: l.validadasMes === 1 ? "evidencia validada este mes" : "evidencias validadas este mes" },
+  ...(l.personas ? [{ valor: String(l.subieron ?? 0), de: `de ${l.personas}`, texto: "personas subieron algo" }] : []),
+];
 ---
-<section class={seccion} aria-labelledby="lectura">
-  <p class="text-sm font-semibold text-v2-accion">Lectura de la semana</p>
-  <h2 id="lectura" class="text-[22px] font-bold">{l.horas > 0 ? `Tu equipo recupera unas ${l.horas} horas al mes` : "Todavía no hay horas recuperadas"}</h2>
-  <p class="text-sm text-v2-cuerpo">{l.horas > 0 ? `Sale de lo que declara cada persona en sus evidencias validadas. Este mes se validaron ${l.validadasMes}.` : "Aparecen cuando validas la primera evidencia con minutos ahorrados."}</p>
-  <div class="flex flex-col gap-2 rounded-[14px] bg-v2-marca-tinte p-4">
-    <p class="text-sm font-semibold text-v2-accion">Para hoy</p>
-    <p class="font-semibold">{l.accion.texto}</p>
-    <a href={destino} class={principal}>{boton}</a>
+<section class="v2-hero grid gap-6 rounded-[28px] border-[0.8px] border-v2-marca-borde p-5 sm:p-7 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" aria-labelledby="lectura">
+  <div class="flex flex-col gap-5">
+    <h2 id="lectura" class="text-xl font-bold">Lectura de la semana</h2>
+    <dl class="grid grid-cols-3 gap-3 sm:gap-4">
+      {cifras.map((c) => (
+        <div class="flex flex-col-reverse justify-end gap-1.5">
+          <dt class="text-[13px] text-v2-cuerpo sm:text-sm">{c.texto}</dt>
+          <dd class="text-[30px] font-extrabold leading-none tracking-[-0.8px] sm:text-[44px] sm:tracking-[-1.2px]">{c.valor}{c.de && <span class="text-base font-bold text-v2-cuerpo sm:text-2xl"> {c.de}</span>}</dd>
+        </div>
+      ))}
+    </dl>
+    <p class="text-sm text-v2-cuerpo">{l.horas > 0 ? `Tu equipo recupera unas ${l.horas} horas al mes. Sale de lo que declara cada persona en sus evidencias validadas.` : "Todavía no hay horas recuperadas. Aparecen cuando validas la primera evidencia con minutos ahorrados."}</p>
+    {l.quietas.length > 0 && (
+      <div class="flex flex-col gap-1">
+        <h3 class="text-base font-bold">Quién está quieto</h3>
+        <ul class="flex flex-col gap-1 text-sm">
+          {l.quietas.slice(0, 6).map((q) => <li>{q.nombre} {MOTIVO[q.motivo]}.</li>)}
+        </ul>
+        {l.quietas.length > 6 && <p class="text-sm text-v2-cuerpo">Y {l.quietas.length - 6} más en Tu equipo.</p>}
+      </div>
+    )}
+    {l.porArea.length > 0 && (
+      <div class="flex flex-col gap-1">
+        <h3 class="text-base font-bold">Por área</h3>
+        <ul class="flex flex-col divide-y divide-v2-borde text-sm">
+          {l.porArea.map((a) => (
+            <li class="flex flex-wrap justify-between gap-2 py-1.5">
+              <span>{a.nombre}, {a.personas === 1 ? "1 persona" : `${a.personas} personas`}</span>
+              <span class="font-semibold">{a.validadas === 1 ? "1 evidencia" : `${a.validadas} evidencias`}, {a.horas} horas al mes</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
   </div>
-  {l.quietas.length > 0 && (
-    <div class="flex flex-col gap-1">
-      <h3 class="text-base font-bold">Quién está quieto</h3>
-      <ul class="flex flex-col gap-1 text-sm">
-        {l.quietas.slice(0, 6).map((q) => <li>{q.nombre} {MOTIVO[q.motivo]}.</li>)}
-      </ul>
-      {l.quietas.length > 6 && <p class="text-sm text-v2-cuerpo">Y {l.quietas.length - 6} más en Tu equipo.</p>}
-    </div>
-  )}
-  {l.porArea.length > 0 && (
-    <div class="flex flex-col gap-1">
-      <h3 class="text-base font-bold">Por área</h3>
-      <ul class="flex flex-col divide-y divide-v2-borde text-sm">
-        {l.porArea.map((a) => (
-          <li class="flex flex-wrap justify-between gap-2 py-1.5">
-            <span>{a.nombre}, {a.personas === 1 ? "1 persona" : `${a.personas} personas`}</span>
-            <span class="font-semibold">{a.validadas === 1 ? "1 evidencia" : `${a.validadas} evidencias`}, {a.horas} horas al mes</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )}
+  <div class="flex flex-col gap-3.5 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-[22px]">
+    <p class="text-[13px] font-bold text-v2-accion">Para hoy</p>
+    <p class="text-xl font-bold leading-snug">{l.accion.texto}</p>
+    <div class="flex-1"></div>
+    <a href={destino} class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-v2-accion bg-v2-marca-tinte px-5 text-[15px] font-bold text-v2-accion">{boton}</a>
+    {l.accion.tipo !== "subir" && <a href={`${base}/evidencias#subir`} class="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-v2-cuerpo hover:text-v2-texto">Subir una evidencia tuya</a>}
+    {l.accion.tipo !== "revisar" && l.porRevisar > 0 && <a href={`${base}/evidencias#revisar`} class="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-v2-cuerpo hover:text-v2-texto">Revisar evidencias, {l.porRevisar} por validar</a>}
+  </div>
 </section>
