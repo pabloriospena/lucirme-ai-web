@@ -1,0 +1,10 @@
+---
+// Barra de avance por segmentos del lienzo Equipos rediseño: uno por tarea, llenos en teal los listos y en tinte el que va.
+// El texto lo pone quien la usa. role progressbar con aria-valuenow, como pide el Design System.
+interface Props { estados: string[]; etiqueta: string; alto?: string }
+const { estados, etiqueta, alto = "h-2" } = Astro.props;
+const listas = estados.filter((x) => x === "lista").length;
+---
+<div role="progressbar" aria-label={etiqueta} aria-valuemin="0" aria-valuemax={estados.length} aria-valuenow={listas} class="flex gap-1">
+  {estados.map((x) => <div class:list={["flex-1 rounded-full", alto, x === "lista" ? "bg-v2-barra-relleno" : x === "pendiente" ? "bg-v2-barra-fondo" : "bg-v2-marca-borde"]}></div>)}
+</div>

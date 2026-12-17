@@ -19,5 +19,5 @@ export const principal = "inline-flex min-h-[52px] items-center justify-center r
 export const secundario = "inline-flex min-h-11 items-center justify-center rounded-full border border-v2-control bg-v2-secundario px-[18px] text-sm font-semibold";
 export const enlace = "inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-v2-accion";
 export const campo = "min-h-[52px] w-full min-w-0 rounded-[14px] border border-v2-control bg-v2-fondo px-3.5 py-2 text-base";
-export const seccion = "flex flex-col gap-3.5 rounded-[20px] border border-v2-borde p-5";
+export const seccion = "flex flex-col gap-3.5 rounded-[20px] border border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
 export const titulo = "text-[32px] font-extrabold leading-tight tracking-[-0.9px]";

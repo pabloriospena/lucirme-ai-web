@@ -10,11 +10,14 @@ import Estado from "../../../components/equipo/Estado.astro";
 import SinAcceso from "../../../components/equipo/SinAcceso.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { iniciarProyecto, ROLES, TIPOS_SESION, verEquipo, verProyecto, verSesiones } from "../../../lib/equipos.ts";
-import { DIAS_AVISO, diasPara, PLANTILLA } from "../../../lib/equipos-vista.ts";
+import { DIAS_AVISO, diasPara, ESTADOS, PLANTILLA } from "../../../lib/equipos-vista.ts";
 import { estadoEmpresa } from "../../../lib/empresas.ts";
 import { sincronizarPlan } from "../../../lib/pagos-teams.ts";
 import { lecturaSemana, verEvidencias } from "../../../lib/equipo-evidencias.ts";
+import { demoEquipo, demoLectura, demoProyecto, esDemo } from "../../../data/equipo-demo.ts";
 import CasoSemana from "../../../components/equipo/CasoSemana.astro";
+import PuntoTarea from "../../../components/equipo/PuntoTarea.astro";
+import Segmentos from "../../../components/equipo/Segmentos.astro";
 import LecturaSemana from "../../../components/equipo/LecturaSemana.astro";
 import { arranque, ayudaDe, marcarIngreso, pedirRevision } from "../../../lib/equipo-personas.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
@@ -22,11 +25,15 @@ import { clasePastilla, dia, enlace, principal, seccion, secundario, titulo } fr
 
 const { equipo = "" } = Astro.params;
 const base = `/equipo/${equipo}`;
-const persona = await personaPortal(Astro.locals);
-if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
-const db = persona ? sql() : undefined;
-const e = persona ? await verEquipo(db!, persona, equipo) : undefined;
+// Equipo de ejemplo para revisar el diseño sin entrar. Solo en vistas previas y en local (src/data/equipo-demo.ts).
+const demo = esDemo(equipo);
+const rolDemo = Astro.url.searchParams.get("rol") === "integrante" ? "integrante" : "lider";
+const persona = demo ? { email: "demo@ejemplo.invalid" } : await personaPortal(Astro.locals);
+if (persona && !demo && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona && !demo ? sql() : undefined;
+const e = demo ? (demoEquipo(rolDemo) as any as NonNullable<Awaited<ReturnType<typeof verEquipo>>>) : persona ? await verEquipo(db!, persona, equipo) : undefined;
 
+if (demo && Astro.request.method === "POST") return Astro.redirect(base, 303);
 if (e && Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   if (f.get("accion") === "revision") {
@@ -38,10 +45,10 @@ if (e && Astro.request.method === "POST") {
   return Astro.redirect(r.ok ? base : `${base}?error=1`, 303);
 }
 // Entró: sirve para el estado Invitada, Entró o Inactiva que ve el líder (db/018).
-if (e) await marcarIngreso(db!, e.miembroId);
+if (e && !demo) await marcarIngreso(db!, e.miembroId);
 
 // Un equipo puede llevar varios proyectos guiados. Lo siguiente sale del primero que tenga algo para ti.
-const proyectos = e
+const proyectos = demo ? [demoProyecto(rolDemo) as any as NonNullable<Awaited<ReturnType<typeof verProyecto>>>] : e
   ? (await Promise.all(e.proyectos.map((x) => verProyecto(db!, persona!, e.id, x.id)))).filter((x) => x !== undefined)
   : [];
 const conSiguiente = proyectos.find((x) => x.siguiente);
@@ -50,20 +57,30 @@ const porVencer = e ? diasPara(e.hasta) <= DIAS_AVISO : false;
 const lider = e?.rol === "lider";
 const varios = proyectos.length > 1;
 // Empresa que llegó sola por /empresas/empezar. Si la tabla de db/017 todavía no está, el inicio sigue como antes.
-if (e && lider) await sincronizarPlan(db!, e.id);
-const empresa = e && lider ? await estadoEmpresa(db!, e.id).catch(() => undefined) : undefined;
+if (e && lider && !demo) await sincronizarPlan(db!, e.id);
+const empresa = e && lider && !demo ? await estadoEmpresa(db!, e.id).catch(() => undefined) : undefined;
 const planPendiente = empresa && empresa.planEstado !== "aprobado";
 // Arranque E0 a E5, arriba del inicio del líder hasta que se cumpla todo. Ayuda según el plan para todo el equipo.
 const pasosArranque = empresa ? await arranque(db!, persona!, e!.id, proyectos.some((x) => x.progreso.total > 0 && x.progreso.listas === x.progreso.total)).catch(() => undefined) : undefined;
 const verArranque = pasosArranque && pasosArranque.some((x) => !x.hecho);
-const ayuda = e ? await ayudaDe(db!, persona!, e.id).catch(() => undefined) : undefined;
+const ayuda = e && !demo ? await ayudaDe(db!, persona!, e.id).catch(() => undefined) : undefined;
 // Corte D: evidencias, caso de la semana y lectura del líder (db/020). Si la tabla todavía no está, el inicio sigue como antes.
-const evidencias = e ? await verEvidencias(db!, persona!, e.id).catch(() => undefined) : undefined;
-const lectura = e && lider && !e.vencido ? await lecturaSemana(db!, persona!, e.id).catch(() => undefined) : undefined;
+const evidencias = demo ? ({ mias: [], revisor: lider, porRevisar: [{}, {}, {}], caso: undefined } as any) : e ? await verEvidencias(db!, persona!, e.id).catch(() => undefined) : undefined;
+const lectura = demo ? (lider ? demoLectura : undefined) : e && lider && !e.vencido ? await lecturaSemana(db!, persona!, e.id).catch(() => undefined) : undefined;
 // Guías, talleres y reuniones con Pablo. Sin ninguna, la sección no aparece. Si la tabla aún no existe, tampoco.
-const sesiones = e ? ((await verSesiones(db!, persona!, e.id).catch(() => undefined)) ?? []) : [];
+const sesiones = e && !demo ? ((await verSesiones(db!, persona!, e.id).catch(() => undefined)) ?? []) : [];
 const porHacer = sesiones.filter((s) => !s.hecha);
 const hechas = sesiones.filter((s) => s.hecha);
+// Lienzo Equipos rediseño: saludo con tu nombre, número de la tarea y quién va en ella. El estado de cada persona solo
+// aparece si ya lo puedes ver hoy: el administrador ve todas las respuestas; el resto, la suya.
+const nombre = e?.miembros.find((m) => m.id === e.miembroId)?.nombre.split(/\s+/)[0] ?? "";
+const numSiguiente = siguiente ? conSiguiente!.tareas.findIndex((t) => t.clave === siguiente.clave) + 1 : 0;
+const iniciales = (texto = "") => texto.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
+const quienVa = (siguiente?.aCargo ?? []).map((m) => {
+  const veo = lider || m.id === e?.miembroId || siguiente!.modo === "una";
+  const estado = siguiente!.modo === "una" ? siguiente!.estado : siguiente!.respuestas.find((r) => r.miembroId === m.id)?.estado ?? "pendiente";
+  return { nombre: m.id === e?.miembroId ? "Tú" : m.nombre, iniciales: iniciales(m.nombre), estado: veo && siguiente!.modo === "cada-uno" ? estado : undefined };
+});
 // Si no te toca nada, en qué tarea va cada proyecto y quién la tiene.
 const enEspera = proyectos.flatMap((x) => {
   const i = x.tareas.findIndex((t) => t.clave === x.esperando);
@@ -76,10 +93,10 @@ const enEspera = proyectos.flatMap((x) => {
 ---
 
 {!persona ? <Entrar destino={base} /> : !e ? <SinAcceso correo={persona.email} destino={base} /> : (
-  <LayoutEquipo titulo={e.nombre} inicio={base}>
-    <div class="flex flex-col gap-1">
-      <h1 class={titulo}>{e.nombre}</h1>
-      <p class="text-v2-cuerpo">Entraste como {ROLES[e.rol]}.</p>
+  <LayoutEquipo titulo={e.nombre} inicio={base} ancho="amplio" datos={e} actual="inicio" progreso={proyectos[0]?.progreso}>
+    <div class="flex flex-col gap-1.5">
+      <h1 class={titulo}>{nombre ? `Hola, ${nombre}` : e.nombre}</h1>
+      <p class="text-v2-cuerpo">{nombre && `Así va ${e.nombre}. `}Entraste como {ROLES[e.rol]}.</p>
     </div>
 
     {e.vencido ? (
@@ -118,7 +135,7 @@ const enEspera = proyectos.flatMap((x) => {
     {lectura && !planPendiente && <LecturaSemana base={base} lectura={lectura} />}
     {verArranque && !e.vencido && <Arranque pasos={pasosArranque!} />}
     {evidencias?.caso && <CasoSemana caso={evidencias.caso} />}
-    {evidencias && !e.vencido && !planPendiente && (
+    {evidencias && !e.vencido && !planPendiente && !lectura && (
       <section class={seccion} aria-labelledby="evidencias">
         <h2 id="evidencias" class="text-[22px] font-bold">{evidencias.revisor && evidencias.porRevisar.length > 0 ? `${evidencias.porRevisar.length === 1 ? "1 evidencia espera" : `${evidencias.porRevisar.length} evidencias esperan`} tu validación` : "¿Qué hiciste con IA esta semana?"}</h2>
         <p class="text-sm text-v2-cuerpo">{evidencias.mias[0] ? `Tu última evidencia, ${evidencias.mias[0].estado === "devuelta" ? "devuelta para corregir" : evidencias.mias[0].estado === "validada" ? "validada" : "por revisar"}. ${evidencias.mias[0].que}` : "Súbela en menos de un minuto, con los minutos que te ahorra."}</p>
@@ -148,32 +165,73 @@ const enEspera = proyectos.flatMap((x) => {
         ))}
       </section>
     )) : (
-      <>
-        <section class={seccion}>
+      <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-6">
+        <section class={seccion} aria-labelledby="siguiente">
           {siguiente ? (
             <>
-              <p class="text-sm font-semibold text-v2-accion">{siguiente.puedoRevisar ? "Te toca revisar" : "Tu siguiente tarea"}</p>
-              <h2 class="text-[22px] font-bold">{siguiente.titulo}</h2>
-              {varios && <p class="text-sm text-v2-cuerpo">{conSiguiente!.titulo}</p>}
-              {!siguiente.puedoRevisar && siguiente.revision && <p class="text-sm text-v2-cuerpo">Cuando la envíes, el administrador la revisa.</p>}
-              <a href={`${base}/${conSiguiente!.id}/${siguiente.clave}`} class={principal}>{siguiente.puedoRevisar ? "Revisar ahora" : "Abrir tarea"}</a>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="text-[13px] font-bold text-v2-accion">{siguiente.puedoRevisar ? "Te toca revisar" : "Tu siguiente tarea"}</span>
+                <Estado estado={siguiente.estado} />
+              </div>
+              <h2 id="siguiente" class="text-2xl font-extrabold leading-tight tracking-[-0.5px]">{siguiente.titulo}</h2>
+              <p class="text-[15px] text-v2-cuerpo">
+                Tarea {numSiguiente} de {conSiguiente!.tareas.length}{varios && `, ${conSiguiente!.titulo}`}.
+                {!siguiente.puedoRevisar && siguiente.revision && " Cuando la envíes, el administrador la revisa."}
+              </p>
+              {quienVa.length > 0 && (
+                <div class="flex flex-col gap-2.5 rounded-2xl border-[0.8px] border-v2-borde bg-v2-lienzo p-4">
+                  <div class="flex flex-wrap justify-between gap-2 text-sm">
+                    <b>Quién va en esta tarea</b>
+                    {siguiente.modo === "cada-uno" && <span class="text-v2-cuerpo">{siguiente.hechas} de {siguiente.aCargo.length} {siguiente.aCargo.length === 1 ? "lista" : "listas"}</span>}
+                  </div>
+                  <ul class="flex flex-wrap gap-2">
+                    {quienVa.map((x) => (
+                      <li class="inline-flex min-h-9 items-center gap-2 rounded-full border-[0.8px] border-v2-borde bg-v2-tarjeta py-1 pl-1 pr-3 text-[13px]">
+                        <span class="grid h-7 w-7 place-items-center rounded-full bg-v2-chip text-xs font-bold" aria-hidden="true">{x.iniciales}</span>
+                        {x.nombre}
+                        {x.estado && <span class="font-bold text-v2-accion">{ESTADOS[x.estado]}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div class="flex flex-wrap items-center gap-4 pt-1">
+                <a href={`${base}/${conSiguiente!.id}/${siguiente.clave}`} class={`${principal} gap-2`}>
+                  {siguiente.puedoRevisar ? "Revisar ahora" : "Abrir tarea"}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </a>
+              </div>
             </>
           ) : (
             <>
-              <h2 class="text-[22px] font-bold">No tienes tareas por ahora</h2>
+              <h2 id="siguiente" class="text-[22px] font-bold">No tienes tareas por ahora</h2>
               {enEspera.map((x) => <p class="text-v2-cuerpo">{varios && `${x.proyecto}. `}{x.texto}</p>)}
               <p class="text-v2-cuerpo">Cuando te toque algo, aparece aquí.</p>
             </>
           )}
         </section>
-        {proyectos.map((proyecto) => (
-          <section class={seccion}>
-            {varios && <h2 class="text-base font-bold">{proyecto.titulo}</h2>}
-            <p class="font-semibold">Proyecto guiado, {proyecto.progreso.listas} de {proyecto.progreso.total} tareas listas</p>
-            <a href={`${base}/${proyecto.id}`} class={secundario}>Ver las {proyecto.progreso.total} tareas</a>
-          </section>
-        ))}
-      </>
+        <div class="flex flex-col gap-5">
+          {proyectos.map((proyecto) => (
+            <section class={seccion}>
+              <div class="flex items-baseline justify-between gap-3">
+                <h2 class="text-lg font-bold">{varios ? proyecto.titulo : "Proyecto guiado"}</h2>
+                <span class="whitespace-nowrap text-sm font-bold">{proyecto.progreso.listas} de {proyecto.progreso.total} listas</span>
+              </div>
+              {!varios && <p class="text-sm text-v2-cuerpo">{proyecto.titulo}</p>}
+              <Segmentos estados={proyecto.tareas.map((t) => t.estado)} etiqueta={`Proyecto guiado, ${proyecto.progreso.listas} de ${proyecto.progreso.total} tareas listas`} />
+              <ol class="flex flex-col gap-0.5">
+                {proyecto.tareas.map((t, i) => (
+                  <li class="flex min-h-8 items-center gap-2.5 text-sm">
+                    <PuntoTarea estado={t.estado} n={i + 1} tam="chico" />
+                    <span class:list={["flex-1", t.estado === "pendiente" ? "text-v2-cuerpo" : "text-v2-texto", t.estado !== "lista" && t.estado !== "pendiente" ? "font-bold" : "font-medium"]}>{t.titulo}<span class="sr-only">, {ESTADOS[t.estado]}</span></span>
+                  </li>
+                ))}
+              </ol>
+              <a href={`${base}/${proyecto.id}`} class={secundario}>Ver las {proyecto.progreso.total} tareas</a>
+            </section>
+          ))}
+        </div>
+      </div>
     )}
 
     {sesiones.length > 0 && (
@@ -199,14 +257,6 @@ const enEspera = proyectos.flatMap((x) => {
           </div>
         ))}
       </section>
-    )}
-
-    {lider && (
-      <nav class="flex flex-wrap gap-4" aria-label="Del administrador">
-        {proyectos.length > 0 && <a href={`${base}/avance`} class={enlace}>Avance del equipo</a>}
-        <a href={`${base}/personas`} class={enlace}>Tu equipo e invitar</a>
-        {evidencias && <a href={`${base}/evidencias`} class={enlace}>Evidencias</a>}
-      </nav>
     )}
 
     {Astro.url.searchParams.has("revision") && <p role="status" class="text-sm font-semibold text-v2-accion">Tu pedido de revisión le llegó a Pablo.</p>}

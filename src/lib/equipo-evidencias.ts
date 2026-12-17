@@ -189,5 +189,7 @@ export const lecturaSemana = async (db: Db, p: Persona, equipoId: string) => {
   return {
     horas: horasAlMes(t.minutos as number), validadasMes: t.validadas_mes as number, porRevisar: t.por_revisar as number,
     quietas, porArea, accion,
+    // Para la lectura del lienzo Equipos rediseño: cuántas personas hay y cuántas ya subieron al menos una evidencia.
+    personas: personas.length, subieron: personas.filter((x) => x.subio).length,
   };
 };
