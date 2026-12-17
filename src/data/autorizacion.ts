@@ -9,8 +9,8 @@
 // Solo puntos, comas, signos de admiración e interrogación (Reglas LuciRMe, sección 1).
 
 // 10 dic 2026, Canal growth: se suman correos (Mi cuenta), caminoEvidencia y avisoClaude. Los tres textos anteriores no cambian.
-// 17 dic 2026, Personas corte A: se suma ruta (arranque de 5 preguntas). PENDIENTE LEGAL: el asesor valida este texto
-// antes de publicar. Los textos anteriores no cambian.
+// 17 dic 2026, Personas corte A: se suma ruta (arranque de 5 preguntas). Texto validado por el asesor legal
+// (Pablo lo confirmó el 17 dic 2026, tal como está). Los textos anteriores no cambian.
 export const AUTORIZACION_VERSION = "2026-12-17";
 
 export const AUTORIZACION = {
