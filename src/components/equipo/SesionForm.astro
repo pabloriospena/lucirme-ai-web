@@ -1,15 +1,17 @@
 ---
 // Formulario de una guía, taller o reunión del equipo, para crearla o cambiarla. Solo en el panel de quien administra.
-import { TIPOS_SESION } from "../../lib/equipos.ts";
+import { MAX_CONTENIDO, MAX_RESUMEN, TIPOS_SESION } from "../../lib/equipos.ts";
 import { campo, principal, secundario } from "../../lib/portal-vista.ts";
-const { equipo, sesion } = Astro.props as {
+const { equipo, sesion, volver } = Astro.props as {
   equipo: string;
-  sesion?: { id: string; tipo: string; titulo: string; fecha?: string; hecha: boolean; resumen: string; enlace: string };
+  sesion?: { id: string; tipo: string; titulo: string; fecha?: string; hecha: boolean; resumen: string; enlace: string; contenido?: string };
+  volver?: string; // a dónde regresa después de guardar
 };
 ---
 <form method="post" class="flex flex-col gap-3">
   <input type="hidden" name="accion" value="sesion" /><input type="hidden" name="equipo" value={equipo} />
   {sesion && <input type="hidden" name="sesion" value={sesion.id} />}
+  {volver && <input type="hidden" name="volver" value={volver} />}
   <div class="flex flex-wrap gap-2">
     <label class="min-w-0 flex-1 basis-[140px] text-sm font-semibold">Tipo
       <select name="tipo" required class={campo}>
@@ -23,8 +25,13 @@ const { equipo, sesion } = Astro.props as {
   <p class="-mt-1 text-sm text-v2-cuerpo">Sin fecha se muestra como por cuadrar.</p>
   <label class="text-sm font-semibold">Título<input name="titulo" required maxlength="160" value={sesion?.titulo ?? ""} class={campo} /></label>
   <label class="text-sm font-semibold">Resumen, opcional
-    <textarea name="resumen" maxlength="600" rows="3" class={`${campo} py-3`}>{sesion?.resumen ?? ""}</textarea>
+    <textarea name="resumen" maxlength={MAX_RESUMEN} rows="4" class={`${campo} py-3`}>{sesion?.resumen ?? ""}</textarea>
   </label>
+  <p class="-mt-1 text-sm text-v2-cuerpo">Sale en el inicio del equipo. Hasta {MAX_RESUMEN.toLocaleString("es-CO")} caracteres y respeta los saltos de línea.</p>
+  <label class="text-sm font-semibold">Texto completo, opcional
+    <textarea name="contenido" maxlength={MAX_CONTENIDO} rows="8" class={`${campo} py-3 font-mono text-sm`}>{sesion?.contenido ?? ""}</textarea>
+  </label>
+  <p class="-mt-1 text-sm text-v2-cuerpo">Para una guía larga. El equipo la abre con Leer la guía. Acepta títulos con ##, listas con - o 1., **negrilla**, bloques de texto para copiar entre ``` y tablas con |.</p>
   <label class="text-sm font-semibold">Enlace, opcional
     <input name="enlace" maxlength="500" value={sesion?.enlace ?? ""} placeholder="/presentaciones/... o https://..." class={campo} />
   </label>

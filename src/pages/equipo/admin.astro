@@ -2,11 +2,10 @@
 // Crear equipos a mano y ver su avance. Solo para quien administra. No muestra respuestas.
 import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
 import Guardado from "../../components/portal/Guardado.astro";
-import SesionForm from "../../components/equipo/SesionForm.astro";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import {
   archivarEquipo, archivarSesion, avanceDeEquipos, crearEquipo, fijarAcceso, guardarSesion, iniciarProyecto, plantillasPublicadas,
-  TIPOS_SESION, verSesiones,
+  verSesiones,
 } from "../../lib/equipos.ts";
 import { PLANTILLA } from "../../lib/equipos-vista.ts";
 import { activarEmpresa, empresasParaAdmin, PLANES_TEAMS } from "../../lib/empresas.ts";
@@ -177,33 +176,7 @@ if (Astro.request.method === "POST") {
           </form>
         );
       })()}
-      {(() => {
-        const lista = sesiones.get(x.id);
-        return lista && (
-          <details>
-            <summary class={`${enlace} list-none`}>Guías y sesiones ({lista.length})</summary>
-            <div class="flex flex-col gap-4 pt-2">
-              <p class="text-sm text-v2-cuerpo">Las ve todo el equipo en su inicio. Si no hay ninguna, la sección no aparece.</p>
-              {lista.map((s) => (
-                <div class="flex flex-col gap-2 border-b border-v2-borde pb-3">
-                  <p class="text-sm"><b>{s.titulo}</b>. {TIPOS_SESION[s.tipo]}, {s.fecha ? dia(s.fecha) : "por cuadrar"}, {s.hecha ? "hecha" : "por hacer"}.</p>
-                  <details>
-                    <summary class={`${enlace} list-none`}>Editar</summary>
-                    <SesionForm equipo={x.id} sesion={s} />
-                    <form method="post" class="pt-2">
-                      <input type="hidden" name="accion" value="archivar-sesion" /><input type="hidden" name="equipo" value={x.id} />
-                      <input type="hidden" name="sesion" value={s.id} />
-                      <button class={secundario}>Archivar</button>
-                    </form>
-                  </details>
-                </div>
-              ))}
-              <h3 class="text-base font-bold">Agregar guía o sesión</h3>
-              <SesionForm equipo={x.id} />
-            </div>
-          </details>
-        );
-      })()}
+      <a href={`/equipo/admin/equipo/${x.id}`} class={principal}>Editar equipo: tareas, guías y sesiones{sesiones.get(x.id) ? ` (${sesiones.get(x.id)!.length})` : ""}</a>
       <button type="button" class={secundario} data-copiar={`/equipo/${x.id}`}>Copiar enlace del equipo</button>
       <form method="post" class="flex flex-wrap items-end gap-2">
         <input type="hidden" name="accion" value="acceso" /><input type="hidden" name="equipo" value={x.id} />

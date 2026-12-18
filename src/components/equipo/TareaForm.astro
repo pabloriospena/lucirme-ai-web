@@ -1,0 +1,53 @@
+---
+// Formulario de una tarea, para agregarla a un proyecto o cambiarla. Solo en el panel de quien administra.
+// Una tarea con respuestas no cambia su modo ni sus campos: el formulario los muestra fijos.
+import { escribirCampos, MAX_COPIAR, MAX_INSTRUCCIONES, MAX_LISTO, ROLES_TAREA } from "../../lib/equipo-editar.ts";
+import { campo, principal, secundario } from "../../lib/portal-vista.ts";
+const { proyecto, tarea } = Astro.props as {
+  proyecto: string;
+  tarea?: {
+    clave: string; titulo: string; rol: string; modo: string; quienes?: string; revision: boolean; instrucciones: string;
+    copiar?: string; listoCuando: string; campos: { clave: string; etiqueta: string; tipo: "texto" | "fecha" }[]; respuestas: number;
+  };
+};
+const fijo = (tarea?.respuestas ?? 0) > 0;
+const rol = tarea?.rol === "lider-area" ? "integrante" : (tarea?.rol ?? "integrante");
+---
+<form method="post" class="flex flex-col gap-3 pt-2">
+  <input type="hidden" name="accion" value="tarea" /><input type="hidden" name="proyecto" value={proyecto} />
+  {tarea && <input type="hidden" name="clave" value={tarea.clave} />}
+  <label class="text-sm font-semibold">Título<input name="titulo" required maxlength="160" value={tarea?.titulo ?? ""} class={campo} /></label>
+  <div class="flex flex-wrap gap-2">
+    <label class="min-w-0 flex-1 basis-[200px] text-sm font-semibold">Le toca a
+      <select name="rol" required class={campo}>
+        {Object.entries(ROLES_TAREA).map(([v, t]) => <option value={v} selected={rol === v}>{t}</option>)}
+      </select>
+    </label>
+    <label class="min-w-0 flex-1 basis-[200px] text-sm font-semibold">Cómo se entrega
+      <select name="modo" class={campo} disabled={fijo}>
+        <option value="una" selected={tarea?.modo !== "cada-uno"}>Una respuesta del equipo</option>
+        <option value="cada-uno" selected={tarea?.modo === "cada-uno"}>Cada persona entrega la suya</option>
+      </select>
+    </label>
+  </div>
+  {fijo && <p class="-mt-1 text-sm text-v2-cuerpo">Ya tiene respuestas: el modo y los campos quedan como están.</p>}
+  <label class="flex min-h-11 items-center gap-2 text-sm">
+    <input type="checkbox" name="revision" checked={tarea ? tarea.revision : true} class="h-5 w-5" />El administrador la revisa antes de darla por lista
+  </label>
+  <label class="text-sm font-semibold">Qué hacer
+    <textarea name="instrucciones" required rows="6" maxlength={MAX_INSTRUCCIONES} class={`${campo} py-3`}>{tarea?.instrucciones ?? ""}</textarea>
+  </label>
+  <p class="-mt-1 text-sm text-v2-cuerpo">Respeta los saltos de línea. Hasta {MAX_INSTRUCCIONES.toLocaleString("es-CO")} caracteres.</p>
+  <label class="text-sm font-semibold">Texto para copiar, opcional
+    <textarea name="copiar" rows="3" maxlength={MAX_COPIAR} class={`${campo} py-3 font-mono text-sm`}>{tarea?.copiar ?? ""}</textarea>
+  </label>
+  <p class="-mt-1 text-sm text-v2-cuerpo">Un prompt o una plantilla. Sale con un botón Copiar texto.</p>
+  <label class="text-sm font-semibold">Lista cuando
+    <input name="listoCuando" maxlength={MAX_LISTO} value={tarea?.listoCuando ?? ""} class={campo} />
+  </label>
+  <label class="text-sm font-semibold">Qué se entrega, un campo por línea
+    <textarea name="campos" rows="3" class={`${campo} py-3`} disabled={fijo}>{tarea ? escribirCampos(tarea.campos) : "Qué se entregó"}</textarea>
+  </label>
+  <p class="-mt-1 text-sm text-v2-cuerpo">Empieza una línea con fecha: para pedir una fecha. Sin campos, la tarea se marca lista con un botón.</p>
+  <button class={tarea ? secundario : principal}>{tarea ? "Guardar tarea" : "Agregar tarea"}</button>
+</form>

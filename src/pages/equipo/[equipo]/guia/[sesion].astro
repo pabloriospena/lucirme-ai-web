@@ -1,0 +1,22 @@
+---
+// El texto completo de una guía o sesión del equipo. La lee cualquier miembro activo y quien administra.
+import LayoutEquipo from "../../../../layouts/LayoutEquipo.astro";
+import Entrar from "../../../../components/equipo/Entrar.astro";
+import GuiaCompleta from "../../../../components/equipo/GuiaCompleta.astro";
+import SinAcceso from "../../../../components/equipo/SinAcceso.astro";
+import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
+import { verGuia } from "../../../../lib/equipos.ts";
+import { personaPortal } from "../../../../lib/portal-sesion.ts";
+
+const { equipo = "", sesion = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const persona = await personaPortal(Astro.locals);
+if (persona && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const s = persona ? await verGuia(sql(), persona, equipo, sesion).catch(() => undefined) : undefined;
+---
+
+{!persona ? <Entrar destino={`${base}/guia/${sesion}`} /> : !s || !s.contenido ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo={s.titulo} inicio={base} equipo={equipo} actual="inicio" miga={s.titulo}>
+    <GuiaCompleta s={s} volver={base} />
+  </LayoutEquipo>
+)}
