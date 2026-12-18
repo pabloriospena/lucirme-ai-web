@@ -1,0 +1,122 @@
+---
+// Panel de sesiones para Pablo (Personas, corte C). Solo administradores del portal. Aquí carga cada sesión: título, tema,
+// tipo, día y hora en hora de Bogotá, el enlace de la sesión en vivo, la ruta del video en Vercel Blob, los capítulos,
+// el prompt y lo que se resolvió. Mientras no tenga fecha, la web dice que se anuncia pronto. Y lee los casos que llegan.
+// Sin indexar y fuera del menú.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { leerSesion } from "../../lib/cuenta-v2.ts";
+import { personaDe } from "../../lib/cuenta-peticion.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { esAdmin } from "../../lib/portal.ts";
+import { casosRecientes, diaSesion, listarSesiones, marcaDe, type Sesion } from "../../lib/sesiones.ts";
+import { TEMAS } from "../../data/temas.ts";
+
+const persona = await personaDe(Astro.locals);
+if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent("/sesiones/admin")}`);
+if (!hayBaseDeDatos() || !(await esAdmin(sql(), persona))) return new Response("No encontrado", { status: 404 });
+const sesion = await leerSesion(Astro);
+
+const q = Astro.url.searchParams;
+const lista: Sesion[] = await listarSesiones(sql(), false).catch(() => []);
+const casos = await casosRecientes(sql()).catch(() => []);
+const editar = q.get("editar") ?? q.get("guardada") ?? "";
+const [fila] = editar
+  ? await sql()`
+      select slug, titulo, tema, tipo, duracion_min, enlace_vivo, grabacion, capitulos, recurso, resuelto, publicada,
+        to_char(empieza_at at time zone 'America/Bogota', 'YYYY-MM-DD') as fecha, to_char(empieza_at at time zone 'America/Bogota', 'HH24:MI') as hora
+      from sesiones_personas where slug = ${editar}`.catch(() => [])
+  : [];
+const capitulosTexto = (fila?.capitulos ?? []).map((c: any) => `${marcaDe(c.segundo)} ${c.titulo}`).join("\n");
+const errores: Record<string, string> = {
+  slug: "La dirección va en minúsculas, con números y guiones, sin espacios.", titulo: "El título va de 3 a 140 caracteres.",
+  tipo: "Elige si es Premium o gratis.", tema: "Elige un tema de la lista.", fecha: "Pon la fecha y la hora juntas, o deja las dos vacías.",
+  duracion: "La duración va de 15 a 180 minutos.", enlace: "El enlace de la sesión debe empezar por https://.",
+  grabacion: "La ruta del video es la que muestra Vercel Blob, terminada en .mp4, .webm, .mov o .m4v.", guardar: "No se pudo guardar. Intenta otra vez.",
+  base: "La base de datos no responde.",
+};
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
+const campo = "min-h-11 rounded-[12px] border-[0.8px] border-v2-control bg-v2-fondo px-3 text-base";
+const etiqueta = "flex flex-col gap-1 text-sm font-semibold";
+const secundario = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
+---
+
+<LayoutV2 title="Panel de sesiones | LuciRMe AI" noindex sesion={sesion}>
+  <div class="bg-v2-lienzo px-4 pb-16 pt-8 sm:px-8">
+    <main class="mx-auto flex w-full max-w-[880px] flex-col gap-6">
+      <div class="flex flex-col gap-1">
+        <a href="/sesiones" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Ver sesiones como las ve la gente</a>
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">Panel de sesiones</h1>
+      </div>
+      {q.get("guardada") && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Sesión guardada.</p>}
+      {q.get("error") && <p role="alert" class="text-sm text-v2-error">{errores[q.get("error")!] ?? errores.guardar}</p>}
+
+      <section class={tarjeta} aria-labelledby="t-lista">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="t-lista" class="text-[22px] font-bold">Sesiones</h2>
+          <a href="/sesiones/admin#editar" class={secundario}>Nueva sesión</a>
+        </div>
+        {lista.length === 0 ? <p class="text-v2-cuerpo">Todavía no hay sesiones.</p> : (
+          <ul class="flex flex-col">
+            {lista.map((s) => (
+              <li class="flex flex-wrap items-baseline justify-between gap-2 border-t-[0.8px] border-v2-borde py-3">
+                <a href={`/sesiones/admin?editar=${s.slug}#editar`} class="text-base font-bold hover:text-v2-accion">{s.titulo}</a>
+                <span class="text-sm text-v2-cuerpo">
+                  {s.tipo === "premium" ? "Premium" : "Gratis"}, {s.empiezaAt ? diaSesion(s.empiezaAt) : "sin fecha"}, {s.grabacion ? "con video" : "sin video"}, {s.publicada ? "visible" : "oculta"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section id="editar" class={tarjeta} aria-labelledby="t-editar">
+        <h2 id="t-editar" class="text-[22px] font-bold">{fila ? `Editar: ${fila.titulo}` : "Nueva sesión"}</h2>
+        <form method="post" action="/api/sesiones/guardar" class="flex flex-col gap-4">
+          <label class={etiqueta}>Título<input name="titulo" required minlength="3" maxlength="140" value={fila?.titulo ?? ""} class={campo} /></label>
+          <label class={etiqueta}>Dirección (queda en /sesiones/...)<input name="slug" required pattern="[a-z0-9][a-z0-9\-]{1,79}" value={fila?.slug ?? ""} readonly={Boolean(fila)} class={campo} /></label>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class={etiqueta}>Tipo
+              <select name="tipo" class={campo}>
+                <option value="premium" selected={fila?.tipo !== "gratis"}>Premium: en vivo y grabación solo Premium</option>
+                <option value="gratis" selected={fila?.tipo === "gratis"}>Gratis: en vivo para todos, repetición solo Premium</option>
+              </select>
+            </label>
+            <label class={etiqueta}>Tema
+              <select name="tema" class={campo}>
+                <option value="">Sin tema</option>
+                {TEMAS.map((t) => <option value={t} selected={fila?.tema === t}>{t}</option>)}
+              </select>
+            </label>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-3">
+            <label class={etiqueta}>Día<input type="date" name="fecha" value={fila?.fecha ?? ""} class={campo} /></label>
+            <label class={etiqueta}>Hora de Bogotá<input type="time" name="hora" value={fila?.hora ?? ""} class={campo} /></label>
+            <label class={etiqueta}>Minutos<input type="number" name="duracion" min="15" max="180" value={fila?.duracion_min ?? 60} class={campo} /></label>
+          </div>
+          <p class="text-sm text-v2-cuerpo">Sin día y hora, la sesión no aparece como próxima y la web dice que se anuncia pronto.</p>
+          <label class={etiqueta}>Enlace de la sesión en vivo<input name="enlace" type="url" placeholder="https://" value={fila?.enlace_vivo ?? ""} class={campo} /></label>
+          <label class={etiqueta}>Ruta del video en Vercel Blob<input name="grabacion" placeholder="sesiones/nombre-del-video.mp4" value={fila?.grabacion ?? ""} class={campo} /></label>
+          <label class={etiqueta}>Capítulos, uno por línea (12:30 Título)<textarea name="capitulos" rows="4" class={`${campo} py-2`}>{capitulosTexto}</textarea></label>
+          <label class={etiqueta}>Lo que se resolvió (lo ve todo el mundo)<textarea name="resuelto" rows="2" maxlength="600" class={`${campo} py-2`}>{fila?.resuelto ?? ""}</textarea></label>
+          <label class={etiqueta}>Prompt o plantilla de la sesión (solo Premium)<textarea name="recurso" rows="4" maxlength="4000" class={`${campo} py-2`}>{fila?.recurso ?? ""}</textarea></label>
+          <label class="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" name="publicada" value="si" checked={Boolean(fila?.publicada)} class="h-5 w-5 accent-[var(--color-v2-accion)]" />Visible en /sesiones</label>
+          <div><button type="submit" class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Guardar sesión</button></div>
+        </form>
+      </section>
+
+      <section class={tarjeta} aria-labelledby="t-casos">
+        <h2 id="t-casos" class="text-[22px] font-bold">Casos que llegaron</h2>
+        {casos.length === 0 ? <p class="text-v2-cuerpo">Todavía no llegan casos.</p> : (
+          <ul class="flex flex-col">
+            {casos.map((c) => (
+              <li class="flex flex-col gap-1 border-t-[0.8px] border-v2-borde py-3">
+                <span class="text-sm text-v2-suave">{c.cuando}{c.sesion ? `, para ${c.sesion}` : ""}</span>
+                <span>{c.texto}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  </div>
+</LayoutV2>

@@ -9,7 +9,9 @@
 export type EventoMedicion =
   | "registro_cuenta" | "primer_paso" | "invitacion_con_cuenta" | "canje_hecho"
   // Premium de personas (corte B, 17 dic 2026): solo el servidor sabe cuándo se confirma o se cancela.
-  | "suscripcion_confirmada" | "suscripcion_cancelada";
+  | "suscripcion_confirmada" | "suscripcion_cancelada"
+  // Sesiones de Premium (corte C, 18 dic 2026): entrar a la sesión en vivo y mandar un caso.
+  | "sesion_entrada" | "caso_enviado";
 
 const CLAVE_PUBLICA = "phc_kSyqfd9vkMePJjoH95yV9oPupWgV3de8zftzZLPtzzM7";
 const DESTINO = "https://us.i.posthog.com/capture/";

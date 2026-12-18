@@ -1,0 +1,138 @@
+---
+// Grabación de una sesión (Personas, corte C, pantalla P11 de la definición del 15 dic 2026): video, capítulos,
+// el prompt o la plantilla que se usó y otras sesiones del mismo tema. Solo Premium ve el video y el recurso.
+// Sin Premium: título, tema, lo que se resolvió y Suscribirme. El video sale de Blob privado por /api/sesiones/video,
+// que revisa otra vez quién lo pide. Sin indexar. Para revisar el diseño: ?muestra=premium o sin-premium.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { idClerk, leerSesion } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { diaSesion, esPremium, leerSesionPorSlug, listarSesiones, marcaDe, puedeVerGrabacion, sesionesPasadas, type Sesion } from "../../lib/sesiones.ts";
+import { MUESTRAS_SESIONES, quienDeMuestra, sesionesDeMuestra, type MuestraSesiones } from "../../lib/sesiones-muestra.ts";
+
+const slug = Astro.params.slug ?? "";
+const pedida = Astro.url.searchParams.get("muestra");
+const muestra = (MUESTRAS_SESIONES as readonly string[]).includes(pedida ?? "") ? (pedida as MuestraSesiones) : undefined;
+const sesion = muestra ? undefined : await leerSesion(Astro);
+
+let s: Sesion | undefined;
+let otras: Sesion[] = [];
+let quien = { conSesion: Boolean(sesion?.conSesion), premium: false };
+if (muestra) {
+  const lista = sesionesDeMuestra(muestra);
+  s = lista.find((x) => x.slug === slug);
+  otras = s?.tema ? sesionesPasadas(lista, s.tema).filter((x) => x.slug !== slug) : [];
+  quien = quienDeMuestra(muestra);
+} else if (hayBaseDeDatos()) {
+  try {
+    s = await leerSesionPorSlug(sql(), slug);
+    if (s?.tema) otras = sesionesPasadas(await listarSesiones(sql()), s.tema).filter((x) => x.slug !== slug).slice(0, 4);
+    const clerk = idClerk(Astro.locals);
+    if (clerk) {
+      const [u] = await sql()`select id from usuarios where clerk_user_id = ${clerk}`;
+      quien.premium = u ? await esPremium(sql(), u.id as string) : false;
+    }
+  } catch (e) {
+    console.warn("[sesiones] No se pudo leer la sesión", slug, e);
+  }
+}
+if (!s) return new Response("No encontrada", { status: 404 });
+
+const ver = puedeVerGrabacion(quien);
+const conMuestra = (href: string) => (muestra ? `${href}?muestra=${muestra}` : href);
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
+const primario = "inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const chip = "inline-flex min-h-7 items-center rounded-full border-[0.8px] px-3 text-[13px] font-semibold";
+---
+
+<LayoutV2 title={`${s.titulo} | Sesiones | LuciRMe AI`} noindex sesion={sesion}>
+  <div class="bg-v2-lienzo px-4 pb-16 pt-8 sm:px-8">
+    <main class="mx-auto flex w-full max-w-[880px] flex-col gap-6" data-grabacion data-slug={s.slug}>
+      <div class="flex flex-col gap-2">
+        <a href={conMuestra("/sesiones")} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Volver a sesiones</a>
+        <div class="flex flex-wrap items-center gap-2">
+          {s.empiezaAt && <span class="text-sm text-v2-suave">{diaSesion(s.empiezaAt)}</span>}
+          {s.tema && <span class={`${chip} border-v2-borde text-v2-cuerpo`}>{s.tema}</span>}
+          <span class:list={[chip, s.tipo === "premium" ? "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion" : "border-v2-borde text-v2-cuerpo"]}>{s.tipo === "premium" ? "Sesión Premium" : "Sesión gratis"}</span>
+        </div>
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">{s.titulo}</h1>
+        {s.resuelto && <p class="text-lg text-v2-cuerpo">{s.resuelto}</p>}
+      </div>
+
+      {!ver ? (
+        <section class:list={[tarjeta, "v2-hero border-v2-marca-borde"]} aria-labelledby="t-candado">
+          <h2 id="t-candado" class="text-[22px] font-bold">La grabación es para Premium</h2>
+          <p class="text-v2-cuerpo">Con Premium ves esta sesión y todas las demás cuando quieras, entras en vivo a las de cada semana y abres todo el contenido de pago de los caminos.</p>
+          <div><a href="/premium?desde=grabacion" data-accion-principal class={primario}>Suscribirme</a></div>
+        </section>
+      ) : !s.grabacion ? (
+        <section class={tarjeta}>
+          <p class="text-v2-cuerpo">La grabación sube en menos de 48 horas. Vuelve pronto.</p>
+        </section>
+      ) : (
+        <>
+          <section class={tarjeta} aria-label="Video de la sesión">
+            {muestra ? (
+              <div class="flex aspect-video items-center justify-center rounded-[14px] bg-v2-superficie text-sm text-v2-suave">Aquí va el video de la sesión</div>
+            ) : (
+              <video controls preload="metadata" class="aspect-video w-full rounded-[14px] bg-black" src={`/api/sesiones/video/${s.slug}`} data-video>
+                Tu navegador no puede mostrar el video.
+              </video>
+            )}
+            {s.capitulos.length > 0 && (
+              <div class="flex flex-col gap-2">
+                <h2 class="text-base font-bold">Capítulos</h2>
+                <ol class="flex flex-col">
+                  {s.capitulos.map((c) => (
+                    <li><button type="button" data-ir={c.segundo} class="inline-flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[10px] px-2 text-left hover:bg-v2-chip"><span class="w-16 text-sm font-semibold text-v2-accion">{marcaDe(c.segundo)}</span><span>{c.titulo}</span></button></li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </section>
+          {s.recurso && (
+            <section class={tarjeta} aria-labelledby="t-recurso">
+              <div class="flex items-center justify-between gap-3">
+                <h2 id="t-recurso" class="text-[22px] font-bold">El prompt de la sesión</h2>
+                <button type="button" data-copiar class="inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold hover:bg-v2-chip">Copiar</button>
+              </div>
+              <pre class="whitespace-pre-wrap rounded-[14px] bg-v2-superficie p-4 text-sm" data-recurso>{s.recurso}</pre>
+              <p role="status" class="text-sm text-v2-accion" data-copiado></p>
+            </section>
+          )}
+        </>
+      )}
+
+      {otras.length > 0 && (
+        <section class={tarjeta} aria-labelledby="t-otras">
+          <h2 id="t-otras" class="text-[22px] font-bold">Más de {s.tema}</h2>
+          <ul class="flex flex-col">
+            {otras.map((o) => (
+              <li class="border-t-[0.8px] border-v2-borde py-3"><a href={conMuestra(`/sesiones/${o.slug}`)} class="text-base font-bold hover:text-v2-accion">{o.titulo}</a></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
+  </div>
+</LayoutV2>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>("[data-grabacion]");
+  const video = raiz?.querySelector<HTMLVideoElement>("[data-video]");
+  raiz?.querySelectorAll<HTMLButtonElement>("[data-ir]").forEach((b) => b.addEventListener("click", () => {
+    if (!video) return;
+    video.currentTime = Number(b.dataset.ir) || 0;
+    video.play().catch(() => {});
+  }));
+  let medido = false;
+  video?.addEventListener("play", () => {
+    if (medido) return;
+    medido = true;
+    (window as any).posthog?.capture("grabacion_vista", { producto: "personas", sesion: raiz?.dataset.slug });
+  });
+  raiz?.querySelector("[data-copiar]")?.addEventListener("click", async () => {
+    const t = raiz.querySelector("[data-recurso]")?.textContent ?? "";
+    const aviso = raiz.querySelector("[data-copiado]");
+    try { await navigator.clipboard.writeText(t); if (aviso) aviso.textContent = "Copiado."; } catch { if (aviso) aviso.textContent = "No se pudo copiar. Selecciónalo y cópialo a mano."; }
+  });
+</script>

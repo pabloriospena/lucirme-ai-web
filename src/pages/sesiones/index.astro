@@ -1,0 +1,169 @@
+---
+// Sesiones (Personas, corte C, pantalla P10 de la definición del 15 dic 2026): próxima sesión con Entrar, mandar un caso
+// y las grabaciones por tema. Estilo del lienzo Equipos rediseño (17 dic 2026).
+// Premium entra a las sesiones Premium y ve todas las grabaciones. Las sesiones gratis son en vivo para todos con cuenta,
+// y su repetición es solo para Premium (Pablo, 15 dic 2026). Quien no es Premium ve la lista con lo que se resolvió,
+// sin video, con Suscribirme: es la vitrina del plan.
+// El día y la hora de la primera sesión los fija Pablo (decisiones 7 y 12): sin fecha cargada, la página no inventa una.
+// Sin indexar y fuera del menú, como /premium. Para revisar el diseño sin cuenta: ?muestra=premium, sin-premium,
+// sin-cuenta, en-vivo o vacia.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { idClerk, leerSesion, RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import {
+  diaSesion, esPremium, fechaSesion, listarSesiones, MAX_CASO, momentoDe, proximaSesion, puedeEntrar, puedeVerGrabacion,
+  sesionesPasadas, VENTANA_ANTES_MIN, type Sesion,
+} from "../../lib/sesiones.ts";
+import { MUESTRAS_SESIONES, quienDeMuestra, sesionesDeMuestra, type MuestraSesiones } from "../../lib/sesiones-muestra.ts";
+import { TEMAS } from "../../data/temas.ts";
+
+const q = Astro.url.searchParams;
+const pedida = q.get("muestra");
+const muestra = (MUESTRAS_SESIONES as readonly string[]).includes(pedida ?? "") ? (pedida as MuestraSesiones) : undefined;
+const sesion = muestra ? undefined : await leerSesion(Astro);
+
+let lista: Sesion[] = [];
+let quien = { conSesion: Boolean(sesion?.conSesion), premium: false };
+let falla = false;
+if (muestra) {
+  lista = sesionesDeMuestra(muestra);
+  quien = quienDeMuestra(muestra);
+} else if (hayBaseDeDatos()) {
+  try {
+    lista = await listarSesiones(sql());
+    const clerk = idClerk(Astro.locals);
+    if (clerk) {
+      const [u] = await sql()`select id from usuarios where clerk_user_id = ${clerk}`;
+      quien.premium = u ? await esPremium(sql(), u.id as string) : false;
+    }
+  } catch (e) {
+    console.warn("[sesiones] No se pudieron leer las sesiones", e);
+    falla = true;
+  }
+}
+
+const tema = TEMAS.includes(q.get("tema") as any) ? (q.get("tema") as string) : undefined;
+const proxima = proximaSesion(lista);
+const momento = proxima ? momentoDe(proxima) : undefined;
+const pasadas = sesionesPasadas(lista, tema);
+const temasConGrabacion = TEMAS.filter((t) => sesionesPasadas(lista, t).length > 0);
+const verVideos = puedeVerGrabacion(quien);
+const entrar = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent("/sesiones")}`;
+const avisoEntrar = q.get("entrar");
+const avisoCaso = q.get("caso");
+const conMuestra = (href: string) => (muestra ? `${href}${href.includes("?") ? "&" : "?"}muestra=${muestra}` : href);
+
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
+const primario = "inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const secundario = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
+const chip = "inline-flex min-h-7 items-center rounded-full border-[0.8px] px-3 text-[13px] font-semibold";
+const nombreTipo = (t: string) => (t === "premium" ? "Sesión Premium" : "Sesión gratis");
+---
+
+<LayoutV2 title="Sesiones | LuciRMe AI" description="La sesión en vivo de cada semana con Pablo y sus grabaciones." noindex sesion={sesion}>
+  {muestra && (
+    <div class="bg-v2-superficie px-4 py-2 text-center text-xs text-v2-cuerpo">
+      <p>Vista de ejemplo para revisar el diseño. Datos de muestra, sin cuenta real.</p>
+      <nav aria-label="Estados de muestra" class="mt-1 flex flex-wrap justify-center gap-x-4">
+        {MUESTRAS_SESIONES.map((m) => <a href={`?muestra=${m}`} class:list={["inline-flex min-h-11 items-center font-semibold", m === muestra ? "text-v2-texto underline" : "text-v2-accion"]}>{m}</a>)}
+      </nav>
+    </div>
+  )}
+  <div class="bg-v2-lienzo px-4 pb-16 pt-8 sm:px-8">
+    <main class="mx-auto flex w-full max-w-[1120px] flex-col gap-6" data-sesiones data-premium={quien.premium ? "si" : "no"}>
+      <section class="v2-hero flex flex-col gap-4 rounded-[28px] border-[0.8px] border-v2-marca-borde p-5 sm:p-7" aria-labelledby="t-sesiones">
+        <span class="text-[13px] font-bold text-v2-accion">Premium</span>
+        <h1 id="t-sesiones" class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] md:text-[40px] md:tracking-[-1px]">Sesiones en vivo con Pablo</h1>
+        <p class="max-w-[640px] text-lg text-v2-cuerpo">Una sesión cada semana para resolver casos reales con IA. Quien tiene Premium entra en vivo y vuelve a verlas cuando quiera.</p>
+      </section>
+
+      {falla && <p role="alert" class="text-sm text-v2-error">No pudimos leer las sesiones. Recarga la página en un momento.</p>}
+      {avisoEntrar === "solo-premium" && <p role="alert" class="text-sm text-v2-error">Esta sesión es solo para Premium.</p>}
+      {(avisoEntrar === "antes" || avisoEntrar === "sin-fecha") && <p role="alert" class="text-sm text-v2-error">La sesión todavía no abre. El botón Entrar aparece {VENTANA_ANTES_MIN} minutos antes.</p>}
+      {avisoEntrar === "terminada" && <p role="alert" class="text-sm text-v2-error">Esa sesión ya terminó. La grabación sube en menos de 48 horas.</p>}
+      {(avisoEntrar === "sin-enlace" || avisoEntrar === "no-existe" || avisoEntrar === "error") && <p role="alert" class="text-sm text-v2-error">No pudimos abrir la sesión. Escríbele a Pablo y te ayuda a entrar.</p>}
+
+      <div class="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <section class={tarjeta} aria-labelledby="t-proxima">
+          <h2 id="t-proxima" class="text-[22px] font-bold">Próxima sesión</h2>
+          {!proxima ? (
+            <p class="text-v2-cuerpo">El día y la hora de la próxima sesión se anuncian pronto, aquí y en Mi cuenta.</p>
+          ) : (
+            <>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class:list={[chip, proxima.tipo === "premium" ? "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion" : "border-v2-borde text-v2-cuerpo"]}>{nombreTipo(proxima.tipo)}</span>
+                {proxima.tema && <span class={`${chip} border-v2-borde text-v2-cuerpo`}>{proxima.tema}</span>}
+              </div>
+              <p class="text-lg font-bold">{proxima.titulo}</p>
+              <p class="text-v2-cuerpo">{fechaSesion(proxima.empiezaAt!)}. Dura {proxima.duracionMin} minutos.</p>
+              {!quien.conSesion ? (
+                <a href={entrar} data-accion-principal class={primario}>Crear mi cuenta para entrar</a>
+              ) : !puedeEntrar(proxima, quien) ? (
+                <>
+                  <p class="text-sm text-v2-cuerpo">Esta sesión es solo para Premium.</p>
+                  <a href="/premium?desde=sesiones" data-accion-principal class={primario}>Ver Premium</a>
+                </>
+              ) : momento === "abierta" ? (
+                <a href={muestra ? "#" : `/api/sesiones/entrar?slug=${proxima.slug}`} data-accion-principal data-entrar class={primario}>Entrar a la sesión</a>
+              ) : (
+                <p class="text-sm font-semibold text-v2-suave">El botón Entrar aparece {VENTANA_ANTES_MIN} minutos antes.</p>
+              )}
+            </>
+          )}
+        </section>
+
+        <section id="caso" class={tarjeta} aria-labelledby="t-caso">
+          <h2 id="t-caso" class="text-[22px] font-bold">Manda tu caso</h2>
+          {quien.premium ? (
+            <form method="post" action="/api/sesiones/caso" class="flex flex-col gap-3" data-caso>
+              <label for="caso-texto" class="text-v2-cuerpo">En una línea, qué quieres resolver con IA. Pablo elige casos para la sesión.</label>
+              <input id="caso-texto" name="texto" required minlength="3" maxlength={MAX_CASO} class="min-h-11 rounded-[12px] border-[0.8px] border-v2-control bg-v2-fondo px-3 text-base" />
+              {proxima && <input type="hidden" name="sesion" value={proxima.slug} />}
+              {avisoCaso === "ok" && <p role="status" class="text-sm font-semibold text-v2-accion">Recibido. Gracias por mandarlo.</p>}
+              {avisoCaso === "texto" && <p role="alert" class="text-sm text-v2-error">Escribe tu caso en una línea, hasta {MAX_CASO} caracteres.</p>}
+              {avisoCaso === "muchos" && <p role="alert" class="text-sm text-v2-error">Ya mandaste varios casos hoy. Manda el siguiente mañana.</p>}
+              {avisoCaso === "error" && <p role="alert" class="text-sm text-v2-error">No pudimos guardar tu caso. Intenta otra vez en un momento.</p>}
+              <div><button type="submit" class:list={[secundario, "cursor-pointer"]} disabled={Boolean(muestra)}>Mandar mi caso</button></div>
+            </form>
+          ) : (
+            <p class="text-v2-cuerpo">Con Premium mandas tu caso antes de la sesión y Pablo lo puede resolver en vivo.</p>
+          )}
+        </section>
+      </div>
+
+      <section class={tarjeta} aria-labelledby="t-grabaciones">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="t-grabaciones" class="text-[22px] font-bold">Grabaciones</h2>
+          {!verVideos && <a href="/premium?desde=sesiones" class={secundario}>Suscribirme para verlas</a>}
+        </div>
+        {temasConGrabacion.length > 1 && (
+          <nav aria-label="Filtrar por tema" class="flex flex-wrap gap-2">
+            <a href={conMuestra("/sesiones")} class:list={[chip, !tema ? "border-v2-accion bg-v2-marca-tinte text-v2-accion" : "border-v2-borde text-v2-cuerpo"]}>Todas</a>
+            {temasConGrabacion.map((t) => (
+              <a href={conMuestra(`/sesiones?tema=${encodeURIComponent(t)}`)} class:list={[chip, tema === t ? "border-v2-accion bg-v2-marca-tinte text-v2-accion" : "border-v2-borde text-v2-cuerpo"]}>{t}</a>
+            ))}
+          </nav>
+        )}
+        {pasadas.length === 0 ? (
+          <p class="text-v2-cuerpo">Todavía no hay grabaciones. Cada sesión queda aquí en menos de 48 horas.</p>
+        ) : (
+          <ul class="flex flex-col">
+            {pasadas.map((s) => (
+              <li class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde py-4">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm text-v2-suave">{s.empiezaAt ? diaSesion(s.empiezaAt) : "Sin fecha"}</span>
+                  {s.tema && <span class={`${chip} border-v2-borde text-v2-cuerpo`}>{s.tema}</span>}
+                  {!verVideos && <span class={`${chip} border-v2-borde text-v2-suave`}>Solo Premium</span>}
+                </div>
+                <a href={conMuestra(`/sesiones/${s.slug}`)} class="text-lg font-bold text-v2-texto hover:text-v2-accion">{s.titulo}</a>
+                {s.resuelto && <p class="text-v2-cuerpo">{s.resuelto}</p>}
+                {!s.grabacion && <p class="text-sm text-v2-suave">La grabación sube en menos de 48 horas.</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  </div>
+</LayoutV2>
+
