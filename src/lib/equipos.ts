@@ -412,6 +412,7 @@ export const avanceDeEquipos = async (db: Db, p: Persona) => {
 
 // Guías y sesiones del equipo: guías entregadas, talleres y reuniones. Las escribe quien administra.
 export const TIPOS_SESION = { guia: "Guía", taller: "Taller", reunion: "Reunión" } as const;
+export const MAX_RESUMEN = 1200, MAX_CONTENIDO = 20000;
 export type TipoSesion = keyof typeof TIPOS_SESION;
 const esTipo = (v: unknown): v is TipoSesion => typeof v === "string" && Object.hasOwn(TIPOS_SESION, v);
 // Solo enlaces seguros: una página del mismo sitio (/presentaciones/...) o una dirección https.
@@ -423,11 +424,14 @@ const enlaceSesion = (v: unknown) => {
 // Crea una sesión, o la cambia si llega su id. Solo quien administra, y solo en un equipo activo.
 export const guardarSesion = async (
   db: Db, p: Persona, equipoId: string,
-  d: { id?: unknown; tipo: unknown; titulo: unknown; fecha?: unknown; hecha?: unknown; resumen?: unknown; enlace?: unknown },
+  d: { id?: unknown; tipo: unknown; titulo: unknown; fecha?: unknown; hecha?: unknown; resumen?: unknown; enlace?: unknown; contenido?: unknown },
 ): Promise<Resultado<{ id: string }>> => {
   if (!(await esAdmin(db, p))) return no("sin-permiso");
   if (!ID.test(equipoId)) return no("datos");
-  const titulo = texto(d.titulo, 160), resumen = texto(d.resumen, 600), enlace = enlaceSesion(d.enlace);
+  const titulo = texto(d.titulo, 160), resumen = texto(d.resumen, MAX_RESUMEN), enlace = enlaceSesion(d.enlace);
+  // El texto completo de una guía (db/027). Se lee en /equipo/[equipo]/guia/[sesion].
+  // Si no llega (un formulario viejo), al cambiar una sesión se conserva el que tenía.
+  const contenido = d.contenido === undefined || d.contenido === null ? null : texto(d.contenido, MAX_CONTENIDO);
   const dia = d.fecha === undefined || d.fecha === null || d.fecha === "" ? null : fecha(d.fecha) || undefined;
   const hecha = d.hecha === true || d.hecha === "on" || d.hecha === "1";
   if (!esTipo(d.tipo) || !titulo || enlace === undefined || dia === undefined) return no("datos");
@@ -437,13 +441,13 @@ export const guardarSesion = async (
     if (typeof d.id !== "string" || !ID.test(d.id)) return no("datos");
     const [f] = await db`
       update equipo_sesiones set tipo = ${d.tipo}, titulo = ${titulo}, fecha = ${dia}::date, hecha = ${hecha},
-        resumen = ${resumen}, enlace = ${enlace}, actualizada_at = now()
+        resumen = ${resumen}, enlace = ${enlace}, contenido = coalesce(${contenido}::text, contenido), actualizada_at = now()
       where id = ${d.id} and equipo_id = ${equipoId} and archivado_at is null returning id`;
     return f ? { ok: true, id: f.id as string } : no("no-encontrado");
   }
   const [f] = await db`
-    insert into equipo_sesiones (equipo_id, tipo, titulo, fecha, hecha, resumen, enlace)
-    values (${equipoId}, ${d.tipo}, ${titulo}, ${dia}::date, ${hecha}, ${resumen}, ${enlace}) returning id`;
+    insert into equipo_sesiones (equipo_id, tipo, titulo, fecha, hecha, resumen, enlace, contenido)
+    values (${equipoId}, ${d.tipo}, ${titulo}, ${dia}::date, ${hecha}, ${resumen}, ${enlace}, coalesce(${contenido}::text, '')) returning id`;
   return { ok: true, id: f.id as string };
 };
 
@@ -467,11 +471,18 @@ export const verSesiones = async (db: Db, p: Persona, equipoId: string) => {
     if (!e) return undefined;
   }
   const f = await db`
-    select id, tipo, titulo, to_char(fecha, 'YYYY-MM-DD') as fecha, hecha, resumen, enlace from equipo_sesiones
+    select id, tipo, titulo, to_char(fecha, 'YYYY-MM-DD') as fecha, hecha, resumen, enlace, contenido from equipo_sesiones
     where equipo_id = ${equipoId} and archivado_at is null
     order by hecha, case when hecha then null else fecha end asc nulls last, fecha desc nulls last, created_at`;
   return f.map((x) => ({
     id: x.id as string, tipo: x.tipo as TipoSesion, titulo: x.titulo as string, fecha: (x.fecha as string | null) ?? undefined,
-    hecha: Boolean(x.hecha), resumen: x.resumen as string, enlace: x.enlace as string,
+    hecha: Boolean(x.hecha), resumen: x.resumen as string, enlace: x.enlace as string, contenido: (x.contenido as string) ?? "",
   }));
+};
+
+// Una guía con su texto completo. La lee cualquier miembro activo del equipo y quien administra.
+export const verGuia = async (db: Db, p: Persona, equipoId: string, sesionId: string) => {
+  if (!ID.test(sesionId)) return undefined;
+  const lista = await verSesiones(db, p, equipoId);
+  return lista?.find((s) => s.id === sesionId);
 };

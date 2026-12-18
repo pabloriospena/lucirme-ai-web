@@ -1,0 +1,63 @@
+---
+// Editar un equipo: nombre y acceso, proyectos propios y sus tareas, guías y sesiones. Solo quien administra.
+// No invita a nadie ni muestra respuestas: de cada tarea solo cuenta cuántas hay.
+import LayoutEquipo from "../../../../layouts/LayoutEquipo.astro";
+import Guardado from "../../../../components/portal/Guardado.astro";
+import EditarEquipo from "../../../../components/equipo/EditarEquipo.astro";
+import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
+import { archivarSesion, fijarAcceso, guardarSesion, iniciarProyecto, plantillasPublicadas, verSesiones } from "../../../../lib/equipos.ts";
+import {
+  crearProyectoPropio, editarProyecto, equipoParaEditar, guardarTarea, moverTarea, quitarTarea, renombrarEquipo,
+} from "../../../../lib/equipo-editar.ts";
+import { personaPortal } from "../../../../lib/portal-sesion.ts";
+
+const id = Astro.params.id ?? "";
+const persona = await personaPortal(Astro.locals);
+if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=/equipo/admin/equipo/${encodeURIComponent(id)}`);
+if (!hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = sql();
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const accion = f.get("accion");
+  const proyecto = String(f.get("proyecto") ?? "");
+  let ok = false, ancla = "";
+  if (accion === "renombrar") { ok = (await renombrarEquipo(db, persona, id, f.get("nombre"))).ok; ancla = "datos"; }
+  else if (accion === "acceso") { ok = (await fijarAcceso(db, persona, id, f.get("hasta"))).ok; ancla = "datos"; }
+  else if (accion === "iniciar") { ok = (await iniciarProyecto(db, persona, id, f.get("plantilla"))).ok; ancla = "tareas"; }
+  else if (accion === "proyecto-propio") {
+    const r = await crearProyectoPropio(db, persona, id, { titulo: f.get("titulo"), intro: f.get("intro") });
+    ok = r.ok; ancla = r.ok ? `p-${r.id}` : "tareas";
+  } else if (accion === "editar-proyecto") {
+    ok = (await editarProyecto(db, persona, id, proyecto, { titulo: f.get("titulo"), intro: f.get("intro") })).ok; ancla = `p-${proyecto}`;
+  } else if (accion === "tarea") {
+    ok = (await guardarTarea(db, persona, id, proyecto, {
+      clave: f.get("clave") ?? undefined, titulo: f.get("titulo"), rol: f.get("rol"), modo: f.get("modo"), revision: f.get("revision"),
+      instrucciones: f.get("instrucciones"), copiar: f.get("copiar"), listoCuando: f.get("listoCuando"), campos: f.get("campos"),
+    })).ok;
+    ancla = `p-${proyecto}`;
+  } else if (accion === "mover-tarea") {
+    ok = (await moverTarea(db, persona, id, proyecto, f.get("clave"), f.get("hacia"))).ok; ancla = `p-${proyecto}`;
+  } else if (accion === "quitar-tarea") {
+    ok = (await quitarTarea(db, persona, id, proyecto, f.get("clave"))).ok; ancla = `p-${proyecto}`;
+  } else if (accion === "sesion") {
+    ok = (await guardarSesion(db, persona, id, {
+      id: f.get("sesion") ?? undefined, tipo: f.get("tipo"), titulo: f.get("titulo"), fecha: f.get("fecha"),
+      hecha: f.get("hecha"), resumen: f.get("resumen"), enlace: f.get("enlace"), contenido: f.get("contenido"),
+    })).ok;
+    ancla = "guias";
+  } else if (accion === "archivar-sesion") { ok = (await archivarSesion(db, persona, id, String(f.get("sesion") ?? ""))).ok; ancla = "guias"; }
+  return Astro.redirect(`/equipo/admin/equipo/${id}?${ok ? "ok=1" : "error=1"}${ancla ? `#${ancla}` : ""}`, 303);
+}
+
+const e = await equipoParaEditar(db, persona, id);
+if (!e) return new Response("No encontrado", { status: 404 });
+const plantillas = (await plantillasPublicadas(db, persona)) ?? [];
+// Si db/027 todavía no está en la base, la sección de guías avisa en vez de romper la página.
+const sesiones = await verSesiones(db, persona, id).catch(() => undefined);
+---
+
+<LayoutEquipo titulo={`Editar ${e.nombre}`} ancho="amplio">
+  <Guardado />
+  <EditarEquipo e={e} plantillas={plantillas} sesiones={sesiones} />
+</LayoutEquipo>

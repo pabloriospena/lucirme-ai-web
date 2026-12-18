@@ -1,0 +1,193 @@
+---
+// Editar un equipo desde el panel de quien administra: nombre y acceso, proyectos y sus tareas, guías y sesiones.
+// Estilo del lienzo Equipos rediseño: cabecera con cifras, tarjetas por sección, acciones en píldora.
+// Lo usa /equipo/admin/equipo/[id] y la demo (fuera de producción), que pasa `demo` y no envía nada.
+import SesionForm from "./SesionForm.astro";
+import TareaForm from "./TareaForm.astro";
+import { TIPOS_SESION } from "../../lib/equipos.ts";
+import { ROLES_TAREA } from "../../lib/equipo-editar.ts";
+import { campo, clasePastilla, dia, enlace, plural, principal, secundario, seccion } from "../../lib/portal-vista.ts";
+
+const { e, plantillas, sesiones, demo = false } = Astro.props as {
+  e: {
+    id: string; nombre: string; hasta: string; personas: number;
+    proyectos: {
+      id: string; slug: string; propio: boolean; titulo: string; intro: string;
+      tareas: ({ clave: string; titulo: string; rol: keyof typeof ROLES_TAREA | "lider-area"; modo: string; revision: boolean; respuestas: number } & Record<string, any>)[];
+    }[];
+  };
+  plantillas: { slug: string; titulo: string }[];
+  sesiones?: { id: string; tipo: keyof typeof TIPOS_SESION; titulo: string; fecha?: string; hecha: boolean; resumen: string; enlace: string; contenido: string }[];
+  demo?: boolean;
+};
+const volver = `/equipo/admin/equipo/${e.id}`;
+const tareas = e.proyectos.reduce((n, x) => n + x.tareas.length, 0);
+const faltan = plantillas.filter((p) => !e.proyectos.some((y) => y.slug === p.slug));
+const rolDe = (r: string) => ROLES_TAREA[r as keyof typeof ROLES_TAREA] ?? "Integrante";
+---
+
+<div class="flex flex-col gap-5" data-editar-equipo={demo ? "demo" : undefined}>
+  <a href="/equipo/admin" class={enlace}>← Todos los equipos</a>
+
+  <section class="v2-hero flex flex-col gap-4 rounded-[28px] border-[0.8px] border-v2-marca-borde p-5 sm:p-7" aria-labelledby="t-equipo">
+    <p class="text-sm font-semibold text-v2-accion">Editar equipo</p>
+    <h1 id="t-equipo" class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">{e.nombre}</h1>
+    <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {[
+        [plural(e.personas, "persona", "personas"), "en el equipo"],
+        [String(e.proyectos.length), e.proyectos.length === 1 ? "proyecto" : "proyectos"],
+        [String(tareas), tareas === 1 ? "tarea" : "tareas"],
+        [String(sesiones?.length ?? 0), "guías y sesiones"],
+      ].map(([cifra, texto]) => (
+        <div class="rounded-[16px] bg-v2-tarjeta/80 p-3">
+          <dt class="text-sm text-v2-cuerpo">{texto}</dt>
+          <dd class="order-first text-[22px] font-bold">{cifra}</dd>
+        </div>
+      ))}
+    </dl>
+    <p class="text-sm text-v2-cuerpo">Acceso hasta {dia(e.hasta)}. Desde aquí no se invita a nadie: las personas las suma el administrador del equipo.</p>
+    <nav class="flex flex-wrap gap-2" aria-label="Secciones">
+      <a href="#datos" class={secundario}>Datos</a>
+      <a href="#tareas" class={secundario}>Proyectos y tareas</a>
+      <a href="#guias" class={secundario}>Guías y sesiones</a>
+    </nav>
+  </section>
+
+  <section id="datos" class={seccion} aria-labelledby="t-datos">
+    <h2 id="t-datos" class="text-[22px] font-bold">Datos del equipo</h2>
+    <form method="post" class="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="accion" value="renombrar" />
+      <label class="min-w-0 flex-1 basis-[240px] text-sm font-semibold">Nombre<input name="nombre" required maxlength="120" value={e.nombre} class={campo} /></label>
+      <button class={secundario}>Guardar nombre</button>
+    </form>
+    <form method="post" class="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="accion" value="acceso" />
+      <label class="text-sm font-semibold">Acceso hasta<input name="hasta" type="date" required value={e.hasta} class={campo} /></label>
+      <button class={secundario}>Guardar fecha</button>
+    </form>
+  </section>
+
+  <section id="tareas" class={seccion} aria-labelledby="t-tareas">
+    <h2 id="t-tareas" class="text-[22px] font-bold">Proyectos y tareas</h2>
+    <p class="text-sm text-v2-cuerpo">Las tareas van en orden: al equipo le sale primero la primera que falta. Una tarea que ya tiene respuestas no se quita, y sus campos quedan fijos.</p>
+
+    {e.proyectos.length === 0 && <p class="text-sm">Todavía no tiene proyectos.</p>}
+    {e.proyectos.map((x) => (
+      <article class="flex flex-col gap-3 rounded-[16px] border border-v2-borde p-4" id={`p-${x.id}`}>
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-lg font-bold">{x.titulo}</h3>
+          <span class={clasePastilla(x.propio ? "En curso" : "")}>{x.propio ? "Proyecto propio" : "Proyecto guiado"}</span>
+        </div>
+        {x.intro && <p class="whitespace-pre-line text-sm text-v2-cuerpo">{x.intro}</p>}
+        <details>
+          <summary class={`${enlace} list-none`}>Cambiar título y presentación</summary>
+          <form method="post" class="flex flex-col gap-3 pt-2">
+            <input type="hidden" name="accion" value="editar-proyecto" /><input type="hidden" name="proyecto" value={x.id} />
+            <label class="text-sm font-semibold">Título<input name="titulo" required maxlength="160" value={x.titulo} class={campo} /></label>
+            <label class="text-sm font-semibold">Presentación, opcional<textarea name="intro" rows="3" maxlength="2000" class={`${campo} py-3`}>{x.intro}</textarea></label>
+            <button class={secundario}>Guardar</button>
+          </form>
+        </details>
+
+        {x.tareas.length === 0 && <p class="text-sm">Este proyecto todavía no tiene tareas.</p>}
+        <ol class="flex flex-col gap-2">
+          {x.tareas.map((t, i) => (
+            <li class="flex flex-col gap-2 rounded-[14px] bg-v2-lienzo p-3">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <p class="min-w-0 flex-1 text-sm"><b>{i + 1}. {t.titulo}</b><br /><span class="text-v2-cuerpo">{rolDe(t.rol)}{t.modo === "cada-uno" ? ", cada persona" : ""}{t.revision ? ", con revisión del administrador" : ""}. {t.respuestas > 0 ? plural(t.respuestas, "respuesta", "respuestas") : "Sin respuestas"}.</span></p>
+                <div class="flex gap-1">
+                  {["arriba", "abajo"].map((hacia) => (
+                    <form method="post">
+                      <input type="hidden" name="accion" value="mover-tarea" /><input type="hidden" name="proyecto" value={x.id} />
+                      <input type="hidden" name="clave" value={t.clave} /><input type="hidden" name="hacia" value={hacia} />
+                      <button class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-v2-control bg-v2-secundario text-sm font-semibold disabled:opacity-40"
+                        disabled={hacia === "arriba" ? i === 0 : i === x.tareas.length - 1} aria-label={`Mover ${t.titulo} ${hacia}`}>{hacia === "arriba" ? "↑" : "↓"}</button>
+                    </form>
+                  ))}
+                </div>
+              </div>
+              <details>
+                <summary class={`${enlace} list-none`}>Editar tarea</summary>
+                <TareaForm proyecto={x.id} tarea={t} />
+                {t.respuestas === 0 && (
+                  <form method="post" class="pt-2">
+                    <input type="hidden" name="accion" value="quitar-tarea" /><input type="hidden" name="proyecto" value={x.id} /><input type="hidden" name="clave" value={t.clave} />
+                    <button class={secundario}>Quitar tarea</button>
+                  </form>
+                )}
+              </details>
+            </li>
+          ))}
+        </ol>
+        <details open={x.tareas.length === 0}>
+          <summary class={`${principal} list-none self-start`}>Agregar tarea</summary>
+          <TareaForm proyecto={x.id} />
+        </details>
+      </article>
+    ))}
+
+    <div class="grid gap-3 lg:grid-cols-2">
+      <details class="rounded-[16px] border border-dashed border-v2-control p-4">
+        <summary class={`${enlace} list-none`}>Crear un proyecto propio</summary>
+        <form method="post" class="flex flex-col gap-3 pt-2">
+          <input type="hidden" name="accion" value="proyecto-propio" />
+          <p class="text-sm text-v2-cuerpo">Solo para este equipo. Arranca vacío y le sumas las tareas.</p>
+          <label class="text-sm font-semibold">Título<input name="titulo" required maxlength="160" class={campo} /></label>
+          <label class="text-sm font-semibold">Presentación, opcional<textarea name="intro" rows="3" maxlength="2000" class={`${campo} py-3`}></textarea></label>
+          <button class={secundario}>Crear proyecto</button>
+        </form>
+      </details>
+      {faltan.length > 0 && (
+        <form method="post" class="flex flex-col gap-3 rounded-[16px] border border-dashed border-v2-control p-4">
+          <input type="hidden" name="accion" value="iniciar" />
+          <label class="text-sm font-semibold">Iniciar un proyecto guiado
+            <select name="plantilla" required class={campo}>{faltan.map((p) => <option value={p.slug}>{p.titulo}</option>)}</select>
+          </label>
+          <button class={secundario}>Iniciar proyecto</button>
+        </form>
+      )}
+    </div>
+  </section>
+
+  <section id="guias" class={seccion} aria-labelledby="t-guias">
+    <h2 id="t-guias" class="text-[22px] font-bold">Guías y sesiones</h2>
+    {sesiones === undefined ? (
+      <p class="text-sm">Esta parte no está disponible todavía en la base.</p>
+    ) : (
+      <>
+        <p class="text-sm text-v2-cuerpo">Las ve todo el equipo en su inicio. Una guía con texto completo se abre en su propia página.</p>
+        {sesiones.map((s) => (
+          <div class="flex flex-col gap-2 border-b border-v2-borde pb-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class={clasePastilla(s.hecha ? "Hecho" : "Por decidir")}>{TIPOS_SESION[s.tipo]}</span>
+              <span class="text-sm text-v2-cuerpo">{s.fecha ? dia(s.fecha) : "Por cuadrar"}{s.contenido ? ", con texto completo" : ""}</span>
+            </div>
+            <p class="font-semibold">{s.titulo}</p>
+            <div class="flex flex-wrap gap-3">
+              {s.contenido && <a href={`/equipo/${e.id}/guia/${s.id}`} class={enlace}>Ver como el equipo</a>}
+            </div>
+            <details>
+              <summary class={`${enlace} list-none`}>Editar</summary>
+              <SesionForm equipo={e.id} sesion={s} volver={volver} />
+              <form method="post" class="pt-2">
+                <input type="hidden" name="accion" value="archivar-sesion" /><input type="hidden" name="sesion" value={s.id} />
+                <button class={secundario}>Archivar</button>
+              </form>
+            </details>
+          </div>
+        ))}
+        <details open={sesiones.length === 0}>
+          <summary class={`${principal} list-none self-start`}>Agregar guía o sesión</summary>
+          <SesionForm equipo={e.id} volver={volver} />
+        </details>
+      </>
+    )}
+  </section>
+</div>
+
+{demo && (
+  <script>
+    // En la demo nada se envía.
+    document.querySelectorAll("[data-editar-equipo=demo] form").forEach((f) => f.addEventListener("submit", (ev) => ev.preventDefault()));
+  </script>
+)}
