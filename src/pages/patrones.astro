@@ -1,0 +1,137 @@
+---
+// Panel de patrones para Pablo (Personas, corte D, pantalla P13 de la definición del 15 dic 2026; decisión 11, "Ambos").
+// Solo administradores del portal. Cuenta lo que responde la gente en el arranque, sin correos ni nombres: segmento,
+// tema, IA y ritmo; qué temas se piden con qué IA; cuántas personas empiezan y terminan la parte gratis de su camino
+// principal; y las tareas que les quitan tiempo, solo de quien aceptó la casilla. Con menos de 30 personas en un grupo
+// se muestra el conteo sin porcentaje, porque no se concluye nada (Reglas sección 4).
+// Sin indexar y fuera del menú. En vista previa, ?muestra=si muestra datos de ejemplo sin cuenta.
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import { leerSesion } from "../lib/cuenta-v2.ts";
+import { personaDe } from "../lib/cuenta-peticion.ts";
+import { hayBaseDeDatos, sql } from "../lib/db.ts";
+import { esAdmin } from "../lib/portal.ts";
+import { leerPatrones, MINIMO_PATRON, patronesDeMuestra, tasa, type Conteo, type Patrones } from "../lib/patrones.ts";
+import { IAS, SEGMENTOS, TEMAS_RUTA } from "../data/ruta-personas.ts";
+
+const muestra = process.env.VERCEL_ENV === "preview" && Astro.url.searchParams.get("muestra") === "si";
+let p: Patrones | undefined;
+let falla = false;
+const sesion = muestra ? undefined : await leerSesion(Astro);
+if (muestra) p = patronesDeMuestra();
+else {
+  const persona = await personaDe(Astro.locals);
+  if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent("/patrones")}`);
+  if (!hayBaseDeDatos() || !(await esAdmin(sql(), persona))) return new Response("No encontrado", { status: 404 });
+  try {
+    p = await leerPatrones(sql());
+  } catch (e) {
+    console.warn("[patrones] No se pudieron leer", e);
+    falla = true;
+  }
+}
+
+const q = (Astro.url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 60);
+const tareas = (p?.tareas ?? []).filter((t) => !q || t.texto.toLowerCase().includes(q));
+const segmento = (c?: string) => SEGMENTOS.find((s) => s.clave === c)?.texto;
+const total = (l: Conteo[]) => l.reduce((n, x) => n + x.n, 0);
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
+const celda = "border-t-[0.8px] border-v2-borde px-2 py-2 text-right tabular-nums";
+---
+
+<LayoutV2 title="Patrones | LuciRMe AI" noindex sesion={sesion}>
+  {muestra && <p class="bg-v2-superficie px-4 py-2 text-center text-xs text-v2-cuerpo">Vista de ejemplo para revisar el diseño. Datos de muestra, no son personas reales.</p>}
+  <div class="bg-v2-lienzo px-4 pb-16 pt-8 sm:px-8">
+    <main class="mx-auto flex w-full max-w-[1120px] flex-col gap-6">
+      <div class="flex flex-col gap-1">
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">Patrones de las rutas</h1>
+        <p class="text-v2-cuerpo">Lo que responde la gente al armar su ruta, sin correos ni nombres. Con menos de {MINIMO_PATRON} personas en un grupo ves el conteo, sin porcentaje.</p>
+      </div>
+      {falla && <p role="alert" class="text-sm text-v2-error">No pudimos leer los datos. Recarga la página en un momento.</p>}
+      {p && p.rutas === 0 && (
+        <section class={tarjeta}><p class="text-v2-cuerpo">Todavía no hay rutas guardadas. Aquí verás los patrones cuando la gente empiece a armar la suya.</p></section>
+      )}
+      {p && p.rutas > 0 && (
+        <>
+          <section class="grid gap-4 sm:grid-cols-3" aria-label="Resumen">
+            <div class={tarjeta}><span class="text-sm text-v2-cuerpo">Rutas guardadas</span><span class="text-[32px] font-extrabold">{p.rutas}</span></div>
+            <div class={tarjeta}><span class="text-sm text-v2-cuerpo">Tareas compartidas</span><span class="text-[32px] font-extrabold">{p.tareas.length}</span></div>
+            <div class={tarjeta}><span class="text-sm text-v2-cuerpo">Terminaron su camino principal</span><span class="text-[32px] font-extrabold">{p.caminos.reduce((n, c) => n + c.terminaron, 0)}</span></div>
+          </section>
+
+          <section class="grid gap-6 md:grid-cols-2" aria-label="Respuestas">
+            {[["Segmento", p.porSegmento], ["Tema", p.porTema], ["IA que usa", p.porIa], ["Tiempo a la semana", p.porRitmo]].map(([titulo, lista]) => (
+              <div class={tarjeta}>
+                <h2 class="text-[22px] font-bold">{titulo as string}</h2>
+                <ul class="flex flex-col">
+                  {(lista as Conteo[]).map((x) => (
+                    <li class="flex items-baseline justify-between gap-3 border-t-[0.8px] border-v2-borde py-2">
+                      <span>{x.texto}</span>
+                      <span class="tabular-nums font-semibold">{x.n}{tasa(x.n, total(lista as Conteo[])) !== undefined && <span class="ml-2 text-sm font-normal text-v2-suave">{tasa(x.n, total(lista as Conteo[]))} %</span>}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+
+          <section class={tarjeta} aria-labelledby="t-cruce">
+            <h2 id="t-cruce" class="text-[22px] font-bold">Tema por IA</h2>
+            <p class="text-sm text-v2-cuerpo">Sirve para ver temas que se piden con una IA que el camino no cubre bien.</p>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[560px] text-sm">
+                <thead><tr><th class="px-2 py-2 text-left">Tema</th>{IAS.map((i) => <th class="px-2 py-2 text-right">{i.texto}</th>)}</tr></thead>
+                <tbody>
+                  {TEMAS_RUTA.map((t) => (
+                    <tr><td class="border-t-[0.8px] border-v2-borde px-2 py-2">{t.tema}</td>{IAS.map((i) => <td class={celda}>{p!.temaPorIa[t.clave]?.[i.clave] ?? 0}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class={tarjeta} aria-labelledby="t-caminos">
+            <h2 id="t-caminos" class="text-[22px] font-bold">Camino principal</h2>
+            <p class="text-sm text-v2-cuerpo">Cuántas personas tienen cada camino de primero, cuántas hicieron al menos un paso gratis y cuántas terminaron la parte gratis.</p>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[480px] text-sm">
+                <thead><tr><th class="px-2 py-2 text-left">Camino</th><th class="px-2 py-2 text-right">Con ruta</th><th class="px-2 py-2 text-right">Empezaron</th><th class="px-2 py-2 text-right">Terminaron</th></tr></thead>
+                <tbody>
+                  {p.caminos.map((c) => (
+                    <tr>
+                      <td class="border-t-[0.8px] border-v2-borde px-2 py-2">{c.titulo}</td>
+                      <td class={celda}>{c.conRuta}</td>
+                      <td class={celda}>{c.empezaron}{tasa(c.empezaron, c.conRuta) !== undefined && ` (${tasa(c.empezaron, c.conRuta)} %)`}</td>
+                      <td class={celda}>{c.terminaron}{tasa(c.terminaron, c.conRuta) !== undefined && ` (${tasa(c.terminaron, c.conRuta)} %)`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class={tarjeta} aria-labelledby="t-tareas">
+            <h2 id="t-tareas" class="text-[22px] font-bold">Tareas que les quitan tiempo</h2>
+            <p class="text-sm text-v2-cuerpo">Solo de quien aceptó que su respuesta ayude a decidir qué contenido crear. Agrupa a mano las que se repiten: un grupo con {MINIMO_PATRON} o más personas es candidato a camino, paso o sesión.</p>
+            <form method="get" class="flex flex-wrap gap-2">
+              {muestra && <input type="hidden" name="muestra" value="si" />}
+              <label for="q" class="sr-only">Buscar en las tareas</label>
+              <input id="q" name="q" value={q} placeholder="Buscar una palabra" class="min-h-11 flex-1 rounded-[12px] border-[0.8px] border-v2-control bg-v2-fondo px-3 text-base" />
+              <button type="submit" class="inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold hover:bg-v2-chip">Buscar</button>
+            </form>
+            {q && <p class="text-sm text-v2-cuerpo">{tareas.length} con "{q}".</p>}
+            {tareas.length === 0 ? <p class="text-v2-cuerpo">{q ? "Ninguna tarea tiene esa palabra." : "Todavía nadie compartió una tarea."}</p> : (
+              <ul class="flex flex-col">
+                {tareas.map((t) => (
+                  <li class="flex flex-col gap-1 border-t-[0.8px] border-v2-borde py-3">
+                    <span>{t.texto}</span>
+                    <span class="text-sm text-v2-suave">{t.dia}{segmento(t.segmento) ? `, ${segmento(t.segmento)}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+    </main>
+  </div>
+</LayoutV2>
