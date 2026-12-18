@@ -1,0 +1,60 @@
+---
+// Demo de la edición de equipos y de una guía completa, con datos de ejemplo, para revisarla sin entrar.
+// Solo existe en vistas previas y en local: en producción responde 404. No lee la base y no envía nada.
+// ?ver=guia muestra la guía como la lee el equipo. ?tema=oscuro, en modo oscuro.
+import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
+import EditarEquipo from "../../components/equipo/EditarEquipo.astro";
+import GuiaCompleta from "../../components/equipo/GuiaCompleta.astro";
+
+if (process.env.VERCEL_ENV === "production") return new Response("No encontrado", { status: 404 });
+
+const oscuro = Astro.url.searchParams.get("tema") === "oscuro";
+const verGuia = Astro.url.searchParams.get("ver") === "guia";
+const t = (clave: string, titulo: string, rol: "lider" | "responsable" | "integrante", respuestas = 0) => ({
+  clave, titulo, rol, modo: "una", revision: true, respuestas,
+  instrucciones: "Texto de ejemplo. Aquí va qué hacer, con sus saltos de línea.\n\nSegundo párrafo.",
+  listoCuando: "Cuando el entregable está revisado.", campos: [{ clave: "entrega", etiqueta: "Qué se entregó", tipo: "texto" as const }],
+});
+const e = {
+  id: "00000000-0000-4000-8000-000000000000", nombre: "Equipo de ejemplo", hasta: "2027-03-31", personas: 4,
+  proyectos: [
+    { id: "00000000-0000-4000-8000-000000000001", slug: "base-y-contexto-claude", propio: false, titulo: "Proyecto guiado de ejemplo", intro: "",
+      tareas: [t("uno", "Elegir un trabajo", "lider", 1), t("dos", "Crear el espacio", "responsable")] },
+    { id: "00000000-0000-4000-8000-000000000002", slug: "propio-demo", propio: true, titulo: "Tareas del mes", intro: "Lo que salió de la última sesión.",
+      tareas: [t("depurar", "Depurar la base de clientes", "responsable"), t("revisar", "Revisar los casos abiertos", "integrante"), t("cuentas", "Decidir cuentas y carpetas", "lider")] },
+  ],
+};
+const contenido = `**Para qué sirve.** Texto de ejemplo para ver cómo se lee una guía larga.
+
+## Reglas que no cambian
+1. La IA propone y una persona revisa.
+2. Un chat por tema.
+3. **No inventar cifras.** Si no está el dato, la celda queda vacía.
+
+## Paso 1. Consultar
+Abre un chat nuevo y pide el registro con un dato que lo identifique.
+
+\`\`\`
+Busca el registro con el código [CÓDIGO]. Dame estado, responsable y fecha. Si un campo está vacío, escribe "vacío".
+\`\`\`
+
+- Confirma que el registro es el que buscabas.
+- Si un dato no cuadra con la fuente, la fuente manda.
+
+### Ejemplo
+| Campo | Dato |
+|---|---|
+| Código | ABC123 |
+| Estado | Abierto |
+| Responsable | Vacío |`;
+const sesiones = [
+  { id: "00000000-0000-4000-8000-000000000010", tipo: "taller" as const, titulo: "Sesión 1 de ejemplo", fecha: "2026-11-18", hecha: true, resumen: "Resumen corto de la sesión.", enlace: "", contenido: "" },
+  { id: "00000000-0000-4000-8000-000000000011", tipo: "guia" as const, titulo: "Guía de ejemplo", fecha: "2026-12-18", hecha: true, resumen: "Cómo consultar y actualizar con IA sin dañar los datos.", enlace: "", contenido },
+];
+const plantillas = [{ slug: "base-y-contexto-claude", titulo: "Proyecto guiado de ejemplo" }, { slug: "otra", titulo: "Otro proyecto guiado" }];
+---
+<LayoutEquipo titulo={verGuia ? "Guía de ejemplo" : "Editar equipo (demo)"} inicio="/equipo/demo-edicion" ancho="amplio">
+  {oscuro && <script is:inline>document.documentElement.setAttribute("data-tema", "oscuro");</script>}
+  <p class="rounded-[14px] border border-v2-borde bg-v2-chip px-4 py-2 text-sm">Demo con datos de ejemplo. Nada de lo que hagas aquí se guarda.</p>
+  {verGuia ? <GuiaCompleta s={sesiones[1]!} volver="/equipo/demo-edicion" /> : <EditarEquipo e={e} plantillas={plantillas} sesiones={sesiones} demo />}
+</LayoutEquipo>

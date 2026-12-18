@@ -1,0 +1,50 @@
+---
+// El texto completo de una guía del equipo, pintado por bloques (src/lib/texto-guia.ts). Nunca HTML crudo.
+import Texto from "./TextoGuia.astro";
+import { bloquesGuia } from "../../lib/texto-guia.ts";
+import { TIPOS_SESION } from "../../lib/equipos.ts";
+import { clasePastilla, dia, enlace, secundario, seccion } from "../../lib/portal-vista.ts";
+const { s, volver } = Astro.props as {
+  s: { tipo: keyof typeof TIPOS_SESION; titulo: string; fecha?: string; hecha: boolean; resumen: string; enlace: string; contenido: string };
+  volver: string;
+};
+const bloques = bloquesGuia(s.contenido);
+---
+<article class="flex flex-col gap-5">
+  <a href={volver} class={enlace}>Volver al inicio</a>
+  <header class="v2-hero flex flex-col gap-3 rounded-[28px] border-[0.8px] border-v2-marca-borde p-5 sm:p-7">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class={clasePastilla(s.hecha ? "Hecho" : "Por decidir")}>{TIPOS_SESION[s.tipo]}</span>
+      <span class="text-sm text-v2-cuerpo">{s.fecha ? dia(s.fecha) : "Fecha por cuadrar"}</span>
+    </div>
+    <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">{s.titulo}</h1>
+    {s.resumen && <p class="whitespace-pre-line text-[17px] text-v2-cuerpo">{s.resumen}</p>}
+  </header>
+  <div class={`${seccion} gap-4 text-[17px] leading-relaxed`}>
+    {bloques.map((b) =>
+      b.tipo === "titulo" ? (b.nivel === 2 ? <h2 class="pt-2 text-[22px] font-bold"><Texto partes={b.partes} /></h2> : <h3 class="pt-1 text-lg font-bold"><Texto partes={b.partes} /></h3>)
+      : b.tipo === "parrafo" ? <p class="break-words"><Texto partes={b.partes} /></p>
+      : b.tipo === "lista" ? (
+        b.ordenada
+          ? <ol class="flex list-decimal flex-col gap-1.5 pl-6">{b.items.map((i) => <li><Texto partes={i} /></li>)}</ol>
+          : <ul class="flex list-disc flex-col gap-1.5 pl-6">{b.items.map((i) => <li><Texto partes={i} /></li>)}</ul>
+      )
+      : b.tipo === "codigo" ? (
+        <div class="flex flex-col gap-2 rounded-[14px] border border-v2-borde bg-v2-lienzo">
+          <p class="whitespace-pre-wrap break-words p-4 font-mono text-sm leading-relaxed">{b.texto}</p>
+          <div class="px-4 pb-4"><button type="button" class={secundario} data-copiar={b.texto}>Copiar texto</button></div>
+        </div>
+      )
+      : (
+        <div class="overflow-x-auto rounded-[14px] border border-v2-borde">
+          <table class="w-full border-collapse text-left text-[15px]">
+            <thead class="bg-v2-lienzo"><tr>{b.encabezado.map((c) => <th class="border-b border-v2-borde px-3 py-2 font-semibold"><Texto partes={c} /></th>)}</tr></thead>
+            <tbody>{b.filas.map((f) => <tr>{f.map((c) => <td class="border-b border-v2-borde px-3 py-2 align-top"><Texto partes={c} /></td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      ))}
+  </div>
+  {s.enlace && (
+    <a href={s.enlace} class={secundario} {...(s.enlace.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>Abrir el enlace de la guía</a>
+  )}
+</article>

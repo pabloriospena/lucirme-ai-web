@@ -237,6 +237,9 @@ test("guías y sesiones: las escribe quien administra, las ve solo su equipo y v
   const migracion = readFileSync(new URL("../db/016_equipo_sesiones.sql", import.meta.url), "utf8");
   await pg.exec(migracion);
   await pg.exec(migracion); // se puede correr dos veces
+  const contenido = readFileSync(new URL("../db/027_equipo_contenido.sql", import.meta.url), "utf8");
+  await pg.exec(contenido);
+  await pg.exec(contenido);
 
   const s = (d) => E.guardarSesion(db, PABLO, a, d);
   const hecha = (await s({ tipo: "taller", titulo: "Taller 1", fecha: "2026-11-10", hecha: "on", resumen: "Base de Claude", enlace: "/presentaciones/taller-1" })).id;
