@@ -1,6 +1,7 @@
 // Premium con puntos (Reglas LuciRMe sección 3). Un mes cuesta 1.200 puntos, 1,5 veces los 8 USD (Pablo, 17 dic 2026),
 // con el mismo reparto de todo canje: aprender y redes hasta el 20 % cada uno, invitados al menos el 60 %.
-// Quien logra 16 invitados reales en un mes calendario tiene ese mes gratis, sin completar con otros puntos (Pablo, 9 dic 2026).
+// Quien logra 16 invitados reales en un mes calendario toma ese mes con 1.200 puntos de invitar, sin completar con otros puntos
+// (Pablo, 9 dic 2026; que gaste los 1.200, Pablo, 18 dic 2026).
 // Los dos suman un mes por adelantado, como un pago en pesos. Con Polar activa no se canjea: Polar ya cobra cada mes.
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import type { Db } from "./cuenta-datos.ts";
@@ -11,11 +12,8 @@ import { hoyBogota, sumarDias, sumarMeses } from "./pagos-teams.ts";
 
 export const PUNTOS_MES_PREMIUM = 1200;
 export const INVITADOS_MES_GRATIS = 16;
-/**
- * Por confirmar con Pablo: si el mes gratis por 16 invitados gasta puntos de invitación. Hoy no gasta nada,
- * porque la regla dice que ese mes es gratis. Cambiarlo a true hace que gaste 1.200 puntos, todos de invitación.
- */
-export const MES_INVITADOS_GASTA_PUNTOS = false;
+/** El mes por 16 invitados gasta 1.200 puntos, todos de invitar (Pablo, 18 dic 2026). */
+export const MES_INVITADOS_GASTA_PUNTOS = true;
 
 /** Mes calendario de Bogotá, AAAA-MM. */
 export const mesDe = (dia: string) => dia.slice(0, 7);
@@ -112,7 +110,7 @@ export const canjearMesPremium = async (db: Db, usuario: { id: string; clerkUser
   return hasta ? { resultado: "canjeado" as ResultadoMesPremium, hasta } : { resultado: "reintentar" as ResultadoMesPremium };
 };
 
-export type ResultadoMesGratis = "reclamado" | "ya-reclamado" | "faltan-invitados" | "con-polar";
+export type ResultadoMesGratis = "reclamado" | "ya-reclamado" | "faltan-invitados" | "puntos-insuficientes" | "con-polar";
 
 /** El mes gratis por 16 invitados reales en el mes calendario, una vez por mes. */
 export const reclamarMesGratis = async (db: Db, usuario: { id: string; clerkUserId: string }, hoy = hoyBogota()) => {
@@ -125,7 +123,7 @@ export const reclamarMesGratis = async (db: Db, usuario: { id: string; clerkUser
   let invitacion = 0;
   if (MES_INVITADOS_GASTA_PUNTOS) {
     const saldo = await leerSaldo(db, usuario.clerkUserId);
-    if (saldo.invitacion < PUNTOS_MES_PREMIUM) return { resultado: "faltan-invitados" as ResultadoMesGratis };
+    if (saldo.invitacion < PUNTOS_MES_PREMIUM) return { resultado: "puntos-insuficientes" as ResultadoMesGratis };
     invitacion = PUNTOS_MES_PREMIUM;
   }
   const hasta = await sumarMes(db, usuario.id, {

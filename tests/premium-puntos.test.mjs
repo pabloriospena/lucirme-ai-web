@@ -95,7 +95,7 @@ test("con Polar activa no se canjea ni se pide el mes gratis", async () => {
   assert.equal((await leerPuntosPremium(db, sol, HOY)).conPolar, true);
 });
 
-test("16 invitados con su primer paso en el mes dan ese mes gratis, una vez, sin gastar puntos", async () => {
+test("16 invitados con su primer paso en el mes dan ese mes por 1.200 puntos de invitar, una vez", async () => {
   const { db, usuario, invitar } = await base();
   const mar = await usuario("mar");
   await invitar(mar, 4, "2026-11-20T15:00:00Z"); // de noviembre: no cuentan para diciembre
@@ -110,7 +110,9 @@ test("16 invitados con su primer paso en el mes dan ese mes gratis, una vez, sin
   const r = await reclamarMesGratis(db, mar, HOY);
   assert.equal(r.resultado, "reclamado");
   assert.equal(r.hasta, "2027-01-16");
-  assert.deepEqual(await leerSaldo(db, "mar"), antes);
+  const despues = await leerSaldo(db, "mar");
+  assert.equal(despues.invitacion, antes.invitacion - 1200);
+  assert.equal(despues.aprendizaje, antes.aprendizaje);
   assert.equal((await reclamarMesGratis(db, mar, HOY)).resultado, "ya-reclamado");
   assert.equal((await leerPuntosPremium(db, mar, HOY)).mesGratisReclamado, true);
   assert.equal((await leerPremium(db, mar.id, HOY)).pagos[0].proveedor, "invitados");
