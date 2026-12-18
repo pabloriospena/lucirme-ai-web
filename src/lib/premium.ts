@@ -76,7 +76,7 @@ export const urlPolarPremium = (email: string) => {
 };
 
 // Abre o alarga el contenido de pago por origen suscripcion hasta una fecha. Una fila sin fecha (Polar activa) se queda sin fecha.
-const abrirHasta = async (db: Db, usuarioId: string, hasta: string, referencia: string) => {
+export const abrirHasta = async (db: Db, usuarioId: string, hasta: string, referencia: string) => {
   for (const r of contenidoDePago()) {
     await db`insert into contenidos (slug, tipo) values (${r.slug}, ${r.tipo}) on conflict (slug) do nothing`;
     await db`
@@ -169,9 +169,13 @@ export const anotarPolarPremium = async (db: Db, cuerpo: any, hoy = hoyBogota())
   return "sin-accion";
 };
 
+/** Cómo se pagó lo último: Polar se renueva sola; pesos y puntos son por adelantado y vencen. */
+export type ProveedorPremium = "wompi" | "polar" | "puntos";
+const porAdelantado = (p: ProveedorPremium) => p !== "polar";
+
 export type EstadoPremium = "activa" | "por-renovar" | "gracia" | "vencida" | "cancelada" | "terminada";
 export interface MiPremium {
-  proveedor: "wompi" | "polar";
+  proveedor: ProveedorPremium;
   pagadoHasta?: string;
   cancelada: boolean;
   estado: EstadoPremium;
@@ -181,14 +185,14 @@ export interface MiPremium {
 }
 
 /** En qué va la suscripción. activa también cuenta como Premium mientras dure la gracia o lo cancelado. */
-export const estadoPremium = (proveedor: "wompi" | "polar", pagadoHasta: string | undefined, cancelada: boolean, hoy = hoyBogota()): EstadoPremium => {
+export const estadoPremium = (proveedor: ProveedorPremium, pagadoHasta: string | undefined, cancelada: boolean, hoy = hoyBogota()): EstadoPremium => {
   if (!pagadoHasta) return cancelada ? "terminada" : "activa";
   if (pagadoHasta >= hoy) {
     if (cancelada) return "cancelada";
-    if (proveedor === "wompi" && sumarDias(hoy, AVISO_RENOVAR) >= pagadoHasta) return "por-renovar";
+    if (porAdelantado(proveedor) && sumarDias(hoy, AVISO_RENOVAR) >= pagadoHasta) return "por-renovar";
     return "activa";
   }
-  if (proveedor === "wompi" && !cancelada && sumarDias(pagadoHasta, GRACIA_PREMIUM) >= hoy) return "gracia";
+  if (porAdelantado(proveedor) && !cancelada && sumarDias(pagadoHasta, GRACIA_PREMIUM) >= hoy) return "gracia";
   // Polar decide la gracia de un cobro fallido: mientras no cancele, sigue activa aunque la fecha anotada haya pasado.
   if (proveedor === "polar" && !cancelada) return "activa";
   return cancelada ? "terminada" : "vencida";
@@ -204,12 +208,12 @@ export const leerPremium = async (db: Db, usuarioId: string, hoy = hoyBogota()):
     select id, proveedor, meses, monto, moneda, to_char(created_at at time zone 'America/Bogota', 'YYYY-MM-DD') as dia,
       to_char(pagado_hasta, 'YYYY-MM-DD') as hasta
     from premium_pagos where usuario_id = ${usuarioId} order by created_at desc limit 24`;
-  const proveedor = x.proveedor as "wompi" | "polar";
+  const proveedor = x.proveedor as ProveedorPremium;
   const pagadoHasta = (x.pagado_hasta ?? undefined) as string | undefined;
   return {
     proveedor, pagadoHasta, cancelada: Boolean(x.cancelada),
     estado: estadoPremium(proveedor, pagadoHasta, Boolean(x.cancelada), hoy),
-    accesoHasta: proveedor === "wompi" && pagadoHasta ? sumarDias(pagadoHasta, GRACIA_PREMIUM) : undefined,
+    accesoHasta: porAdelantado(proveedor) && pagadoHasta ? sumarDias(pagadoHasta, GRACIA_PREMIUM) : undefined,
     pagos: pagos.map((p) => ({
       id: p.id as string, proveedor: p.proveedor as string, meses: p.meses as number, monto: Number(p.monto), moneda: p.moneda as Moneda,
       dia: p.dia as string, hasta: p.hasta as string,
@@ -223,9 +227,9 @@ export const cancelarPremium = async (db: Db, usuarioId: string, motivo: unknown
   if (!m) return { ok: false as const, error: "motivo" as const };
   const f = await db`
     update premium_personas set motivo_cancelacion = ${m},
-      cancelada_at = case when proveedor = 'wompi' then coalesce(cancelada_at, now()) else cancelada_at end, updated_at = now()
+      cancelada_at = case when proveedor <> 'polar' then coalesce(cancelada_at, now()) else cancelada_at end, updated_at = now()
     where usuario_id = ${usuarioId} returning proveedor`;
-  return f.length ? { ok: true as const, proveedor: f[0].proveedor as "wompi" | "polar" } : { ok: false as const, error: "sin-premium" as const };
+  return f.length ? { ok: true as const, proveedor: f[0].proveedor as ProveedorPremium } : { ok: false as const, error: "sin-premium" as const };
 };
 
 /** Para la pantalla Confirmando tu pago: si el aviso de Wompi ya llegó para esta cuenta. */
