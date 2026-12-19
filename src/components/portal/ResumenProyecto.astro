@@ -1,0 +1,61 @@
+---
+// Cómo va el proyecto, arriba de la página del proyecto. Diseño del lienzo Equipos rediseño (17 dic 2026), como la
+// Lectura de la semana de Teams: cifras grandes sobre el fondo teal, las fases en segmentos y a la derecha el paso que le toca.
+// Las cifras salen de los entregables del proyecto. Nada se calcula aparte ni se inventa.
+import Segmentos from "../equipo/Segmentos.astro";
+import { dia, plural } from "../../lib/portal-vista.ts";
+
+interface Props {
+  pct: number; hechos: number; total: number;
+  fases: { id: string; nombre: string; estado: string; actual: boolean }[];
+  proxima?: string;
+  siguiente?: { etiqueta: string; titulo: string; texto?: string; href: string; boton: string };
+}
+const { pct, hechos, total, fases, proxima, siguiente } = Astro.props;
+const actual = fases.find((f) => f.actual);
+const numero = actual ? fases.indexOf(actual) + 1 : 0;
+const cifras = [
+  { valor: `${pct}%`, texto: "del proyecto listo" },
+  { valor: String(hechos), de: `de ${total}`, texto: total === 1 ? "entregable hecho" : "entregables hechos" },
+  ...(fases.length ? [{ valor: String(numero || fases.length), de: `de ${fases.length}`, texto: "fase en la que vamos" }] : []),
+];
+---
+<section class="v2-hero grid gap-6 rounded-[28px] border-[0.8px] border-v2-marca-borde p-5 sm:p-7 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" aria-labelledby="como-va">
+  <div class="flex flex-col gap-5">
+    <h2 id="como-va" class="text-xl font-bold">Cómo va el proyecto</h2>
+    <dl class="grid grid-cols-3 gap-3 sm:gap-4">
+      {cifras.map((c) => (
+        <div class="flex flex-col-reverse justify-end gap-1.5">
+          <dt class="text-[13px] text-v2-cuerpo sm:text-sm">{c.texto}</dt>
+          <dd class="text-[30px] font-extrabold leading-none tracking-[-0.8px] sm:text-[44px] sm:tracking-[-1.2px]">{c.valor}{c.de && <span class="text-base font-bold text-v2-cuerpo sm:text-2xl"> {c.de}</span>}</dd>
+        </div>
+      ))}
+    </dl>
+    {fases.length > 0 && (
+      <div class="flex flex-col gap-2">
+        <Segmentos estados={fases.map((f) => (f.estado === "Hecho" ? "lista" : f.actual ? "en-curso" : "pendiente"))} etiqueta={`Fases, ${plural(fases.filter((f) => f.estado === "Hecho").length, "terminada", "terminadas")} de ${fases.length}`} alto="h-2.5" />
+        <p class="text-sm text-v2-cuerpo">
+          {actual ? <>Ahora en <strong class="text-v2-texto">{actual.nombre}</strong>.</> : "Todavía no hay fases con tareas."}
+          {" "}{proxima ? `Próxima fecha ${dia(proxima)}.` : "Sin próxima fecha."}
+        </p>
+      </div>
+    )}
+  </div>
+  <div class="flex flex-col gap-3.5 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-[22px]">
+    {siguiente ? (
+      <>
+        <p class="text-[13px] font-bold text-v2-accion">{siguiente.etiqueta}</p>
+        <p class="text-xl font-bold leading-snug">{siguiente.titulo}</p>
+        {siguiente.texto && <p class="text-sm text-v2-cuerpo">{siguiente.texto}</p>}
+        <div class="flex-1"></div>
+        <a href={siguiente.href} class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-v2-accion bg-v2-marca-tinte px-5 text-[15px] font-bold text-v2-accion">{siguiente.boton}</a>
+      </>
+    ) : (
+      <>
+        <p class="text-[13px] font-bold text-v2-accion">Tu siguiente paso</p>
+        <p class="text-xl font-bold leading-snug">No tienes nada pendiente</p>
+        <p class="text-sm text-v2-cuerpo">Cuando haya algo por decidir o por entregar, aparece aquí.</p>
+      </>
+    )}
+  </div>
+</section>

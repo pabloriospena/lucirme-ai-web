@@ -3,6 +3,7 @@
 import LayoutPortal from "../../../../layouts/LayoutPortal.astro";
 import GuiaCompleta from "../../../../components/equipo/GuiaCompleta.astro";
 import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
+import { acceso } from "../../../../lib/portal.ts";
 import { verGuia } from "../../../../lib/portal-sesiones.ts";
 import { personaPortal } from "../../../../lib/portal-sesion.ts";
 
@@ -11,12 +12,13 @@ const ruta = `/portal/${proyecto}/guia/${sesion}`;
 const persona = await personaPortal(Astro.locals);
 if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent(ruta)}`);
 if (!hayBaseDeDatos()) return new Response("El portal no está disponible", { status: 503 });
-const s = await verGuia(sql(), persona, proyecto, sesion).catch(() => undefined);
-if (!s || !s.contenido) return new Response("No encontrado", { status: 404 });
+const db = sql();
+const [a, s] = await Promise.all([acceso(db, persona, proyecto), verGuia(db, persona, proyecto, sesion).catch(() => undefined)]);
+if (!a || !s || !s.contenido) return new Response("No encontrado", { status: 404 });
 ---
 
-<LayoutPortal titulo={s.titulo}>
-  <GuiaCompleta s={s} volver={`/portal/${proyecto}`} volverTexto="Volver al proyecto" />
+<LayoutPortal titulo={s.titulo} proyecto={a} actual="guias" miga={s.titulo}>
+  <GuiaCompleta s={s} volver={`/portal/${proyecto}#guias-sesiones`} volverTexto="Volver al proyecto" />
   <script>
     // Los bloques para copiar de la guía. En /equipo lo hace LayoutEquipo; LayoutPortal no lo trae.
     document.querySelectorAll<HTMLButtonElement>("[data-copiar]").forEach((boton) => {
