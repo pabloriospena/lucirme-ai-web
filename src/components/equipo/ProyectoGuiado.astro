@@ -8,19 +8,22 @@ import TareasLado from "./TareasLado.astro";
 import { quienHace } from "../../lib/equipos-vista.ts";
 import { principal } from "../../lib/portal-vista.ts";
 
-const { p, base, ruta } = Astro.props;
+// encabezado=false: la página ya muestra el nombre del proyecto y el selector de vistas arriba (T2).
+const { p, base, ruta, encabezado = true } = Astro.props;
 const tareas: any[] = p.tareas ?? [];
 // El paso activo es la primera tarea que falta, en orden. Si todas están listas, la primera.
 const activoIndex = tareas.findIndex((t) => t.estado !== "lista");
 const pasoActivoIdx = activoIndex >= 0 ? activoIndex : 0;
 const tareaActiva = tareas[pasoActivoIdx];
 ---
-<a href={base} class="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-v2-accion">
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Volver al inicio
-</a>
+{encabezado && (
+  <a href={base} class="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-v2-accion">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Volver al inicio
+  </a>
+)}
 <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-8">
   <div class="rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
-    <TareasLado p={p} ruta={ruta} titulo="h1" />
+    <TareasLado p={p} ruta={ruta} titulo="h1" encabezado={encabezado} />
   </div>
 
   {tareaActiva && (

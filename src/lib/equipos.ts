@@ -10,7 +10,8 @@ import { esAdmin, type Db, type Persona } from "./portal.ts";
 export const ROLES = { lider: "Administrador", "lider-area": "Líder de área", responsable: "Responsable de la herramienta", integrante: "Integrante" } as const;
 export type Rol = keyof typeof ROLES;
 
-export interface Campo { clave: string; etiqueta: string; tipo: "texto" | "fecha" }
+// "enlace" pide una dirección http o https (cortes T1 y T2, 19 dic 2026).
+export interface Campo { clave: string; etiqueta: string; tipo: "texto" | "fecha" | "enlace" }
 export interface Tarea {
   clave: string;
   titulo: string;
@@ -22,6 +23,11 @@ export interface Tarea {
   copiar?: string;
   listoCuando: string;
   campos: Campo[];
+  // Cortes T1 y T2 (19 dic 2026), todos opcionales: las tareas viejas no los tienen y siguen igual.
+  vence?: string; // fecha límite AAAA-MM-DD. Sin fecha no sale en Semana ni como atrasada
+  entrega?: string[]; // lo que se eligió con botones al crearla: hecha, texto, enlace, archivo, fecha
+  origen?: "manual" | "plantilla" | "iniciativa" | "ia";
+  creadaPor?: string; // correo de quien la creó. No se muestra al equipo
 }
 export type Estado = "pendiente" | "en-curso" | "en-revision" | "devuelta" | "lista";
 export type Falla = "no-encontrado" | "sin-permiso" | "vencido" | "datos";
@@ -213,8 +219,10 @@ type Miembro = { id: string; nombre: string; rol: Rol };
 const responsables = (t: Tarea, miembros: Miembro[], asignado?: string) => {
   // Para las tareas, el líder de área cuenta como integrante: hace el trabajo de su área y además valida evidencias.
   const comoTarea = (r: Rol) => (r === "lider-area" ? "integrante" : r);
+  // Una tarea asignada a alguien es solo de esa persona, sea de una respuesta o de una por persona (T1, 19 dic 2026).
+  if (asignado) return miembros.filter((m) => m.id === asignado);
   if (t.modo === "cada-uno") return t.quienes === "integrantes" ? miembros.filter((m) => comoTarea(m.rol) === "integrante") : miembros;
-  return asignado ? miembros.filter((m) => m.id === asignado) : miembros.filter((m) => comoTarea(m.rol) === t.rol);
+  return miembros.filter((m) => comoTarea(m.rol) === t.rol);
 };
 
 const estadoDe = (t: Tarea, aCargo: Miembro[], respuestas: any[]): Estado => {
@@ -252,8 +260,9 @@ export const verProyecto = async (db: Db, p: Persona, equipoId: string, proyecto
     const visibles = a.rol === "lider" || t.modo === "una" ? todas : todas.filter((r) => r.miembro_id === a.miembroId);
     const mia = todas.find((r) => t.modo === "una" || r.miembro_id === a.miembroId);
     const meToca = aCargo.some((m) => m.id === a.miembroId);
+    const { creadaPor: _, ...publica } = t;
     return {
-      ...t,
+      ...publica,
       estado: estadoDe(t, aCargo, todas),
       // Cuántas personas a cargo ya la dejaron lista. Es un conteo, no muestra respuestas.
       hechas: aCargo.filter((m) => todas.some((r) => r.estado === "lista" && (t.modo === "una" || r.miembro_id === m.id))).length,
@@ -270,9 +279,11 @@ export const verProyecto = async (db: Db, p: Persona, equipoId: string, proyecto
   });
   // Las tareas van en orden. Lo siguiente es la primera que falta, si te toca a ti. Si le toca a otra persona,
   // esperas, salvo que tengas algo por revisar que alguien entregó antes de tiempo.
-  const enCurso = tareas.find((t) => t.estado !== "lista");
+  // Una tarea con fecha (T1) no espera turno: si es tuya y falta, es lo siguiente, la de fecha más cercana primero.
+  const enCurso = tareas.find((t) => t.estado !== "lista" && !t.vence);
   const meToca = (t: (typeof tareas)[number]) => t.puedoRevisar || (t.puedoEntregar && t.meFalta);
-  const siguiente = enCurso && meToca(enCurso) ? enCurso : tareas.find((t) => t.puedoRevisar);
+  const conFecha = tareas.filter((t) => t.vence && t.puedoEntregar && t.meFalta).sort((x, y) => x.vence!.localeCompare(y.vence!));
+  const siguiente = enCurso && meToca(enCurso) ? enCurso : tareas.find((t) => t.puedoRevisar) ?? conFecha[0];
   return {
     id: proyecto.id, titulo: proyecto.titulo, intro: proyecto.intro, tareas,
     siguiente: siguiente?.clave,
@@ -314,12 +325,18 @@ export const asignar = async (
   return f.length ? { ok: true } : no("datos");
 };
 
+// Un enlace entregado: una dirección http o https, sin espacios.
+const enlaceEntregado = (v: unknown) => {
+  const e = texto(v, 500);
+  return /^https?:\/\/[^\s]+$/i.test(e) ? e : "";
+};
+
 // Solo los campos de la plantilla, todos con algo escrito.
 const limpiar = (t: Tarea, datos: unknown) => {
   const origen = (datos && typeof datos === "object" ? datos : {}) as Record<string, unknown>;
   const salida: Record<string, string> = {};
   for (const c of t.campos) {
-    const v = c.tipo === "fecha" ? fecha(origen[c.clave]) : texto(origen[c.clave], MAX_TEXTO);
+    const v = c.tipo === "fecha" ? fecha(origen[c.clave]) : c.tipo === "enlace" ? enlaceEntregado(origen[c.clave]) : texto(origen[c.clave], MAX_TEXTO);
     if (!v) return undefined;
     salida[c.clave] = v;
   }

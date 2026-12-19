@@ -2,12 +2,14 @@
 // La columna de tareas del proyecto guiado (lienzo Equipos rediseño, 17 dic 2026): avance n de 6, el estado de cada tarea
 // y cuántas personas van. La usan la página del proyecto y la de cada tarea. La introducción del proyecto va aquí abajo.
 import Estado from "./Estado.astro";
+import FechaTarea from "./FechaTarea.astro";
 import PuntoTarea from "./PuntoTarea.astro";
 import Segmentos from "./Segmentos.astro";
 import { quienHace } from "../../lib/equipos-vista.ts";
 
-interface Props { p: any; ruta: string; actual?: string; titulo?: "h1" | "p"; intro?: boolean }
-const { p, ruta, actual, titulo = "p", intro = true } = Astro.props;
+// encabezado=false quita el nombre del proyecto, cuando la página ya lo muestra arriba (vista Lista, T2).
+interface Props { p: any; ruta: string; actual?: string; titulo?: "h1" | "p"; intro?: boolean; encabezado?: boolean }
+const { p, ruta, actual, titulo = "p", intro = true, encabezado = true } = Astro.props;
 const tareas: any[] = p.tareas ?? [];
 const pct = p.progreso.total ? Math.round((p.progreso.listas * 100) / p.progreso.total) : 0;
 // Sin tarea abierta se marca la primera que falta, que es en la que va el equipo.
@@ -18,10 +20,12 @@ const quienVa = (t: any) => t.modo === "cada-uno"
 const Titulo = titulo;
 ---
 <div class="flex flex-col gap-5">
-  <div class="flex flex-col gap-1.5">
-    <span class="text-[13px] font-bold text-v2-suave">Proyecto guiado</span>
-    <Titulo class:list={["font-extrabold leading-tight", titulo === "h1" ? "text-[28px] tracking-[-0.8px] lg:text-[32px] lg:tracking-[-0.9px]" : "text-xl tracking-[-0.4px]"]}>{p.titulo}</Titulo>
-  </div>
+  {encabezado && (
+    <div class="flex flex-col gap-1.5">
+      <span class="text-[13px] font-bold text-v2-suave">Proyecto guiado</span>
+      <Titulo class:list={["font-extrabold leading-tight", titulo === "h1" ? "text-[28px] tracking-[-0.8px] lg:text-[32px] lg:tracking-[-0.9px]" : "text-xl tracking-[-0.4px]"]}>{p.titulo}</Titulo>
+    </div>
+  )}
   <div class="flex flex-col gap-2.5 rounded-2xl border-[0.8px] border-v2-borde bg-v2-lienzo px-4 py-3.5">
     <div class="flex justify-between gap-3 text-sm"><b>{p.progreso.listas} de {p.progreso.total} tareas listas</b><span class="text-v2-cuerpo">{pct} %</span></div>
     <Segmentos estados={tareas.map((t) => t.estado)} etiqueta="Tareas listas" />
@@ -42,10 +46,11 @@ const Titulo = titulo;
             class:list={["my-1 flex min-w-0 flex-1 flex-col gap-1 rounded-[14px] border-[1.5px] px-3 py-2.5", esta ? "border-v2-accion bg-v2-marca-tinte" : "border-transparent hover:bg-v2-chip"]}
           >
             <span class:list={["text-[15px] leading-snug", esta ? "font-extrabold" : "font-semibold", t.estado === "pendiente" ? "text-v2-cuerpo" : "text-v2-texto"]}>{t.titulo}</span>
-            <span class="text-[13px] text-v2-suave">{quienHace(t)}</span>
+            {quienHace(t) && <span class="text-[13px] text-v2-suave">{quienHace(t)}</span>}
             <span class="mt-0.5 flex flex-wrap items-center gap-2">
               <Estado estado={t.estado} />
               {quien && <span class="text-[13px] text-v2-cuerpo">{quien}</span>}
+              <FechaTarea vence={t.vence} estado={t.estado} />
             </span>
           </a>
         </li>

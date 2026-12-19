@@ -1,0 +1,141 @@
+---
+// T1 (19 dic 2026): Escribe una tarea. Título, persona y fecha, y Enter la crea. Lo demás va plegado en Más detalles.
+// La usan el proyecto dentro del equipo (Administrador) y el panel de quien administra. Envía accion=tarea-rapida.
+// Si no se guarda, la página vuelve con ?error=tarea y lo escrito se recupera del navegador (no se pierde).
+// En el teléfono, persona y fecha se eligen con botones grandes, no con listas.
+import { atajosFecha, diaCorto, ENTREGAS, fechaPorDefecto, hoyBogota } from "../../lib/equipo-tareas.ts";
+import { MAX_COPIAR, MAX_INSTRUCCIONES } from "../../lib/equipo-editar.ts";
+import { campo, principal } from "../../lib/portal-vista.ts";
+
+interface Props { proyecto: string; miembros: { id: string; nombre: string }[]; vacio?: boolean; hoy?: string }
+const { proyecto, miembros, vacio = false, hoy = hoyBogota() } = Astro.props;
+const atajos = atajosFecha(hoy);
+const porDefecto = fechaPorDefecto(hoy);
+const nombreCorto = (n: string) => {
+  const [uno, dos] = n.split(/\s+/);
+  // Si dos personas comparten el primer nombre, se suma la inicial del apellido.
+  const repetido = miembros.filter((m) => m.nombre.split(/\s+/)[0] === uno).length > 1;
+  return repetido && dos ? `${uno} ${dos[0]}.` : uno ?? n;
+};
+const ejemplos = ["Probar el prompt con un caso real", "Medir cuánto tiempo ahorra", "Compartir el resultado con el equipo"];
+const chip = "inline-flex min-h-11 cursor-pointer items-center rounded-full border border-v2-control bg-v2-secundario px-3.5 text-sm font-semibold text-v2-cuerpo peer-checked:border-v2-accion peer-checked:bg-v2-marca-tinte peer-checked:text-v2-accion peer-focus-visible:ring-2 peer-focus-visible:ring-v2-accion";
+const id = `escribe-${proyecto.slice(0, 8)}`;
+---
+<form method="post" class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-marca-borde bg-v2-tarjeta p-4 lg:p-5" data-escribe-tarea={proyecto} aria-labelledby={`${id}-t`}>
+  <input type="hidden" name="accion" value="tarea-rapida" /><input type="hidden" name="proyecto" value={proyecto} />
+  <div class="flex flex-col gap-1">
+    <h2 id={`${id}-t`} class="text-lg font-bold">{vacio ? "Escribe la primera tarea" : "Escribe una tarea"}</h2>
+    {vacio && <p class="text-sm text-v2-cuerpo">Título, persona y fecha. Con eso basta.</p>}
+  </div>
+  {vacio && (
+    <div class="flex flex-wrap gap-2" aria-label="Ejemplos">
+      {ejemplos.map((x) => <button type="button" data-ejemplo={x} class="inline-flex min-h-9 items-center rounded-full border border-dashed border-v2-control px-3 text-[13px] text-v2-cuerpo hover:text-v2-texto">{x}</button>)}
+    </div>
+  )}
+  <div class="flex gap-2">
+    <label for={`${id}-titulo`} class="sr-only">Título de la tarea</label>
+    <input id={`${id}-titulo`} name="titulo" required maxlength="160" autocomplete="off" enterkeyhint="done" placeholder="Escribe una tarea" class={`${campo} flex-1`} />
+    <button class={`${principal} flex-none px-5`}>Crear</button>
+  </div>
+
+  <fieldset class="flex flex-col gap-1.5">
+    <legend class="mb-1.5 text-[13px] font-bold text-v2-suave">Para quién</legend>
+    {miembros.length === 0 ? <p class="text-sm text-v2-cuerpo">El equipo todavía no tiene personas.</p> : (
+      <div class="flex flex-wrap gap-1.5">
+        {miembros.map((m, i) => (
+          <label class="relative">
+            <input type="radio" name="persona" value={m.id} required={i === 0} checked={miembros.length === 1} class="peer absolute h-px w-px opacity-0" />
+            <span class={chip}>{nombreCorto(m.nombre)}</span>
+          </label>
+        ))}
+      </div>
+    )}
+  </fieldset>
+
+  <fieldset class="flex flex-col gap-1.5">
+    <legend class="mb-1.5 text-[13px] font-bold text-v2-suave">Para cuándo</legend>
+    <div class="flex flex-wrap items-center gap-1.5">
+      {atajos.map((a) => (
+        <label class="relative">
+          <input type="radio" name="vence" value={a.fecha} checked={a.fecha === porDefecto} class="peer absolute h-px w-px opacity-0" data-atajo />
+          <span class={chip} title={diaCorto(a.fecha)}>{a.etiqueta}<span class="ml-1 hidden font-normal sm:inline">· {diaCorto(a.fecha)}</span></span>
+        </label>
+      ))}
+      <label class="inline-flex items-center gap-2 text-sm text-v2-cuerpo">Otra
+        <input type="date" name="venceOtra" min={hoy} class="min-h-11 rounded-full border border-v2-control bg-v2-fondo px-3 text-sm" data-otra-fecha />
+      </label>
+    </div>
+  </fieldset>
+
+  <details class="rounded-[14px] border-[0.8px] border-v2-borde">
+    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between px-3.5 text-sm font-semibold">Más detalles, opcional
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="text-v2-cuerpo"><path d="M6 9l6 6 6-6" /></svg>
+    </summary>
+    <div class="flex flex-col gap-3 px-3.5 pb-4 pt-1">
+      <label class="text-sm font-semibold">Qué hacer
+        <textarea name="instrucciones" rows="4" maxlength={MAX_INSTRUCCIONES} class={`${campo} py-3 font-normal`}></textarea>
+      </label>
+      <label class="text-sm font-semibold">Texto para copiar
+        <textarea name="copiar" rows="3" maxlength={MAX_COPIAR} class={`${campo} py-3 font-mono text-sm font-normal`}></textarea>
+      </label>
+      <p class="-mt-1 text-sm text-v2-cuerpo">Un prompt o una plantilla. Sale con un botón Copiar texto.</p>
+      <fieldset class="flex flex-col gap-1.5">
+        <legend class="mb-1.5 text-sm font-semibold">Cómo se entrega</legend>
+        <div class="flex flex-wrap gap-1.5">
+          {Object.entries(ENTREGAS).map(([v, t]) => (
+            <label class="relative">
+              <input type="checkbox" name="entrega" value={v} checked={v === "hecha"} class="peer absolute h-px w-px opacity-0" data-entrega={v} />
+              <span class={chip}>{t}</span>
+            </label>
+          ))}
+        </div>
+        <p class="text-sm text-v2-cuerpo">Puedes pedir varias cosas. Un archivo se entrega como enlace (Drive, OneDrive o similar).</p>
+      </fieldset>
+      <label class="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" name="revision" class="h-5 w-5" />El administrador la revisa antes de darla por lista
+      </label>
+    </div>
+  </details>
+</form>
+
+<script>
+  // Mejoras con JavaScript; sin él, el formulario funciona igual.
+  const clave = "lucirme-tarea-borrador";
+  const error = new URLSearchParams(location.search).get("error") === "tarea";
+  document.querySelectorAll<HTMLFormElement>("form[data-escribe-tarea]").forEach((form) => {
+    const titulo = form.querySelector<HTMLInputElement>("input[name=titulo]")!;
+    const otra = form.querySelector<HTMLInputElement>("[data-otra-fecha]");
+    const atajos = form.querySelectorAll<HTMLInputElement>("[data-atajo]");
+    // Ejemplos que se tocan.
+    form.querySelectorAll<HTMLButtonElement>("[data-ejemplo]").forEach((b) => b.addEventListener("click", () => { titulo.value = b.dataset.ejemplo!; titulo.focus(); }));
+    // Otra fecha y los atajos se excluyen.
+    otra?.addEventListener("change", () => { if (otra.value) atajos.forEach((a) => (a.checked = false)); });
+    atajos.forEach((a) => a.addEventListener("change", () => { if (otra) otra.value = ""; }));
+    // Solo marcar hecha se apaga cuando se pide algo más, y vuelve si no queda nada.
+    const entregas = form.querySelectorAll<HTMLInputElement>("[data-entrega]");
+    const hecha = form.querySelector<HTMLInputElement>("[data-entrega=hecha]")!;
+    entregas.forEach((x) => x.addEventListener("change", () => {
+      const otras = [...entregas].filter((y) => y !== hecha && y.checked);
+      if (x === hecha && hecha.checked) otras.forEach((y) => (y.checked = false));
+      else hecha.checked = otras.length === 0;
+    }));
+    // Si no se guardó, se recupera lo escrito.
+    const id = form.dataset.escribeTarea!;
+    if (error) {
+      try {
+        const b = JSON.parse(sessionStorage.getItem(clave) ?? "null");
+        if (b?.proyecto === id) {
+          titulo.value = b.titulo ?? "";
+          for (const n of ["instrucciones", "copiar"] as const) {
+            const c = form.querySelector<HTMLTextAreaElement>(`textarea[name=${n}]`);
+            if (c && b[n]) c.value = b[n];
+          }
+        }
+      } catch {}
+    }
+    form.addEventListener("submit", () => {
+      const d = new FormData(form);
+      try { sessionStorage.setItem(clave, JSON.stringify({ proyecto: id, titulo: d.get("titulo"), instrucciones: d.get("instrucciones"), copiar: d.get("copiar") })); } catch {}
+    });
+  });
+</script>

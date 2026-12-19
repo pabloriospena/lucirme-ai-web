@@ -1,0 +1,66 @@
+---
+// T2. Semana: arriba lo atrasado y debajo lo que vence cada día. Sábado y domingo solo salen si tienen algo.
+// Las tareas sin fecha no salen aquí: están en Lista.
+import Estado from "./Estado.astro";
+import { diaMes, hoyBogota, lunesDe, semana, sumarDias } from "../../lib/equipo-tareas.ts";
+
+interface Props { p: any; ruta: string; vista: string; lunes?: string }
+const { p, ruta, vista, lunes: pedido } = Astro.props;
+const hoy = hoyBogota();
+const lunes = pedido ? lunesDe(pedido) : lunesDe(hoy);
+const s = semana(p.tareas as any[], lunes, hoy);
+const estaSemana = lunes === lunesDe(hoy);
+const enlaceSemana = (l: string) => `${vista}&semana=${l}`;
+const quien = (t: any) => t.aCargo.length ? t.aCargo.map((m: any) => m.nombre.split(/\s+/)[0]).join(", ") : "Sin dueño";
+const nav = "inline-flex min-h-11 items-center gap-1 rounded-full border-[0.8px] border-v2-borde px-3.5 text-sm font-semibold text-v2-cuerpo hover:text-v2-texto";
+const fila = "flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[14px] border-[0.8px] border-v2-borde bg-v2-tarjeta px-3 py-2.5 hover:border-v2-accion";
+---
+<div class="flex flex-wrap items-center justify-between gap-2">
+  <h2 class="text-lg font-bold">{estaSemana ? "Esta semana" : "Semana"}, {diaMes(lunes)} al {diaMes(sumarDias(lunes, 6))}</h2>
+  <nav class="flex flex-wrap gap-1.5" aria-label="Cambiar de semana">
+    <a href={enlaceSemana(sumarDias(lunes, -7))} class={nav}><span aria-hidden="true">‹</span> Anterior</a>
+    {!estaSemana && <a href={vista} class={nav}>Esta semana</a>}
+    <a href={enlaceSemana(sumarDias(lunes, 7))} class={nav}>Siguiente <span aria-hidden="true">›</span></a>
+  </nav>
+</div>
+
+{s.atrasadas.length > 0 && (
+  <section class="flex flex-col gap-2 rounded-[20px] border-[1.5px] border-v2-error bg-v2-fondo p-4" aria-labelledby="t-atrasadas">
+    <h3 id="t-atrasadas" class="flex items-center gap-2 text-base font-bold text-v2-error">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v5" /><path d="M12 17h.01" /><circle cx="12" cy="12" r="9" /></svg>
+      {s.atrasadas.length === 1 ? "1 tarea atrasada" : `${s.atrasadas.length} tareas atrasadas`}
+    </h3>
+    <ul class="flex flex-col gap-2">
+      {s.atrasadas.map((t: any) => (
+        <li><a href={`${ruta}/${t.clave}`} class={fila}>
+          <span class="min-w-0 flex-1 text-sm font-semibold">{t.titulo}</span>
+          <span class="text-[13px] text-v2-cuerpo">{quien(t)}</span>
+          <span class="text-[13px] font-bold text-v2-error">Era para el {diaMes(t.vence)}</span>
+        </a></li>
+      ))}
+    </ul>
+  </section>
+)}
+
+<ol class="flex flex-col gap-2">
+  {s.dias.filter((d, i) => i < 5 || d.tareas.length > 0).map((d) => (
+    <li class:list={["grid gap-2 rounded-[20px] border-[0.8px] p-3 sm:grid-cols-[120px_minmax(0,1fr)] sm:items-start", d.hoy ? "border-v2-accion bg-v2-marca-tinte" : "border-v2-borde bg-v2-lienzo"]}>
+      <p class="flex items-baseline gap-2 sm:flex-col sm:gap-0 sm:pt-2">
+        <b class="text-sm">{d.hoy ? "Hoy" : d.nombre}</b>
+        <span class="text-[13px] text-v2-suave">{d.hoy ? `${d.nombre} ${diaMes(d.fecha)}` : diaMes(d.fecha)}</span>
+      </p>
+      {d.tareas.length === 0 ? <p class="text-sm text-v2-suave sm:pt-2">Nada vence este día.</p> : (
+        <ul class="flex flex-col gap-1.5">
+          {d.tareas.map((t: any) => (
+            <li><a href={`${ruta}/${t.clave}`} class={fila}>
+              <span class:list={["min-w-0 flex-1 text-sm font-semibold", t.estado === "lista" && "text-v2-cuerpo line-through decoration-v2-borde"]}>{t.titulo}</span>
+              <span class="text-[13px] text-v2-cuerpo">{quien(t)}</span>
+              <Estado estado={t.estado} />
+            </a></li>
+          ))}
+        </ul>
+      )}
+    </li>
+  ))}
+</ol>
+{s.sinFecha > 0 && <p class="text-sm text-v2-cuerpo">{s.sinFecha === 1 ? "1 tarea sin fecha no sale en Semana" : `${s.sinFecha} tareas sin fecha no salen en Semana`}. Están en Lista.</p>}

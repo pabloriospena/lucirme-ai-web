@@ -14,7 +14,9 @@ import { DIAS_AVISO, diasPara, ESTADOS, PLANTILLA } from "../../../lib/equipos-v
 import { estadoEmpresa } from "../../../lib/empresas.ts";
 import { sincronizarPlan } from "../../../lib/pagos-teams.ts";
 import { lecturaSemana, verEvidencias } from "../../../lib/equipo-evidencias.ts";
-import { demoEquipo, demoLectura, demoProyecto, esDemo } from "../../../data/equipo-demo.ts";
+import { DEMO_COOKIE, demoEquipo, demoLectura, demoProyecto, esDemo, leerDemo } from "../../../data/equipo-demo.ts";
+import FechaTarea from "../../../components/equipo/FechaTarea.astro";
+import { hoyBogota, misTareasSemana, resumenEquipo } from "../../../lib/equipo-tareas.ts";
 import CasoSemana from "../../../components/equipo/CasoSemana.astro";
 import PuntoTarea from "../../../components/equipo/PuntoTarea.astro";
 import Segmentos from "../../../components/equipo/Segmentos.astro";
@@ -48,7 +50,7 @@ if (e && Astro.request.method === "POST") {
 if (e && !demo) await marcarIngreso(db!, e.miembroId);
 
 // Un equipo puede llevar varios proyectos guiados. Lo siguiente sale del primero que tenga algo para ti.
-const proyectos = demo ? [demoProyecto(rolDemo) as any as NonNullable<Awaited<ReturnType<typeof verProyecto>>>] : e
+const proyectos = demo ? [demoProyecto(rolDemo, leerDemo(Astro.cookies.get(DEMO_COOKIE)?.value)) as any as NonNullable<Awaited<ReturnType<typeof verProyecto>>>] : e
   ? (await Promise.all(e.proyectos.map((x) => verProyecto(db!, persona!, e.id, x.id)))).filter((x) => x !== undefined)
   : [];
 const conSiguiente = proyectos.find((x) => x.siguiente);
@@ -81,6 +83,16 @@ const quienVa = (siguiente?.aCargo ?? []).map((m) => {
   const estado = siguiente!.modo === "una" ? siguiente!.estado : siguiente!.respuestas.find((r) => r.miembroId === m.id)?.estado ?? "pendiente";
   return { nombre: m.id === e?.miembroId ? "Tú" : m.nombre, iniciales: iniciales(m.nombre), estado: veo && siguiente!.modo === "cada-uno" ? estado : undefined };
 });
+// T2. E3: Mis tareas de esta semana (solo lo tuyo). E4: Esta semana en tu equipo, para el Administrador.
+const hoy = hoyBogota();
+const misSemana = e ? misTareasSemana(proyectos, e.miembroId, hoy) : [];
+const primera = misSemana[0];
+const resumen = e && lider && !e.vencido && proyectos.length > 0 ? resumenEquipo(proyectos, hoy) : undefined;
+const verResumen = Astro.url.searchParams.get("ver");
+const listaResumen = resumen ? (verResumen === "revisar" ? resumen.porRevisar : verResumen === "sindueno" ? resumen.sinDueno : verResumen === "atrasadas" ? resumen.atrasadas : resumen.estaSemana) : [];
+const tituloLista = { atrasadas: "Atrasadas", revisar: "Por revisar", sindueno: "Sin dueño" }[verResumen ?? ""] ?? "Vence esta semana";
+const conRol = demo && rolDemo === "integrante" ? "rol=integrante&" : "";
+const quienTiene = (t: { aCargo: { nombre: string }[] }) => t.aCargo.length ? t.aCargo.map((m) => m.nombre.split(/\s+/)[0]).join(", ") : "Sin dueño";
 // Si no te toca nada, en qué tarea va cada proyecto y quién la tiene.
 const enEspera = proyectos.flatMap((x) => {
   const i = x.tareas.findIndex((t) => t.clave === x.esperando);
@@ -134,6 +146,43 @@ const enEspera = proyectos.flatMap((x) => {
 
     {lectura && !planPendiente && <LecturaSemana base={base} lectura={lectura} />}
     {verArranque && !e.vencido && <Arranque pasos={pasosArranque!} />}
+    {resumen && !planPendiente && (
+      <section id="esta-semana" class={seccion} aria-labelledby="t-esta-semana">
+        <h2 id="t-esta-semana" class="text-[22px] font-bold">Esta semana en tu equipo</h2>
+        <div class="grid grid-cols-3 gap-2">
+          {([["atrasadas", resumen.atrasadas.length, "atrasadas"], ["revisar", resumen.porRevisar.length, "por revisar"], ["sindueno", resumen.sinDueno.length, "sin dueño"]] as const).map(([clave, n, texto]) => (
+            <a href={`?${conRol}ver=${verResumen === clave ? "" : clave}#esta-semana`} aria-current={verResumen === clave ? "true" : undefined}
+              class:list={["flex min-h-[84px] flex-col justify-center rounded-[16px] border-[1.5px] p-3",
+                verResumen === clave ? "border-v2-accion bg-v2-marca-tinte" : clave === "atrasadas" && n > 0 ? "border-v2-error bg-v2-fondo" : "border-v2-borde bg-v2-lienzo hover:border-v2-accion"]}>
+              <span class:list={["text-[28px] font-extrabold leading-none", clave === "atrasadas" && n > 0 && "text-v2-error"]}>{n}</span>
+              <span class="text-sm text-v2-cuerpo">{texto}</span>
+            </a>
+          ))}
+        </div>
+        {resumen.atrasadas.length + resumen.porRevisar.length + resumen.sinDueno.length === 0 && !verResumen ? (
+          <div class="flex flex-col gap-2">
+            <p class="font-semibold">Todo al día.</p>
+            <p class="text-sm text-v2-cuerpo">{resumen.conFecha ? "Nada atrasado ni por revisar." : "Ponle persona y fecha a las tareas para verlas aquí."}</p>
+            <a href={`${base}/${proyectos[0]!.id}${demo && rolDemo === "integrante" ? "?rol=integrante" : ""}`} class={`${secundario} self-start`}>Escribe una tarea</a>
+          </div>
+        ) : (
+          <div class="flex flex-col gap-2">
+            <h3 class="text-base font-bold">{tituloLista}</h3>
+            {listaResumen.length === 0 ? <p class="text-sm text-v2-cuerpo">{verResumen ? "Nada aquí." : "Nada vence esta semana."}</p> : (
+              <ul class="flex flex-col gap-1.5">
+                {listaResumen.map((t) => (
+                  <li><a href={`${base}/${t.proyectoId}/${t.clave}`} class="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[14px] border-[0.8px] border-v2-borde bg-v2-lienzo px-3 py-2.5 hover:border-v2-accion">
+                    <span class="min-w-0 flex-1 text-sm font-semibold">{t.titulo}{varios && <span class="font-normal text-v2-suave"> · {t.proyecto}</span>}</span>
+                    <span class="text-[13px] text-v2-cuerpo">{quienTiene(t)}</span>
+                    {verResumen === "revisar" ? <Estado estado={t.estado} /> : <FechaTarea vence={t.vence} estado={t.estado} hoy={hoy} />}
+                  </a></li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+    )}
     {evidencias?.caso && <CasoSemana caso={evidencias.caso} />}
     {evidencias && !e.vencido && !planPendiente && !lectura && (
       <section class={seccion} aria-labelledby="evidencias">
@@ -167,7 +216,34 @@ const enEspera = proyectos.flatMap((x) => {
     )) : (
       <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-6">
         <section class={seccion} aria-labelledby="siguiente">
-          {siguiente ? (
+          {primera ? (
+            <>
+              <span class="text-[13px] font-bold text-v2-accion">Mis tareas de esta semana</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <Estado estado={(primera.modo === "una" ? primera.estado : primera.respuestas.find((r) => r.miembroId === e.miembroId)?.estado) ?? "pendiente"} />
+                <FechaTarea vence={primera.vence} estado="pendiente" hoy={hoy} />
+              </div>
+              <h2 id="siguiente" class="text-2xl font-extrabold leading-tight tracking-[-0.5px]">{primera.titulo}</h2>
+              <p class="text-[15px] text-v2-cuerpo">{primera.proyecto}.{primera.revision && " Cuando la envíes, el administrador la revisa."}</p>
+              <a href={`${base}/${primera.proyectoId}/${primera.clave}`} class={`${principal} gap-2 self-start`}>
+                Abrir tarea
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </a>
+              {misSemana.length > 1 && (
+                <ul class="flex flex-col gap-1.5 border-t-[0.8px] border-v2-borde pt-3">
+                  {misSemana.slice(1).map((t) => (
+                    <li><a href={`${base}/${t.proyectoId}/${t.clave}`} class="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[14px] px-2 py-2 hover:bg-v2-chip">
+                      <span class="min-w-0 flex-1 text-sm font-semibold">{t.titulo}</span>
+                      <FechaTarea vence={t.vence} estado="pendiente" hoy={hoy} />
+                    </a></li>
+                  ))}
+                </ul>
+              )}
+              {siguiente && !siguiente.vence && (
+                <p class="text-sm text-v2-cuerpo">Sin fecha, también te toca: <a href={`${base}/${conSiguiente!.id}/${siguiente.clave}`} class="font-semibold text-v2-accion underline">{siguiente.puedoRevisar ? `revisar ${siguiente.titulo}` : siguiente.titulo}</a>.</p>
+              )}
+            </>
+          ) : siguiente ? (
             <>
               <div class="flex flex-wrap items-center gap-2.5">
                 <span class="text-[13px] font-bold text-v2-accion">{siguiente.puedoRevisar ? "Te toca revisar" : "Tu siguiente tarea"}</span>

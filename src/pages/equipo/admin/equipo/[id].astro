@@ -7,7 +7,7 @@ import EditarEquipo from "../../../../components/equipo/EditarEquipo.astro";
 import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
 import { archivarSesion, fijarAcceso, guardarSesion, iniciarProyecto, plantillasPublicadas, verSesiones } from "../../../../lib/equipos.ts";
 import {
-  crearProyectoPropio, editarProyecto, equipoParaEditar, guardarTarea, moverTarea, quitarTarea, renombrarEquipo,
+  crearProyectoPropio, crearTareaRapida, editarProyecto, equipoParaEditar, guardarTarea, moverTarea, quitarTarea, renombrarEquipo,
 } from "../../../../lib/equipo-editar.ts";
 import { personaPortal } from "../../../../lib/portal-sesion.ts";
 
@@ -34,8 +34,16 @@ if (Astro.request.method === "POST") {
     ok = (await guardarTarea(db, persona, id, proyecto, {
       clave: f.get("clave") ?? undefined, titulo: f.get("titulo"), rol: f.get("rol"), modo: f.get("modo"), revision: f.get("revision"),
       instrucciones: f.get("instrucciones"), copiar: f.get("copiar"), listoCuando: f.get("listoCuando"), campos: f.get("campos"),
+      vence: f.get("vence") ?? undefined, persona: f.get("persona") ?? undefined,
     })).ok;
     ancla = `p-${proyecto}`;
+  } else if (accion === "tarea-rapida") {
+    // T1: título, persona y fecha. Si no se guarda, el navegador recupera lo escrito (?error=tarea).
+    const r = await crearTareaRapida(db, persona, id, proyecto, {
+      titulo: f.get("titulo"), persona: f.get("persona"), vence: String(f.get("venceOtra") || f.get("vence") || ""),
+      instrucciones: f.get("instrucciones"), copiar: f.get("copiar"), revision: f.get("revision"), entrega: f.getAll("entrega"),
+    });
+    return Astro.redirect(`/equipo/admin/equipo/${id}?${r.ok ? `ok=1${r.yaTenia ? `&ya=${r.yaTenia}` : ""}` : "error=tarea"}#p-${proyecto}`, 303);
   } else if (accion === "mover-tarea") {
     ok = (await moverTarea(db, persona, id, proyecto, f.get("clave"), f.get("hacia"))).ok; ancla = `p-${proyecto}`;
   } else if (accion === "quitar-tarea") {
@@ -59,5 +67,8 @@ const sesiones = await verSesiones(db, persona, id).catch(() => undefined);
 
 <LayoutEquipo titulo={`Editar ${e.nombre}`} ancho="amplio">
   <Guardado />
+  {Number(Astro.url.searchParams.get("ya") ?? 0) > 0 && (
+    <p role="status" class="text-sm text-v2-cuerpo">Esa persona ya tenía {Astro.url.searchParams.get("ya") === "1" ? "otra tarea" : `${Astro.url.searchParams.get("ya")} tareas`} esa semana. Al arrancar sugerimos una por persona por semana.</p>
+  )}
   <EditarEquipo e={e} plantillas={plantillas} sesiones={sesiones} />
 </LayoutEquipo>
