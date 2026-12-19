@@ -8,7 +8,9 @@ import Progreso from "../../../components/portal/Progreso.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { acceso, actuar, administrar, ESTADOS_ENTREGABLE, estadoFase, estadoPendiente, leerProyecto, resumen, TIPOS } from "../../../lib/portal.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
-import { campo, dia, enlace, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+import { archivarSesion, guardarSesion, TIPOS_SESION, verSesiones } from "../../../lib/portal-sesiones.ts";
+import { campo, clasePastilla, dia, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+import SesionForm from "../../../components/equipo/SesionForm.astro";
 
 const id = Astro.params.proyecto ?? "";
 const persona = await personaPortal(Astro.locals);
@@ -23,6 +25,16 @@ if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   const accion = String(f.get("accion"));
   if (accion === "proyecto-renombrar") f.set("proyecto", a.id);
+  // Guías y sesiones del proyecto (db/028). Mismo formulario que en /equipo.
+  if (accion === "sesion" || accion === "archivar-sesion") {
+    const r = accion === "sesion"
+      ? await guardarSesion(db, persona, a.id, {
+        id: f.get("sesion") ?? undefined, tipo: f.get("tipo"), titulo: f.get("titulo"), fecha: f.get("fecha"),
+        hecha: f.get("hecha"), resumen: f.get("resumen"), enlace: f.get("enlace"), contenido: f.get("contenido"),
+      }).catch(() => ({ ok: false }))
+      : await archivarSesion(db, persona, a.id, String(f.get("sesion") ?? "")).catch(() => ({ ok: false }));
+    return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=1"}#guias`, 303);
+  }
   const ok = accion === "proyecto-renombrar" ? await administrar(db, persona, f) : await actuar(db, persona, a.id, f);
   const q = ok && accion === "tarea-archivar" ? `archivado=${f.get("tipo")}:${f.get("id")}:${a.id}` : ok ? "ok=1" : "error=1";
   return Astro.redirect(`${ruta}?${q}`, 303);
@@ -30,6 +42,8 @@ if (Astro.request.method === "POST") {
 
 const datos = await leerProyecto(db, a.id);
 const r = resumen(datos);
+// Si la tabla todavía no existe en la base (db/028 sin aplicar), la sección lo dice y el resto sigue igual.
+const sesiones = await verSesiones(db, persona, a.id).catch(() => undefined);
 const fila = "flex flex-col gap-1 border-b border-v2-borde pb-3";
 // Subir y Bajar sirven con el dedo y el teclado. El asa sirve para arrastrar con el mouse.
 const mover = (n: number) => n > 1;
@@ -185,6 +199,38 @@ const mover = (n: number) => n > 1;
       <button class={secundario}>Guardar</button>
     </form>
   </details>
+  <section id="guias" class={seccion} aria-labelledby="t-guias">
+    <h2 id="t-guias" class="text-[22px] font-bold">Guías y sesiones</h2>
+    {sesiones === undefined ? (
+      <p class="text-sm">Esta parte no está disponible todavía en la base.</p>
+    ) : (
+      <>
+        <p class="text-sm text-v2-cuerpo">Las ve el cliente en su proyecto. Una guía con texto completo se abre en su propia página.</p>
+        {sesiones.map((s) => (
+          <div class="flex flex-col gap-2 border-b border-v2-borde pb-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class={clasePastilla(s.hecha ? "Hecho" : "Por decidir")}>{TIPOS_SESION[s.tipo]}</span>
+              <span class="text-sm text-v2-cuerpo">{s.fecha ? dia(s.fecha) : "Por cuadrar"}{s.contenido ? ", con texto completo" : ""}</span>
+            </div>
+            <p class="font-semibold">{s.titulo}</p>
+            {s.contenido && <a href={`/portal/${a.id}/guia/${s.id}`} class={enlace}>Ver como el cliente</a>}
+            <details>
+              <summary class={`${enlace} list-none`}>Editar</summary>
+              <SesionForm equipo={a.id} sesion={s} />
+              <form method="post" class="pt-2">
+                <input type="hidden" name="accion" value="archivar-sesion" /><input type="hidden" name="sesion" value={s.id} />
+                <button class={secundario}>Archivar</button>
+              </form>
+            </details>
+          </div>
+        ))}
+        <details open={sesiones.length === 0}>
+          <summary class={`${principal} list-none self-start`}>Agregar guía o sesión</summary>
+          <SesionForm equipo={a.id} />
+        </details>
+      </>
+    )}
+  </section>
   <Deshacer />
   <Dinamico />
 </LayoutPortal>

@@ -4,14 +4,15 @@ import Texto from "./TextoGuia.astro";
 import { bloquesGuia } from "../../lib/texto-guia.ts";
 import { TIPOS_SESION } from "../../lib/equipos.ts";
 import { clasePastilla, dia, enlace, secundario, seccion } from "../../lib/portal-vista.ts";
-const { s, volver } = Astro.props as {
+const { s, volver, volverTexto = "Volver al inicio" } = Astro.props as {
   s: { tipo: keyof typeof TIPOS_SESION; titulo: string; fecha?: string; hecha: boolean; resumen: string; enlace: string; contenido: string };
   volver: string;
+  volverTexto?: string; // en el portal vuelve al proyecto
 };
 const bloques = bloquesGuia(s.contenido);
 ---
 <article class="flex flex-col gap-5">
-  <a href={volver} class={enlace}>Volver al inicio</a>
+  <a href={volver} class={enlace}>{volverTexto}</a>
   <header class="v2-hero flex flex-col gap-3 rounded-[28px] border-[0.8px] border-v2-marca-borde p-5 sm:p-7">
     <div class="flex flex-wrap items-center gap-2">
       <span class={clasePastilla(s.hecha ? "Hecho" : "Por decidir")}>{TIPOS_SESION[s.tipo]}</span>
