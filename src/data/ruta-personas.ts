@@ -2,8 +2,11 @@
 // secciones 3.2 (preguntas) y 3.3 (seis reglas). Misma respuesta, misma ruta, cero costo por persona.
 // Pablo cambia las reglas pidiéndolo. Cuando haya un camino nuevo, se suma una fila a TEMAS_RUTA.
 // Textos en voz de la web: español neutro, tuteando. Nombres de caminos y pasos salen de caminos.ts y caminos-con-ejemplos.ts.
+// Desde el 19 dic 2026 (Plan con IA, cortes 1 y 2) los caminos se leen del catálogo único (catalogo.ts) y los topes
+// de los parámetros de Pablo (parametros.ts): cuántos caminos lleva la ruta (P3) y cuántos pasos por semana (P4).
 import { esGratis, esPago, urlCamino, type Camino, type PasoCamino } from "./caminos.ts";
-import { CAMINOS_VISIBLES } from "./caminos-con-ejemplos.ts";
+import { caminosDelCatalogo } from "./catalogo.ts";
+import { PARAMETROS, type Parametros } from "./parametros.ts";
 import { TEMAS, type Tema } from "./temas.ts";
 
 // ---------------------------------------------------------------------------------------------
@@ -36,10 +39,12 @@ export const IAS = [
 ] as const;
 
 // Regla 4: cuántos pasos por semana. Con más de 2 horas, el camino principal gratis va en una semana.
+// Los números salen de parametros.ts (P4).
+const POR_SEMANA = PARAMETROS.personas.pasosPorSemana;
 export const RITMOS = [
-  { clave: "15m", texto: "15 minutos", porSemana: 1 },
-  { clave: "1h", texto: "1 hora", porSemana: 2 },
-  { clave: "2h", texto: "Más de 2 horas", porSemana: Infinity },
+  { clave: "15m", texto: "15 minutos", porSemana: POR_SEMANA["15m"] },
+  { clave: "1h", texto: "1 hora", porSemana: POR_SEMANA["1h"] },
+  { clave: "2h", texto: "Más de 2 horas", porSemana: POR_SEMANA["2h"] },
 ] as const;
 
 export const MAX_TAREA = 300;
@@ -81,8 +86,6 @@ export const sinRespuestas = (r: Respuestas) => !r.segmento && !r.temas.length &
 // Las seis reglas (sección 3.3)
 // ---------------------------------------------------------------------------------------------
 
-const MAX_CAMINOS = 2;
-
 // Regla 1. Tema a camino, con su "si además".
 const caminosDeTema = (tema: string, r: Respuestas): string[] => {
   switch (tema) {
@@ -96,22 +99,23 @@ const caminosDeTema = (tema: string, r: Respuestas): string[] => {
   }
 };
 
-export const caminosDeRuta = (r: Respuestas): string[] => {
+export const caminosDeRuta = (r: Respuestas, p: Parametros = PARAMETROS): string[] => {
+  const max = p.personas.maxCaminos;
   const lista: string[] = [];
   const sumar = (slug: string) => { if (!lista.includes(slug)) lista.push(slug); };
   // Regla 2. El primer tema da el camino principal y el segundo, el segundo camino.
   for (const t of r.temas) caminosDeTema(t, r).forEach(sumar);
   // Si los dos temas dan el mismo camino, el segundo es el que sigue en la tabla.
-  if (r.temas.length === 2 && lista.length < 2) {
+  if (r.temas.length === 2 && lista.length < max) {
     const desde = TEMAS_RUTA.findIndex((x) => x.clave === r.temas[1]);
-    for (let i = 1; i < TEMAS_RUTA.length && lista.length < 2; i++) caminosDeTema(TEMAS_RUTA[(desde + i) % TEMAS_RUTA.length].clave, r).forEach(sumar);
+    for (let i = 1; i < TEMAS_RUTA.length && lista.length < max; i++) caminosDeTema(TEMAS_RUTA[(desde + i) % TEMAS_RUTA.length].clave, r).forEach(sumar);
   }
   // Regla 6. Sin un tema que dé camino, la ruta es Claude.
   if (!lista.length) lista.push("claude");
   // Regla 3. Segmento.
   if (r.segmento === "buscando" && !r.temas.includes("carrera")) lista.splice(1, 0, "carrera-profesional");
   else if (r.segmento === "negocio" && r.temas.length === 1 && !lista.slice(0, 2).includes("claude")) lista.splice(1, 0, "claude");
-  return [...new Set(lista)].slice(0, MAX_CAMINOS);
+  return [...new Set(lista)].slice(0, max);
 };
 
 export interface PasoRuta { camino: Camino; paso: PasoCamino; numero: number; url: string }
@@ -132,9 +136,10 @@ const numeroDe = (c: Camino, p: PasoCamino) => (c.base ?? 1) + c.pasos.indexOf(p
 const gratisDe = (c: Camino) => c.pasos.filter((p) => esGratis(p) && !p.proximamente);
 const pagoDe = (c: Camino) => c.pasos.find(esPago);
 
-export const armarRuta = (r: Respuestas): Ruta => {
-  const caminos = caminosDeRuta(r).map((s) => CAMINOS_VISIBLES.find((c) => c.slug === s)).filter((c): c is Camino => Boolean(c));
-  const porSemana = RITMOS.find((x) => x.clave === r.ritmo)?.porSemana ?? 1;
+export const armarRuta = (r: Respuestas, p: Parametros = PARAMETROS): Ruta => {
+  const disponibles = caminosDelCatalogo();
+  const caminos = caminosDeRuta(r, p).map((s) => disponibles.find((c) => c.slug === s)).filter((c): c is Camino => Boolean(c));
+  const porSemana = (r.ritmo && p.personas.pasosPorSemana[r.ritmo]) || 1;
   const pasos: PasoRuta[] = caminos.flatMap((c) => gratisDe(c).map((p) => ({ camino: c, paso: p, numero: numeroDe(c, p), url: p.url })));
   // Regla 4. Ritmo. Con más de 2 horas, cada camino gratis va en su semana.
   const grupos: PasoRuta[][] = porSemana === Infinity

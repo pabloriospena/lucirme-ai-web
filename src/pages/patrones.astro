@@ -5,7 +5,10 @@
 // principal; y las tareas que les quitan tiempo, solo de quien aceptó la casilla. Con menos de 30 personas en un grupo
 // se muestra el conteo sin porcentaje, porque no se concluye nada (Reglas sección 4).
 // Sin indexar y fuera del menú. En vista previa, ?muestra=si muestra datos de ejemplo sin cuenta.
+// Desde el 19 dic 2026 (Plan con IA, corte 2) abajo está S7, Cómo se arma tu plan: los parámetros de Pablo y el catálogo.
 import LayoutV2 from "../layouts/LayoutV2.astro";
+import ComoSeArmaTuPlan from "../components/v2/ComoSeArmaTuPlan.astro";
+import { CATALOGO, catalogoCompleto, type Pieza } from "../data/catalogo.ts";
 import { leerSesion } from "../lib/cuenta-v2.ts";
 import { personaDe } from "../lib/cuenta-peticion.ts";
 import { hayBaseDeDatos, sql } from "../lib/db.ts";
@@ -30,6 +33,17 @@ else {
   }
 }
 
+// El catálogo con lo publicado en la base. En la vista de ejemplo también se lee, porque solo son títulos publicados.
+let piezas: Pieza[] = CATALOGO;
+let sinBase = false;
+try {
+  if (hayBaseDeDatos()) piezas = await catalogoCompleto(sql());
+  else sinBase = true;
+} catch (e) {
+  console.warn("[patrones] No se pudo leer el catálogo de la base", e);
+  sinBase = true;
+}
+
 const q = (Astro.url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 60);
 const tareas = (p?.tareas ?? []).filter((t) => !q || t.texto.toLowerCase().includes(q));
 const segmento = (c?: string) => SEGMENTOS.find((s) => s.clave === c)?.texto;
@@ -45,6 +59,7 @@ const celda = "border-t-[0.8px] border-v2-borde px-2 py-2 text-right tabular-num
       <div class="flex flex-col gap-1">
         <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">Patrones de las rutas</h1>
         <p class="text-v2-cuerpo">Lo que responde la gente al armar su ruta, sin correos ni nombres. Con menos de {MINIMO_PATRON} personas en un grupo ves el conteo, sin porcentaje.</p>
+        <a href={muestra ? "?muestra=si#plan" : "#plan"} class="inline-flex min-h-11 items-center self-start text-sm font-bold text-v2-accion">Ver cómo se arma tu plan ›</a>
       </div>
       {falla && <p role="alert" class="text-sm text-v2-error">No pudimos leer los datos. Recarga la página en un momento.</p>}
       {p && p.rutas === 0 && (
@@ -132,6 +147,7 @@ const celda = "border-t-[0.8px] border-v2-borde px-2 py-2 text-right tabular-num
           </section>
         </>
       )}
+      <ComoSeArmaTuPlan piezas={piezas} sinBase={sinBase} />
     </main>
   </div>
 </LayoutV2>

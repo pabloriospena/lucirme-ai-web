@@ -1,0 +1,116 @@
+---
+// S7, Cómo se arma tu plan (Plan con IA, corte 2, 19 dic 2026; Notion, Definición · Arranque, plan armado con IA y
+// sugerencias con progreso, secciones 4 y 6.3). Solo lectura y solo para Pablo, dentro de /patrones.
+// Muestra la versión activa de sus parámetros (parametros.ts), cuántas piezas hay en el catálogo único por tipo y espacio
+// (catalogo.ts) y qué piezas publicadas tienen datos sin completar. No cambia nada: los parámetros se cambian pidiéndolo.
+import { LISTA_PARAMETROS, PARAMETROS, type EspacioParametro } from "../../data/parametros.ts";
+import { CAMPOS_OPCIONALES, conteoPorTipo, ESPACIOS, faltantes, publicadas, type CampoOpcional, type Pieza } from "../../data/catalogo.ts";
+
+interface Props {
+  piezas: Pieza[];
+  /** true cuando no se pudo leer la base y solo se cuentan las piezas de los archivos. */
+  sinBase?: boolean;
+}
+const { piezas, sinBase = false } = Astro.props;
+
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
+const celda = "border-t-[0.8px] border-v2-borde px-2 py-2 text-right tabular-nums";
+const fecha = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Bogota" }).replace(".", "");
+
+const GRUPOS: { espacio: EspacioParametro; nombre: string }[] = [
+  { espacio: "personas", nombre: "Personas" },
+  { espacio: "empresas", nombre: "LuciRMe Teams" },
+  { espacio: "proyectos", nombre: "Proyectos del portal" },
+];
+const NOMBRE_ESPACIO = { personas: "Personas", empresas: "Empresas", proyectos: "Proyectos" } as const;
+const NOMBRE_CAMPO: Record<CampoOpcional, string> = { resumen: "Sin resumen", temas: "Sin tema", ias: "Sin IA", nivel: "Sin nivel", minutos: "Sin minutos" };
+
+const decididos = LISTA_PARAMETROS.filter((p) => p.estado === "decidido").length;
+const pendientes = LISTA_PARAMETROS.filter((p) => p.estado === "pendiente");
+const conteo = conteoPorTipo(piezas);
+const total = publicadas(piezas).length;
+const borradores = piezas.length - total;
+const conFaltas = publicadas(piezas).map((p) => ({ p, f: faltantes(p) })).filter((x) => x.f.length);
+const porCampo = CAMPOS_OPCIONALES.map((c) => ({ c, n: conFaltas.filter((x) => x.f.includes(c)).length }));
+// Lo que más importa para armar un plan: sin resumen o sin tema. Lo demás casi ninguna fuente lo trae todavía.
+const importantes = conFaltas.filter((x) => x.f.includes("resumen") || x.f.includes("temas"));
+---
+
+<section id="plan" class="flex flex-col gap-6 scroll-mt-24" aria-labelledby="t-plan">
+  <div class="flex flex-col gap-1">
+    <h2 id="t-plan" class="text-[28px] font-extrabold leading-tight tracking-[-0.6px]">Cómo se arma tu plan</h2>
+    <p class="text-v2-cuerpo">Tus parámetros y el contenido con el que se arman la ruta de personas, el plan de LuciRMe Teams y, más adelante, las sugerencias. Solo lectura. Para cambiar un parámetro, pídelo y sube la versión.</p>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-3" aria-label="Resumen del plan">
+    <div class={tarjeta}><span class="text-sm text-v2-cuerpo">Versión activa</span><span class="text-[32px] font-extrabold">{PARAMETROS.version}</span><span class="text-sm text-v2-suave">Del {fecha(PARAMETROS.fecha)}</span></div>
+    <div class={tarjeta}><span class="text-sm text-v2-cuerpo">Parámetros decididos</span><span class="text-[32px] font-extrabold">{decididos} de {LISTA_PARAMETROS.length}</span><span class="text-sm text-v2-suave">{pendientes.length ? `Sin decidir ${pendientes.map((p) => p.id).join(", ")}` : "Todos decididos"}</span></div>
+    <div class={tarjeta}><span class="text-sm text-v2-cuerpo">Piezas publicadas en el catálogo</span><span class="text-[32px] font-extrabold">{total}</span><span class="text-sm text-v2-suave">{borradores ? `Y ${borradores} en borrador` : "Ninguna en borrador"}</span></div>
+  </div>
+
+  {GRUPOS.map((g) => (
+    <section class={tarjeta} aria-labelledby={`t-par-${g.espacio}`}>
+      <h3 id={`t-par-${g.espacio}`} class="text-[22px] font-bold">{g.nombre}</h3>
+      <ul class="flex flex-col">
+        {LISTA_PARAMETROS.filter((p) => p.espacio === g.espacio).map((p) => (
+          <li class="grid gap-1 border-t-[0.8px] border-v2-borde py-3 sm:grid-cols-[64px_1fr_auto] sm:gap-4">
+            <span class="text-sm font-bold text-v2-suave tabular-nums">{p.id}</span>
+            <div class="flex flex-col gap-1">
+              <span class="font-semibold">{p.nombre}</span>
+              <span class="text-v2-cuerpo">{p.valor}</span>
+              <span class="text-sm text-v2-suave">Dónde se usa hoy. {p.usaHoy}</span>
+            </div>
+            {p.estado === "decidido" ? (
+              <span class="self-start rounded-full border-[0.8px] border-v2-exito-borde bg-v2-exito-fondo px-3 py-1 text-xs font-semibold text-v2-exito" title={p.decision ? `Tus palabras. ${p.decision.palabras}` : undefined}>Decidido {p.decision ? fecha(p.decision.fecha) : ""}</span>
+            ) : (
+              <span class="self-start rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-semibold text-v2-pago-texto">Sin decidir</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+
+  <section class={tarjeta} aria-labelledby="t-catalogo">
+    <h3 id="t-catalogo" class="text-[22px] font-bold">Contenido por tipo y espacio</h3>
+    <p class="text-sm text-v2-cuerpo">Piezas publicadas del catálogo único. Una pieza puede servir en más de un espacio, por eso las columnas no suman el total.</p>
+    {sinBase && <p role="status" class="text-sm text-v2-error">No pudimos leer la base. Faltan los proyectos guiados y las sesiones publicadas.</p>}
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[480px] text-sm">
+        <thead><tr><th class="px-2 py-2 text-left">Tipo</th>{ESPACIOS.map((e) => <th class="px-2 py-2 text-right">{NOMBRE_ESPACIO[e]}</th>)}<th class="px-2 py-2 text-right">Total</th></tr></thead>
+        <tbody>
+          {conteo.map((x) => (
+            <tr class={x.total ? "" : "text-v2-suave"}>
+              <td class="border-t-[0.8px] border-v2-borde px-2 py-2">{x.nombre}</td>
+              {ESPACIOS.map((e) => <td class={celda}>{x[e]}</td>)}
+              <td class={`${celda} font-semibold`}>{x.total}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class={tarjeta} aria-labelledby="t-faltas">
+    <h3 id="t-faltas" class="text-[22px] font-bold">Piezas sin datos completos</h3>
+    <p class="text-sm text-v2-cuerpo">Lo que el archivo de origen no dice se deja vacío. Nada se inventa. Sin tema o sin resumen una pieza cuesta más de sugerir.</p>
+    <ul class="flex flex-wrap gap-2" aria-label="Faltantes por campo">
+      {porCampo.map((x) => <li class="rounded-full bg-v2-chip px-3 py-1 text-sm">{NOMBRE_CAMPO[x.c]} <b class="tabular-nums">{x.n}</b></li>)}
+    </ul>
+    {importantes.length === 0 ? <p class="text-v2-cuerpo">Todas las piezas publicadas tienen tema y resumen.</p> : (
+      <details class="group">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center text-sm font-bold text-v2-accion [&::-webkit-details-marker]:hidden">
+          <span class="group-open:hidden">Ver las {importantes.length} sin tema o sin resumen</span><span class="hidden group-open:inline">Ocultar la lista</span>
+        </summary>
+        <ul class="flex flex-col">
+          {importantes.map(({ p, f }) => (
+            <li class="flex flex-col gap-1 border-t-[0.8px] border-v2-borde py-3">
+              <a href={p.url} class="font-semibold text-v2-accion underline-offset-2 hover:underline">{p.titulo}</a>
+              <span class="text-sm text-v2-suave">{p.id}. {f.filter((c) => c === "resumen" || c === "temas").map((c) => NOMBRE_CAMPO[c]).join(", ")}. Sale de {p.fuente}.</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    )}
+  </section>
+</section>
