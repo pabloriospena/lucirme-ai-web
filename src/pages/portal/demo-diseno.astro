@@ -1,0 +1,91 @@
+---
+// Demo del diseño del portal con datos de ejemplo, para revisarlo sin entrar.
+// Solo existe en vistas previas y en local: en producción responde 404. No lee la base ni muestra datos reales.
+// ?vista=lista muestra Tus proyectos; ?tema=oscuro la abre en modo oscuro.
+import LayoutPortal from "../../layouts/LayoutPortal.astro";
+import Pastilla from "../../components/portal/Pastilla.astro";
+import Progreso from "../../components/portal/Progreso.astro";
+import ResumenProyecto from "../../components/portal/ResumenProyecto.astro";
+import Tarjeta from "../../components/portal/Tarjeta.astro";
+import { clasePastilla, enlace, secundario, seccion, titulo } from "../../lib/portal-vista.ts";
+
+if (process.env.VERCEL_ENV === "production") return new Response("No encontrado", { status: 404 });
+
+const oscuro = Astro.url.searchParams.get("tema") === "oscuro";
+const lista = Astro.url.searchParams.get("vista") === "lista";
+const proyecto = { id: "00000000-0000-4000-8000-000000000000", nombre: "Proyecto de ejemplo", cliente: "Cliente de ejemplo", admin: false };
+const fases = [
+  { id: "f1", nombre: "Fase 1. Arranque", estado: "Hecho", actual: false },
+  { id: "f2", nombre: "Fase 2. Ordenar la información", estado: "En curso", actual: true },
+  { id: "f3", nombre: "Fase 3. Automatizar", estado: "Por hacer", actual: false },
+  { id: "f4", nombre: "Fase 4. Medir", estado: "Por hacer", actual: false },
+];
+const rejilla = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-3";
+---
+{lista ? (
+  <LayoutPortal titulo="Tus proyectos" actual="proyectos">
+    {oscuro && <script is:inline>document.documentElement.setAttribute("data-tema", "oscuro");</script>}
+    <p class="rounded-[14px] border border-v2-borde bg-v2-chip p-3 text-sm">Demo con datos de ejemplo. Solo se ve en la vista previa.</p>
+    <div class="flex flex-col gap-1"><h1 class={titulo}>Hola, Persona</h1><p class="text-v2-cuerpo">Cliente de ejemplo. Estos son tus proyectos.</p></div>
+    <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3">
+      {[{ n: "Proyecto de ejemplo", toca: "1 decisión", pct: 38 }, { n: "Otro proyecto", toca: "", pct: 70 }].map((p) => (
+        <li class={`flex flex-col gap-3 rounded-[20px] bg-v2-tarjeta p-5 ${p.toca ? "border-[1.5px] border-v2-accion" : "border-[0.8px] border-v2-borde"}`}>
+          <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-[22px] font-bold">{p.n}</h2><Pastilla estado={p.toca ? "Te toca" : "Al día"} /></div>
+          <Progreso hechos={3} total={8} pct={p.pct} />
+          <p class="text-sm text-v2-cuerpo">Ahora en <strong>Fase de ejemplo</strong>. Próxima fecha sin definir.</p>
+          <p class="text-sm font-semibold">{p.toca || "No tienes nada pendiente"}</p>
+          <a href="/portal/demo-diseno" class={`${secundario} mt-auto self-start`}>Abrir proyecto</a>
+        </li>
+      ))}
+    </ul>
+  </LayoutPortal>
+) : (
+  <LayoutPortal titulo="Proyecto de ejemplo" proyecto={proyecto} propuesta actual="resumen" miga="Resumen y fases">
+    {oscuro && <script is:inline>document.documentElement.setAttribute("data-tema", "oscuro");</script>}
+    <p class="rounded-[14px] border border-v2-borde bg-v2-chip p-3 text-sm">Demo con datos de ejemplo. Solo se ve en la vista previa. Agrega ?tema=oscuro o ?vista=lista.</p>
+    <div class="flex flex-col gap-1"><p class="text-sm font-semibold text-v2-suave">Cliente de ejemplo</p><h1 class={titulo}>Proyecto de ejemplo</h1></div>
+    <ResumenProyecto pct={38} hechos={3} total={8} fases={fases} proxima="2027-01-15"
+      siguiente={{ etiqueta: "Tu siguiente paso", titulo: "Decide la herramienta de ejemplo", texto: "El equipo la espera para seguir. Después te quedan 2 pendientes por entregar.", href: "#", boton: "Decidir ahora" }} />
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <h2 class="text-xl font-bold">Fases</h2>
+      <nav aria-label="Filtro de tareas" class="flex gap-2">
+        <a href="#" class="inline-flex min-h-11 items-center rounded-full border border-v2-texto bg-v2-texto px-[18px] text-sm font-semibold text-v2-fondo" aria-current="true">Todo</a>
+        <a href="#" class="inline-flex min-h-11 items-center rounded-full border border-v2-control bg-v2-tarjeta px-[18px] text-sm font-semibold">Me toca</a>
+      </nav>
+    </div>
+    <div class={rejilla}>
+      {fases.map((f, i) => (
+        <a href={`#fase-${f.id}`} class={`flex flex-col gap-1.5 rounded-2xl bg-v2-tarjeta px-4 py-3.5 hover:border-v2-accion ${f.actual ? "border-[1.5px] border-v2-accion" : "border-[0.8px] border-v2-borde"}`}>
+          <div class="flex flex-wrap items-center justify-between gap-3"><p class="text-[15px] font-bold">{f.nombre}</p><Pastilla estado={f.estado} /></div>
+          <p class="text-[13px] text-v2-suave">{i === 0 ? "2 de 2" : i === 1 ? "1 de 3" : "0 de 2"} entregables</p>
+        </a>
+      ))}
+    </div>
+    <section id="fase-f2" class={seccion}>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3"><h2 class="text-[22px] font-bold">Fase 2. Ordenar la información</h2><Pastilla estado="En curso" /></div>
+        <p class="text-sm text-v2-suave">Próxima fecha 15 ene 2027</p>
+      </div>
+      <Progreso hechos={1} total={3} pct={33} />
+      <div class={rejilla}>
+        <Tarjeta href="#" tipo="Decisión" nombre="Herramienta de ejemplo" estado="Por decidir" nota="Apruebas tú" accion="Decidir" abierta />
+        <Tarjeta href="#" tipo="Pendiente" nombre="Pendiente de ejemplo" estado="Sin entregar" nota="Para el 10 ene 2027" accion="Entregar" abierta />
+        <Tarjeta href="#" tipo="Entregable" nombre="Entregable de ejemplo" estado="En curso" nota="Próxima fecha 15 ene 2027" accion="Ver" />
+      </div>
+      <details class="flex flex-col"><summary class={enlace}>Ver 1 tarea terminada</summary></details>
+    </section>
+    <section id="guias-sesiones" class={seccion}>
+      <h2 class="text-[22px] font-bold">Guías y sesiones</h2>
+      <div class="flex flex-col gap-3">
+        <h3 class="text-base font-bold">Lo que viene</h3>
+        <ul class="flex flex-col gap-3">
+          <li class="flex flex-col gap-1 border-b border-v2-borde pb-3">
+            <div class="flex flex-wrap items-center gap-2"><span class={clasePastilla("Por decidir")}>Reunión</span><span class="text-sm text-v2-cuerpo">Fecha por cuadrar</span></div>
+            <p class="font-semibold">Sesión de ejemplo</p>
+            <p class="text-sm text-v2-cuerpo">Resumen de ejemplo de lo que se va a ver.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </LayoutPortal>
+)}

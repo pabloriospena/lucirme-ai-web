@@ -2,6 +2,7 @@
 import LayoutPortal from "../../../layouts/LayoutPortal.astro";
 import Pastilla from "../../../components/portal/Pastilla.astro";
 import Progreso from "../../../components/portal/Progreso.astro";
+import ResumenProyecto from "../../../components/portal/ResumenProyecto.astro";
 import Tarjeta from "../../../components/portal/Tarjeta.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import {
@@ -70,51 +71,51 @@ const fases = datos.fases.map((f) => {
 
 const rejilla = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-3";
 const filtro = (activo: boolean) =>
-  `inline-flex min-h-11 items-center rounded-full border px-[18px] text-sm font-semibold ${activo ? "border-v2-texto bg-v2-texto text-v2-fondo" : "border-v2-control"}`;
+  `inline-flex min-h-11 items-center rounded-full border px-[18px] text-sm font-semibold ${activo ? "border-v2-texto bg-v2-texto text-v2-fondo" : "border-v2-control bg-v2-tarjeta"}`;
 ---
 
-<LayoutPortal titulo={a.nombre}>
+<LayoutPortal titulo={a.nombre} proyecto={a} propuesta={a.admin || hayPropuesta} actual="resumen" miga="Resumen y fases">
   <div class="flex flex-col gap-1">
-    <a href="/portal" class={enlace}>Tus proyectos</a>
-    <p class="text-sm text-v2-suave">{a.cliente}</p>
+    <p class="text-sm font-semibold text-v2-suave">{a.cliente}</p>
     <h1 class={titulo}>{a.nombre}</h1>
-    {(a.admin || hayPropuesta) && <a href={`${base}/propuesta`} class={enlace}>Ver propuesta</a>}
-    {a.admin && <a href={`/portal/admin/${a.id}`} class={enlace}>Editar proyecto</a>}
   </div>
-  <Progreso {...r} etiqueta={`Progreso del proyecto, ${r.hechos} de ${r.total} entregables`} />
-
-  {(siguienteDecision || misPendientes.length > 0) && (
-    <section class="flex flex-col gap-3 rounded-[20px] border border-v2-marca-borde bg-v2-marca-tinte p-5">
-      <p class="text-[13px] font-bold text-v2-accion">Tu siguiente paso</p>
-      <h2 class="text-[22px] font-bold">{siguienteDecision ? `Decide ${siguienteDecision.titulo}` : `Entrega ${misPendientes[0].texto}`}</h2>
-      {siguienteDecision ? (
-        <p>El equipo la espera para seguir.{misPendientes.length > 0 && ` Después te ${misPendientes.length === 1 ? "queda" : "quedan"} ${plural(misPendientes.length, "pendiente", "pendientes")} por entregar.`}</p>
-      ) : misPendientes.length > 1 && <p>Después te {misPendientes.length === 2 ? "queda" : "quedan"} {plural(misPendientes.length - 1, "pendiente", "pendientes")} más.</p>}
-      <div><a href={siguienteDecision ? `${base}/decision/${siguienteDecision.id}` : `${base}/pendiente/${misPendientes[0].id}`} class={principal}>{siguienteDecision ? "Decidir ahora" : "Entregar ahora"}</a></div>
-    </section>
-  )}
+  <ResumenProyecto
+    {...r}
+    fases={datos.fases.map((f) => ({ id: f.id, nombre: f.nombre, estado: estadoFase(f.entregables), actual: f.id === r.actual?.id }))}
+    proxima={r.actual ? proximaFecha(r.actual.entregables) : undefined}
+    siguiente={siguienteDecision ? {
+      etiqueta: "Tu siguiente paso", titulo: `Decide ${siguienteDecision.titulo}`, href: `${base}/decision/${siguienteDecision.id}`, boton: "Decidir ahora",
+      texto: `El equipo la espera para seguir.${misPendientes.length > 0 ? ` Después te ${misPendientes.length === 1 ? "queda" : "quedan"} ${plural(misPendientes.length, "pendiente", "pendientes")} por entregar.` : ""}`,
+    } : misPendientes.length > 0 ? {
+      etiqueta: "Tu siguiente paso", titulo: `Entrega ${misPendientes[0].texto}`, href: `${base}/pendiente/${misPendientes[0].id}`, boton: "Entregar ahora",
+      texto: misPendientes.length > 1 ? `Después te ${misPendientes.length === 2 ? "queda" : "quedan"} ${plural(misPendientes.length - 1, "pendiente", "pendientes")} más.` : undefined,
+    } : undefined}
+  />
 
   {datos.fases.length === 0 && <p class="text-v2-cuerpo">Todavía no hay fases.</p>}
   {datos.fases.length > 0 && (
     <>
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <h2 class="text-xl font-bold">Fases</h2>
+        <nav aria-label="Filtro de tareas" class="flex gap-2">
+          <a href={base} class={filtro(!soloMio)} aria-current={!soloMio ? "true" : undefined}>Todo</a>
+          <a href={`${base}?filtro=mio`} class={filtro(soloMio)} aria-current={soloMio ? "true" : undefined}>Me toca</a>
+        </nav>
+      </div>
       <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-3">
         {datos.fases.map((f) => (
-          <a href={`#fase-${f.id}`} class={`flex flex-col gap-1.5 rounded-[14px] px-3.5 py-3 ${f.id === r.actual?.id ? "border-[1.5px] border-v2-accion" : "border border-v2-borde"}`}>
+          <a href={`#fase-${f.id}`} class={`flex flex-col gap-1.5 rounded-2xl bg-v2-tarjeta px-4 py-3.5 hover:border-v2-accion ${f.id === r.actual?.id ? "border-[1.5px] border-v2-accion" : "border-[0.8px] border-v2-borde"}`}>
             <div class="flex flex-wrap items-center justify-between gap-3"><p class="text-[15px] font-bold">{f.nombre}</p><Pastilla estado={estadoFase(f.entregables)} /></div>
             <p class="text-[13px] text-v2-suave">{progreso(f.entregables).hechos} de {f.entregables.length} entregables</p>
           </a>
         ))}
       </div>
-      <nav aria-label="Filtro de tareas" class="flex gap-2">
-        <a href={base} class={filtro(!soloMio)} aria-current={!soloMio ? "true" : undefined}>Todo</a>
-        <a href={`${base}?filtro=mio`} class={filtro(soloMio)} aria-current={soloMio ? "true" : undefined}>Me toca</a>
-      </nav>
     </>
   )}
   {soloMio && datos.fases.length > 0 && fases.length === 0 && <p class="text-v2-cuerpo">No tienes nada pendiente.</p>}
 
   {fases.map((f) => (
-    <section id={`fase-${f.id}`} aria-label={f.nombre} class="flex flex-col gap-3.5">
+    <section id={`fase-${f.id}`} aria-label={f.nombre} class={`${seccion} scroll-mt-24`}>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3"><h2 class="text-[22px] font-bold">{f.nombre}</h2><Pastilla estado={f.estado} /></div>
         <p class="text-sm text-v2-suave">{f.proxima ? `Próxima fecha ${dia(f.proxima)}` : "Sin fecha"}</p>
@@ -129,9 +130,10 @@ const filtro = (activo: boolean) =>
       )}
     </section>
   ))}
-  {sesiones.length > 0 && (
-    <section class={seccion} aria-labelledby="guias-sesiones">
-      <h2 id="guias-sesiones" class="text-[22px] font-bold">Guías y sesiones</h2>
+  {(
+    <section id="guias-sesiones" class={`${seccion} scroll-mt-24`} aria-labelledby="t-guias-sesiones">
+      <h2 id="t-guias-sesiones" class="text-[22px] font-bold">Guías y sesiones</h2>
+      {sesiones.length === 0 && <p class="text-v2-cuerpo">Todavía no hay guías ni sesiones en este proyecto.</p>}
       {[{ titulo: "Lo que viene", lista: sesionesPorHacer }, { titulo: "Lo que ya hicimos", lista: sesionesHechas }].map((g) => g.lista.length > 0 && (
         <div class="flex flex-col gap-3">
           <h3 class="text-base font-bold">{g.titulo}</h3>
