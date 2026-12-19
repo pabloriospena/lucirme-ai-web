@@ -9,7 +9,8 @@ import {
 } from "../../../lib/portal.ts";
 import { leerPropuesta } from "../../../lib/portal-propuesta.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
-import { dia, enlace, fecha, plural, principal, titulo } from "../../../lib/portal-vista.ts";
+import { TIPOS_SESION, verSesiones } from "../../../lib/portal-sesiones.ts";
+import { clasePastilla, dia, enlace, fecha, plural, principal, seccion, titulo } from "../../../lib/portal-vista.ts";
 
 const id = Astro.params.proyecto ?? "";
 const persona = await personaPortal(Astro.locals);
@@ -24,6 +25,9 @@ const hayPropuesta = Boolean((await leerPropuesta(db, persona, a.id))?.publicada
 const r = resumen(datos);
 const soloMio = Astro.url.searchParams.get("filtro") === "mio";
 const base = `/portal/${a.id}`;
+// Guías y sesiones del proyecto (db/028). Si la tabla no existe todavía, la sección no sale.
+const sesiones = (await verSesiones(db, persona, a.id).catch(() => undefined)) ?? [];
+const sesionesPorHacer = sesiones.filter((s) => !s.hecha), sesionesHechas = sesiones.filter((s) => s.hecha);
 
 const siguienteDecision = a.aprueba ? r.decisiones[0] : undefined;
 const misPendientes = a.miembro ? r.sinEntregar : [];
@@ -125,4 +129,29 @@ const filtro = (activo: boolean) =>
       )}
     </section>
   ))}
+  {sesiones.length > 0 && (
+    <section class={seccion} aria-labelledby="guias-sesiones">
+      <h2 id="guias-sesiones" class="text-[22px] font-bold">Guías y sesiones</h2>
+      {[{ titulo: "Lo que viene", lista: sesionesPorHacer }, { titulo: "Lo que ya hicimos", lista: sesionesHechas }].map((g) => g.lista.length > 0 && (
+        <div class="flex flex-col gap-3">
+          <h3 class="text-base font-bold">{g.titulo}</h3>
+          <ul class="flex flex-col gap-3">
+            {g.lista.map((s) => (
+              <li class="flex flex-col gap-1 border-b border-v2-borde pb-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class={clasePastilla(s.hecha ? "Hecho" : "Por decidir")}>{TIPOS_SESION[s.tipo]}</span>
+                  <span class="text-sm text-v2-cuerpo">{s.fecha ? dia(s.fecha) : "Fecha por cuadrar"}</span>
+                </div>
+                {s.enlace ? (
+                  <a href={s.enlace} class={`${enlace} text-base`} {...(s.enlace.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{s.titulo}</a>
+                ) : <p class="font-semibold">{s.titulo}</p>}
+                {s.resumen && <p class="whitespace-pre-line break-words text-sm text-v2-cuerpo">{s.resumen}</p>}
+                {s.contenido && <a href={`${base}/guia/${s.id}`} class={enlace}>Leer la guía completa</a>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  )}
 </LayoutPortal>
