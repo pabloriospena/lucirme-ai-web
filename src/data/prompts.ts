@@ -4,7 +4,7 @@
 // Cada prompt termina pidiendo el material, que la persona pega justo después de copiarlo.
 // Los temas son los seis de src/data/temas.ts (Sesión 3), los mismos de la lista de espera de /clases.
 
-import { TEMAS, type Tema } from "./temas";
+import { TEMAS, type Tema } from "./temas.ts";
 
 export const TEMAS_PROMPTS = TEMAS;
 

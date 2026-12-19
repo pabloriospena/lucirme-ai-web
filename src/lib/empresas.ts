@@ -7,6 +7,7 @@
 // 4. Mientras la empresa está en prueba no suma personas. Pablo la activa a mano.
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import { AREAS, CONECTORES, type Area } from "../data/empresas-teams.ts";
+import { PARAMETROS } from "../data/parametros.ts";
 import { accesoEquipo, iniciarProyecto, type Resultado } from "./equipos.ts";
 import { esAdmin, type Db, type Persona } from "./portal.ts";
 
@@ -34,8 +35,9 @@ export const PAISES = [
 ];
 
 export const MAX_EMPRESAS_POR_CORREO = 3;
-export const MAX_REGENERACIONES = 3;
-export const MAX_INICIATIVAS = 6;
+// Topes de los parámetros de Pablo (parametros.ts): T7, regeneraciones por plan, y T5, iniciativas por plan.
+export const MAX_REGENERACIONES = PARAMETROS.teams.regeneracionesPorPlan;
+export const MAX_INICIATIVAS = PARAMETROS.teams.maxIniciativas;
 // Días de prueba mientras Pablo activa el plan. Con el pago (corte C) esto lo pone el periodo pagado.
 export const DIAS_PRUEBA = 30;
 

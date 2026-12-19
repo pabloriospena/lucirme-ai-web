@@ -6,8 +6,10 @@
 import { FASES, type Fase, type Iniciativa, type Plan } from "./empresas.ts";
 import { accesoEquipo, type Resultado } from "./equipos.ts";
 import { esAdmin, type Db, type Persona } from "./portal.ts";
+import { PARAMETROS } from "../data/parametros.ts";
 
-export const HORAS_REVISION = 72;
+// T6 de los parámetros de Pablo (parametros.ts).
+export const HORAS_REVISION = PARAMETROS.teams.horasAjusteAsincrono;
 const no = (error: "no-encontrado" | "sin-permiso" | "vencido" | "datos") => ({ ok: false as const, error });
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[ \t]+/g, " ").trim().slice(0, max) : "");
