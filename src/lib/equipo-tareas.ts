@@ -50,7 +50,7 @@ export const atajosFecha = (hoy: string) => {
     { etiqueta: "Mañana", fecha: sumarDias(hoy, 1) },
     { etiqueta: "Viernes", fecha: viernes },
     { etiqueta: "Próximo lunes", fecha: lunes },
-  ].filter((x, i, todos) => todos.findIndex((y) => y.fecha === x.fecha) === i);
+  ].filter((x, i, todos) => todos.findIndex((y) => y.fecha === x.fecha) === i).sort((a, b) => a.fecha.localeCompare(b.fecha));
 };
 // La fecha que viene marcada al crear: el viernes.
 export const fechaPorDefecto = (hoy: string) => atajosFecha(hoy).find((x) => x.etiqueta === "Viernes")!.fecha;
@@ -128,7 +128,8 @@ export const resumenEquipo = <T extends TareaVista>(proyectos: ProyectoVista<T>[
   const domingo = sumarDias(lunesDe(hoy), 6);
   return {
     atrasadas: todas.filter((t) => atrasada(t, hoy)).sort(porFecha),
-    porRevisar: todas.filter((t) => t.estado === "en-revision"),
+    // Por revisar: algo entregado espera al administrador (en una tarea de cada uno basta una respuesta).
+    porRevisar: todas.filter((t) => t.estado === "en-revision" || t.respuestas.some((r) => r.estado === "en-revision")),
     sinDueno: todas.filter((t) => t.aCargo.length === 0 && t.estado !== "lista"),
     estaSemana: todas.filter((t) => t.vence && t.vence >= hoy && t.vence <= domingo && t.estado !== "lista").sort(porFecha),
     conFecha: todas.some((t) => t.vence),

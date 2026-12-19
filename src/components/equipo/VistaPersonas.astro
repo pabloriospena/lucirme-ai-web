@@ -6,8 +6,10 @@ import FechaTarea from "./FechaTarea.astro";
 import { estadoDe, hoyBogota, porPersona } from "../../lib/equipo-tareas.ts";
 import { ROLES } from "../../lib/equipos.ts";
 
-interface Props { p: any; miembros: { id: string; nombre: string; rol: keyof typeof ROLES }[]; ruta: string; yo?: string }
-const { p, miembros, ruta, yo } = Astro.props;
+interface Props { p: any; miembros: { id: string; nombre: string; rol: keyof typeof ROLES }[]; ruta: string; yo?: string; veoTodo?: boolean }
+const { p, miembros, ruta, yo, veoTodo = false } = Astro.props;
+// Sin respuesta, una tarea de cada uno está pendiente; eso solo se afirma si se pueden ver las respuestas de esa persona.
+const estadoPara = (t: any, id: string) => estadoDe(t, id) ?? (veoTodo || id === yo ? "pendiente" : undefined);
 const hoy = hoyBogota();
 const { personas, sinDueno } = porPersona(p.tareas as any[], miembros);
 const columnas = [...personas, ...(sinDueno.length ? [{ id: "", nombre: "Sin dueño", rol: undefined, tareas: sinDueno }] : [])];
@@ -16,7 +18,7 @@ const iniciales = (t = "") => t.split(/\s+/).filter(Boolean).slice(0, 2).map((x)
 <p class="text-sm text-v2-cuerpo lg:hidden">Desliza para ver a cada persona.</p>
 <div class="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] lg:overflow-visible lg:px-0">
   {columnas.map((c) => {
-    const pendientes = c.tareas.filter((t: any) => (c.id ? estadoDe(t, c.id) ?? t.estado : t.estado) !== "lista").length;
+    const pendientes = c.tareas.filter((t: any) => (c.id ? estadoPara(t, c.id) ?? t.estado : t.estado) !== "lista").length;
     return (
       <section class="flex w-[85%] flex-none snap-start flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-4 sm:w-[60%] lg:w-auto" aria-label={c.nombre}>
         <div class="flex items-center gap-2.5">
@@ -29,7 +31,7 @@ const iniciales = (t = "") => t.split(/\s+/).filter(Boolean).slice(0, 2).map((x)
         {c.tareas.length === 0 ? <p class="text-sm text-v2-cuerpo">Sin tareas en este proyecto.</p> : (
           <ul class="flex flex-col gap-2">
             {c.tareas.map((t: any) => {
-              const estado = c.id ? estadoDe(t, c.id) : t.estado;
+              const estado = c.id ? estadoPara(t, c.id) : t.estado;
               return (
                 <li>
                   <a href={`${ruta}/${t.clave}`} class="flex flex-col gap-1.5 rounded-[14px] border-[0.8px] border-v2-borde bg-v2-lienzo px-3 py-2.5 hover:border-v2-accion">

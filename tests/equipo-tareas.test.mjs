@@ -42,7 +42,8 @@ test("fechas: semana de lunes a domingo, atajos y atrasada", () => {
   assert.equal(T.lunesDe("2026-12-20"), "2026-12-14"); // domingo
   assert.equal(T.fechaPorDefecto("2026-12-16"), "2026-12-18"); // miércoles: este viernes
   assert.equal(T.fechaPorDefecto("2026-12-19"), "2026-12-25"); // sábado: el viernes que viene
-  assert.deepEqual(T.atajosFecha("2026-12-18").map((x) => x.etiqueta), ["Hoy", "Mañana", "Viernes", "Próximo lunes"]);
+  assert.deepEqual(T.atajosFecha("2026-12-16").map((x) => x.etiqueta), ["Hoy", "Mañana", "Viernes", "Próximo lunes"]);
+  assert.deepEqual(T.atajosFecha("2026-12-19").map((x) => x.etiqueta), ["Hoy", "Mañana", "Próximo lunes", "Viernes"]); // en orden de fecha
   assert.equal(T.esFechaValida("2026-02-30"), false);
   assert.equal(T.atrasada({ vence: "2026-12-18", estado: "pendiente" }, "2026-12-19"), true);
   assert.equal(T.atrasada({ vence: "2026-12-18", estado: "en-revision" }, "2026-12-19"), false);
