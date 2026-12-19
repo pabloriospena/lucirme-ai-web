@@ -135,3 +135,25 @@ export const resumenEquipo = <T extends TareaVista>(proyectos: ProyectoVista<T>[
     conFecha: todas.some((t) => t.vence),
   };
 };
+
+// ---------------------------------------------------------------------------------------------
+// T3 (19 dic 2026): el líder de área crea tareas solo para su área. Notion, Teams · Configurar proyectos, 2.4 y T3.
+// ---------------------------------------------------------------------------------------------
+
+/** Hasta dónde llega quien crea o edita tareas: todo (Pablo y el Administrador) o un área (el líder de área). */
+export type Alcance = { todo: true } | { todo: false; area: string; email: string; miembroId: string };
+
+/** El líder de área solo asigna a personas de su área y a sí mismo. */
+export const puedeAsignarA = (al: Alcance, m: { id: string; area?: string | null }) =>
+  al.todo || m.id === al.miembroId || (Boolean(m.area) && m.area === al.area);
+
+/**
+ * El líder de área solo cambia tareas que creó o que están asignadas a alguien de su área (o a sí mismo).
+ * `asignado` es la persona asignada hoy, con su área de hoy.
+ */
+export const puedeEditarTarea = (al: Alcance, t: { creadaPor?: string }, asignado?: { id: string; area?: string | null }) =>
+  al.todo || (Boolean(t.creadaPor) && t.creadaPor === al.email) || Boolean(asignado && puedeAsignarA(al, asignado));
+
+/** Si una tarea es del área: la guardó con esa área, o alguien de esa área la tiene a cargo. */
+export const tareaEnArea = (t: { area?: string; aCargo: { id: string }[] }, area: string, areas: Record<string, string | null | undefined>) =>
+  t.area === area || t.aCargo.some((m) => areas[m.id] === area);

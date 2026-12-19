@@ -133,19 +133,22 @@ test("plan de Teams: el plan base, la limpieza y el pedido a la IA son los mismo
 // Corte 2. Parámetros
 // ---------------------------------------------------------------------------------------------
 
-test("parámetros: versión 1 del 19 dic 2026, con los de Teams y del portal decididos", () => {
-  assert.equal(PARAMETROS.version, 1);
+test("parámetros: versión 2 del 19 dic 2026, todos decididos", () => {
+  assert.equal(PARAMETROS.version, 2);
   assert.equal(PARAMETROS.fecha, "2026-12-19");
   const ids = LISTA_PARAMETROS.map((p) => p.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const id of ["P1", "P2", "P5", "P6", "P7", "P8", "P9", "P10", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "R1", "R2", "R3", "R4", "R5", "R6"]) {
+  for (const id of ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P12", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "R1", "R2", "R3", "R4", "R5", "R6"]) {
     const p = LISTA_PARAMETROS.find((x) => x.id === id);
     assert.equal(p?.estado, "decidido", id);
     assert.equal(p.decision.fecha, "2026-12-19", id);
   }
-  // Pendientes: en uso hoy pero sin decidir como parámetro de personas.
-  assert.deepEqual(LISTA_PARAMETROS.filter((p) => p.estado === "pendiente").map((p) => p.id), ["P3", "P4", "P12"]);
-  assert.equal(PARAMETROS.personas.sugerenciasIaPorSemana, undefined);
+  // P3, P4 y P12 se decidieron el 19 dic a las 22:18 UTC con los mismos valores que la web ya usaba.
+  assert.deepEqual(LISTA_PARAMETROS.filter((p) => p.estado === "pendiente").map((p) => p.id), []);
+  assert.equal(PARAMETROS.personas.maxCaminos, 2);
+  assert.deepEqual(PARAMETROS.personas.pasosPorSemana, { "15m": 1, "1h": 2, "2h": Infinity });
+  assert.equal(PARAMETROS.personas.sugerenciasIaPorSemana, 1);
+  assert.equal(PARAMETROS.personas.iaSoloConCuenta, true);
 });
 
 test("parámetros: los topes de Teams salen del archivo", () => {

@@ -28,6 +28,7 @@ export interface Tarea {
   entrega?: string[]; // lo que se eligió con botones al crearla: hecha, texto, enlace, archivo, fecha
   origen?: "manual" | "plantilla" | "iniciativa" | "ia";
   creadaPor?: string; // correo de quien la creó. No se muestra al equipo
+  area?: string; // corte T3: el área de la persona asignada al crearla o cambiarla, para verla por área
 }
 export type Estado = "pendiente" | "en-curso" | "en-revision" | "devuelta" | "lista";
 export type Falla = "no-encontrado" | "sin-permiso" | "vencido" | "datos";
@@ -177,8 +178,14 @@ export const verEquipo = async (db: Db, p: Persona, equipoId: string) => {
     db`select id, nombre, rol, email from equipo_miembros where equipo_id = ${a.id} and archivado_at is null order by created_at, nombre`,
     db`select id, titulo, intro from equipo_proyectos where equipo_id = ${a.id} order by created_at`,
   ]);
+  // T3. El líder de área ve primero su área: se leen las áreas solo para él (el Administrador ve todo).
+  const areas: Record<string, string | null> = a.rol === "lider-area"
+    ? Object.fromEntries((await db`select id, area from equipo_miembros where equipo_id = ${a.id} and archivado_at is null`).map((m) => [m.id as string, (m.area as string | null) ?? null]))
+    : {};
   return {
     ...a,
+    area: areas[a.miembroId] ?? undefined,
+    areas,
     miembros: miembros.map((m) => ({
       id: m.id as string, nombre: m.nombre as string, rol: m.rol as Rol,
       correo: a.rol === "lider" ? (m.email as string) : undefined,
@@ -260,9 +267,11 @@ export const verProyecto = async (db: Db, p: Persona, equipoId: string, proyecto
     const visibles = a.rol === "lider" || t.modo === "una" ? todas : todas.filter((r) => r.miembro_id === a.miembroId);
     const mia = todas.find((r) => t.modo === "una" || r.miembro_id === a.miembroId);
     const meToca = aCargo.some((m) => m.id === a.miembroId);
-    const { creadaPor: _, ...publica } = t;
+    const { creadaPor, ...publica } = t;
     return {
       ...publica,
+      // T3. Si la creó quien mira, sin mostrar el correo.
+      creadaPorMi: Boolean(creadaPor) && creadaPor === p.email,
       estado: estadoDe(t, aCargo, todas),
       // Cuántas personas a cargo ya la dejaron lista. Es un conteo, no muestra respuestas.
       hechas: aCargo.filter((m) => todas.some((r) => r.estado === "lista" && (t.modo === "una" || r.miembro_id === m.id))).length,
