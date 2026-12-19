@@ -12,11 +12,13 @@ export const ESTADOS: Record<Estado, string> = {
 
 type TareaVista = {
   clave: string; titulo: string; rol: Rol; modo: "una" | "cada-uno"; quienes?: "todos" | "integrantes"; revision: boolean;
-  estado: Estado; hechas: number; aCargo: { id: string; nombre: string }[];
+  estado: Estado; hechas: number; aCargo: { id: string; nombre: string }[]; asignada?: string;
   respuestas: { miembroId: string; estado: Estado }[];
 };
 
 export const quienHace = (t: TareaVista) => {
+  // Asignada a una persona (T1): el nombre ya sale al lado; aquí solo si la revisa el administrador.
+  if (t.asignada) return t.revision ? "Revisa el administrador." : "";
   if (t.modo === "cada-uno") {
     return t.quienes === "integrantes"
       ? `Cada integrante. Van ${t.hechas} de ${t.aCargo.length}.`

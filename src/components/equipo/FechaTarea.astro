@@ -1,0 +1,18 @@
+---
+// La fecha de una tarea en una fila (T2): Hoy, Mañana, Ayer o el día. Si se pasó y falta, dice Atrasada.
+// Atrasada se distingue por texto e icono, no solo por color.
+import { atrasada, cuando, hoyBogota } from "../../lib/equipo-tareas.ts";
+import type { Estado } from "../../lib/equipos.ts";
+interface Props { vence?: string; estado: Estado; hoy?: string; sinFecha?: boolean }
+const { vence, estado, hoy = hoyBogota(), sinFecha = false } = Astro.props;
+const tarde = atrasada({ vence, estado }, hoy);
+---
+{vence ? (
+  <span class:list={["inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-bold",
+    tarde ? "border-v2-error bg-v2-fondo text-v2-error" : "border-v2-borde bg-v2-lienzo text-v2-cuerpo"]}>
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {tarde ? <><path d="M12 8v5" /><path d="M12 17h.01" /><circle cx="12" cy="12" r="9" /></> : <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>}
+    </svg>
+    {tarde ? `Atrasada, ${cuando(vence, hoy).toLowerCase()}` : cuando(vence, hoy)}
+  </span>
+) : sinFecha && <span class="whitespace-nowrap text-xs text-v2-suave">Sin fecha</span>}

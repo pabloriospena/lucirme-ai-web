@@ -10,10 +10,13 @@ import PuntoTarea from "../../../../components/equipo/PuntoTarea.astro";
 import Segmentos from "../../../../components/equipo/Segmentos.astro";
 import SinAcceso from "../../../../components/equipo/SinAcceso.astro";
 import TareasLado from "../../../../components/equipo/TareasLado.astro";
+import FechaTarea from "../../../../components/equipo/FechaTarea.astro";
+import { cambiarPersonaYFecha } from "../../../../lib/equipo-editar.ts";
+import { diaCorto } from "../../../../lib/equipo-tareas.ts";
 import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
 import { entregar, revisar, verEquipo, verProyecto } from "../../../../lib/equipos.ts";
 import { ESTADOS } from "../../../../lib/equipos-vista.ts";
-import { demoEquipo, demoProyecto, esDemo } from "../../../../data/equipo-demo.ts";
+import { DEMO_COOKIE, demoEquipo, demoProyecto, esDemo, leerDemo } from "../../../../data/equipo-demo.ts";
 import { personaPortal } from "../../../../lib/portal-sesion.ts";
 import { campo, dia, enlace, principal, secundario } from "../../../../lib/portal-vista.ts";
 
@@ -29,7 +32,7 @@ if (persona && !demo && !hayBaseDeDatos()) return new Response("Los equipos no e
 const db = persona && !demo ? sql() : undefined;
 type E = Awaited<ReturnType<typeof verEquipo>>;
 type P = Awaited<ReturnType<typeof verProyecto>>;
-const [e, p]: [E, P] | [] = demo ? [demoEquipo(rolDemo) as any, demoProyecto(rolDemo) as any] : persona ? await Promise.all([verEquipo(db!, persona, equipo), verProyecto(db!, persona, equipo, id)]) : [];
+const [e, p]: [E, P] | [] = demo ? [demoEquipo(rolDemo) as any, demoProyecto(rolDemo, leerDemo(Astro.cookies.get(DEMO_COOKIE)?.value)) as any] : persona ? await Promise.all([verEquipo(db!, persona, equipo), verProyecto(db!, persona, equipo, id)]) : [];
 const t = p?.tareas.find((x) => x.clave === tarea);
 const n = (p?.tareas.findIndex((x) => x.clave === tarea) ?? 0) + 1;
 
@@ -41,6 +44,11 @@ if (demo && Astro.request.method === "POST") return Astro.redirect(`${ruta}?ok=1
 if (e && t && Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   const accion = String(f.get("accion"));
+  // T1: el Administrador cambia la persona o la fecha de la tarea.
+  if (accion === "persona-fecha") {
+    const r = await cambiarPersonaYFecha(db!, persona!, e.id, id, tarea, { persona: f.get("persona") ?? "", vence: f.get("vence") ?? "" });
+    return Astro.redirect(`${ruta}?${r.ok ? "ok=1" : "error=persona-fecha"}`, 303);
+  }
   escrito = Object.fromEntries(t.campos.map((c) => [c.clave, String(f.get(`campo-${c.clave}`) ?? "")]));
   notaEscrita = String(f.get("nota") ?? "");
   const r = accion === "entregar" ? await entregar(db!, persona!, e.id, id, tarea, escrito)
@@ -82,6 +90,8 @@ const chipPersona = {
   devuelta: "bg-v2-fondo text-v2-error",
   pendiente: "bg-v2-chip text-v2-cuerpo",
 } as Record<string, string>;
+// El Administrador con acceso vigente cambia la persona y la fecha de cualquier tarea (T1).
+const puedeAsignar = Boolean(e && !demo && e.rol === "lider" && !e.vencido);
 const paso = "inline-flex min-h-10 items-center gap-1.5 rounded-full border-[0.8px] border-v2-borde px-3.5 text-sm font-semibold text-v2-cuerpo hover:text-v2-texto";
 ---
 
@@ -132,10 +142,12 @@ const paso = "inline-flex min-h-10 items-center gap-1.5 rounded-full border-[0.8
               <Estado estado={t.estado} />
               {cargo && <span class="rounded-full bg-v2-chip px-3 py-1 text-[13px] text-v2-cuerpo">A cargo de {cargo}</span>}
               {t.revision && <span class="rounded-full bg-v2-chip px-3 py-1 text-[13px] text-v2-cuerpo">La revisa el administrador</span>}
+              {t.vence && <FechaTarea vence={t.vence} estado={t.estado} />}
             </div>
           </div>
           {Astro.url.searchParams.has("ok") && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Quedó guardado.</p>}
           {aviso && <p role="alert" class="text-sm font-semibold text-v2-error">{aviso}</p>}
+          {Astro.url.searchParams.get("error") === "persona-fecha" && <p role="alert" class="text-sm font-semibold text-v2-error">No se cambió la persona ni la fecha. Vuelve a cargar la página e inténtalo de nuevo.</p>}
           {e.vencido && <p role="status" class="text-sm font-semibold">El acceso terminó el {dia(e.hasta)}. Solo lectura.</p>}
 
           {devuelta && (
@@ -170,7 +182,9 @@ const paso = "inline-flex min-h-10 items-center gap-1.5 rounded-full border-[0.8
               {Object.entries(r.datos).map(([clave, v]) => (
                 <div>
                   <p class="text-sm text-v2-suave">{campoDe(clave)?.etiqueta ?? clave}</p>
-                  <p class="whitespace-pre-wrap break-words">{campoDe(clave)?.tipo === "fecha" ? dia(v) : v}</p>
+                  {campoDe(clave)?.tipo === "enlace" && /^https?:\/\//i.test(v)
+                    ? <a href={v} target="_blank" rel="noopener noreferrer nofollow" class="break-all font-semibold text-v2-accion underline">{v}</a>
+                    : <p class="whitespace-pre-wrap break-words">{campoDe(clave)?.tipo === "fecha" ? dia(v) : v}</p>}
                 </div>
               ))}
               {Object.keys(r.datos).length === 0 && <p class="text-sm text-v2-cuerpo">Confirmado.</p>}
@@ -197,10 +211,12 @@ const paso = "inline-flex min-h-10 items-center gap-1.5 rounded-full border-[0.8
                   <label class="flex flex-col gap-1.5 text-base font-bold">{c.etiqueta}
                     {c.tipo === "fecha"
                       ? <input type="date" name={`campo-${c.clave}`} required value={valor(c.clave)} class={`${campo} font-normal`} />
+                      : c.tipo === "enlace"
+                      ? <input type="url" name={`campo-${c.clave}`} required maxlength="500" placeholder="https://" value={valor(c.clave)} class={`${campo} font-normal`} />
                       : <textarea name={`campo-${c.clave}`} rows="4" maxlength="2000" required class={`${campo} py-3 font-normal`}>{valor(c.clave)}</textarea>}
                   </label>
                 ))}
-                {t.campos.length > 0 && <p class="text-sm text-v2-suave">Máximo 2000 caracteres. {privacidad}</p>}
+                {t.campos.length > 0 && <p class="text-sm text-v2-suave">{t.campos.some((c) => c.tipo === "texto") && "Máximo 2000 caracteres. "}{privacidad}</p>}
                 <button class={`${principal} self-start`}>{boton}</button>
               </form>
             </details>
@@ -208,13 +224,14 @@ const paso = "inline-flex min-h-10 items-center gap-1.5 rounded-full border-[0.8
           {!e.vencido && <div><Ayuda /></div>}
         </article>
 
-        {personas.length > 0 && (
+        {(personas.length > 0 || puedeAsignar) && (
           <aside class="flex flex-col gap-2.5 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 xl:sticky xl:top-24" aria-labelledby="quien-va">
             <div class="flex items-baseline justify-between gap-3">
               <h2 id="quien-va" class="text-base font-bold">Quién va</h2>
               {t.modo === "cada-uno" && <span class="text-sm font-bold">{t.hechas} de {personas.length}</span>}
             </div>
             {t.modo === "cada-uno" && <Segmentos estados={personas.map((x, i) => (i < t.hechas ? "lista" : "pendiente"))} etiqueta="Personas que ya la dejaron lista" alto="h-1.5" />}
+            {personas.length === 0 && <p class="text-sm text-v2-cuerpo">Nadie la tiene todavía.</p>}
             <ul class="flex flex-col">
               {personas.map((x) => (
                 <li class="flex min-h-11 items-center gap-2.5">
@@ -224,6 +241,25 @@ const paso = "inline-flex min-h-10 items-center gap-1.5 rounded-full border-[0.8
                 </li>
               ))}
             </ul>
+            {puedeAsignar && (
+              <details class="border-t-[0.8px] border-v2-borde pt-2">
+                <summary class={`${enlace} list-none`}>Cambiar persona y fecha</summary>
+                <form method="post" class="flex flex-col gap-2.5 pt-2">
+                  <input type="hidden" name="accion" value="persona-fecha" />
+                  <label class="text-sm font-semibold">Persona
+                    <select name="persona" class={`${campo} font-normal`}>
+                      <option value="" selected={!t.asignada}>Según el rol</option>
+                      {e.miembros.map((m) => <option value={m.id} selected={t.asignada === m.id}>{m.nombre}</option>)}
+                    </select>
+                  </label>
+                  <label class="text-sm font-semibold">Fecha
+                    <input type="date" name="vence" value={t.vence ?? ""} class={`${campo} font-normal`} />
+                  </label>
+                  <p class="text-[13px] text-v2-cuerpo">{t.vence ? `Hoy dice ${diaCorto(t.vence)}. ` : ""}Sin fecha, la tarea no sale en Semana.</p>
+                  <button class={`${secundario} self-start`}>Guardar</button>
+                </form>
+              </details>
+            )}
           </aside>
         )}
       </div>

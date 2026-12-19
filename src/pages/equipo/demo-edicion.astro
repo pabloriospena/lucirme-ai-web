@@ -5,6 +5,7 @@
 import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
 import EditarEquipo from "../../components/equipo/EditarEquipo.astro";
 import GuiaCompleta from "../../components/equipo/GuiaCompleta.astro";
+import { hoyBogota, sumarDias } from "../../lib/equipo-tareas.ts";
 
 if (process.env.VERCEL_ENV === "production") return new Response("No encontrado", { status: 404 });
 
@@ -17,11 +18,21 @@ const t = (clave: string, titulo: string, rol: "lider" | "responsable" | "integr
 });
 const e = {
   id: "00000000-0000-4000-8000-000000000000", nombre: "Equipo de ejemplo", hasta: "2027-03-31", personas: 4,
+  miembros: [
+    { id: "00000000-0000-4000-8000-0000000000a1", nombre: "Ana Ruiz", rol: "lider" },
+    { id: "00000000-0000-4000-8000-0000000000a2", nombre: "Bruno Díaz", rol: "integrante" },
+    { id: "00000000-0000-4000-8000-0000000000a3", nombre: "Carla Gómez", rol: "responsable" },
+    { id: "00000000-0000-4000-8000-0000000000a4", nombre: "Tomás Vela", rol: "integrante" },
+  ],
   proyectos: [
     { id: "00000000-0000-4000-8000-000000000001", slug: "base-y-contexto-claude", propio: false, titulo: "Proyecto guiado de ejemplo", intro: "",
       tareas: [t("uno", "Elegir un trabajo", "lider", 1), t("dos", "Crear el espacio", "responsable")] },
     { id: "00000000-0000-4000-8000-000000000002", slug: "propio-demo", propio: true, titulo: "Tareas del mes", intro: "Lo que salió de la última sesión.",
-      tareas: [t("depurar", "Depurar la base de clientes", "responsable"), t("revisar", "Revisar los casos abiertos", "integrante"), t("cuentas", "Decidir cuentas y carpetas", "lider")] },
+      tareas: [
+        { ...t("depurar", "Depurar la base de clientes", "responsable"), asignada: "00000000-0000-4000-8000-0000000000a3", vence: sumarDias(hoyBogota(), -1) },
+        { ...t("revisar", "Revisar los casos abiertos", "integrante"), asignada: "00000000-0000-4000-8000-0000000000a2", vence: sumarDias(hoyBogota(), 2) },
+        t("cuentas", "Decidir cuentas y carpetas", "lider"),
+      ] },
   ],
 };
 const contenido = `**Para qué sirve.** Texto de ejemplo para ver cómo se lee una guía larga.

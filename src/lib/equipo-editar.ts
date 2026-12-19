@@ -5,15 +5,18 @@
 // 3. Un proyecto propio es una plantilla sin publicar (slug propio-...), que nadie más ve ni puede iniciar.
 // 4. Una tarea con respuestas no se quita ni cambia sus campos o su modo, para no dejar respuestas huérfanas.
 // 5. Cada cambio a las tareas se escribe solo si nadie las cambió entre la lectura y la escritura.
+// 6. Cortes T1 y T2 (19 dic 2026): una tarea se crea con título, persona y fecha. La crean quien administra la plataforma
+//    (en este panel) y el Administrador de la empresa (dentro del equipo). El líder de área llega en T3.
 import { esAdmin, type Db, type Persona } from "./portal.ts";
-import type { Campo, Resultado, Rol, Tarea } from "./equipos.ts";
+import { accesoEquipo, type Campo, type Resultado, type Rol, type Tarea } from "./equipos.ts";
+import { camposDeEntrega, esFechaValida, leerEntrega, lunesDe } from "./equipo-tareas.ts";
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_INSTRUCCIONES = 4000, MAX_COPIAR = 4000, MAX_LISTO = 600, MAX_INTRO = 2000;
 // En una tarea, el líder de área cuenta como integrante (ver responsables en equipos.ts).
 export const ROLES_TAREA = { lider: "Administrador", responsable: "Responsable de la herramienta", integrante: "Integrante" } as const;
 
-const no = (error: "no-encontrado" | "sin-permiso" | "datos") => ({ ok: false as const, error });
+const no = (error: "no-encontrado" | "sin-permiso" | "datos" | "vencido") => ({ ok: false as const, error });
 const texto = (v: unknown, max = 120) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").trim().slice(0, max) : "");
 const si = (v: unknown) => v === true || v === "on" || v === "1";
 
@@ -32,9 +35,9 @@ export const leerCampos = (v: unknown, viejos: Campo[] = []): Campo[] => {
   return texto(v, 2000).split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 8).map((linea) => {
     const esFecha = /^fecha\s*:/i.test(linea);
     const etiqueta = (esFecha ? linea.replace(/^fecha\s*:/i, "") : linea).trim().slice(0, 120) || "Respuesta";
-    const tipo = esFecha ? "fecha" : "texto";
-    // Si el campo ya existía con la misma etiqueta, conserva su clave.
+    // Si el campo ya existía con la misma etiqueta, conserva su clave, y si pedía un enlace lo sigue pidiendo.
     const previo = viejos.find((c) => c.etiqueta === etiqueta && !usadas.includes(c.clave));
+    const tipo = esFecha ? "fecha" : previo?.tipo === "enlace" ? "enlace" : "texto";
     const clave = previo?.clave ?? claveDe(etiqueta, [...usadas, ...viejos.map((c) => c.clave)]);
     usadas.push(clave);
     return { clave, etiqueta, tipo } as Campo;
@@ -64,18 +67,24 @@ export const equipoParaEditar = async (db: Db, p: Persona, equipoId: string) => 
            (select count(*)::int from equipo_miembros m where m.equipo_id = e.id and m.archivado_at is null) as personas
     from equipos e where id = ${equipoId} and archivado_at is null`;
   if (!e) return undefined;
-  const [proyectos, conteo] = await Promise.all([
+  const [proyectos, conteo, miembros, asignaciones] = await Promise.all([
     db`select id, plantilla_slug, titulo, intro, tareas from equipo_proyectos where equipo_id = ${equipoId} order by created_at`,
     db`select proyecto_id, tarea_clave, count(*)::int as n from equipo_respuestas where equipo_id = ${equipoId} group by 1, 2`,
+    // Para elegir persona al crear una tarea (T1). Solo nombre y rol: el panel no muestra correos ni respuestas.
+    db`select id, nombre, rol from equipo_miembros where equipo_id = ${equipoId} and archivado_at is null order by created_at, nombre`,
+    db`select proyecto_id, tarea_clave, miembro_id from equipo_asignaciones where equipo_id = ${equipoId}`,
   ]);
+  const asignado = (proyecto: string, clave: string) =>
+    asignaciones.find((x) => x.proyecto_id === proyecto && x.tarea_clave === clave)?.miembro_id as string | undefined;
   const respuestas = (proyecto: string, clave: string) =>
     (conteo.find((c) => c.proyecto_id === proyecto && c.tarea_clave === clave)?.n as number | undefined) ?? 0;
   return {
     id: e.id as string, nombre: e.nombre as string, hasta: e.hasta as string, personas: e.personas as number,
+    miembros: miembros.map((m) => ({ id: m.id as string, nombre: m.nombre as string, rol: m.rol as Rol })),
     proyectos: proyectos.map((x) => ({
       id: x.id as string, slug: x.plantilla_slug as string, propio: String(x.plantilla_slug).startsWith("propio-"),
       titulo: x.titulo as string, intro: x.intro as string,
-      tareas: (x.tareas as Tarea[]).map((t) => ({ ...t, respuestas: respuestas(x.id as string, t.clave) })),
+      tareas: (x.tareas as Tarea[]).map((t) => ({ ...t, respuestas: respuestas(x.id as string, t.clave), asignada: asignado(x.id as string, t.clave) })),
     })),
   };
 };
@@ -130,19 +139,29 @@ const cambiarTareas = async (
 export interface DatosTarea {
   clave?: unknown; titulo: unknown; rol: unknown; modo?: unknown; quienes?: unknown; revision?: unknown;
   instrucciones?: unknown; copiar?: unknown; listoCuando?: unknown; campos?: unknown; antesDe?: unknown;
+  vence?: unknown; // si llega vacío se quita la fecha; si no llega, se conserva la que tenía
+  persona?: unknown; // id de un miembro; vacío vuelve a ser del rol; si no llega, no cambia
 }
 
-// Crea una tarea al final (o antes de otra), o la cambia si llega su clave.
-export const guardarTarea = (db: Db, p: Persona, equipoId: string, proyectoId: string, d: DatosTarea) =>
-  cambiarTareas(db, p, equipoId, proyectoId, (tareas, conRespuestas) => {
+// Crea una tarea al final (o antes de otra), o la cambia si llega su clave. Si llega persona, también la asigna.
+export const guardarTarea = async (db: Db, p: Persona, equipoId: string, proyectoId: string, d: DatosTarea): Promise<Resultado> => {
+  const persona = d.persona === undefined || d.persona === null ? undefined : String(d.persona);
+  if (persona && !ID.test(persona)) return no("datos");
+  if (persona) {
+    const [m] = await db`select 1 from equipo_miembros where id = ${persona} and equipo_id = ${equipoId} and archivado_at is null`;
+    if (!m) return no("datos");
+  }
+  let guardada = "";
+  const r = await cambiarTareas(db, p, equipoId, proyectoId, (tareas, conRespuestas) => {
     const titulo = texto(d.titulo, 160), instrucciones = texto(d.instrucciones, MAX_INSTRUCCIONES);
     const rol = typeof d.rol === "string" && Object.hasOwn(ROLES_TAREA, d.rol) ? (d.rol as Rol) : undefined;
     const modo = d.modo === "cada-uno" ? "cada-uno" : "una";
-    if (!titulo || !instrucciones || !rol) return undefined;
     const clave = texto(d.clave, 60);
     const i = clave ? tareas.findIndex((t) => t.clave === clave) : -1;
     if (clave && i < 0) return undefined;
     const vieja = i >= 0 ? tareas[i] : undefined;
+    // Una tarea con fecha (T1) puede no tener instrucciones: el título basta.
+    if (!titulo || !rol || (!instrucciones && !vieja?.vence && !esFechaValida(d.vence))) return undefined;
     const bloqueada = vieja ? conRespuestas.has(vieja.clave) : false;
     const tarea: Tarea = {
       clave: vieja?.clave ?? claveDe(titulo, tareas.map((t) => t.clave)),
@@ -154,14 +173,29 @@ export const guardarTarea = (db: Db, p: Persona, equipoId: string, proyectoId: s
       ...(texto(d.copiar, MAX_COPIAR) ? { copiar: texto(d.copiar, MAX_COPIAR) } : {}),
       listoCuando: texto(d.listoCuando, MAX_LISTO),
       campos: bloqueada ? vieja!.campos : leerCampos(d.campos, vieja?.campos),
+      // Lo de T1 se conserva al editar con el formulario completo, que no lo muestra todo.
+      ...(vieja?.entrega ? { entrega: vieja.entrega } : {}),
+      ...(vieja?.origen ? { origen: vieja.origen } : {}),
+      ...(vieja?.creadaPor ? { creadaPor: vieja.creadaPor } : {}),
     };
+    const vence = d.vence === undefined ? vieja?.vence : esFechaValida(d.vence) ? d.vence : undefined;
+    if (d.vence !== undefined && d.vence !== "" && d.vence !== null && !esFechaValida(d.vence)) return undefined;
+    if (vence) tarea.vence = vence;
     if (vieja) tareas[i] = tarea;
     else {
       const antes = tareas.findIndex((t) => t.clave === d.antesDe);
       tareas.splice(antes >= 0 ? antes : tareas.length, 0, tarea);
     }
+    guardada = tarea.clave;
     return tareas;
   });
+  if (!r.ok || persona === undefined) return r;
+  if (persona === "") await db`delete from equipo_asignaciones where equipo_id = ${equipoId} and proyecto_id = ${proyectoId} and tarea_clave = ${guardada}`;
+  else await db`
+    insert into equipo_asignaciones (equipo_id, proyecto_id, tarea_clave, miembro_id) values (${equipoId}, ${proyectoId}, ${guardada}, ${persona})
+    on conflict (proyecto_id, tarea_clave) do update set miembro_id = excluded.miembro_id`;
+  return r;
+};
 
 // Sube o baja una tarea un puesto. El orden importa: la siguiente tarea es la primera que falta.
 export const moverTarea = (db: Db, p: Persona, equipoId: string, proyectoId: string, clave: unknown, hacia: unknown) =>
@@ -181,4 +215,122 @@ export const quitarTarea = async (db: Db, p: Persona, equipoId: string, proyecto
   });
   if (r.ok) await db`delete from equipo_asignaciones where equipo_id = ${equipoId} and proyecto_id = ${proyectoId} and tarea_clave = ${String(clave)}`;
   return r;
+};
+
+// Quién puede crear tareas y cambiar su persona y fecha (T1): quien administra la plataforma, o el Administrador
+// de la empresa en su equipo con el acceso vigente. El líder de área llega en T3.
+const puedeCrear = async (db: Db, p: Persona, equipoId: string): Promise<Resultado> => {
+  if (!ID.test(equipoId)) return no("no-encontrado");
+  if (await esAdmin(db, p)) return (await equipoActivo(db, equipoId)) ? { ok: true } : no("no-encontrado");
+  const a = await accesoEquipo(db, p, equipoId);
+  if (!a) return no("no-encontrado");
+  if (a.rol !== "lider") return no("sin-permiso");
+  return a.vencido ? no("vencido") : { ok: true };
+};
+
+// Con qué rol queda una tarea según la persona a la que se asigna. Solo cuenta si un día se le quita la persona.
+const rolDeTarea = (rol: string): Rol => (rol === "lider" || rol === "responsable" ? rol : "integrante");
+
+export interface DatosTareaRapida {
+  titulo: unknown; persona: unknown; vence: unknown;
+  instrucciones?: unknown; copiar?: unknown; revision?: unknown; entrega?: unknown; listoCuando?: unknown;
+}
+
+// T4 (ritmo): cuántas tareas sin terminar tiene la persona con fecha en esa misma semana, sin contar la nueva.
+// Es un aviso suave: no impide crearla.
+const tareasEnSemana = async (db: Db, equipoId: string, miembroId: string, vence: string, sin: { proyecto: string; clave: string }) => {
+  const lunes = lunesDe(vence);
+  const [asignadas, proyectos, listas] = await Promise.all([
+    db`select proyecto_id, tarea_clave from equipo_asignaciones where equipo_id = ${equipoId} and miembro_id = ${miembroId}`,
+    db`select id, tareas from equipo_proyectos where equipo_id = ${equipoId}`,
+    db`select proyecto_id, tarea_clave from equipo_respuestas where equipo_id = ${equipoId} and estado = 'lista'`,
+  ]);
+  return asignadas.filter((x) => {
+    if (x.proyecto_id === sin.proyecto && x.tarea_clave === sin.clave) return false;
+    if (listas.some((l) => l.proyecto_id === x.proyecto_id && l.tarea_clave === x.tarea_clave)) return false;
+    const t = (proyectos.find((p) => p.id === x.proyecto_id)?.tareas as Tarea[] | undefined)?.find((y) => y.clave === x.tarea_clave);
+    return Boolean(t?.vence && lunesDe(t.vence) === lunes);
+  }).length;
+};
+
+// T1. Una tarea en una línea: título, persona y fecha. Queda de una respuesta, asignada a esa persona, al final del proyecto.
+// La tarea y su persona se escriben en una sola instrucción, y solo si nadie cambió las tareas en el medio.
+export const crearTareaRapida = async (
+  db: Db, p: Persona, equipoId: string, proyectoId: string, d: DatosTareaRapida,
+): Promise<Resultado<{ clave: string; yaTenia: number }>> => {
+  const g = await puedeCrear(db, p, equipoId);
+  if (!g.ok) return g;
+  const titulo = texto(d.titulo, 160), persona = typeof d.persona === "string" ? d.persona : "";
+  if (!ID.test(proyectoId) || !titulo || !ID.test(persona) || !esFechaValida(d.vence)) return no("datos");
+  const vence = d.vence;
+  const [m] = await db`select id, rol from equipo_miembros where id = ${persona} and equipo_id = ${equipoId} and archivado_at is null`;
+  if (!m) return no("datos");
+  const entrega = leerEntrega(d.entrega);
+  // Dos intentos: si otra persona cambió las tareas justo en ese momento, se vuelve a leer y se agrega encima.
+  for (let intento = 0; intento < 2; intento++) {
+    const [x] = await db`select tareas from equipo_proyectos where id = ${proyectoId} and equipo_id = ${equipoId}`;
+    if (!x) return no("no-encontrado");
+    const viejas = x.tareas as Tarea[];
+    const copiar = texto(d.copiar, MAX_COPIAR);
+    const tarea: Tarea = {
+      clave: claveDe(titulo, viejas.map((t) => t.clave)),
+      titulo, rol: rolDeTarea(m.rol as string), modo: "una", revision: si(d.revision),
+      instrucciones: texto(d.instrucciones, MAX_INSTRUCCIONES),
+      ...(copiar ? { copiar } : {}),
+      listoCuando: texto(d.listoCuando, MAX_LISTO),
+      campos: camposDeEntrega(entrega),
+      vence, entrega, origen: "manual", creadaPor: p.email,
+    };
+    const f = await db`
+      with u as (
+        update equipo_proyectos set tareas = ${JSON.stringify([...viejas, tarea])}::jsonb
+        where id = ${proyectoId} and equipo_id = ${equipoId} and tareas = ${JSON.stringify(viejas)}::jsonb
+        returning equipo_id, id)
+      insert into equipo_asignaciones (equipo_id, proyecto_id, tarea_clave, miembro_id)
+      select equipo_id, id, ${tarea.clave}, ${persona}::uuid from u
+      on conflict (proyecto_id, tarea_clave) do update set miembro_id = excluded.miembro_id
+      returning miembro_id`;
+    if (f.length) {
+      return { ok: true, clave: tarea.clave, yaTenia: await tareasEnSemana(db, equipoId, persona, vence, { proyecto: proyectoId, clave: tarea.clave }) };
+    }
+  }
+  return no("datos");
+};
+
+// Cambiar la persona y la fecha de una tarea que ya existe. Sin persona, vuelve a ser de quien tenga el rol.
+// Sin fecha, la tarea deja de salir en Semana. Lo puede hacer quien puede crear tareas.
+export const cambiarPersonaYFecha = async (
+  db: Db, p: Persona, equipoId: string, proyectoId: string, clave: unknown, d: { persona?: unknown; vence?: unknown },
+): Promise<Resultado> => {
+  const g = await puedeCrear(db, p, equipoId);
+  if (!g.ok) return g;
+  if (!ID.test(proyectoId) || typeof clave !== "string") return no("datos");
+  const persona = d.persona === "" || d.persona === null || d.persona === undefined ? null : String(d.persona);
+  if (persona !== null && !ID.test(persona)) return no("datos");
+  if (d.vence !== undefined && d.vence !== "" && !esFechaValida(d.vence)) return no("datos");
+  if (persona) {
+    const [m] = await db`select 1 from equipo_miembros where id = ${persona} and equipo_id = ${equipoId} and archivado_at is null`;
+    if (!m) return no("datos");
+  }
+  const [x] = await db`select tareas from equipo_proyectos where id = ${proyectoId} and equipo_id = ${equipoId}`;
+  const viejas = x?.tareas as Tarea[] | undefined;
+  const i = viejas?.findIndex((t) => t.clave === clave) ?? -1;
+  if (!viejas || i < 0) return no("no-encontrado");
+  if (d.vence !== undefined) {
+    const nuevas = structuredClone(viejas);
+    if (esFechaValida(d.vence)) nuevas[i]!.vence = d.vence;
+    else delete nuevas[i]!.vence;
+    const f = await db`
+      update equipo_proyectos set tareas = ${JSON.stringify(nuevas)}::jsonb
+      where id = ${proyectoId} and equipo_id = ${equipoId} and tareas = ${JSON.stringify(viejas)}::jsonb returning id`;
+    if (!f.length) return no("datos");
+  }
+  if (d.persona !== undefined) {
+    if (persona === null) await db`delete from equipo_asignaciones where equipo_id = ${equipoId} and proyecto_id = ${proyectoId} and tarea_clave = ${clave}`;
+    else await db`
+      insert into equipo_asignaciones (equipo_id, proyecto_id, tarea_clave, miembro_id)
+      values (${equipoId}, ${proyectoId}, ${clave}, ${persona})
+      on conflict (proyecto_id, tarea_clave) do update set miembro_id = excluded.miembro_id`;
+  }
+  return { ok: true };
 };

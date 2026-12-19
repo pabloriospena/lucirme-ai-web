@@ -1,6 +1,8 @@
 // Equipo de ejemplo para revisar el diseño de LuciRMe Teams sin entrar (lienzo Equipos rediseño, 17 dic 2026).
 // Lo usan las páginas reales del equipo cuando el equipo es "demo-rediseno", solo en vistas previas y en local:
 // en producción esas páginas no lo leen. Nombres, textos y cifras son de ejemplo, no de un cliente.
+import { hoyBogota, lunesDe, sumarDias } from "../lib/equipo-tareas.ts";
+
 export const DEMO_EQUIPO = "demo-rediseno";
 export const esDemo = (equipo: string) => equipo === DEMO_EQUIPO && process.env.VERCEL_ENV !== "production";
 
@@ -30,8 +32,29 @@ const tarea = (clave: string, titulo: string, rol: string, estado: string, extra
   ...extra,
 });
 
-export const demoProyecto = (rol: "lider" | "integrante" = "lider") => {
+// Tareas creadas en la demo con Escribe una tarea (T1). Viven en una cookie del navegador de quien prueba, no en la base.
+export const DEMO_COOKIE = "lucirme-demo-tareas";
+export type TareaDemo = { titulo: string; persona: string; vence: string; revision?: boolean; instrucciones?: string };
+export const leerDemo = (valor?: string): TareaDemo[] => {
+  try {
+    const v = JSON.parse(valor ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x?.titulo === "string" && typeof x?.persona === "string" && typeof x?.vence === "string").slice(-12) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const demoProyecto = (rol: "lider" | "integrante" = "lider", creadas: TareaDemo[] = []) => {
   const yo = rol === "lider" ? "m1" : "m2";
+  // Fechas de ejemplo alrededor de hoy, para ver Semana y Atrasada (T2).
+  const hoy = hoyBogota();
+  const viernes = sumarDias(lunesDe(hoy), 4);
+  const persona = (id: string) => miembros.filter((m) => m.id === id).map((m) => ({ id: m.id, nombre: m.nombre }));
+  const asignada = (clave: string, titulo: string, id: string, vence: string, extra: Record<string, unknown> = {}) =>
+    tarea(clave, titulo, "integrante", "pendiente", {
+      aCargo: persona(id), asignada: id, vence, instrucciones: "", listoCuando: "",
+      puedoEntregar: id === yo, meFalta: id === yo, ...extra,
+    });
   const integrantes = miembros.filter((m) => m.rol === "integrante").map((m) => ({ id: m.id, nombre: m.nombre }));
   const enviadas = [
     { miembroId: "m4", nombre: "Tomás Vela", datos: { enlace: "Respuesta de ejemplo" }, estado: "en-revision", nota: "" },
@@ -51,11 +74,17 @@ export const demoProyecto = (rol: "lider" | "integrante" = "lider") => {
     tarea("instrucciones", "Poner las instrucciones", "responsable", "pendiente", { aCargo: [{ id: "m3", nombre: "Carla Gómez" }] }),
     tarea("probar", "Probar con un caso real", "integrante", "pendiente", { modo: "cada-uno", quienes: "integrantes", aCargo: integrantes }),
     tarea("ajustar", "Ajustar y aprobar", "lider", "pendiente", { aCargo: [{ id: "m1", nombre: "Ana Ruiz" }], revision: false }),
+    asignada("medir", "Medir cuánto tiempo ahorra", "m2", sumarDias(hoy, -1)),
+    asignada("cartera", "Probar el prompt de cartera", "m4", hoy, { estado: "en-curso" }),
+    asignada("compartir", "Compartir el resultado con el equipo", "m5", viernes > hoy ? viernes : sumarDias(hoy, 1)),
+    asignada("plantilla", "Guardar la plantilla en la carpeta", "m3", sumarDias(hoy, 2), { estado: "lista", hechas: 1 }),
+    asignada("leer", "Leer la guía de la sesión", "m2", sumarDias(lunesDe(hoy), 8)),
+    ...creadas.map((c, i) => asignada(`creada-${i + 1}`, c.titulo, c.persona, c.vence, { revision: Boolean(c.revision), instrucciones: c.instrucciones ?? "" })),
   ];
   return {
     id: ID_PROYECTO, titulo: "Tu equipo deja de explicarle lo mismo a la IA", intro: "Texto de ejemplo de la introducción del proyecto guiado.",
     tareas, siguiente: "contexto", esperando: undefined, yo,
-    progreso: { listas: 2, total: tareas.length },
+    progreso: { listas: tareas.filter((t) => t.estado === "lista").length, total: tareas.length },
   };
 };
 

@@ -1,0 +1,52 @@
+---
+// T2. Por persona: una columna por persona con sus tareas y sus estados. En el teléfono, una persona a la vez (se desliza).
+// El estado de una tarea de cada uno solo sale si ya se puede ver hoy: el Administrador ve todo; el resto, lo suyo.
+import Estado from "./Estado.astro";
+import FechaTarea from "./FechaTarea.astro";
+import { estadoDe, hoyBogota, porPersona } from "../../lib/equipo-tareas.ts";
+import { ROLES } from "../../lib/equipos.ts";
+
+interface Props { p: any; miembros: { id: string; nombre: string; rol: keyof typeof ROLES }[]; ruta: string; yo?: string; veoTodo?: boolean }
+const { p, miembros, ruta, yo, veoTodo = false } = Astro.props;
+// Sin respuesta, una tarea de cada uno está pendiente; eso solo se afirma si se pueden ver las respuestas de esa persona.
+const estadoPara = (t: any, id: string) => estadoDe(t, id) ?? (veoTodo || id === yo ? "pendiente" : undefined);
+const hoy = hoyBogota();
+const { personas, sinDueno } = porPersona(p.tareas as any[], miembros);
+const columnas = [...personas, ...(sinDueno.length ? [{ id: "", nombre: "Sin dueño", rol: undefined, tareas: sinDueno }] : [])];
+const iniciales = (t = "") => t.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
+---
+<p class="text-sm text-v2-cuerpo lg:hidden">Desliza para ver a cada persona.</p>
+<div class="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] lg:overflow-visible lg:px-0">
+  {columnas.map((c) => {
+    const pendientes = c.tareas.filter((t: any) => (c.id ? estadoPara(t, c.id) ?? t.estado : t.estado) !== "lista").length;
+    return (
+      <section class="flex w-[85%] flex-none snap-start flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-4 sm:w-[60%] lg:w-auto" aria-label={c.nombre}>
+        <div class="flex items-center gap-2.5">
+          <span class:list={["grid h-9 w-9 flex-none place-items-center rounded-full text-xs font-bold", c.id ? "bg-v2-chip" : "border border-dashed border-v2-control text-v2-cuerpo"]} aria-hidden="true">{c.id ? iniciales(c.nombre) : "?"}</span>
+          <div class="min-w-0 flex-1">
+            <h3 class="truncate text-[15px] font-bold">{c.id === yo ? `${c.nombre} (tú)` : c.nombre}</h3>
+            <p class="text-[13px] text-v2-suave">{c.rol ? ROLES[c.rol as keyof typeof ROLES] : "Nadie tiene ese rol todavía"}{c.tareas.length > 0 && ` · ${pendientes} por hacer`}</p>
+          </div>
+        </div>
+        {c.tareas.length === 0 ? <p class="text-sm text-v2-cuerpo">Sin tareas en este proyecto.</p> : (
+          <ul class="flex flex-col gap-2">
+            {c.tareas.map((t: any) => {
+              const estado = c.id ? estadoPara(t, c.id) : t.estado;
+              return (
+                <li>
+                  <a href={`${ruta}/${t.clave}`} class="flex flex-col gap-1.5 rounded-[14px] border-[0.8px] border-v2-borde bg-v2-lienzo px-3 py-2.5 hover:border-v2-accion">
+                    <span class:list={["text-sm font-semibold leading-snug", estado === "lista" && "text-v2-cuerpo line-through decoration-v2-borde"]}>{t.titulo}</span>
+                    <span class="flex flex-wrap items-center gap-1.5">
+                      {estado && <Estado estado={estado} />}
+                      <FechaTarea vence={t.vence} estado={estado ?? t.estado} hoy={hoy} />
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    );
+  })}
+</div>

@@ -3,11 +3,13 @@
 // Una tarea con respuestas no cambia su modo ni sus campos: el formulario los muestra fijos.
 import { escribirCampos, MAX_COPIAR, MAX_INSTRUCCIONES, MAX_LISTO, ROLES_TAREA } from "../../lib/equipo-editar.ts";
 import { campo, principal, secundario } from "../../lib/portal-vista.ts";
-const { proyecto, tarea } = Astro.props as {
+const { proyecto, tarea, miembros = [] } = Astro.props as {
   proyecto: string;
+  miembros?: { id: string; nombre: string }[];
   tarea?: {
     clave: string; titulo: string; rol: string; modo: string; quienes?: string; revision: boolean; instrucciones: string;
-    copiar?: string; listoCuando: string; campos: { clave: string; etiqueta: string; tipo: "texto" | "fecha" }[]; respuestas: number;
+    copiar?: string; listoCuando: string; campos: { clave: string; etiqueta: string; tipo: "texto" | "fecha" | "enlace" }[]; respuestas: number;
+    vence?: string; asignada?: string;
   };
 };
 const fijo = (tarea?.respuestas ?? 0) > 0;
@@ -31,11 +33,24 @@ const rol = tarea?.rol === "lider-area" ? "integrante" : (tarea?.rol ?? "integra
     </label>
   </div>
   {fijo && <p class="-mt-1 text-sm text-v2-cuerpo">Ya tiene respuestas: el modo y los campos quedan como están.</p>}
+  <div class="flex flex-wrap gap-2">
+    {miembros.length > 0 && (
+      <label class="min-w-0 flex-1 basis-[200px] text-sm font-semibold">Persona, opcional
+        <select name="persona" class={campo}>
+          <option value="" selected={!tarea?.asignada}>Según el rol</option>
+          {miembros.map((m) => <option value={m.id} selected={tarea?.asignada === m.id}>{m.nombre}</option>)}
+        </select>
+      </label>
+    )}
+    <label class="min-w-0 flex-1 basis-[200px] text-sm font-semibold">Fecha límite, opcional
+      <input type="date" name="vence" value={tarea?.vence ?? ""} class={campo} />
+    </label>
+  </div>
   <label class="flex min-h-11 items-center gap-2 text-sm">
     <input type="checkbox" name="revision" checked={tarea ? tarea.revision : true} class="h-5 w-5" />El administrador la revisa antes de darla por lista
   </label>
-  <label class="text-sm font-semibold">Qué hacer
-    <textarea name="instrucciones" required rows="6" maxlength={MAX_INSTRUCCIONES} class={`${campo} py-3`}>{tarea?.instrucciones ?? ""}</textarea>
+  <label class="text-sm font-semibold">Qué hacer{tarea?.vence ? ", opcional" : ""}
+    <textarea name="instrucciones" required={!tarea?.vence} rows="6" maxlength={MAX_INSTRUCCIONES} class={`${campo} py-3`}>{tarea?.instrucciones ?? ""}</textarea>
   </label>
   <p class="-mt-1 text-sm text-v2-cuerpo">Respeta los saltos de línea. Hasta {MAX_INSTRUCCIONES.toLocaleString("es-CO")} caracteres.</p>
   <label class="text-sm font-semibold">Texto para copiar, opcional
