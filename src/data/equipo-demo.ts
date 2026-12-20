@@ -15,10 +15,18 @@ const miembros = [
 ];
 const ID_PROYECTO = "proyecto-demo";
 
-export const demoEquipo = (rol: "lider" | "integrante" = "lider") => ({
-  id: DEMO_EQUIPO, nombre: "Equipo de ejemplo", rol, miembroId: rol === "lider" ? "m1" : "m2",
+// T3. Con ?rol=lider-area, Tomás es líder de Ventas. Bruno también es de Ventas; Carla y Lucía son de otras áreas.
+export type RolDemo = "lider" | "integrante" | "lider-area";
+export const leerRolDemo = (v: string | null): RolDemo => (v === "integrante" || v === "lider-area" ? v : "lider");
+const YO: Record<RolDemo, string> = { lider: "m1", integrante: "m2", "lider-area": "m4" };
+const AREAS_DEMO: Record<string, string | null> = { m1: null, m2: "ventas", m3: "operaciones", m4: "ventas", m5: "marketing" };
+
+export const demoEquipo = (rol: RolDemo = "lider") => ({
+  id: DEMO_EQUIPO, nombre: "Equipo de ejemplo", rol, miembroId: YO[rol],
   vencido: false, hasta: "2027-03-31",
-  miembros,
+  miembros: rol === "lider-area" ? miembros.map((m) => (m.id === "m4" ? { ...m, rol: "lider-area" as const } : m)) : miembros,
+  area: rol === "lider-area" ? "ventas" : undefined,
+  areas: rol === "lider-area" ? AREAS_DEMO : {} as Record<string, string | null>,
   proyectos: [{ id: ID_PROYECTO, titulo: "Tu equipo deja de explicarle lo mismo a la IA", intro: "Texto de ejemplo de la introducción del proyecto guiado." }],
 });
 
@@ -44,8 +52,8 @@ export const leerDemo = (valor?: string): TareaDemo[] => {
   }
 };
 
-export const demoProyecto = (rol: "lider" | "integrante" = "lider", creadas: TareaDemo[] = []) => {
-  const yo = rol === "lider" ? "m1" : "m2";
+export const demoProyecto = (rol: RolDemo = "lider", creadas: TareaDemo[] = []) => {
+  const yo = YO[rol];
   // Fechas de ejemplo alrededor de hoy, para ver Semana y Atrasada (T2).
   const hoy = hoyBogota();
   const viernes = sumarDias(lunesDe(hoy), 4);

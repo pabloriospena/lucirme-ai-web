@@ -14,7 +14,7 @@ import { DIAS_AVISO, diasPara, ESTADOS, PLANTILLA } from "../../../lib/equipos-v
 import { estadoEmpresa } from "../../../lib/empresas.ts";
 import { sincronizarPlan } from "../../../lib/pagos-teams.ts";
 import { lecturaSemana, verEvidencias } from "../../../lib/equipo-evidencias.ts";
-import { DEMO_COOKIE, demoEquipo, demoLectura, demoProyecto, esDemo, leerDemo } from "../../../data/equipo-demo.ts";
+import { DEMO_COOKIE, demoEquipo, demoLectura, demoProyecto, esDemo, leerDemo, leerRolDemo } from "../../../data/equipo-demo.ts";
 import FechaTarea from "../../../components/equipo/FechaTarea.astro";
 import { hoyBogota, misTareasSemana, resumenEquipo } from "../../../lib/equipo-tareas.ts";
 import CasoSemana from "../../../components/equipo/CasoSemana.astro";
@@ -32,7 +32,7 @@ const { equipo = "" } = Astro.params;
 const base = `/equipo/${equipo}`;
 // Equipo de ejemplo para revisar el diseño sin entrar. Solo en vistas previas y en local (src/data/equipo-demo.ts).
 const demo = esDemo(equipo);
-const rolDemo = Astro.url.searchParams.get("rol") === "integrante" ? "integrante" : "lider";
+const rolDemo = leerRolDemo(Astro.url.searchParams.get("rol"));
 const persona = demo ? { email: "demo@ejemplo.invalid" } : await personaPortal(Astro.locals);
 if (persona && !demo && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
 const db = persona && !demo ? sql() : undefined;
@@ -94,7 +94,7 @@ const resumen = e && lider && !e.vencido && proyectos.length > 0 ? resumenEquipo
 const verResumen = Astro.url.searchParams.get("ver");
 const listaResumen = resumen ? (verResumen === "revisar" ? resumen.porRevisar : verResumen === "sindueno" ? resumen.sinDueno : verResumen === "atrasadas" ? resumen.atrasadas : resumen.estaSemana) : [];
 const tituloLista = { atrasadas: "Atrasadas", revisar: "Por revisar", sindueno: "Sin dueño" }[verResumen ?? ""] ?? "Vence esta semana";
-const conRol = demo && rolDemo === "integrante" ? "rol=integrante&" : "";
+const conRol = demo && rolDemo !== "lider" ? `rol=${rolDemo}&` : "";
 // Para seguir (Plan con IA, cortes 3 y 4, 19 dic 2026): debajo de Mis tareas de esta semana, para el Administrador con el
 // acceso vigente. Sugerencias por reglas del catálogo, con su avance. Si no cargan, el inicio sigue igual.
 let paraSeguir: DatosParaSeguir | undefined;
@@ -182,7 +182,7 @@ const enEspera = proyectos.flatMap((x) => {
           <div class="flex flex-col gap-2">
             <p class="font-semibold">Todo al día.</p>
             <p class="text-sm text-v2-cuerpo">{resumen.conFecha ? "Nada atrasado ni por revisar." : "Ponle persona y fecha a las tareas para verlas aquí."}</p>
-            <a href={`${base}/${proyectos[0]!.id}${demo && rolDemo === "integrante" ? "?rol=integrante" : ""}`} class={`${secundario} self-start`}>Escribe una tarea</a>
+            <a href={`${base}/${proyectos[0]!.id}${demo && rolDemo !== "lider" ? `?rol=${rolDemo}` : ""}`} class={`${secundario} self-start`}>Escribe una tarea</a>
           </div>
         ) : (
           <div class="flex flex-col gap-2">

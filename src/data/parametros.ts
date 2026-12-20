@@ -8,7 +8,7 @@
 // Un parámetro pendiente es una regla que la web ya usa pero que Pablo todavía no decidió como parámetro. Su valor
 // es el de hoy en el código. No se inventa ninguno.
 
-export const VERSION_PARAMETROS = 1;
+export const VERSION_PARAMETROS = 2;
 export const FECHA_PARAMETROS = "2026-12-19";
 
 export type EspacioParametro = "personas" | "empresas" | "proyectos";
@@ -37,9 +37,9 @@ export const PARAMETROS = {
     /** P2. Gratis antes que pago y terminar un camino antes de abrir otro. */
     gratisAntesQuePago: true,
     terminarCaminoAntesDeOtro: true,
-    /** P3, pendiente. Hasta cuántos caminos lleva una ruta. Es la regla 2 de la ruta, publicada el 17 dic. */
+    /** P3. Hasta cuántos caminos lleva una ruta a la vez. Es la regla 2 de la ruta, publicada el 17 dic. */
     maxCaminos: 2,
-    /** P4, pendiente. Pasos por semana según el tiempo que la persona le da. Es la regla 4 de la ruta. */
+    /** P4. Pasos por semana según el tiempo que la persona dijo tener. Es la regla 4 de la ruta. */
     pasosPorSemana: { "15m": 1, "1h": 2, "2h": Infinity } as Record<string, number>,
     /** P5. Textos en la IA de cada persona y versión gratis si no usa ninguna. */
     textosEnSuIa: true,
@@ -56,8 +56,9 @@ export const PARAMETROS = {
     diasSinVolverDescartada: 30,
     /** P9. Solo herramientas de la web y del catálogo de conectores. */
     soloHerramientasDelCatalogo: true,
-    /** P12, pendiente. Tope de sugerencias con IA. Sin valor hasta que Pablo decida. */
-    sugerenciasIaPorSemana: undefined as number | undefined,
+    /** P12. Sugerencias con IA a lo sumo 1 vez por semana por cuenta, y sin IA para quien no tiene cuenta. */
+    sugerenciasIaPorSemana: 1,
+    iaSoloConCuenta: true,
   },
   teams: {
     /** T1. Quién crea tareas. */
@@ -93,6 +94,8 @@ const dic19 = (palabras: string) => ({ fecha: "2026-12-19", palabras });
 const CUATRO = dic19("Las cuatro como sugieres");
 const TRES_TEAMS = dic19("Las tres como sugieres");
 const TRES_PORTAL = dic19("Los tres como sugieres");
+// P3, P4 y P12 de personas, decididos el 19 dic 2026 a las 22:18 UTC con las mismas palabras que T1 a T3.
+const TRES_PERSONAS = dic19("Las tres como sugieres");
 
 /** Los parámetros en texto, en el orden de Notion. Es lo que ve Pablo en Cómo se arma tu plan. */
 export const LISTA_PARAMETROS: Parametro[] = [
@@ -100,9 +103,9 @@ export const LISTA_PARAMETROS: Parametro[] = [
     valor: `Hacer el primer paso en ${PARAMETROS.personas.diasPrimerPaso} días.`, usaHoy: "Todavía no se usa. Lo leerán las sugerencias y la medición." },
   { id: "P2", espacio: "personas", nombre: "Prioridad del contenido", estado: "decidido", decision: CUATRO,
     valor: "Gratis antes que pago. Terminar un camino antes de abrir otro.", usaHoy: "Ruta de personas, solo pasos gratis y el candado al final de cada camino." },
-  { id: "P3", espacio: "personas", nombre: "Tamaño de la ruta", estado: "pendiente",
-    valor: `Hasta ${PARAMETROS.personas.maxCaminos} caminos, como la regla 2 de la ruta publicada el 17 dic.`, usaHoy: "Ruta de personas." },
-  { id: "P4", espacio: "personas", nombre: "Ritmo", estado: "pendiente",
+  { id: "P3", espacio: "personas", nombre: "Tamaño de la ruta", estado: "decidido", decision: TRES_PERSONAS,
+    valor: `Hasta ${PARAMETROS.personas.maxCaminos} caminos a la vez, como la regla 2 de la ruta publicada el 17 dic.`, usaHoy: "Ruta de personas." },
+  { id: "P4", espacio: "personas", nombre: "Ritmo", estado: "decidido", decision: TRES_PERSONAS,
     valor: "1 paso a la semana con 15 minutos, 2 con 1 hora y un camino por semana con más de 2 horas, como la regla 4 de la ruta.", usaHoy: "Ruta de personas." },
   { id: "P5", espacio: "personas", nombre: "IA de cada quien", estado: "decidido", decision: CUATRO,
     valor: "Textos y versiones en la IA de cada persona. Si no usa ninguna, una versión gratis sin pagar nada.", usaHoy: "Plan de Teams, en el texto que se le manda a la IA." },
@@ -116,8 +119,8 @@ export const LISTA_PARAMETROS: Parametro[] = [
     valor: "Solo las de la web y las del catálogo de conectores. Una nueva entra con el sí de Pablo.", usaHoy: "Plan de Teams, que solo acepta conectores del catálogo." },
   { id: "P10", espacio: "personas", nombre: "Qué nunca hace la IA", estado: "decidido", decision: CUATRO,
     valor: "Inventar datos, casos ni resultados. Prometer horas de Pablo. Mencionar la comunidad mientras no exista.", usaHoy: "Plan de Teams, en el texto que se le manda a la IA y en la limpieza de lo que devuelve." },
-  { id: "P12", espacio: "personas", nombre: "Tope de sugerencias con IA", estado: "pendiente",
-    valor: "Sin decidir. La propuesta era a lo sumo 1 vez por semana por cuenta y sin IA para quien no tiene cuenta.", usaHoy: "Todavía no se usa." },
+  { id: "P12", espacio: "personas", nombre: "Tope de sugerencias con IA", estado: "decidido", decision: TRES_PERSONAS,
+    valor: `Sugerencias con IA a lo sumo ${PARAMETROS.personas.sugerenciasIaPorSemana} vez por semana por cuenta. Sin IA para quien no tiene cuenta.`, usaHoy: "Todavía no se usa. Entra con las sugerencias con IA (corte 5)." },
 
   { id: "T1", espacio: "empresas", nombre: "Quién crea tareas", estado: "decidido", decision: TRES_TEAMS,
     valor: "Pablo, el Administrador de la empresa y el líder de área en su área.", usaHoy: "Pablo y el Administrador ya crean tareas. El líder de área entra con el corte T3." },

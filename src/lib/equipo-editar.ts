@@ -6,10 +6,12 @@
 // 4. Una tarea con respuestas no se quita ni cambia sus campos o su modo, para no dejar respuestas huérfanas.
 // 5. Cada cambio a las tareas se escribe solo si nadie las cambió entre la lectura y la escritura.
 // 6. Cortes T1 y T2 (19 dic 2026): una tarea se crea con título, persona y fecha. La crean quien administra la plataforma
-//    (en este panel) y el Administrador de la empresa (dentro del equipo). El líder de área llega en T3.
+//    (en este panel) y el Administrador de la empresa (dentro del equipo).
+// 7. Corte T3 (19 dic 2026): el líder de área también crea tareas, solo para personas de su área y para sí mismo, y solo
+//    cambia persona y fecha de las que creó o están asignadas a alguien de su área. La tarea guarda el área de la persona.
 import { esAdmin, type Db, type Persona } from "./portal.ts";
 import { accesoEquipo, type Campo, type Resultado, type Rol, type Tarea } from "./equipos.ts";
-import { camposDeEntrega, esFechaValida, leerEntrega, lunesDe } from "./equipo-tareas.ts";
+import { camposDeEntrega, esFechaValida, leerEntrega, lunesDe, puedeAsignarA, puedeEditarTarea, type Alcance } from "./equipo-tareas.ts";
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_INSTRUCCIONES = 4000, MAX_COPIAR = 4000, MAX_LISTO = 600, MAX_INTRO = 2000;
@@ -219,13 +221,17 @@ export const quitarTarea = async (db: Db, p: Persona, equipoId: string, proyecto
 
 // Quién puede crear tareas y cambiar su persona y fecha (T1): quien administra la plataforma, o el Administrador
 // de la empresa en su equipo con el acceso vigente. El líder de área llega en T3.
-const puedeCrear = async (db: Db, p: Persona, equipoId: string): Promise<Resultado> => {
+const puedeCrear = async (db: Db, p: Persona, equipoId: string): Promise<Resultado<{ alcance: Alcance }>> => {
   if (!ID.test(equipoId)) return no("no-encontrado");
-  if (await esAdmin(db, p)) return (await equipoActivo(db, equipoId)) ? { ok: true } : no("no-encontrado");
+  if (await esAdmin(db, p)) return (await equipoActivo(db, equipoId)) ? { ok: true, alcance: { todo: true } } : no("no-encontrado");
   const a = await accesoEquipo(db, p, equipoId);
   if (!a) return no("no-encontrado");
-  if (a.rol !== "lider") return no("sin-permiso");
-  return a.vencido ? no("vencido") : { ok: true };
+  if (a.rol === "lider") return a.vencido ? no("vencido") : { ok: true, alcance: { todo: true } };
+  // T3. El líder de área, solo si ya tiene un área (se la asigna el Administrador en Tu equipo).
+  if (a.rol !== "lider-area") return no("sin-permiso");
+  const [m] = await db`select area from equipo_miembros where id = ${a.miembroId}`;
+  if (!m?.area) return no("sin-permiso");
+  return a.vencido ? no("vencido") : { ok: true, alcance: { todo: false, area: m.area as string, email: p.email, miembroId: a.miembroId } };
 };
 
 // Con qué rol queda una tarea según la persona a la que se asigna. Solo cuenta si un día se le quita la persona.
@@ -263,8 +269,9 @@ export const crearTareaRapida = async (
   const titulo = texto(d.titulo, 160), persona = typeof d.persona === "string" ? d.persona : "";
   if (!ID.test(proyectoId) || !titulo || !ID.test(persona) || !esFechaValida(d.vence)) return no("datos");
   const vence = d.vence;
-  const [m] = await db`select id, rol from equipo_miembros where id = ${persona} and equipo_id = ${equipoId} and archivado_at is null`;
+  const [m] = await db`select id, rol, area from equipo_miembros where id = ${persona} and equipo_id = ${equipoId} and archivado_at is null`;
   if (!m) return no("datos");
+  if (!puedeAsignarA(g.alcance, { id: m.id as string, area: m.area as string | null })) return no("sin-permiso");
   const entrega = leerEntrega(d.entrega);
   // Dos intentos: si otra persona cambió las tareas justo en ese momento, se vuelve a leer y se agrega encima.
   for (let intento = 0; intento < 2; intento++) {
@@ -280,6 +287,7 @@ export const crearTareaRapida = async (
       listoCuando: texto(d.listoCuando, MAX_LISTO),
       campos: camposDeEntrega(entrega),
       vence, entrega, origen: "manual", creadaPor: p.email,
+      ...(m.area ? { area: m.area as string } : {}),
     };
     const f = await db`
       with u as (
@@ -308,18 +316,36 @@ export const cambiarPersonaYFecha = async (
   const persona = d.persona === "" || d.persona === null || d.persona === undefined ? null : String(d.persona);
   if (persona !== null && !ID.test(persona)) return no("datos");
   if (d.vence !== undefined && d.vence !== "" && !esFechaValida(d.vence)) return no("datos");
+  let nueva: { id: string; area: string | null } | undefined;
   if (persona) {
-    const [m] = await db`select 1 from equipo_miembros where id = ${persona} and equipo_id = ${equipoId} and archivado_at is null`;
+    const [m] = await db`select id, area from equipo_miembros where id = ${persona} and equipo_id = ${equipoId} and archivado_at is null`;
     if (!m) return no("datos");
+    nueva = { id: m.id as string, area: (m.area as string | null) ?? null };
   }
   const [x] = await db`select tareas from equipo_proyectos where id = ${proyectoId} and equipo_id = ${equipoId}`;
   const viejas = x?.tareas as Tarea[] | undefined;
   const i = viejas?.findIndex((t) => t.clave === clave) ?? -1;
   if (!viejas || i < 0) return no("no-encontrado");
+  // T3. El líder de área solo toca lo que creó o lo de su área, y solo se lo pasa a alguien de su área. No la deja sin persona.
+  if (!g.alcance.todo) {
+    const [hoy] = await db`
+      select m.id, m.area from equipo_asignaciones a join equipo_miembros m on m.id = a.miembro_id
+      where a.equipo_id = ${equipoId} and a.proyecto_id = ${proyectoId} and a.tarea_clave = ${clave}`;
+    if (!puedeEditarTarea(g.alcance, viejas[i]!, hoy && { id: hoy.id as string, area: hoy.area as string | null })) return no("sin-permiso");
+    if (d.persona !== undefined && (!nueva || !puedeAsignarA(g.alcance, nueva))) return no("sin-permiso");
+  }
+  const nuevas = structuredClone(viejas);
+  const t = nuevas[i]!;
   if (d.vence !== undefined) {
-    const nuevas = structuredClone(viejas);
-    if (esFechaValida(d.vence)) nuevas[i]!.vence = d.vence;
-    else delete nuevas[i]!.vence;
+    if (esFechaValida(d.vence)) t.vence = d.vence;
+    else delete t.vence;
+  }
+  // La tarea guarda el área de su persona, para verla por área. Sin persona, sin área.
+  if (d.persona !== undefined) {
+    if (nueva?.area) t.area = nueva.area;
+    else delete t.area;
+  }
+  if (JSON.stringify(nuevas) !== JSON.stringify(viejas)) {
     const f = await db`
       update equipo_proyectos set tareas = ${JSON.stringify(nuevas)}::jsonb
       where id = ${proyectoId} and equipo_id = ${equipoId} and tareas = ${JSON.stringify(viejas)}::jsonb returning id`;
