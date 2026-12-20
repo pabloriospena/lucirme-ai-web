@@ -1,4 +1,5 @@
-// Cortes T1 y T2 de Teams (19 dic 2026): tarea en una línea con persona y fecha, y verla por lista, persona y semana.
+// Cortes T1, T2 y T3 de Teams (19 dic 2026): tarea en una línea con persona y fecha, verla por lista, persona y semana,
+// y el líder de área que crea y cambia tareas solo en su área.
 // Contra un Postgres real en memoria (PGlite). Los textos y las personas son de mentira.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,7 +15,7 @@ const leer = (n) => readFileSync(new URL(`../db/${n}`, import.meta.url), "utf8")
 
 const preparar = async () => {
   const pg = new PGlite();
-  for (const n of ["012_equipos.sql", "016_equipo_sesiones.sql", "027_equipo_contenido.sql"]) await pg.exec(leer(n));
+  for (const n of ["012_equipos.sql", "016_equipo_sesiones.sql", "018_equipo_invitar.sql", "020_equipo_evidencias.sql", "027_equipo_contenido.sql"]) await pg.exec(leer(n));
   await pg.exec("create table usuarios (id uuid primary key default gen_random_uuid(), clerk_user_id text)");
   const db = async (partes, ...valores) => (await pg.query(partes.reduce((s, x, i) => s + "$" + i + x), valores)).rows;
   await db`insert into portal_admins values (${PABLO.email})`;
@@ -170,4 +171,84 @@ test("cambiar persona y fecha, y el formulario completo conserva lo de T1", asyn
   assert.deepEqual([nueva.vence, nueva.aCargo.map((m) => m.nombre)], ["2026-12-30", ["Raúl"]]);
   const { otra } = await preparar().then(async (z) => ({ otra: z.otra }));
   assert.deepEqual(await X.guardarTarea(db, PABLO, a, pa, { titulo: "x", rol: "integrante", instrucciones: "y", persona: otra }), { ok: false, error: "datos" });
+});
+
+test("T3: el líder de área crea y cambia tareas solo en su área", async () => {
+  const { db, a, b, pa, pb, raul, eva, lia, otra } = await preparar();
+  const MIA = { email: "mia@a.co" }, SOL = { email: "sol@a.co" };
+  await E.agregarMiembro(db, LIA, a, { correo: MIA.email, nombre: "Mía", rol: "integrante" });
+  await E.agregarMiembro(db, LIA, a, { correo: SOL.email, nombre: "Sol", rol: "integrante" });
+  // Mía es líder de Ventas. Raúl es de Ventas; Eva de Marketing. Sol es líder de área sin área.
+  await db`update equipo_miembros set rol = 'lider-area', area = 'ventas' where email = ${MIA.email}`;
+  await db`update equipo_miembros set rol = 'lider-area' where email = ${SOL.email}`;
+  await db`update equipo_miembros set area = 'ventas' where id = ${raul}`;
+  await db`update equipo_miembros set area = 'marketing' where id = ${eva}`;
+  const mia = (await db`select id from equipo_miembros where email = ${MIA.email}`)[0].id;
+  const d = { titulo: "Llamar a tres clientes", persona: raul, vence: "2026-12-22" };
+
+  // Crea para alguien de su área y para sí misma. La tarea guarda el área de la persona.
+  const r = await X.crearTareaRapida(db, MIA, a, pa, d);
+  assert.equal(r.ok, true);
+  assert.equal((await X.crearTareaRapida(db, MIA, a, pa, { ...d, titulo: "Preparar el guion", persona: mia })).ok, true);
+  let guardadas = (await X.equipoParaEditar(db, PABLO, a)).proyectos[0].tareas;
+  assert.deepEqual(guardadas.map((t) => [t.titulo, t.area, t.creadaPor]), [["Llamar a tres clientes", "ventas", MIA.email], ["Preparar el guion", "ventas", MIA.email]]);
+
+  // No crea para otra área, ni para el Administrador sin área, ni en otro equipo.
+  assert.deepEqual(await X.crearTareaRapida(db, MIA, a, pa, { ...d, persona: eva }), { ok: false, error: "sin-permiso" });
+  assert.deepEqual(await X.crearTareaRapida(db, MIA, a, pa, { ...d, persona: lia }), { ok: false, error: "sin-permiso" });
+  assert.deepEqual(await X.crearTareaRapida(db, MIA, b, pb, { ...d, persona: otra }), { ok: false, error: "no-encontrado" });
+  // Un líder de área sin área todavía no crea tareas.
+  assert.deepEqual(await X.crearTareaRapida(db, SOL, a, pa, d), { ok: false, error: "sin-permiso" });
+
+  // El Administrador crea una para Eva (Marketing): Mía no la puede cambiar ni pasar a su área.
+  const { clave: deEva } = await X.crearTareaRapida(db, LIA, a, pa, { titulo: "Revisar la campaña", persona: eva, vence: "2026-12-23" });
+  assert.deepEqual(await X.cambiarPersonaYFecha(db, MIA, a, pa, deEva, { vence: "2026-12-30" }), { ok: false, error: "sin-permiso" });
+  assert.deepEqual(await X.cambiarPersonaYFecha(db, MIA, a, pa, deEva, { persona: raul }), { ok: false, error: "sin-permiso" });
+  // Una que el Administrador le asignó a Raúl (Ventas) sí la puede cambiar, pero no pasársela a Eva ni dejarla sin persona.
+  const { clave: deRaul } = await X.crearTareaRapida(db, LIA, a, pa, { titulo: "Actualizar el CRM", persona: raul, vence: "2026-12-23" });
+  assert.ok((await X.cambiarPersonaYFecha(db, MIA, a, pa, deRaul, { persona: mia, vence: "2026-12-24" })).ok);
+  assert.deepEqual(await X.cambiarPersonaYFecha(db, MIA, a, pa, deRaul, { persona: eva }), { ok: false, error: "sin-permiso" });
+  assert.deepEqual(await X.cambiarPersonaYFecha(db, MIA, a, pa, deRaul, { persona: "" }), { ok: false, error: "sin-permiso" });
+  // Una que ella creó la sigue pudiendo cambiar aunque la persona cambie de área.
+  await db`update equipo_miembros set area = 'finanzas' where id = ${raul}`;
+  assert.ok((await X.cambiarPersonaYFecha(db, MIA, a, pa, r.clave, { vence: "2026-12-29" })).ok);
+  await db`update equipo_miembros set area = 'ventas' where id = ${raul}`;
+
+  // El Administrador sigue pudiendo todo, y al pasar la tarea de Eva a Raúl cambia su área.
+  assert.ok((await X.cambiarPersonaYFecha(db, LIA, a, pa, deEva, { persona: raul })).ok);
+  guardadas = (await X.equipoParaEditar(db, PABLO, a)).proyectos[0].tareas;
+  assert.equal(guardadas.find((t) => t.clave === deEva).area, "ventas");
+  assert.ok((await X.cambiarPersonaYFecha(db, PABLO, a, pa, deEva, { persona: "" })).ok);
+  assert.equal((await X.equipoParaEditar(db, PABLO, a)).proyectos[0].tareas.find((t) => t.clave === deEva).area, undefined);
+
+  // Lo que ve Mía: su área y las áreas del equipo; el Administrador no recibe áreas.
+  const vm = await E.verEquipo(db, MIA, a);
+  assert.equal(vm.area, "ventas");
+  assert.equal(vm.areas[eva], "marketing");
+  assert.deepEqual((await E.verEquipo(db, LIA, a)).areas, {});
+  const pm = await E.verProyecto(db, MIA, a, pa);
+  const enVentas = pm.tareas.filter((t) => T.tareaEnArea(t, "ventas", vm.areas)).map((t) => t.titulo);
+  // La de Eva quedó sin persona, del rol Integrante: también le toca a Raúl, así que sale en Ventas.
+  assert.deepEqual(enVentas, ["Llamar a tres clientes", "Preparar el guion", "Revisar la campaña", "Actualizar el CRM"]);
+  assert.equal(pm.tareas.find((t) => t.clave === r.clave).creadaPorMi, true);
+  assert.equal(pm.tareas.find((t) => t.clave === deRaul).creadaPorMi, false);
+  // Nada del equipo A se ve desde el B.
+  assert.equal(await E.verProyecto(db, OTRA, a, pa), undefined);
+});
+
+test("T3: reglas de alcance sin base", () => {
+  const todo = { todo: true };
+  const ventas = { todo: false, area: "ventas", email: "mia@a.co", miembroId: "m" };
+  assert.equal(T.puedeAsignarA(todo, { id: "x", area: null }), true);
+  assert.equal(T.puedeAsignarA(ventas, { id: "m", area: null }), true);
+  assert.equal(T.puedeAsignarA(ventas, { id: "x", area: "ventas" }), true);
+  assert.equal(T.puedeAsignarA(ventas, { id: "x", area: "marketing" }), false);
+  assert.equal(T.puedeAsignarA(ventas, { id: "x", area: null }), false);
+  assert.equal(T.puedeEditarTarea(ventas, { creadaPor: "mia@a.co" }, { id: "x", area: "marketing" }), true);
+  assert.equal(T.puedeEditarTarea(ventas, {}, { id: "x", area: "ventas" }), true);
+  assert.equal(T.puedeEditarTarea(ventas, {}, undefined), false);
+  assert.equal(T.puedeEditarTarea(ventas, { creadaPor: "otro@a.co" }, { id: "x", area: "finanzas" }), false);
+  assert.equal(T.tareaEnArea({ aCargo: [] , area: "ventas" }, "ventas", {}), true);
+  assert.equal(T.tareaEnArea({ aCargo: [{ id: "x" }] }, "ventas", { x: "ventas" }), true);
+  assert.equal(T.tareaEnArea({ aCargo: [{ id: "x" }] }, "ventas", { x: "marketing" }), false);
 });

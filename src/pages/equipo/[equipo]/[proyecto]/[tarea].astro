@@ -12,11 +12,11 @@ import SinAcceso from "../../../../components/equipo/SinAcceso.astro";
 import TareasLado from "../../../../components/equipo/TareasLado.astro";
 import FechaTarea from "../../../../components/equipo/FechaTarea.astro";
 import { cambiarPersonaYFecha } from "../../../../lib/equipo-editar.ts";
-import { diaCorto } from "../../../../lib/equipo-tareas.ts";
+import { diaCorto, puedeAsignarA, puedeEditarTarea } from "../../../../lib/equipo-tareas.ts";
 import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
 import { entregar, revisar, verEquipo, verProyecto } from "../../../../lib/equipos.ts";
 import { ESTADOS } from "../../../../lib/equipos-vista.ts";
-import { DEMO_COOKIE, demoEquipo, demoProyecto, esDemo, leerDemo } from "../../../../data/equipo-demo.ts";
+import { DEMO_COOKIE, demoEquipo, demoProyecto, esDemo, leerDemo, leerRolDemo } from "../../../../data/equipo-demo.ts";
 import { personaPortal } from "../../../../lib/portal-sesion.ts";
 import { campo, dia, enlace, principal, secundario } from "../../../../lib/portal-vista.ts";
 
@@ -26,7 +26,7 @@ const lista = `${base}/${id}`;
 const ruta = `${lista}/${tarea}`;
 // Equipo de ejemplo para revisar el diseño sin entrar. Solo en vistas previas y en local (src/data/equipo-demo.ts).
 const demo = esDemo(equipo);
-const rolDemo = Astro.url.searchParams.get("rol") === "integrante" ? "integrante" : "lider";
+const rolDemo = leerRolDemo(Astro.url.searchParams.get("rol"));
 const persona = demo ? { email: "demo@ejemplo.invalid" } : await personaPortal(Astro.locals);
 if (persona && !demo && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
 const db = persona && !demo ? sql() : undefined;
@@ -90,8 +90,14 @@ const chipPersona = {
   devuelta: "bg-v2-fondo text-v2-error",
   pendiente: "bg-v2-chip text-v2-cuerpo",
 } as Record<string, string>;
-// El Administrador con acceso vigente cambia la persona y la fecha de cualquier tarea (T1).
-const puedeAsignar = Boolean(e && !demo && e.rol === "lider" && !e.vencido);
+// El Administrador con acceso vigente cambia la persona y la fecha de cualquier tarea (T1). El líder de área, de las que
+// creó o están asignadas a alguien de su área, y solo se las pasa a alguien de su área (T3). La web lo vuelve a revisar al guardar.
+const areas: Record<string, string | null> = (e as any)?.areas ?? {};
+const alcance = e && e.rol === "lider" ? { todo: true as const }
+  : e && e.rol === "lider-area" && (e as any).area ? { todo: false as const, area: (e as any).area as string, email: persona?.email ?? "", miembroId: e.miembroId } : undefined;
+const asignadoHoy = t?.asignada ? { id: t.asignada, area: areas[t.asignada] } : undefined;
+const puedeAsignar = Boolean(e && t && !demo && !e.vencido && alcance && puedeEditarTarea(alcance, { creadaPor: (t as any).creadaPorMi && !alcance.todo ? alcance.email : undefined }, asignadoHoy));
+const paraAsignar = e && alcance ? e.miembros.filter((m) => puedeAsignarA(alcance, { id: m.id, area: areas[m.id] })) : [];
 const paso = "inline-flex min-h-10 items-center gap-1.5 rounded-full border-[0.8px] border-v2-borde px-3.5 text-sm font-semibold text-v2-cuerpo hover:text-v2-texto";
 ---
 
@@ -248,8 +254,8 @@ const paso = "inline-flex min-h-10 items-center gap-1.5 rounded-full border-[0.8
                   <input type="hidden" name="accion" value="persona-fecha" />
                   <label class="text-sm font-semibold">Persona
                     <select name="persona" class={`${campo} font-normal`}>
-                      <option value="" selected={!t.asignada}>Según el rol</option>
-                      {e.miembros.map((m) => <option value={m.id} selected={t.asignada === m.id}>{m.nombre}</option>)}
+                      {alcance?.todo && <option value="" selected={!t.asignada}>Según el rol</option>}
+                      {paraAsignar.map((m) => <option value={m.id} selected={t.asignada === m.id}>{m.nombre}</option>)}
                     </select>
                   </label>
                   <label class="text-sm font-semibold">Fecha

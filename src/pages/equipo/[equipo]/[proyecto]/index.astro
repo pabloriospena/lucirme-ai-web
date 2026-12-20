@@ -1,6 +1,8 @@
 ---
 // Un proyecto del equipo. Arriba, para el Administrador, Escribe una tarea (T1). Debajo, tres vistas del mismo proyecto
 // (T2): Lista (la de siempre, con persona y fecha), Por persona y Semana, con un selector. ?vista=persona | semana.
+// T3 (19 dic 2026): el líder de área también escribe tareas, solo para su área, y ve primero lo de su área en las tres
+// vistas. Con ?area=todas ve todo el proyecto.
 import LayoutEquipo from "../../../../layouts/LayoutEquipo.astro";
 import Entrar from "../../../../components/equipo/Entrar.astro";
 import EscribeTarea from "../../../../components/equipo/EscribeTarea.astro";
@@ -11,8 +13,9 @@ import VistaSemana from "../../../../components/equipo/VistaSemana.astro";
 import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
 import { verEquipo, verProyecto } from "../../../../lib/equipos.ts";
 import { crearTareaRapida } from "../../../../lib/equipo-editar.ts";
-import { esFechaValida, lunesDe, semana, hoyBogota } from "../../../../lib/equipo-tareas.ts";
-import { DEMO_COOKIE, demoEquipo, demoProyecto, esDemo, leerDemo } from "../../../../data/equipo-demo.ts";
+import { esFechaValida, lunesDe, semana, hoyBogota, tareaEnArea } from "../../../../lib/equipo-tareas.ts";
+import { AREAS } from "../../../../data/empresas-teams.ts";
+import { DEMO_COOKIE, demoEquipo, demoProyecto, esDemo, leerDemo, leerRolDemo } from "../../../../data/equipo-demo.ts";
 import { personaPortal } from "../../../../lib/portal-sesion.ts";
 
 const { equipo = "", proyecto: id = "" } = Astro.params;
@@ -20,25 +23,27 @@ const base = `/equipo/${equipo}`;
 const ruta = `${base}/${id}`;
 // Equipo de ejemplo para revisar el diseño sin entrar. Solo en vistas previas y en local (src/data/equipo-demo.ts).
 const demo = esDemo(equipo);
-const rolDemo = Astro.url.searchParams.get("rol") === "integrante" ? "integrante" : "lider";
+const rolDemo = leerRolDemo(Astro.url.searchParams.get("rol"));
 const persona = demo ? { email: "demo@ejemplo.invalid" } : await personaPortal(Astro.locals);
 if (persona && !demo && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
 const db = persona && !demo ? sql() : undefined;
 const creadasDemo = demo ? leerDemo(Astro.cookies.get(DEMO_COOKIE)?.value) : [];
 const vistaPedida = Astro.url.searchParams.get("vista");
 const vista = vistaPedida === "persona" || vistaPedida === "semana" ? vistaPedida : "lista";
-const conRol = demo && rolDemo === "integrante" ? "&rol=integrante" : "";
-const enlaceVista = (v: string) => `${ruta}?vista=${v}${conRol}`;
+const conRol = demo && rolDemo !== "lider" ? `&rol=${rolDemo}` : "";
+const todas = Astro.url.searchParams.get("area") === "todas";
+const conArea = todas ? "&area=todas" : "";
+const enlaceVista = (v: string) => `${ruta}?vista=${v}${conRol}${conArea}`;
 
 // T1. Crear una tarea con título, persona y fecha. Si no se guarda, vuelve con lo escrito (lo recupera el navegador).
 if (Astro.request.method === "POST" && persona) {
   const f = await Astro.request.formData();
   const vence = String(f.get("venceOtra") || f.get("vence") || "");
-  const volver = `${ruta}?vista=${vista}${conRol}`;
+  const volver = `${ruta}?vista=${vista}${conRol}${conArea}`;
   if (f.get("accion") === "tarea-rapida" && demo) {
     // En la demo la tarea vive en una cookie del navegador de quien prueba, para poder verla en las tres vistas.
     const titulo = String(f.get("titulo") ?? "").trim().slice(0, 160), quien = String(f.get("persona") ?? "");
-    if (!titulo || !quien || !esFechaValida(vence) || !demoEquipo().miembros.some((m) => m.id === quien)) return Astro.redirect(`${volver}&error=tarea`, 303);
+    if (!titulo || !quien || !esFechaValida(vence) || !demoEquipo(rolDemo).miembros.some((m) => m.id === quien && (rolDemo !== "lider-area" || m.id === "m4" || demoEquipo(rolDemo).areas[m.id] === "ventas"))) return Astro.redirect(`${volver}&error=tarea`, 303);
     const nuevas = [...creadasDemo, { titulo, persona: quien, vence, revision: f.get("revision") === "on", instrucciones: String(f.get("instrucciones") ?? "").slice(0, 600) }].slice(-12);
     Astro.cookies.set(DEMO_COOKIE, JSON.stringify(nuevas), { path: "/equipo/demo-rediseno", maxAge: 60 * 60 * 24, sameSite: "lax", httpOnly: true, secure: import.meta.env.PROD });
     const ya = demoProyecto(rolDemo, creadasDemo).tareas.filter((t: any) => t.aCargo.some((m: any) => m.id === quien) && t.vence && lunesDe(t.vence) === lunesDe(vence) && t.estado !== "lista").length;
@@ -57,8 +62,17 @@ if (Astro.request.method === "POST" && persona) {
 const [e, p] = demo
   ? [demoEquipo(rolDemo) as any, demoProyecto(rolDemo, creadasDemo) as any]
   : persona ? await Promise.all([verEquipo(db!, persona, equipo), verProyecto(db!, persona, equipo, id)]) : [];
-// Crean tareas el Administrador de la empresa con el acceso vigente (T1). Quien administra la plataforma, en su panel.
-const puedeCrear = Boolean(e && p && e.rol === "lider" && !e.vencido);
+// Crean tareas el Administrador de la empresa con el acceso vigente (T1) y el líder de área con su área asignada (T3).
+// Quien administra la plataforma, en su panel.
+const miArea: string | undefined = e?.rol === "lider-area" ? e.area : undefined;
+const sinArea = e?.rol === "lider-area" && !miArea;
+const puedeCrear = Boolean(e && p && !e.vencido && (e.rol === "lider" || miArea));
+const areas: Record<string, string | null> = e?.areas ?? {};
+// A quién puede asignar: el Administrador a cualquiera; el líder de área a su área y a sí mismo.
+const paraAsignar = e ? (miArea ? e.miembros.filter((m: any) => m.id === e.miembroId || areas[m.id] === miArea) : e.miembros) : [];
+const nombreArea = AREAS.find((a) => a.clave === miArea)?.nombre ?? miArea;
+// El líder de área ve primero lo de su área. El resto del proyecto sigue a un toque.
+const pv = p && miArea && !todas ? { ...p, tareas: p.tareas.filter((t: any) => tareaEnArea(t, miArea, areas)) } : p;
 const hoy = hoyBogota();
 const s = p ? semana(p.tareas, lunesDe(hoy), hoy) : undefined;
 const creada = p?.tareas.find((t: any) => t.clave === Astro.url.searchParams.get("creada"));
@@ -69,7 +83,7 @@ const pestana = "inline-flex min-h-11 items-center rounded-full px-4 text-sm fon
 
 {!persona ? <Entrar destino={ruta} /> : !p || !e ? <SinAcceso correo={persona.email} destino={base} /> : (
   <LayoutEquipo titulo={p.titulo} inicio={base} ancho="amplio" equipo={equipo} datos={demo ? e : undefined} actual="proyecto" progreso={p.progreso}>
-    <a href={`${base}${demo && rolDemo === "integrante" ? "?rol=integrante" : ""}`} class="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-v2-accion">
+    <a href={`${base}${demo && rolDemo !== "lider" ? `?rol=${rolDemo}` : ""}`} class="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-v2-accion">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Volver al inicio
     </a>
     {demo && <p class="rounded-[14px] border border-v2-borde bg-v2-chip px-4 py-2 text-sm">Equipo de ejemplo. Lo que crees aquí se guarda solo en este navegador por un día, no en la base.</p>}
@@ -87,22 +101,33 @@ const pestana = "inline-flex min-h-11 items-center rounded-full px-4 text-sm fon
     {Astro.url.searchParams.get("error") === "tarea" && (
       <p role="alert" class="rounded-[14px] border border-v2-error px-4 py-3 text-sm font-semibold text-v2-error">No se guardó. Revisa título, persona y fecha, y vuelve a intentarlo: lo que escribiste sigue ahí.</p>
     )}
-    {puedeCrear && <EscribeTarea proyecto={p.id} miembros={e.miembros} vacio={p.tareas.length === 0} hoy={hoy} />}
+    {sinArea && <p role="status" class="rounded-[14px] border border-v2-borde bg-v2-chip px-4 py-3 text-sm">Eres líder de área, pero todavía no tienes un área. Pídele al administrador que te la asigne en Tu equipo para crear tareas de tu área.</p>}
+    {puedeCrear && <EscribeTarea proyecto={p.id} miembros={paraAsignar} vacio={p.tareas.length === 0} hoy={hoy} />}
 
-    <nav class="flex flex-wrap gap-1 self-start rounded-full border-[0.8px] border-v2-borde bg-v2-tarjeta p-1" aria-label="Ver las tareas">
-      {[["lista", "Lista"], ["persona", "Por persona"], ["semana", "Semana"]].map(([v, t]) => (
-        <a href={enlaceVista(v!)} aria-current={vista === v ? "page" : undefined} class:list={[pestana, vista === v ? "bg-v2-accion text-v2-accion-texto" : "text-v2-cuerpo hover:bg-v2-chip hover:text-v2-texto"]}>{t}</a>
-      ))}
-    </nav>
+    <div class="flex flex-wrap items-center gap-3">
+      <nav class="flex flex-wrap gap-1 self-start rounded-full border-[0.8px] border-v2-borde bg-v2-tarjeta p-1" aria-label="Ver las tareas">
+        {[["lista", "Lista"], ["persona", "Por persona"], ["semana", "Semana"]].map(([v, t]) => (
+          <a href={enlaceVista(v!)} aria-current={vista === v ? "page" : undefined} class:list={[pestana, vista === v ? "bg-v2-accion text-v2-accion-texto" : "text-v2-cuerpo hover:bg-v2-chip hover:text-v2-texto"]}>{t}</a>
+        ))}
+      </nav>
+      {miArea && (
+        <nav class="flex flex-wrap gap-1 rounded-full border-[0.8px] border-v2-borde bg-v2-tarjeta p-1" aria-label="Qué tareas ver">
+          <a href={`${ruta}?vista=${vista}${conRol}`} aria-current={!todas ? "page" : undefined} class:list={[pestana, !todas ? "bg-v2-marca-tinte text-v2-accion" : "text-v2-cuerpo hover:bg-v2-chip hover:text-v2-texto"]}>Mi área: {nombreArea}</a>
+          <a href={`${ruta}?vista=${vista}${conRol}&area=todas`} aria-current={todas ? "page" : undefined} class:list={[pestana, todas ? "bg-v2-marca-tinte text-v2-accion" : "text-v2-cuerpo hover:bg-v2-chip hover:text-v2-texto"]}>Todo el proyecto</a>
+        </nav>
+      )}
+    </div>
 
     {p.tareas.length === 0 && !puedeCrear ? (
       <p class="text-v2-cuerpo">Este proyecto todavía no tiene tareas. Cuando el administrador las cree, aparecen aquí.</p>
+    ) : miArea && !todas && pv.tareas.length === 0 ? (
+      <p class="text-v2-cuerpo">Todavía no hay tareas de {nombreArea} en este proyecto. Escribe la primera arriba, o mira <a href={`${ruta}?vista=${vista}&area=todas`} class="font-semibold text-v2-accion">todo el proyecto</a>.</p>
     ) : vista === "persona" ? (
-      <VistaPersonas p={p} miembros={e.miembros} ruta={ruta} yo={e.miembroId} veoTodo={e.rol === "lider"} />
+      <VistaPersonas p={pv} miembros={miArea && !todas ? paraAsignar : e.miembros} ruta={ruta} yo={e.miembroId} veoTodo={e.rol === "lider"} />
     ) : vista === "semana" ? (
-      <VistaSemana p={p} ruta={ruta} vista={enlaceVista("semana")} lunes={lunesPedido && esFechaValida(lunesPedido) ? lunesPedido : undefined} />
-    ) : p.tareas.length > 0 && (
-      <ProyectoGuiado p={p} base={base} ruta={ruta} encabezado={false} />
+      <VistaSemana p={pv} ruta={ruta} vista={enlaceVista("semana")} lunes={lunesPedido && esFechaValida(lunesPedido) ? lunesPedido : undefined} />
+    ) : pv.tareas.length > 0 && (
+      <ProyectoGuiado p={pv} base={base} ruta={ruta} encabezado={false} />
     )}
   </LayoutEquipo>
 )}
