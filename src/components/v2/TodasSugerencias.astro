@@ -1,0 +1,45 @@
+---
+// Todas las sugerencias (S6): las que están en tu plan, en curso y hechas, cada una con su barra de avance.
+// Plan con IA, corte 4 (19 dic 2026). Lo usan /v2/mi-cuenta/sugerencias y /equipo/[equipo]/sugerencias.
+import Segmentos from "../equipo/Segmentos.astro";
+import type { ParaSeguir } from "../../lib/sugerencias.ts";
+import { enlace } from "../../lib/portal-vista.ts";
+
+interface Props { datos?: ParaSeguir; error?: boolean; volver: string; abrir: (id: string) => string; muestra?: boolean }
+const { datos, error = false, volver, abrir, muestra = false } = Astro.props;
+const grupos = [
+  { titulo: "En curso", estados: ["en-curso"] },
+  { titulo: "En tu plan", estados: ["agregada"] },
+  { titulo: "Hechas", estados: ["hecha"] },
+].map((g) => ({ ...g, lista: (datos?.todas ?? []).filter((t) => g.estados.includes(t.estado)) }));
+const segmentos = (hecho: number, total: number) => Array.from({ length: total }, (_, i) => (i < hecho ? "lista" : "pendiente"));
+---
+{error ? (
+  <div class="flex flex-wrap items-center gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+    <p class="text-sm text-v2-cuerpo">No se pudieron cargar las sugerencias.</p>
+    <a href={volver} class={enlace}>Reintentar</a>
+  </div>
+) : !datos?.todas.length ? (
+  <p class="rounded-[20px] border-[0.8px] border-dashed border-v2-control p-5 text-sm text-v2-cuerpo">Ninguna todavía. Cuando agregues una sugerencia a tu plan, aparece aquí con su avance.</p>
+) : (
+  <div class="flex flex-col gap-6">
+    {grupos.filter((g) => g.lista.length).map((g) => (
+      <section class="flex flex-col gap-3" aria-label={g.titulo}>
+        <h2 class="text-lg font-bold">{g.titulo} <span class="text-v2-suave">· {g.lista.length}</span></h2>
+        <ul class="flex flex-col gap-3">
+          {g.lista.map((t) => (
+            <li class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class="text-base font-bold">{t.pieza.titulo}</h3>
+                <span class="text-xs font-semibold text-v2-suave">{t.acceso} · {t.avance.hecho} de {t.avance.total}</span>
+              </div>
+              <p class="text-sm text-v2-cuerpo">{t.por}</p>
+              <Segmentos estados={segmentos(t.avance.hecho, t.avance.total)} etiqueta={`Avance de ${t.pieza.titulo}, ${t.avance.hecho} de ${t.avance.total}`} />
+              {t.estado !== "hecha" && <a href={muestra ? t.pieza.url : abrir(t.id)} class={`${enlace} self-start`}>{t.avance.siguiente?.texto ?? "Abrir"}</a>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+)}

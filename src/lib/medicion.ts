@@ -11,7 +11,9 @@ export type EventoMedicion =
   // Premium de personas (corte B, 17 dic 2026): solo el servidor sabe cuándo se confirma o se cancela.
   | "suscripcion_confirmada" | "suscripcion_cancelada"
   // Sesiones de Premium (corte C, 18 dic 2026): entrar a la sesión en vivo y mandar un caso.
-  | "sesion_entrada" | "caso_enviado";
+  | "sesion_entrada" | "caso_enviado"
+  // Sugerencias con progreso (Plan con IA, cortes 3 y 4, 19 dic 2026). sugerencia_mostrada se mide en el navegador.
+  | "sugerencia_agregada" | "sugerencia_descartada" | "sugerencia_avance" | "sugerencia_hecha";
 
 const CLAVE_PUBLICA = "phc_kSyqfd9vkMePJjoH95yV9oPupWgV3de8zftzZLPtzzM7";
 const DESTINO = "https://us.i.posthog.com/capture/";
@@ -52,7 +54,8 @@ export const capturar = async (evento: EventoMedicion, idCuenta: string, props: 
 export type EventoTeams =
   | "onboarding_bloque_completado" | "plan_generado" | "plan_generado_fallido" | "plan_aprobado" | "mejorar_plan_abierto"
   | "pago_iniciado" | "pago_confirmado" | "renovacion" | "plan_cambiado" | "cancelacion" | "invitacion_enviada"
-  | "invitacion_aceptada" | "evidencia_creada" | "evidencia_validada" | "revision_pedida" | "ajuste_plan_resuelto";
+  | "invitacion_aceptada" | "evidencia_creada" | "evidencia_validada" | "revision_pedida" | "ajuste_plan_resuelto"
+  | "sugerencia_agregada" | "sugerencia_descartada" | "sugerencia_avance" | "sugerencia_hecha";
 
 export const cuerpoDeEventoTeams = (evento: EventoTeams, equipoId: string, props: Record<string, unknown> = {}, correo?: string) => ({
   api_key: CLAVE_PUBLICA,

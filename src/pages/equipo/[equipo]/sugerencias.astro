@@ -1,0 +1,45 @@
+---
+// Todas las sugerencias del equipo (S6 de Teams). Plan con IA, corte 4 (19 dic 2026). Solo el Administrador las ve en este
+// corte. En el equipo de ejemplo se ven las de muestra.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import Entrar from "../../../components/equipo/Entrar.astro";
+import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import TodasSugerencias from "../../../components/v2/TodasSugerencias.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { accesoEquipo } from "../../../lib/equipos.ts";
+import { muestraEquipo, paraSeguirEquipo, type ParaSeguir } from "../../../lib/sugerencias.ts";
+import { catalogoCompleto, CATALOGO } from "../../../data/catalogo.ts";
+import { esDemo } from "../../../data/equipo-demo.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { enlace, titulo } from "../../../lib/portal-vista.ts";
+
+const { equipo = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const ruta = `${base}/sugerencias`;
+const demo = esDemo(equipo);
+const persona = demo ? { email: "demo@ejemplo.invalid" } : await personaPortal(Astro.locals);
+if (persona && !demo && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const a = demo || !persona ? undefined : await accesoEquipo(sql(), persona, equipo);
+const puede = demo || (a && a.rol === "lider");
+let datos: ParaSeguir | undefined;
+let error = false;
+if (demo) datos = muestraEquipo();
+else if (a && a.rol === "lider") {
+  try {
+    datos = await paraSeguirEquipo(sql(), a.id, await catalogoCompleto(sql()).catch(() => CATALOGO));
+  } catch (e) {
+    console.warn("No se pudieron cargar las sugerencias del equipo", e);
+    error = true;
+  }
+}
+---
+{!persona ? <Entrar destino={ruta} /> : !puede ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo="Sugerencias" inicio={base} equipo={equipo} actual="inicio">
+    <a href={`${base}#para-seguir`} class={`${enlace} self-start`}>Volver al inicio</a>
+    <div class="flex flex-col gap-1.5">
+      <h1 class={titulo}>Sugerencias del equipo</h1>
+      <p class="text-v2-cuerpo">Lo que agregaron a su plan, lo que va en curso y lo que ya hicieron. El avance cambia solo cuando el equipo avanza.</p>
+    </div>
+    <TodasSugerencias datos={datos} error={error} volver={ruta} abrir={(id) => `/api/sugerencias?id=${id}&espacio=empresas&equipo=${equipo}`} muestra={demo} />
+  </LayoutEquipo>
+)}
