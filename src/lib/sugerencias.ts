@@ -253,7 +253,7 @@ export const candidatasEquipo = (d: DatosEquipo, cat: Pieza[], p: Parametros = P
   // 2. Un conector de su plan que siga en Por evaluar (P9: solo del catálogo).
   for (const clave of d.conectoresPlan) {
     const x = deEmpresas.find((y) => y.id === `conector:${clave}`);
-    if (x) out.push({ pieza: x, por: `Está en su plan y sigue en Por evaluar.` });
+    if (x) out.push({ pieza: x, por: `Está en su plan y todavía no lo conectan.` });
   }
   // 3. Un recurso que sirva con su IA, gratis antes que pago (P2).
   const ia = d.ia && d.ia !== "ninguna" ? d.ia : undefined;
@@ -550,8 +550,8 @@ export const muestraPersona = (vacia = false): ParaSeguir => {
   const gratis = publicadas().filter((x) => x.espacios.includes("personas") && DE_LECTURA.has(x.tipo) && x.acceso === "gratis");
   const pago = publicadas().find((x) => x.tipo === "producto" && x.espacios.includes("personas"));
   const visibles = [
-    gratis[0] && tarjetaMuestra("muestra-1", gratis[0].id, "Porque terminaste Escribe tu primer prompt y quieres presentar y comunicar mejor.", "sugerida", true, {}),
-    gratis[1] && tarjetaMuestra("muestra-2", gratis[1].id, "Porque terminaste Escribe tu primer prompt y le das 1 hora a la semana.", "en-curso", false, { abierta_at: new Date() }),
+    gratis[0] && tarjetaMuestra("muestra-1", gratis[0].id, "Porque terminaste el Paso 3 de Presentaciones y quieres presentar y comunicar mejor.", "sugerida", true, {}),
+    gratis[1] && tarjetaMuestra("muestra-2", gratis[1].id, "Porque terminaste el Paso 3 de Presentaciones y le das 1 hora a la semana.", "en-curso", false, { abierta_at: new Date() }),
     pago && tarjetaMuestra("muestra-3", pago.id, "Porque terminaste la parte gratis del camino. Esto sigue donde quedaste.", "sugerida", false, {}),
   ].filter((x): x is Tarjeta => Boolean(x));
   const hecha = gratis[2] && tarjetaMuestra("muestra-4", gratis[2].id, "Porque terminaste tu primer paso.", "hecha", false, { abierta_at: new Date(), usada_at: new Date() });
@@ -564,7 +564,7 @@ export const muestraEquipo = (): ParaSeguir => {
   const guia = publicadas().find((x) => x.espacios.includes("empresas") && x.tipo === "guia");
   const visibles = [
     recurso && tarjetaMuestra("muestra-e1", recurso.id, "Porque terminaron Escribir el contexto. Sirve con Claude.", "sugerida", true, {}),
-    conector && tarjetaMuestra("muestra-e2", conector.id, "Está en su plan y sigue en Por evaluar.", "en-curso", false, { etapa: 1 }),
+    conector && tarjetaMuestra("muestra-e2", conector.id, "Está en su plan y todavía no lo conectan.", "en-curso", false, { etapa: 1 }),
     guia && tarjetaMuestra("muestra-e3", guia.id, "Porque terminaron Elegir un trabajo y la herramienta.", "agregada", false, {}),
   ].filter((x): x is Tarjeta => Boolean(x));
   return { visibles, todas: visibles.filter((t) => t.estado !== "sugerida"), hechasAhora: [] };
