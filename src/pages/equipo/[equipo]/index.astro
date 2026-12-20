@@ -23,6 +23,9 @@ import Segmentos from "../../../components/equipo/Segmentos.astro";
 import LecturaSemana from "../../../components/equipo/LecturaSemana.astro";
 import { arranque, ayudaDe, marcarIngreso, pedirRevision } from "../../../lib/equipo-personas.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
+import ParaSeguir from "../../../components/v2/ParaSeguir.astro";
+import { muestraEquipo, paraSeguirEquipo, type ParaSeguir as DatosParaSeguir } from "../../../lib/sugerencias.ts";
+import { catalogoCompleto, CATALOGO } from "../../../data/catalogo.ts";
 import { clasePastilla, dia, enlace, principal, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
 const { equipo = "" } = Astro.params;
@@ -92,6 +95,22 @@ const verResumen = Astro.url.searchParams.get("ver");
 const listaResumen = resumen ? (verResumen === "revisar" ? resumen.porRevisar : verResumen === "sindueno" ? resumen.sinDueno : verResumen === "atrasadas" ? resumen.atrasadas : resumen.estaSemana) : [];
 const tituloLista = { atrasadas: "Atrasadas", revisar: "Por revisar", sindueno: "Sin dueño" }[verResumen ?? ""] ?? "Vence esta semana";
 const conRol = demo && rolDemo !== "lider" ? `rol=${rolDemo}&` : "";
+// Para seguir (Plan con IA, cortes 3 y 4, 19 dic 2026): debajo de Mis tareas de esta semana, para el Administrador con el
+// acceso vigente. Sugerencias por reglas del catálogo, con su avance. Si no cargan, el inicio sigue igual.
+let paraSeguir: DatosParaSeguir | undefined;
+let errorSugerencias = false;
+if (demo) paraSeguir = lider ? muestraEquipo() : undefined;
+else if (e && lider && !e.vencido) {
+  try {
+    const cat = await catalogoCompleto(db!).catch(() => CATALOGO);
+    paraSeguir = await paraSeguirEquipo(db!, e.id, cat);
+    for (const h of paraSeguir.hechasAhora) await capturarTeams("sugerencia_hecha", e.id, { pieza: h.pieza.id, tipo: h.pieza.tipo }, persona!.email);
+  } catch (err) {
+    console.warn("No se pudieron cargar las sugerencias del equipo", err);
+    errorSugerencias = true;
+  }
+}
+const verParaSeguir = Boolean(e && lider && !e.vencido);
 const quienTiene = (t: { aCargo: { nombre: string }[] }) => t.aCargo.length ? t.aCargo.map((m) => m.nombre.split(/\s+/)[0]).join(", ") : "Sin dueño";
 // Si no te toca nada, en qué tarea va cada proyecto y quién la tiene.
 const enEspera = proyectos.flatMap((x) => {
@@ -308,6 +327,10 @@ const enEspera = proyectos.flatMap((x) => {
           ))}
         </div>
       </div>
+    )}
+    {verParaSeguir && (
+      <ParaSeguir datos={paraSeguir} error={errorSugerencias} espacio="empresas" equipo={demo ? undefined : e.id} volver={`${base}#para-seguir`}
+        todas={`${base}/sugerencias`} muestra={demo} aviso={Astro.url.searchParams.get("sugerencia") === "error"} />
     )}
 
     {sesiones.length > 0 && (

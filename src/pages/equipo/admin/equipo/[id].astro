@@ -10,6 +10,10 @@ import {
   crearProyectoPropio, crearTareaRapida, editarProyecto, equipoParaEditar, guardarTarea, moverTarea, quitarTarea, renombrarEquipo,
 } from "../../../../lib/equipo-editar.ts";
 import { personaPortal } from "../../../../lib/portal-sesion.ts";
+import { esAdmin } from "../../../../lib/portal.ts";
+import { sugerirAMano } from "../../../../lib/sugerencias.ts";
+import { catalogoCompleto, CATALOGO, NOMBRE_TIPO, publicadas } from "../../../../data/catalogo.ts";
+import { campo, principal, seccion } from "../../../../lib/portal-vista.ts";
 
 const id = Astro.params.id ?? "";
 const persona = await personaPortal(Astro.locals);
@@ -54,6 +58,11 @@ if (Astro.request.method === "POST") {
       hecha: f.get("hecha"), resumen: f.get("resumen"), enlace: f.get("enlace"), contenido: f.get("contenido"),
     })).ok;
     ancla = "guias";
+  } else if (accion === "sugerir") {
+    // Plan con IA, corte 3: Pablo empuja una sugerencia a mano (origen pablo). Solo piezas del catálogo para empresas.
+    const cat = await catalogoCompleto(db).catch(() => CATALOGO);
+    ok = (await esAdmin(db, persona)) && (await sugerirAMano(db, id, f.get("pieza"), f.get("por"), cat).catch(() => false));
+    ancla = "sugerir";
   } else if (accion === "archivar-sesion") { ok = (await archivarSesion(db, persona, id, String(f.get("sesion") ?? ""))).ok; ancla = "guias"; }
   return Astro.redirect(`/equipo/admin/equipo/${id}?${ok ? "ok=1" : "error=1"}${ancla ? `#${ancla}` : ""}`, 303);
 }
@@ -63,6 +72,9 @@ if (!e) return new Response("No encontrado", { status: 404 });
 const plantillas = (await plantillasPublicadas(db, persona)) ?? [];
 // Si db/027 todavía no está en la base, la sección de guías avisa en vez de romper la página.
 const sesiones = await verSesiones(db, persona, id).catch(() => undefined);
+// Piezas que se le pueden sugerir a un equipo, agrupadas por tipo.
+const piezasEmpresas = publicadas(await catalogoCompleto(db).catch(() => CATALOGO)).filter((p) => p.espacios.includes("empresas"));
+const tiposEmpresas = [...new Set(piezasEmpresas.map((p) => p.tipo))];
 ---
 
 <LayoutEquipo titulo={`Editar ${e.nombre}`} ancho="amplio">
@@ -71,4 +83,24 @@ const sesiones = await verSesiones(db, persona, id).catch(() => undefined);
     <p role="status" class="text-sm text-v2-cuerpo">Esa persona ya tenía {Astro.url.searchParams.get("ya") === "1" ? "otra tarea" : `${Astro.url.searchParams.get("ya")} tareas`} esa semana. Al arrancar sugerimos una por persona por semana.</p>
   )}
   <EditarEquipo e={e} plantillas={plantillas} sesiones={sesiones} />
+  <section id="sugerir" class={seccion} aria-labelledby="t-sugerir">
+    <h2 id="t-sugerir" class="text-lg font-bold">Sugerirle algo a este equipo</h2>
+    <p class="text-sm text-v2-cuerpo">Aparece en Para seguir, en el inicio del Administrador, antes que las sugerencias por reglas. Solo piezas del catálogo.</p>
+    <form method="post" class="flex flex-col gap-2.5">
+      <input type="hidden" name="accion" value="sugerir" />
+      <label class="text-sm font-semibold">Qué sugerir
+        <select name="pieza" required class={`${campo} font-normal`}>
+          {tiposEmpresas.map((t) => (
+            <optgroup label={NOMBRE_TIPO[t]}>
+              {piezasEmpresas.filter((p) => p.tipo === t).map((p) => <option value={p.id}>{p.titulo}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <label class="text-sm font-semibold">Por qué, como lo verá el equipo
+        <input name="por" required maxlength="300" placeholder="Porque en la sesión hablamos de ordenar los correos de ventas." class={`${campo} font-normal`} />
+      </label>
+      <button class={`${principal} self-start`}>Sugerir</button>
+    </form>
+  </section>
 </LayoutEquipo>

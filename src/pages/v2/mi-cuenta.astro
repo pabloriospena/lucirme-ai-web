@@ -20,6 +20,9 @@ import RachaPuntos from "../../components/v2/RachaPuntos.astro";
 import ContadorPuntos from "../../components/v2/ContadorPuntos.astro";
 import EstadoAcceso from "../../components/v2/EstadoAcceso.astro";
 import Segmentos from "../../components/equipo/Segmentos.astro";
+import ParaSeguir from "../../components/v2/ParaSeguir.astro";
+import { muestraPersona, paraSeguirPersona, usuarioDe, type ParaSeguir as DatosParaSeguir } from "../../lib/sugerencias.ts";
+import { capturar } from "../../lib/medicion.ts";
 import { armarRuta, parametros, siguienteDeRuta, type Respuestas } from "../../data/ruta-personas.ts";
 import { leerRuta } from "../../lib/ruta-db.ts";
 import { estadoPremium, leerPremium, monedaDe, textoPremium, tienePremium, type MiPremium } from "../../lib/premium.ts";
@@ -113,6 +116,24 @@ const estadosRuta: Record<string, string> = pedidaMuestra && miRuta
 const sigueRuta = miRuta && siguienteDeRuta(miRuta, estadosRuta);
 const hechosRuta = miRuta ? miRuta.pasos.filter((x) => estadosRuta[x.paso.slug] === "aplicada").length : 0;
 const avisoRuta = Astro.url.searchParams.get("ruta");
+
+// Para seguir (Plan con IA, cortes 3 y 4, 19 dic 2026): debajo de Tu ruta, hasta 3 sugerencias por reglas con su avance.
+// Si no cargan, el resto de Mi cuenta sigue igual. En la vista de muestra, cuenta nueva sale vacía y las demás con ejemplos.
+let paraSeguir: DatosParaSeguir | undefined;
+let errorSugerencias = false;
+if (pedidaMuestra) paraSeguir = muestraPersona(estado === "nueva");
+else if (idRuta && hayBaseDeDatos()) {
+  try {
+    const usuario = await usuarioDe(sql(), idRuta);
+    if (usuario) {
+      paraSeguir = await paraSeguirPersona(sql(), usuario);
+      for (const h of paraSeguir.hechasAhora) await capturar("sugerencia_hecha", usuario, { producto: "personas", pieza: h.pieza.id, tipo: h.pieza.tipo }, persona.correo);
+    }
+  } catch (e) {
+    console.warn("No se pudieron cargar las sugerencias", e);
+    errorSugerencias = true;
+  }
+}
 
 // Premium (Personas, corte B, 17 dic 2026): una tarjeta con el estado y un enlace a Mi suscripción, o a Premium si no lo tiene.
 // En la vista de muestra, camino a la mitad tiene Premium en pesos por renovar, para ver el aviso.
@@ -211,6 +232,10 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
           </>
         )}
       </section>
+
+      <ParaSeguir datos={paraSeguir} error={errorSugerencias} espacio="personas" volver={`${RUTA_MI_CUENTA}#para-seguir`}
+        todas={pedidaMuestra ? `${RUTA_MI_CUENTA}/sugerencias?muestra=${estado}` : `${RUTA_MI_CUENTA}/sugerencias`} muestra={pedidaMuestra}
+        aviso={Astro.url.searchParams.get("sugerencia") === "error"} />
 
       <section aria-labelledby="t-progreso" class="flex flex-col gap-4">
         <h2 id="t-progreso" class={h2}>Mi progreso</h2>

@@ -1,0 +1,38 @@
+---
+// Todas mis sugerencias (S6 de personas). Plan con IA, corte 4 (19 dic 2026). Para revisar el diseño sin cuenta: ?muestra=.
+import LayoutV2 from "../../../layouts/LayoutV2.astro";
+import TodasSugerencias from "../../../components/v2/TodasSugerencias.astro";
+import { idClerk, leerSesion, RUTA_ENTRAR, RUTA_MI_CUENTA } from "../../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { muestraPersona, paraSeguirPersona, usuarioDe, type ParaSeguir } from "../../../lib/sugerencias.ts";
+
+const RUTA = `${RUTA_MI_CUENTA}/sugerencias`;
+const muestra = Astro.url.searchParams.get("muestra");
+const sesion = muestra ? undefined : await leerSesion(Astro);
+if (!muestra && !sesion?.conSesion) return Astro.redirect(`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(RUTA)}`);
+let datos: ParaSeguir | undefined;
+let error = false;
+if (muestra) datos = muestraPersona(muestra === "nueva");
+else {
+  const clerk = idClerk(Astro.locals);
+  try {
+    const u = clerk && hayBaseDeDatos() ? await usuarioDe(sql(), clerk) : undefined;
+    if (u) datos = await paraSeguirPersona(sql(), u);
+  } catch (e) {
+    console.warn("No se pudieron cargar las sugerencias", e);
+    error = true;
+  }
+}
+---
+<LayoutV2 title="Mis sugerencias | LuciRMe AI" noindex sesion={sesion}>
+  <div class="bg-v2-lienzo">
+    <main class="mx-auto flex w-full max-w-[880px] flex-col gap-6 px-4 py-12 sm:px-8">
+      <a href={muestra ? `${RUTA_MI_CUENTA}?muestra=${muestra}#para-seguir` : `${RUTA_MI_CUENTA}#para-seguir`} class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-v2-accion">Volver a Mi cuenta</a>
+      <div class="flex flex-col gap-2">
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto">Mis sugerencias</h1>
+        <p class="text-base text-v2-cuerpo">Lo que agregaste a tu plan, lo que va en curso y lo que ya hiciste. El avance cambia solo cuando avanzas.</p>
+      </div>
+      <TodasSugerencias datos={datos} error={error} volver={RUTA} abrir={(id) => `/api/sugerencias?id=${id}&espacio=personas`} muestra={Boolean(muestra)} />
+    </main>
+  </div>
+</LayoutV2>

@@ -1,0 +1,156 @@
+---
+// Para seguir (S4) con el detalle de cada sugerencia (S5) en la misma tarjeta. Plan con IA, cortes 3 y 4, 19 dic 2026.
+// Notion, Definición · Arranque, plan armado con IA y sugerencias con progreso, 3.5, 3.6 y 6.3. Estilo Equipos rediseño.
+// Lo usan Mi cuenta (personas) y el inicio de /equipo (Administrador). Hasta 3 tarjetas, 1 Recomendada.
+// Cada tarjeta: título, por qué, lo que toma, el acceso, la barra de avance y dos botones. Al tocar Ahora no se pide el
+// motivo de un toque. El detalle muestra la barra por tramos y el siguiente tramo con su botón.
+// Estados: vacío (todavía no hay qué sugerir), error (no cargó: reintentar, y el resto de la página sigue igual).
+// Se dibuja en el servidor, así que no hay estado de carga. En la vista de muestra los botones no guardan nada.
+import Segmentos from "../equipo/Segmentos.astro";
+import { MOTIVOS, TEXTO_ESTADO, type ParaSeguir } from "../../lib/sugerencias.ts";
+import { enlace, secundario } from "../../lib/portal-vista.ts";
+
+interface Props {
+  datos?: ParaSeguir;
+  error?: boolean;
+  espacio: "personas" | "empresas";
+  equipo?: string;
+  /** A dónde vuelve cada botón, con el ancla #para-seguir. */
+  volver: string;
+  /** Todas las sugerencias (S6). */
+  todas: string;
+  muestra?: boolean;
+  /** Mensaje de error que vino en la dirección (?sugerencia=error). */
+  aviso?: boolean;
+}
+const { datos, error = false, espacio, equipo, volver, todas, muestra = false, aviso = false } = Astro.props;
+const visibles = datos?.visibles ?? [];
+const vacio = espacio === "empresas"
+  ? "Cuando el equipo termine una tarea, aquí aparece qué sigue, con su avance."
+  : "Termina tu siguiente paso y aquí aparece qué sigue, con su avance.";
+const abrir = (id: string) => `/api/sugerencias?id=${id}&espacio=${espacio}${equipo ? `&equipo=${equipo}` : ""}`;
+const chip = "inline-flex h-7 items-center rounded-full border-[0.8px] px-2.5 text-xs font-semibold";
+const producto = espacio === "empresas" ? "teams" : "personas";
+const segmentos = (hecho: number, total: number, empezada: boolean) =>
+  Array.from({ length: total }, (_, i) => (i < hecho ? "lista" : i === hecho && empezada ? "en-curso" : "pendiente"));
+---
+<section id="para-seguir" aria-labelledby="t-para-seguir" class="flex flex-col gap-3" data-para-seguir={producto}>
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="t-para-seguir" class="text-[22px] font-bold leading-7 text-v2-texto">Para seguir</h2>
+    {!error && (datos?.todas.length ?? 0) > 0 && <a href={todas} class={enlace}>Ver todas</a>}
+  </div>
+  {aviso && <p role="alert" class="text-sm font-semibold text-v2-error">No se pudo guardar el cambio. Vuelve a intentarlo.</p>}
+  {muestra && <p class="text-xs text-v2-suave">Sugerencias de ejemplo. Los botones no guardan nada.</p>}
+
+  {error ? (
+    <div class="flex flex-wrap items-center gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+      <p class="text-sm text-v2-cuerpo">No se pudieron cargar las sugerencias.</p>
+      <a href={volver} class={enlace}>Reintentar</a>
+    </div>
+  ) : visibles.length === 0 ? (
+    <p class="rounded-[20px] border-[0.8px] border-dashed border-v2-control p-5 text-sm text-v2-cuerpo">{vacio}</p>
+  ) : (
+    <ul class="grid gap-3 md:grid-cols-3">
+      {visibles.map((t) => {
+        const enPlan = t.estado === "agregada" || t.estado === "en-curso";
+        const sig = t.avance.siguiente;
+        const boton = muestra ? "button" : "submit";
+        return (
+          <li class:list={["flex flex-col gap-3 rounded-[20px] border-[0.8px] bg-v2-tarjeta p-5", t.recomendada ? "border-v2-marca-borde" : "border-v2-borde"]}
+            data-sugerencia={t.pieza.id} data-recomendada={t.recomendada ? "1" : "0"} data-origen={t.origen}>
+            <div class="flex flex-wrap gap-1.5">
+              {t.recomendada && <span class={`${chip} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>Recomendada</span>}
+              <span class:list={[chip, t.pieza.acceso === "pago" || t.pieza.acceso === "premium" ? "border-v2-pago-borde bg-v2-pago-fondo text-v2-pago-texto" : "border-v2-borde bg-v2-chip text-v2-cuerpo"]}>{t.acceso}</span>
+              {t.pieza.minutos !== undefined && <span class={`${chip} border-v2-borde bg-v2-chip text-v2-cuerpo`}>Toma {t.pieza.minutos} min</span>}
+              {enPlan && <span class={`${chip} border-v2-marca-borde bg-v2-fondo text-v2-accion`}>{TEXTO_ESTADO[t.estado]}</span>}
+            </div>
+            <h3 class="text-lg font-bold leading-6 text-v2-texto">{t.pieza.titulo}</h3>
+            <p class="text-sm text-v2-cuerpo">{t.por}</p>
+            <div class="flex flex-col gap-1.5">
+              <Segmentos estados={segmentos(t.avance.hecho, t.avance.total, enPlan)} etiqueta={`Avance de ${t.pieza.titulo}, ${t.avance.hecho} de ${t.avance.total}`} />
+              <span class="text-xs font-semibold text-v2-suave">{t.avance.hecho} de {t.avance.total}</span>
+            </div>
+
+            <div class="mt-auto flex flex-wrap items-center gap-2">
+              {t.estado === "sugerida" ? (
+                <>
+                  <form method="post" action="/api/sugerencias">
+                    <input type="hidden" name="id" value={t.id} /><input type="hidden" name="accion" value="agregar" />
+                    <input type="hidden" name="espacio" value={espacio} />{equipo && <input type="hidden" name="equipo" value={equipo} />}
+                    <input type="hidden" name="volver" value={volver} />
+                    <button type={boton} class={`${secundario} cursor-pointer`}>Agregar a mi plan</button>
+                  </form>
+                  <details class="group">
+                    <summary class={`${enlace} list-none text-v2-cuerpo hover:text-v2-texto`}>Ahora no</summary>
+                    <div class="flex flex-col gap-1 pt-1" role="group" aria-label="Por qué no ahora">
+                      {MOTIVOS.map((m) => (
+                        <form method="post" action="/api/sugerencias">
+                          <input type="hidden" name="id" value={t.id} /><input type="hidden" name="accion" value="descartar" />
+                          <input type="hidden" name="motivo" value={m.clave} />
+                          <input type="hidden" name="espacio" value={espacio} />{equipo && <input type="hidden" name="equipo" value={equipo} />}
+                          <input type="hidden" name="volver" value={volver} />
+                          <button type={boton} class="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-v2-control px-3.5 text-sm font-semibold text-v2-cuerpo hover:text-v2-texto">{m.texto}</button>
+                        </form>
+                      ))}
+                    </div>
+                  </details>
+                </>
+              ) : enPlan && sig ? (
+                sig.accion === "abrir" ? (
+                  <a href={muestra ? t.pieza.url : abrir(t.id)} class={secundario}>{sig.texto}</a>
+                ) : (
+                  <form method="post" action="/api/sugerencias">
+                    <input type="hidden" name="id" value={t.id} /><input type="hidden" name="accion" value={sig.accion} />
+                    <input type="hidden" name="espacio" value={espacio} />{equipo && <input type="hidden" name="equipo" value={equipo} />}
+                    <input type="hidden" name="volver" value={volver} />
+                    <button type={boton} class={`${secundario} cursor-pointer`}>{sig.texto}</button>
+                  </form>
+                )
+              ) : null}
+            </div>
+
+            {enPlan && (
+              <details class="border-t-[0.8px] border-v2-borde pt-2">
+                <summary class={`${enlace} list-none`}>Ver el avance</summary>
+                <ol class="flex flex-col gap-1.5 pt-1 text-sm">
+                  {t.avance.tramos.map((tramo, i) => (
+                    <li class="flex items-center gap-2">
+                      <span aria-hidden="true" class:list={["inline-flex h-5 w-5 flex-none items-center justify-center rounded-full text-[11px] font-bold", i < t.avance.hecho ? "bg-v2-barra-relleno text-v2-accion-texto" : "border border-v2-control text-v2-suave"]}>{i < t.avance.hecho ? "✓" : i + 1}</span>
+                      <span class:list={[i < t.avance.hecho ? "text-v2-cuerpo line-through" : i === t.avance.hecho ? "font-semibold text-v2-texto" : "text-v2-cuerpo"]}>{tramo}</span>
+                      <span class="sr-only">{i < t.avance.hecho ? "hecho" : i === t.avance.hecho ? "siguiente" : "pendiente"}</span>
+                    </li>
+                  ))}
+                </ol>
+                <form method="post" action="/api/sugerencias" class="pt-2">
+                  <input type="hidden" name="id" value={t.id} /><input type="hidden" name="accion" value="quitar" />
+                  <input type="hidden" name="espacio" value={espacio} />{equipo && <input type="hidden" name="equipo" value={equipo} />}
+                  <input type="hidden" name="volver" value={volver} />
+                  <button type={boton} class="inline-flex min-h-10 cursor-pointer items-center text-sm font-semibold text-v2-cuerpo hover:text-v2-texto">Quitar de mi plan</button>
+                </form>
+              </details>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  )}
+</section>
+
+{!muestra && visibles.length > 0 && (
+  <script is:inline define:vars={{ producto }}>
+    // sugerencia_mostrada se mide en el navegador, una vez por tarjeta a la vista (Notion 6.5). Lo demás, en el servidor.
+    (() => {
+      const capturar = () => {
+        if (!window.posthog) return;
+        document.querySelectorAll(`[data-para-seguir="${producto}"] [data-sugerencia]`).forEach((el) => {
+          window.posthog.capture("sugerencia_mostrada", {
+            producto, pieza: el.getAttribute("data-sugerencia"), tipo: (el.getAttribute("data-sugerencia") || "").split(":")[0],
+            recomendada: el.getAttribute("data-recomendada") === "1", origen: el.getAttribute("data-origen"),
+          });
+        });
+      };
+      if (document.readyState === "complete") setTimeout(capturar, 500);
+      else window.addEventListener("load", () => setTimeout(capturar, 500), { once: true });
+    })();
+  </script>
+)}
