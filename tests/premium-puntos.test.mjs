@@ -1,5 +1,6 @@
-// Premium con puntos: canjear un mes por 1.200 puntos con el reparto 20/20/60, el mes gratis por 16 invitados en el mes,
-// el bloqueo con Polar activa y la revocación cuando Pablo revoca puntos ya gastados. Contra PGlite con todas las migraciones.
+// Premium con puntos: canjear un mes por 1.200 puntos con el reparto 20/20/60, un envío repetido que no gasta dos veces,
+// el mes sumado al final de un periodo pagado, el bloqueo con Polar activa y la revocación cuando Pablo revoca puntos ya
+// gastados. Contra PGlite con todas las migraciones. El mes por 16 invitados se quitó el 20 dic 2026.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -7,7 +8,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { leerSaldo } from "../src/lib/puntos.ts";
 import { congelar, resolver } from "../src/lib/atipicos.ts";
 import { leerPremium } from "../src/lib/premium.ts";
-import { canjearMesPremium, invitadosDelMes, leerPuntosPremium, reclamarMesGratis } from "../src/lib/premium-puntos.ts";
+import * as premiumPuntos from "../src/lib/premium-puntos.ts";
+const { canjearMesPremium, leerPuntosPremium } = premiumPuntos;
 
 const HOY = "2026-12-17";
 
@@ -85,46 +87,75 @@ test("un segundo mes se suma al final del primero", async () => {
   assert.equal((await leerSaldo(db, "eva")).invitacion, 0);
 });
 
-test("con Polar activa no se canjea ni se pide el mes gratis", async () => {
+test("con 1.200 puntos y 720 de invitar se canjea; con 700 de invitar no, y dice cuántos faltan", async () => {
+  const { db, usuario, invitar, aprender } = await base();
+  const isa = await usuario("isa");
+  await invitar(isa, 8); // 800 de invitar
+  await aprender(isa, 400); // cubre 240, el 20 %
+  // 800 + 240 = 1.040: faltan 160 de invitar.
+  let p = await leerPuntosPremium(db, isa, HOY);
+  assert.equal(p.alcanza, false);
+  assert.equal(p.faltan, 160);
+  assert.equal((await canjearMesPremium(db, isa, HOY, p.canjes)).resultado, "puntos-insuficientes");
+  const uri = await usuario("uri");
+  await invitar(uri, 7); // 700 de invitar: con aprender y redes al tope (480) da 1.180
+  await aprender(uri, 2000);
+  p = await leerPuntosPremium(db, uri, HOY);
+  assert.equal(p.alcanza, false);
+  assert.equal(p.faltan, 260);
+  const fer = await usuario("fer");
+  await invitar(fer, 10); // 1.000 de invitar y 200 de aprender: más del 60 % de invitar
+  await aprender(fer, 200);
+  p = await leerPuntosPremium(db, fer, HOY);
+  assert.equal(p.alcanza, true);
+  const r = await canjearMesPremium(db, fer, HOY, p.canjes);
+  assert.equal(r.resultado, "canjeado");
+  assert.ok(r.reparto.invitacion >= 720);
+  assert.equal(r.reparto.invitacion + r.reparto.aprendizaje + r.reparto.redes, 1200);
+  assert.equal((await leerPremium(db, fer.id, HOY)).estado, "activa");
+});
+
+test("canjear dos veces seguidas con el mismo formulario no descuenta dos veces", async () => {
+  const { db, usuario, invitar } = await base();
+  const ruy = await usuario("ruy");
+  await invitar(ruy, 24); // alcanza para dos meses
+  const { canjes } = await leerPuntosPremium(db, ruy, HOY);
+  assert.equal(canjes, 0);
+  const [a, b] = await Promise.all([canjearMesPremium(db, ruy, HOY, canjes), canjearMesPremium(db, ruy, HOY, canjes)]);
+  assert.deepEqual([a.resultado, b.resultado].sort(), ["canjeado", "ya-canjeado"]);
+  assert.equal((await canjearMesPremium(db, ruy, HOY, canjes)).resultado, "ya-canjeado");
+  assert.equal((await leerSaldo(db, "ruy")).invitacion, 1200);
+  assert.equal((await leerPremium(db, ruy.id, HOY)).pagadoHasta, "2027-01-16");
+  // Con la página vuelta a cargar, un segundo mes sí se puede canjear.
+  const despues = await leerPuntosPremium(db, ruy, HOY);
+  assert.equal(despues.canjes, 1);
+  assert.equal((await canjearMesPremium(db, ruy, HOY, despues.canjes)).hasta, "2027-02-16");
+});
+
+test("con un periodo pagado con Wompi, el mes canjeado se suma al final", async () => {
+  const { db, usuario, invitar } = await base();
+  const tea = await usuario("tea");
+  await invitar(tea, 12);
+  await db`insert into premium_personas (usuario_id, proveedor, pagado_hasta) values (${tea.id}, 'wompi', '2027-03-10')`;
+  const r = await canjearMesPremium(db, tea, HOY, 0);
+  assert.equal(r.resultado, "canjeado");
+  assert.equal(r.hasta, "2027-04-10");
+  assert.equal((await leerPremium(db, tea.id, HOY)).pagadoHasta, "2027-04-10");
+});
+
+test("con Polar activa no se canjea", async () => {
   const { db, usuario, invitar } = await base();
   const sol = await usuario("sol");
   await invitar(sol, 16);
   await db`insert into premium_personas (usuario_id, proveedor, pagado_hasta) values (${sol.id}, 'polar', '2027-01-05')`;
   assert.equal((await canjearMesPremium(db, sol, HOY)).resultado, "con-polar");
-  assert.equal((await reclamarMesGratis(db, sol, HOY)).resultado, "con-polar");
   assert.equal((await leerPuntosPremium(db, sol, HOY)).conPolar, true);
 });
 
-test("16 invitados con su primer paso en el mes dan ese mes por 1.200 puntos de invitar, una vez", async () => {
-  const { db, usuario, invitar } = await base();
-  const mar = await usuario("mar");
-  await invitar(mar, 4, "2026-11-20T15:00:00Z"); // de noviembre: no cuentan para diciembre
-  await invitar(mar, 15);
-  assert.equal(await invitadosDelMes(db, mar.id, "2026-12"), 15);
-  assert.equal((await reclamarMesGratis(db, mar, HOY)).resultado, "faltan-invitados");
-  // El primer paso del 1 de diciembre a las 2 a. m. hora de Bogotá cuenta para diciembre aunque en UTC sea 1 dic 7 a. m.
-  await invitar(mar, 1, "2026-12-01T07:00:00Z");
-  const p = await leerPuntosPremium(db, mar, HOY);
-  assert.equal(p.invitadosMes, 16);
-  const antes = await leerSaldo(db, "mar");
-  const r = await reclamarMesGratis(db, mar, HOY);
-  assert.equal(r.resultado, "reclamado");
-  assert.equal(r.hasta, "2027-01-16");
-  const despues = await leerSaldo(db, "mar");
-  assert.equal(despues.invitacion, antes.invitacion - 1200);
-  assert.equal(despues.aprendizaje, antes.aprendizaje);
-  assert.equal((await reclamarMesGratis(db, mar, HOY)).resultado, "ya-reclamado");
-  assert.equal((await leerPuntosPremium(db, mar, HOY)).mesGratisReclamado, true);
-  assert.equal((await leerPremium(db, mar.id, HOY)).pagos[0].proveedor, "invitados");
-});
-
-test("los invitados congelados no cuentan para el mes gratis", async () => {
-  const { db, usuario, invitar } = await base();
-  const rio = await usuario("rio");
-  const ids = await invitar(rio, 16);
-  await congelar(db, rio.id, "invitacion", [ids[0]], "prueba");
-  assert.equal(await invitadosDelMes(db, rio.id, "2026-12"), 15);
-  assert.equal((await reclamarMesGratis(db, rio, HOY)).resultado, "faltan-invitados");
+test("ya no existe el mes por 16 invitados", () => {
+  assert.equal(premiumPuntos.reclamarMesGratis, undefined);
+  assert.equal(premiumPuntos.INVITADOS_MES_GRATIS, undefined);
+  assert.equal(readFileSync("src/pages/premium.astro", "utf8").includes("16 personas"), false);
 });
 
 test("si Pablo revoca invitados de un mes ya canjeado, el mes se quita y el acceso se acorta", async () => {
