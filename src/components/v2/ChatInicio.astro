@@ -201,6 +201,11 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
     var reiniciar = document.querySelector("[data-chat-reiniciar]");
     var caja = document.querySelector("[data-chat-caja]");
     var campo = document.querySelector("[data-chat-campo]");
+    var titulo = document.querySelector("[data-chat-titulo]");
+    var TITULO = { personas: titulo.textContent.trim(), empresas: "Que tu equipo use la IA todos los días, y que se note en las horas." };
+    var PISTA = { personas: "O cuéntame qué haces en tu trabajo", empresas: "O cuéntame qué hace tu empresa" };
+    // Como en el prototipo, la conversación de empresas cambia el título y la pista de la caja.
+    var cambiarPublico = function (p) { publico = p; titulo.textContent = TITULO[p]; campo.placeholder = PISTA[p]; };
     var publico = "personas";
     var pasos = 0;
     var copias = 0;
@@ -333,10 +338,7 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
       var n = N[o];
       if (!n) return;
       pasos += 1;
-      if (n.publico !== publico) {
-        publico = n.publico;
-        campo.placeholder = publico === "empresas" ? "O cuéntame qué hace tu empresa" : "O cuéntame qué haces en tu trabajo";
-      }
+      if (n.publico !== publico) cambiarPublico(n.publico);
       ph("inicio_chat_opcion", { opcion: o, publico: publico, paso: pasos });
       var yo = molde("burbuja-persona");
       yo.querySelector("[data-texto]").textContent = L[o];
@@ -365,8 +367,7 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
     });
     reiniciar.addEventListener("click", function () {
       log.querySelectorAll(":scope > :not([data-saludo])").forEach(function (x) { x.remove(); });
-      publico = "personas";
-      campo.placeholder = "O cuéntame qué haces en tu trabajo";
+      cambiarPublico("personas");
       pintarOpciones(INICIO);
       reiniciar.hidden = true;
       ph("inicio_chat_reiniciar", { paso: pasos });
