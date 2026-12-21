@@ -2,6 +2,7 @@
 // Arranque de personas (corte A, 17 dic 2026; Notion, Definición · Flujo y plan para personas, 3.1 y 3.2, P2).
 // Cinco preguntas, una por pantalla, con botones y barra de 5 tramos, sin cuenta. Estilo del lienzo Equipos rediseño.
 // ?tema= salta la pregunta 2 (por ejemplo /empezar?tema=carrera). Sin JavaScript se ven las cinco y un botón al final.
+// ?s= llega del chat del inicio con la pregunta 1 ya respondida: abre en la pregunta 2 (inicio en chat, 21 dic 2026).
 // La tarea que quita tiempo y la casilla quedan en el navegador (lucirme-ruta) y nunca viajan en la dirección.
 // El texto de la casilla (AUTORIZACION.ruta) lo validó el asesor legal (Pablo, 17 dic 2026).
 import LayoutV2 from "../layouts/LayoutV2.astro";
@@ -13,6 +14,7 @@ const previas = leerRespuestas(q);
 const tema = TEMAS_RUTA.find((x) => x.clave === q.get("tema"))?.clave;
 const temasMarcados = tema ? [tema] : previas.temas;
 const cambiar = q.has("cambiar");
+const desdeChat = !cambiar && q.has("s") && Boolean(previas.segmento);
 
 const opcion = "flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] border-v2-borde bg-v2-tarjeta px-4 py-3 text-base font-semibold hover:border-v2-accion has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte has-[:checked]:text-v2-accion has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-v2-foco";
 const marca = "grid h-6 w-6 flex-none place-items-center rounded-full border-[1.6px] border-v2-control peer-checked:border-[7px] peer-checked:border-v2-accion";
@@ -43,7 +45,7 @@ const quieto = "inline-flex min-h-11 cursor-pointer items-center justify-center 
         </div>
       </div>
 
-      <form method="get" action="/empezar/ruta" class="flex flex-col gap-6" data-arranque data-tema={tema}>
+      <form method="get" action="/empezar/ruta" class="flex flex-col gap-6" data-arranque data-tema={tema} data-desde-chat={desdeChat ? "1" : undefined}>
         {cambiar && <input type="hidden" name="cambiada" value="1" />}
         {preguntas.map((p) => (
           <fieldset class="flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6" data-pregunta={p.n} aria-labelledby={`pregunta-${p.n}`}>
@@ -183,6 +185,7 @@ const quieto = "inline-flex min-h-11 cursor-pointer items-center justify-center 
       // Sin temas marcados no se manda t vacío.
       if (!valor.value) valor.disabled = true;
     });
-    mostrar(0, false);
+    // Desde el chat del inicio la pregunta 1 ya viene respondida.
+    if (form.dataset.desdeChat) { empezar(); mostrar(1, false); } else mostrar(0, false);
   }
 </script>
