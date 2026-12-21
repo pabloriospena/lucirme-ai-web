@@ -94,6 +94,12 @@ const defaultSchema = {
         console.error = function () { guardar("error", arguments); return ce.apply(console, arguments); };
         console.warn = function () { guardar("warn", arguments); return cw.apply(console, arguments); };
         window.addEventListener("error", function (e) { guardar("window.error", [e.message + " @ " + (e.filename || (e.target && (e.target.src || e.target.href)) || "") + ":" + (e.lineno || "")]); }, true);
+        document.addEventListener("securitypolicyviolation", function (e) { guardar("csp", [e.violatedDirective + " " + e.blockedURI]); });
+        var f0 = window.fetch;
+        if (f0) window.fetch = function () { var u = String(arguments[0] && arguments[0].url || arguments[0]); return f0.apply(this, arguments).then(function (r) { if (!r.ok) guardar("fetch " + r.status, [u]); return r; }, function (err) { guardar("fetch falló", [u + " " + err]); throw err; }); };
+        var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (m, u) { this.__u = u; return xo.apply(this, arguments); };
+        XMLHttpRequest.prototype.send = function () { var x = this; x.addEventListener("loadend", function () { if (x.status === 0 || x.status >= 400) guardar("xhr " + x.status, [x.__u]); }); return xs.apply(this, arguments); };
         window.addEventListener("unhandledrejection", function (e) { guardar("promesa", [e.reason]); });
         window.addEventListener("load", function () {
           setTimeout(function () {
@@ -101,9 +107,10 @@ const defaultSchema = {
             d.id = "consola-debug";
             d.setAttribute("aria-label", "Consola debug");
             d.style.cssText = "white-space:pre-wrap;font-size:12px;padding:12px;background:#fee;color:#000";
+            try { performance.getEntriesByType("resource").forEach(function (r) { if (r.responseStatus >= 400) guardar("recurso " + r.responseStatus, [r.name]); }); } catch (e) {}
             d.textContent = "CONSOLA (" + lista.length + ")\n" + lista.join("\n");
             document.body.insertBefore(d, document.body.firstChild);
-          }, 4000);
+          }, 7000);
         });
       })();
     </script>
