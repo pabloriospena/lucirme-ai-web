@@ -83,6 +83,30 @@ const defaultSchema = {
 <html lang="es" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
+    <script is:inline>
+      // TEMPORAL, solo para leer errores de consola en una vista previa. No se publica.
+      (function () {
+        var lista = [];
+        var guardar = function (tipo, args) {
+          try { lista.push(tipo + " | " + Array.prototype.map.call(args, function (a) { return a && a.stack ? a.stack.split("\n").slice(0, 3).join(" / ") : (typeof a === "object" ? JSON.stringify(a) : String(a)); }).join(" ")); } catch (e) { lista.push(tipo + " | (no se pudo leer)"); }
+        };
+        var ce = console.error, cw = console.warn;
+        console.error = function () { guardar("error", arguments); return ce.apply(console, arguments); };
+        console.warn = function () { guardar("warn", arguments); return cw.apply(console, arguments); };
+        window.addEventListener("error", function (e) { guardar("window.error", [e.message + " @ " + (e.filename || (e.target && (e.target.src || e.target.href)) || "") + ":" + (e.lineno || "")]); }, true);
+        window.addEventListener("unhandledrejection", function (e) { guardar("promesa", [e.reason]); });
+        window.addEventListener("load", function () {
+          setTimeout(function () {
+            var d = document.createElement("pre");
+            d.id = "consola-debug";
+            d.setAttribute("aria-label", "Consola debug");
+            d.style.cssText = "white-space:pre-wrap;font-size:12px;padding:12px;background:#fee;color:#000";
+            d.textContent = "CONSOLA (" + lista.length + ")\n" + lista.join("\n");
+            document.body.insertBefore(d, document.body.firstChild);
+          }, 4000);
+        });
+      })();
+    </script>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
