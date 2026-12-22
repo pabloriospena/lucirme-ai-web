@@ -73,6 +73,13 @@ const funnelDe = async (db: Db, lista: string[]) => {
 };
 
 // correos: solo los verificados de la cuenta, para no entregar datos de otra persona.
+// La tabla de laboratorios puede no estar todavía en una base.
+const laboratoriosDe = async (db: Db, clerkUserId: string) => {
+  const [t] = await db`select to_regclass('laboratorio_resultados') is not null as hay`;
+  if (!t?.hay) return [];
+  return db`select r.lab, r.titulo, r.resultado, r.creado_at from laboratorio_resultados r join usuarios u on u.id = r.usuario_id where u.clerk_user_id = ${clerkUserId}`;
+};
+
 export const exportarDatos = async (db: Db, clerkUserId: string, correos: string[]) => {
   const lista = correos.map((c) => c.toLowerCase());
   const [cuenta, progreso, logros, accesos, invitaciones, casillas, autorizaciones, compras] = await Promise.all([
@@ -91,6 +98,7 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     puntos: logros,
     canjes: await canjesDe(db, clerkUserId),
     pruebas: await pruebasDe(db, clerkUserId),
+    laboratorios: await laboratoriosDe(db, clerkUserId),
     accesos,
     personasInvitadas: (invitaciones[0]?.n as number) ?? 0,
     casillas,
