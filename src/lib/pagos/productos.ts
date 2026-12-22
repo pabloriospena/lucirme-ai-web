@@ -25,8 +25,15 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
     "23b1cc76-fec4-4062-b63a-c66a8d349ef9": { slug: SLUG_SUSCRIPCION, tipo: "guia", incluye: "catalogo" },
     // Ebook PM Sin Bullshit, 17 USD (Pablo, 14 dic 2026: sale de Hotmart). Se entrega como archivo, ver archivos-pago.ts.
     "44a86c1e-8d60-4cf8-884b-ae3457916c0d": { slug: "ebook-pm", tipo: "guia" },
-    // Sin contenido en la web todavía: Paso 0 plantilla, Guía de NotebookLM, Kit de Evidencia
-    // y Carrera profesional (parte de pago).
+    // Creados en Polar el 22 dic 2026. Publicar esta lista empieza a vender el Kit de Evidencia en dólares,
+    // porque ya está en CON_CONTENIDO.
+    "3c216222-7400-421e-a666-892987c75db5": { slug: "plan-carrera-8-semanas", tipo: "guia" },
+    "db8e4c8e-7f1f-4507-a69a-172725d4d96f": { slug: "kit-evidencia", tipo: "guia" },
+    "313e3fd6-b364-45fe-8f82-2d00b3fce0d5": { slug: "proyectos-listos", tipo: "guia" },
+    "018672a1-6219-4774-ad1d-1f6d42fcfd04": { slug: "cifras-con-ia", tipo: "guia" },
+    "2aa0fca0-bc11-4d75-b74d-993d0518a152": { slug: "sesion-1a1", tipo: "clase" },
+    "87533aae-aeb0-424d-89f4-17dfbc198e29": { slug: "sesiones-pack-4", tipo: "clase" },
+    // Sin contenido en la web todavía: Paso 0 plantilla y Guía de NotebookLM.
   },
   // Wompi no tiene ids de producto: la clave es el slug que va en la referencia del cobro.
   // Cobro directo (Pablo, 7 dic 2026): Bot, Curso, Atajos de IA, Atajos visuales y Claude 5 a 7. El ebook sigue en Hotmart.
@@ -41,7 +48,7 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
     // su producto, con el id arriba y el enlace en POLAR_ENLACES.
     "kit-evidencia": { slug: "kit-evidencia", tipo: "guia" },
     "plan-carrera-8-semanas": { slug: "plan-carrera-8-semanas", tipo: "guia" },
-    // Sesiones en vivo con pago en la web (Pablo, 22 dic 2026). Página /sesion-1-a-1. Falta crear sus productos en Polar.
+    // Sesiones en vivo con pago en la web (Pablo, 22 dic 2026). Página /sesion-1-a-1. Sus productos de Polar están arriba.
     "sesion-1a1": { slug: "sesion-1a1", tipo: "clase" },
     "sesiones-pack-4": { slug: "sesiones-pack-4", tipo: "clase" },
     // Borradores nuevos (22 dic 2026). Sus páginas no existen en producción. Sin precio cargado no hay botón de pago.
