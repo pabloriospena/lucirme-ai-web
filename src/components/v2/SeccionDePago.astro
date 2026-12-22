@@ -1,0 +1,28 @@
+---
+// Una sección del contenido de pago. Lee el formato nuevo (md) y el anterior (parrafos y prompt).
+import TextoMd from "./TextoMd.astro";
+import PromptCopiable from "./PromptCopiable.astro";
+import { bloquesDe, type Idioma, type SeccionPago } from "../../lib/contenido-md.ts";
+interface Props { id: string; seccion: SeccionPago; idioma?: Idioma }
+const { id, seccion: s, idioma } = Astro.props;
+const bloques = bloquesDe(s.md ?? "");
+---
+<section id={id} class="flex scroll-mt-6 flex-col gap-3">
+  <h2 class="text-xl font-bold text-v2-texto">{s.titulo}</h2>
+  {s.parrafos?.map((p) => <p class="text-base leading-7 text-v2-cuerpo">{p}</p>)}
+  {bloques.map((b) =>
+    b.tipo === "p" ? <p class="text-base leading-7 text-v2-cuerpo"><TextoMd texto={b.texto} /></p>
+    : b.tipo === "h3" ? <h3 class="mt-2 text-lg font-bold text-v2-texto"><TextoMd texto={b.texto} /></h3>
+    : b.tipo === "nota" ? <p class="rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4 text-base leading-7 text-v2-cuerpo"><TextoMd texto={b.texto} /></p>
+    : b.tipo === "prompt" ? <PromptCopiable texto={b.texto} idioma={idioma} />
+    : b.tipo === "lista" && b.numerada ? <ol start={b.desde} class="flex list-decimal flex-col gap-1.5 pl-6 text-base leading-7 text-v2-cuerpo">{b.items.map((i) => <li><TextoMd texto={i} /></li>)}</ol>
+    : b.tipo === "lista" ? <ul class="flex list-disc flex-col gap-1.5 pl-6 text-base leading-7 text-v2-cuerpo">{b.items.map((i) => <li><TextoMd texto={i} /></li>)}</ul>
+    : <div class="overflow-x-auto" tabindex="0">
+        <table class="w-full border-collapse text-left text-sm leading-6 text-v2-cuerpo">
+          <thead><tr>{b.cabecera.map((c) => <th scope="col" class="border-b-[0.8px] border-v2-control px-2 py-2 font-bold text-v2-texto"><TextoMd texto={c} /></th>)}</tr></thead>
+          <tbody>{b.filas.map((f) => <tr>{f.map((c) => <td class="border-b-[0.8px] border-v2-borde px-2 py-2 align-top"><TextoMd texto={c} /></td>)}</tr>)}</tbody>
+        </table>
+      </div>
+  )}
+  {s.prompt && <PromptCopiable texto={s.prompt} idioma={idioma} />}
+</section>

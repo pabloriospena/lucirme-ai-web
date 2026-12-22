@@ -22,7 +22,7 @@ export const CAMINOS_PAGO: CaminoPago[] = [
     camino: "informacion-y-sintesis",
     producto: "atajos-ia",
     incluye: [
-      { slug: "guia-notebooklm", titulo: "Guía de NotebookLM completa", url: "/recursos/guia-notebooklm" },
+      { slug: "guia-notebooklm", titulo: "Guía de Gemini Notebook completa", url: "/recursos/guia-notebooklm" },
       { slug: "atajos-ia", titulo: "Atajos de IA", url: "/recursos/atajos-ia" },
     ],
   },

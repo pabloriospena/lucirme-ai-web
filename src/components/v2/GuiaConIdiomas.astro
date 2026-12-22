@@ -1,0 +1,65 @@
+---
+// Guía gratis con selector de idioma (?idioma=). El texto de cada idioma llega en `guias`.
+import PlantillaGuiaGratis from "./PlantillaGuiaGratis.astro";
+import SeccionDePago from "./SeccionDePago.astro";
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { IDIOMAS, type GuiaEnIdioma, type Idioma } from "../../lib/contenido-md.ts";
+import { TEXTOS_GUIA } from "../../data/textos-guia.ts";
+
+interface Props {
+  slug: string;
+  tema: string;
+  guias: Partial<Record<Idioma, GuiaEnIdioma>>;
+  relacionados?: { titulo: string; tipo: string; url: string }[];
+}
+const { slug, tema, guias, relacionados = [] } = Astro.props;
+const idiomas = (Object.keys(IDIOMAS) as Idioma[]).filter((i) => guias[i]);
+const pedido = Astro.url.searchParams.get("idioma") as Idioma;
+const idioma = idiomas.includes(pedido) ? pedido : "es";
+const guia = guias[idioma]!;
+const enlace = (i: Idioma) => {
+  const q = new URLSearchParams(Astro.url.searchParams);
+  q.set("idioma", i);
+  return `?${q}`;
+};
+---
+
+<LayoutV2 title={`${guia.titulo} | LuciRMe AI`} description={guia.descripcion} noindex>
+  <div lang={idioma}>
+    {idiomas.length > 1 && (
+      <nav aria-label="Idioma" class="mx-auto flex w-full max-w-[1200px] flex-wrap gap-2 px-4 pt-2 sm:px-6">
+        {idiomas.map((i) => (
+          <a href={enlace(i)} lang={i} aria-current={i === idioma ? "page" : undefined} class={`inline-flex h-11 items-center rounded-full border-[0.8px] px-4 text-sm font-bold ${i === idioma ? "border-v2-accion bg-v2-marca-tinte text-v2-accion" : "border-v2-control text-v2-texto hover:border-v2-accion"}`}>{IDIOMAS[i].nombre}</a>
+        ))}
+      </nav>
+    )}
+    <PlantillaGuiaGratis
+      slug={slug}
+      titulo={guia.titulo}
+      descripcion={guia.descripcion}
+      tema={guia.tema ?? tema}
+      porCorreo={false}
+      textos={TEXTOS_GUIA[idioma]}
+      aprendes={guia.aprendes}
+      relacionados={idioma === "es" ? relacionados : []}
+    >
+      <p class="w-fit rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto">{guia.borrador}</p>
+      {guia.secciones.map((s, i) => <SeccionDePago id={`s${i + 1}`} seccion={s} idioma={idioma} />)}
+    </PlantillaGuiaGratis>
+  </div>
+</LayoutV2>
+
+<script is:inline>
+  document.addEventListener('click', async function (e) {
+    var boton = e.target.closest && e.target.closest('[data-copiar]');
+    if (!boton) return;
+    var texto = boton.parentElement.querySelector('[data-prompt]').textContent;
+    try {
+      await navigator.clipboard.writeText(texto);
+      boton.textContent = boton.dataset.copiado;
+    } catch (err) {
+      boton.textContent = boton.dataset.falla;
+    }
+    setTimeout(function () { boton.textContent = boton.dataset.etiqueta; }, 2000);
+  });
+</script>

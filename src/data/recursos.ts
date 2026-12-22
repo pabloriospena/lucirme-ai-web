@@ -49,7 +49,7 @@ const PIDEN_CORREO = new Set([
   "ideador-producto", "ai-solver", "videos-con-ia",
 ]);
 const HERRAMIENTA: Record<string, string> = {
-  "guia-notebooklm": "NotebookLM", "ruta-claude": "Claude", "guia-deepresearch": "Gemini y ChatGPT",
+  "guia-notebooklm": "Gemini Notebook", "ruta-claude": "Claude", "guia-deepresearch": "Gemini y ChatGPT",
 };
 const AREA: Record<string, string> = {
   "ruta-evidencia": "Product Management", "ruta-product": "Product Management", "checklistpm-vol1": "Product Management",
@@ -129,7 +129,7 @@ export const RECURSOS: Recurso[] = [
   {
     slug: "guia-notebooklm",
     url: "/recursos/guia-notebooklm",
-    titulo: "Guía de NotebookLM",
+    titulo: "Guía de Gemini Notebook",
     descripcion: "Todo en una guía. Prepara tus fuentes, copia prompts para resumir, evaluarte y estudiar, y arma tu plan de carrera.",
     banda: "guias-herramientas",
     formato: "Guía",
