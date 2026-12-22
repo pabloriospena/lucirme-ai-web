@@ -57,7 +57,7 @@ export interface Prueba {
 
 // Proyectos de ejemplo. Solo se ven en vista previa y en desarrollo, nunca en lucirme.com, y no guardan nada.
 const ejemplo = (p: Partial<Prueba> & Pick<Prueba, "slug" | "nombre" | "linea" | "tipo">): Prueba => ({
-  id: p.slug, enlace: "https://example.com", pasos: [], minutos: 5, puntos: PUNTOS_POR_PRUEBA, cupo: CUPO_SUGERIDO, tomados: 0,
+  id: p.slug, enlace: "https://lucirme.com/recursos", pasos: [], minutos: 5, puntos: PUNTOS_POR_PRUEBA, cupo: CUPO_SUGERIDO, tomados: 0,
   cierra: null, estado: "abierto", marca: null, porQue: null, comision: false, preguntas: [], codigo: null, notas: 0, promedio: null, ...p,
 });
 

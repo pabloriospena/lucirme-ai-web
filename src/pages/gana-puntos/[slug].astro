@@ -42,9 +42,10 @@ if (persona) {
 let errores: Errores = {};
 let aviso = "";
 let escrito: FormData | undefined;
-// Estado del recorrido de los ejemplos, que no se guarda.
-let empezadaEjemplo = false;
-let resultadoEjemplo: ResultadoEnvio | undefined;
+// Estado del recorrido de los ejemplos, que no se guarda. ?ver=formulario o ?ver=listo abre esa pantalla directamente.
+const ver = ejemplo ? Astro.url.searchParams.get("ver") : null;
+let empezadaEjemplo = ver === "formulario";
+let resultadoEjemplo: ResultadoEnvio | undefined = ver === "listo" ? "ganados" : undefined;
 
 if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
