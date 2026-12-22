@@ -15,6 +15,8 @@
 // Aquí solo va un marcador. No se publica hasta que se valide.
 import { SignOutButton } from "@clerk/astro/components";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
+import InscripcionEvento from "../../components/v2/InscripcionEvento.astro";
+import { eventosGratis, misEventos } from "../../lib/inscripciones.ts";
 import BarraProgreso from "../../components/v2/BarraProgreso.astro";
 import RachaPuntos from "../../components/v2/RachaPuntos.astro";
 import ContadorPuntos from "../../components/v2/ContadorPuntos.astro";
@@ -167,6 +169,13 @@ const secundario =
   "inline-flex h-11 items-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto transition-colors duration-150 hover:bg-v2-chip";
 const chip = "inline-flex h-7 items-center gap-1.5 rounded-full border-[0.8px] px-2.5 text-xs font-semibold";
 const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
+
+// Próximo evento gratis con inscripción de un toque (21 y 22 dic 2026). Si no hay evento, la tarjeta no sale.
+const baseEventos = !pedidaMuestra && hayBaseDeDatos() ? sql() : undefined;
+const proximoGratis = (await eventosGratis(baseEventos))[0];
+const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
+  ? (await misEventos(baseEventos, [persona.correo]).catch(() => new Set<string>())).has(proximoGratis.slug)
+  : false;
 ---
 
 <LayoutV2 title="Mi cuenta | LuciRMe AI" noindex sesion={sesion}>
@@ -393,6 +402,14 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
           {conPremium && <a href="/sesiones" class={secundario}>Ir a las sesiones</a>}
         </div>
       </section>
+      {proximoGratis && (
+        <section aria-labelledby="t-gratis" class={tarjeta} data-evento-gratis>
+          <h2 id="t-gratis" class={h2}>Próximo evento gratis</h2>
+          <p class="text-base font-bold text-v2-texto">{proximoGratis.titulo}</p>
+          <p class="text-sm leading-5 text-v2-cuerpo">{proximoGratis.cuando}</p>
+          <InscripcionEvento evento={proximoGratis} conSesion inscrito={yaInscrito} />
+        </section>
+      )}
       {(pedidaMuestra || enlaceInvitacion) && (
       <section aria-labelledby="t-invitaciones" class={tarjeta}>
         <h2 id="t-invitaciones" class={h2}>Mis puntos</h2>

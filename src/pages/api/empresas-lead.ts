@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { fetchMailerLite, NO_SE_GUARDO, registrarFormulario } from '../../lib/funnel.ts';
 import { isLikelySpam } from '../../lib/spam-filter';
 import { registrarAutorizacion } from '../../lib/autorizaciones';
 
@@ -24,7 +25,8 @@ const json = (body: unknown, status = 200) =>
 const texto = (v: unknown, max = 600) =>
   typeof v === 'string' ? v.trim().slice(0, max) : '';
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async (ctx) => {
+  const { request } = ctx;
   try {
     const data = await request.json().catch(() => ({}));
 
@@ -67,40 +69,50 @@ export const POST: APIRoute = async ({ request }) => {
     const apiToken = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || '').trim();
     const groupId = (process.env.MAILERLITE_EMPRESAS_LANDING_GROUP_ID || '204054484403357208').trim();
 
+    const fuente = ref ? `${LANDINGS[landing]} · ref: ${ref}` : LANDINGS[landing];
+    const contexto = [
+      proceso,
+      rol ? `Rol: ${rol}` : '',
+      tamano ? `Tamaño del equipo: ${tamano}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    const fields = Object.fromEntries(
+      Object.entries({
+        name,
+        company: empresa,
+        phone: whatsapp,
+        que_quiere_mejorar: contexto,
+        fuente,
+      }).filter(([, v]) => v !== '')
+    );
+    const cuerpo = { email, fields, groups: [groupId] };
+    const hayToken = Boolean(apiToken && apiToken.length > 15 && apiToken !== 'undefined');
+
+    const registro = await registrarFormulario(ctx, {
+      email, nombre: name, whatsapp, empresa, tipo: 'pedido_empresa', frente: 'empresas', formulario: `empresas-${landing}`,
+      detalle: { proceso, rol, tamano, ref },
+      mailerlite: hayToken ? cuerpo : undefined,
+    });
+    if (registro.estado === 'fallo') return json({ error: NO_SE_GUARDO }, 503);
+
     let mailerliteSaved = false;
 
-    if (apiToken && apiToken.length > 15 && apiToken !== 'undefined') {
-      const fuente = ref ? `${LANDINGS[landing]} · ref: ${ref}` : LANDINGS[landing];
-      const contexto = [
-        proceso,
-        rol ? `Rol: ${rol}` : '',
-        tamano ? `Tamaño del equipo: ${tamano}` : '',
-      ]
-        .filter(Boolean)
-        .join(' | ');
-
-      const fields = Object.fromEntries(
-        Object.entries({
-          name,
-          company: empresa,
-          phone: whatsapp,
-          que_quiere_mejorar: contexto,
-          fuente,
-        }).filter(([, v]) => v !== '')
-      );
-
+    if (hayToken) {
       try {
-        const res = await fetch('https://connect.mailerlite.com/api/subscribers', {
+        const res = await fetchMailerLite('https://connect.mailerlite.com/api/subscribers', {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${apiToken}`,
             'Content-Type': 'application/json',
             Accept: 'application/json',
           },
-          body: JSON.stringify({ email, fields, groups: [groupId] }),
+          body: JSON.stringify(cuerpo),
         });
         if (res.ok) {
           mailerliteSaved = true;
+          await registro.enviado();
         } else {
           console.warn(`[MailerLite empresas-lead ${res.status}]: ${await res.text()}`);
         }

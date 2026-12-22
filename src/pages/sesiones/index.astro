@@ -8,6 +8,10 @@
 // Sin indexar y fuera del menú, como /premium. Para revisar el diseño sin cuenta: ?muestra=premium, sin-premium,
 // sin-cuenta, en-vivo o vacia.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
+import InscripcionEvento from "../../components/v2/InscripcionEvento.astro";
+import { personaDe } from "../../lib/cuenta-peticion.ts";
+import type { Db } from "../../lib/cuenta-datos.ts";
+import { eventosGratis, misEventos } from "../../lib/inscripciones.ts";
 import { HORARIO_PREMIUM, primeraSesionPremium } from "../../data/sesion-premium.ts";
 import { idClerk, leerSesion, RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
@@ -52,6 +56,11 @@ const verVideos = puedeVerGrabacion(quien);
 const entrar = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent("/sesiones")}`;
 const avisoEntrar = q.get("entrar");
 const avisoCaso = q.get("caso");
+// Eventos gratis con inscripción (la clase abierta y las sesiones gratis con fecha). En la muestra no se lee la base.
+const base = !muestra && hayBaseDeDatos() ? (sql() as unknown as Db) : undefined;
+const gratis = muestra ? [] : await eventosGratis(base);
+const persona = !muestra && quien.conSesion && gratis.length ? await personaDe(Astro.locals) : undefined;
+const inscritos = persona && base ? await misEventos(base, [persona.email]).catch(() => new Set<string>()) : new Set<string>();
 const conMuestra = (href: string) => (muestra ? `${href}${href.includes("?") ? "&" : "?"}muestra=${muestra}` : href);
 
 const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
@@ -132,6 +141,21 @@ const nombreTipo = (t: string) => (t === "premium" ? "Sesión Premium" : "Sesió
           )}
         </section>
       </div>
+
+      {gratis.length > 0 && (
+        <section id="gratis" class={tarjeta} aria-labelledby="t-gratis">
+          <h2 id="t-gratis" class="text-[22px] font-bold">Eventos gratis</h2>
+          <ul class="flex flex-col">
+            {gratis.map((e) => (
+              <li class="flex flex-col gap-3 border-t-[0.8px] border-v2-borde py-4">
+                <p class="text-lg font-bold">{e.titulo}</p>
+                <p class="text-v2-cuerpo">{e.cuando}</p>
+                <InscripcionEvento evento={e} conSesion={Boolean(persona)} inscrito={inscritos.has(e.slug)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section class={tarjeta} aria-labelledby="t-grabaciones">
         <div class="flex flex-wrap items-center justify-between gap-3">
