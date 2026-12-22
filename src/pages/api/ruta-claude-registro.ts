@@ -8,6 +8,7 @@
 // quien compartió. Solo cuenta si el correo es nuevo y distinto al de quien comparte.
 // Si REF_SECRET no está configurada, el registro funciona igual, sin referidos.
 import type { APIRoute } from 'astro';
+import { fetchMailerLite, NO_SE_GUARDO, registrarFormulario } from '../../lib/funnel.ts';
 import { registrarAutorizacion } from '../../lib/autorizaciones';
 import { crearCodigoRef, enlacePersonal, leerCodigoRef } from '../../lib/ruta-ref';
 
@@ -19,7 +20,8 @@ const json = (cuerpo: Record<string, unknown>, status = 200) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async (ctx) => {
+  const { request } = ctx;
   try {
     const body = await request.json().catch(() => ({}));
     const { email, honeypot, ref, autorizo } = body;
@@ -42,13 +44,6 @@ export const POST: APIRoute = async ({ request }) => {
     const groupId = (process.env.MAILERLITE_GROUP_AVISO_CLAUDE_KIT || '').trim();
     const secreto = (process.env.REF_SECRET || '').trim();
 
-    if (!apiKey || !groupId) {
-      console.error(
-        `[ruta-claude-registro] Configuración faltante: apiKey=${Boolean(apiKey)}, groupId=${Boolean(groupId)}`
-      );
-      return json({ ok: false, error: 'Servicio no disponible. Intenta más tarde.' }, 500);
-    }
-
     const cabeceras = {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
@@ -59,16 +54,32 @@ export const POST: APIRoute = async ({ request }) => {
     const fields: Record<string, string> = { camino: 'claude', paso: 'ruta-claude-kit' };
     if (miCodigo) fields.claude_enlace = enlacePersonal(miCodigo, 'ruta-claude');
 
-    const mlResponse = await fetch(ML, {
+    const cuerpo = { email: emailStr, groups: [groupId], fields };
+    const registro = await registrarFormulario(ctx, {
+      email: emailStr, tipo: 'correo', formulario: 'ruta-claude', detalle: { paso: fields.paso },
+      mailerlite: apiKey && groupId ? cuerpo : undefined,
+    });
+    if (registro.estado === 'fallo') return json({ ok: false, error: NO_SE_GUARDO }, 503);
+    const guardado = registro.estado === 'guardado';
+
+    if (!apiKey || !groupId) {
+      console.error(`[ruta-claude-registro] Configuración faltante: apiKey=${Boolean(apiKey)}, groupId=${Boolean(groupId)}`);
+      if (!guardado) return json({ ok: false, error: 'Servicio no disponible. Intenta más tarde.' }, 500);
+      await registrarAutorizacion(emailStr, 'avisoClaude');
+      return json({ ok: true, ref: miCodigo || undefined });
+    }
+
+    const mlResponse = await fetchMailerLite(ML, {
       method: 'POST',
       headers: cabeceras,
-      body: JSON.stringify({ email: emailStr, groups: [groupId], fields }),
+      body: JSON.stringify(cuerpo),
     });
 
-    if (!mlResponse.ok && mlResponse.status !== 409) {
-      const errorText = await mlResponse.text();
-      console.error(`[ruta-claude-registro] Error MailerLite ${mlResponse.status}: ${errorText}`);
-      return json({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }, 502);
+    if (mlResponse.ok || mlResponse.status === 409) {
+      await registro.enviado();
+    } else {
+      console.error(`[ruta-claude-registro] Error MailerLite ${mlResponse.status}: ${await mlResponse.text()}`);
+      if (!guardado) return json({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }, 502);
     }
 
     await registrarAutorizacion(emailStr, 'avisoClaude');
@@ -79,16 +90,16 @@ export const POST: APIRoute = async ({ request }) => {
       try {
         const quien = leerCodigoRef(ref, secreto);
         if (quien && quien.toLowerCase() !== emailStr.toLowerCase()) {
-          const refResp = await fetch(`${ML}/${encodeURIComponent(quien)}`, { headers: cabeceras });
+          const refResp = await fetchMailerLite(`${ML}/${encodeURIComponent(quien)}`, { headers: cabeceras });
           if (refResp.ok) {
             const dato = await refResp.json();
             const actual = Number(dato?.data?.fields?.claude_referidos) || 0;
-            await fetch(ML, {
+            await fetchMailerLite(ML, {
               method: 'POST',
               headers: cabeceras,
               body: JSON.stringify({ email: quien, fields: { claude_referidos: actual + 1 } }),
             });
-            await fetch(ML, {
+            await fetchMailerLite(ML, {
               method: 'POST',
               headers: cabeceras,
               body: JSON.stringify({ email: emailStr, fields: { claude_referido_por: quien } }),

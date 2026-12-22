@@ -1,7 +1,9 @@
 import type { APIRoute } from 'astro';
+import { fetchMailerLite, NO_SE_GUARDO, registrarFormulario } from '../../lib/funnel.ts';
 import { isLikelySpam } from '../../lib/spam-filter';
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async (ctx) => {
+  const { request } = ctx;
   try {
     const data = await request.json().catch(() => ({}));
     const {
@@ -62,6 +64,7 @@ export const POST: APIRoute = async ({ request }) => {
     const groupId = (process.env.MAILERLITE_PAGE_COMMERCIAL_GROUP_ID || '200085259962811937').trim();
 
     let mailerliteSuccess = false;
+    let registro: Awaited<ReturnType<typeof registrarFormulario>> | undefined;
 
     if (apiToken && apiToken.length > 15 && apiToken !== 'undefined') {
       const listoFormatted = Array.isArray(queTieneListo) ? queTieneListo.join(', ') : String(queTieneListo || '');
@@ -95,8 +98,14 @@ export const POST: APIRoute = async ({ request }) => {
         mailerliteBody.groups = [groupId];
       }
 
+      registro = await registrarFormulario(ctx, {
+        email: emailStr, nombre: nameStr, whatsapp: whatsappStr, empresa: empresaStr, tipo: 'pedido_empresa', frente: 'empresas',
+        formulario: 'pagina-comercial', detalle: { tipo_de_pagina, mejorar: queQuiereMejorar }, mailerlite: mailerliteBody,
+      });
+      if (registro.estado === 'fallo') return new Response(JSON.stringify({ error: NO_SE_GUARDO }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+
       try {
-        const mlResponse = await fetch('https://connect.mailerlite.com/api/subscribers', {
+        const mlResponse = await fetchMailerLite('https://connect.mailerlite.com/api/subscribers', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${apiToken}`,
@@ -108,6 +117,7 @@ export const POST: APIRoute = async ({ request }) => {
 
         if (mlResponse.ok) {
           mailerliteSuccess = true;
+          await registro.enviado();
         } else {
           const errText = await mlResponse.text();
           console.warn(`[MailerLite Lead ${mlResponse.status}]: ${errText}`);
@@ -116,6 +126,11 @@ export const POST: APIRoute = async ({ request }) => {
         console.error('[MailerLite Lead Exception]:', mlErr);
       }
     } else {
+      const sinEnvio = await registrarFormulario(ctx, {
+        email: emailStr, nombre: nameStr, whatsapp: whatsappStr, empresa: empresaStr, tipo: 'pedido_empresa', frente: 'empresas',
+        formulario: 'pagina-comercial',
+      });
+      if (sinEnvio.estado === 'fallo') return new Response(JSON.stringify({ error: NO_SE_GUARDO }), { status: 503, headers: { 'Content-Type': 'application/json' } });
       console.warn('[MailerLite Notice]: MAILERLITE_API_KEY missing or invalid. Lead processed locally.');
     }
 

@@ -1,0 +1,73 @@
+---
+// Botón Inscribirme de un evento gratis (Notion, Product · Web v2 · Personas, inscripción a eventos gratis).
+// Con sesión es un toque y el correo sale de la cuenta; proponer un tema es opcional. Sin cuenta lleva al formulario de
+// /clases, que pide nombre y correo con la casilla.
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { TEMAS } from "../../data/temas.ts";
+
+interface Props { evento: { slug: string; titulo: string }; conSesion: boolean; inscrito?: boolean }
+const { evento, conSesion, inscrito = false } = Astro.props;
+const primario = "inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-wait disabled:opacity-70";
+const chip = "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-semibold text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-accion aria-pressed:text-v2-accion-texto";
+const id = `tema-${evento.slug}`;
+---
+
+{conSesion ? (
+  <form class="flex flex-col gap-3" data-inscripcion={evento.slug} data-inscrito={inscrito ? "si" : "no"}>
+    <p role="status" data-listo class:list={["text-sm font-semibold text-v2-accion", !inscrito && "hidden"]}>Estás en la lista. Antes de empezar te escribimos con el enlace.</p>
+    <details class="rounded-[14px] border-[0.8px] border-v2-borde px-4">
+      <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-v2-texto">Proponer un tema, si quieres</summary>
+      <div class="flex flex-col gap-3 pb-4">
+        <div role="group" aria-label="Temas" class="flex flex-wrap gap-2">
+          {TEMAS.map((t) => <button type="button" data-tema={t} aria-pressed="false" class={chip}>{t}</button>)}
+        </div>
+        <label for={id} class="text-sm font-semibold text-v2-texto">Qué quieres que resolvamos</label>
+        <input id={id} name="propuesta" maxlength="200" class="min-h-11 rounded-[12px] border-[0.8px] border-v2-control bg-v2-fondo px-3 text-base" />
+      </div>
+    </details>
+    <div class="flex flex-wrap gap-2">
+      <button type="submit" class:list={[primario, "cursor-pointer"]}>{inscrito ? "Guardar mi tema" : "Inscribirme"}</button>
+    </div>
+    <p class="text-xs leading-5 text-v2-suave">{AUTORIZACION.inscripcionCuenta} <a href="/privacidad" class="font-semibold text-v2-accion underline">Política de privacidad</a>.</p>
+    <p role="alert" data-fallo class="hidden text-sm text-v2-error"></p>
+  </form>
+) : (
+  <div><a href={`/clases?evento=${evento.slug}#inscripcion`} class={primario}>Inscribirme</a></div>
+)}
+
+<script>
+  document.querySelectorAll<HTMLFormElement>("form[data-inscripcion]").forEach((form) => {
+    const boton = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    const listo = form.querySelector<HTMLElement>("[data-listo]")!;
+    const fallo = form.querySelector<HTMLElement>("[data-fallo]")!;
+    const chips = form.querySelectorAll<HTMLButtonElement>("[data-tema]");
+    chips.forEach((c) => c.addEventListener("click", () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") === "true" ? "false" : "true")));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      fallo.classList.add("hidden");
+      const temas = [...chips].filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.getAttribute("data-tema"));
+      const propuesta = (form.querySelector<HTMLInputElement>('input[name="propuesta"]')?.value ?? "").trim();
+      const evento = form.getAttribute("data-inscripcion");
+      boton.disabled = true;
+      let d: { ok?: boolean; error?: string } = {};
+      try {
+        const r = await fetch("/api/lista-espera-clases", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ conCuenta: true, evento, temas, propuesta }),
+        });
+        d = await r.json().catch(() => ({}));
+      } catch {}
+      boton.disabled = false;
+      if (!d.ok) {
+        fallo.textContent = d.error || "No pudimos inscribirte. Intenta de nuevo.";
+        fallo.classList.remove("hidden");
+        return;
+      }
+      (window as any).posthog?.capture("evento_inscripcion", { producto: "personas", evento, con_tema: temas.length > 0 || propuesta.length > 0 });
+      form.setAttribute("data-inscrito", "si");
+      listo.classList.remove("hidden");
+      boton.textContent = "Guardar mi tema";
+    });
+  });
+</script>

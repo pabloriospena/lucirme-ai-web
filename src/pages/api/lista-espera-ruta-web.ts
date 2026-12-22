@@ -4,6 +4,7 @@
 // El grupo (MAILERLITE_GROUP_RUTA_WEB) y los campos segmento_ruta_web y utm_source_ruta_web los crea Productos y funnel.
 // Este código no crea nada en MailerLite. Si falta el grupo, responde que el servicio no está disponible.
 import type { APIRoute } from 'astro';
+import { fetchMailerLite, NO_SE_GUARDO, registrarFormulario } from '../../lib/funnel.ts';
 import { registrarAutorizacion } from '../../lib/autorizaciones';
 import { SEGMENTOS_RUTA_WEB } from '../../data/ruta-web';
 
@@ -15,7 +16,8 @@ const json = (cuerpo: Record<string, unknown>, status: number) =>
 // El canal de origen sale del UTM de la visita. Solo letras, números y guiones, como pide Reglas sección 9.
 const limpiarUtm = (v: unknown) => (typeof v === 'string' && /^[a-z0-9_-]{1,40}$/.test(v.trim()) ? v.trim() : '');
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async (ctx) => {
+  const { request } = ctx;
   try {
     const body = await request.json().catch(() => ({}));
     const email = typeof body.email === 'string' ? body.email.trim() : '';
@@ -34,17 +36,24 @@ export const POST: APIRoute = async ({ request }) => {
 
     const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || '').trim();
     const groupId = (process.env.MAILERLITE_GROUP_RUTA_WEB || '').trim();
-    if (!apiKey || !groupId) {
-      console.error(`[lista-espera-ruta-web] Configuración faltante: apiKey=${Boolean(apiKey)}, groupId=${Boolean(groupId)}`);
-      return json({ ok: false, error: 'Servicio no disponible. Intenta más tarde.' }, 500);
-    }
-
     const fields: Record<string, string> = { segmento_ruta_web: segmento };
     if (utmSource) fields.utm_source_ruta_web = utmSource;
     const cuerpo: Record<string, unknown> = { email, groups: [groupId], fields };
 
+    const registro = await registrarFormulario(ctx, {
+      email, tipo: 'correo', formulario: 'rutaWeb', detalle: { segmento }, mailerlite: apiKey && groupId ? cuerpo : undefined,
+    });
+    if (registro.estado === 'fallo') return json({ ok: false, error: NO_SE_GUARDO }, 503);
+    const guardado = registro.estado === 'guardado';
+    if (!apiKey || !groupId) {
+      console.error(`[lista-espera-ruta-web] Configuración faltante: apiKey=${Boolean(apiKey)}, groupId=${Boolean(groupId)}`);
+      if (!guardado) return json({ ok: false, error: 'Servicio no disponible. Intenta más tarde.' }, 500);
+      await registrarAutorizacion(email, 'rutaWeb');
+      return json({ ok: true }, 200);
+    }
+
     const enviar = (c: Record<string, unknown>) =>
-      fetch('https://connect.mailerlite.com/api/subscribers', {
+      fetchMailerLite('https://connect.mailerlite.com/api/subscribers', {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(c),
@@ -58,7 +67,9 @@ export const POST: APIRoute = async ({ request }) => {
     }
     if (!res.ok && res.status !== 409) {
       console.error(`[lista-espera-ruta-web] Error MailerLite ${res.status}: ${await res.text()}`);
-      return json({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }, 502);
+      if (!guardado) return json({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }, 502);
+    } else {
+      await registro.enviado();
     }
     await registrarAutorizacion(email, 'rutaWeb');
     return json({ ok: true }, 200);
