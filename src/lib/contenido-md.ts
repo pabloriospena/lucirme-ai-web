@@ -81,6 +81,23 @@ export const trozosDe = (texto: string): Trozo[] => {
   return trozos;
 };
 
+/** Los idiomas de las guías, con los textos fijos de cada uno. */
+export const IDIOMAS = {
+  es: { nombre: "Español", copiar: "Copiar prompt", copiado: "Copiado", falla: "Selecciona el texto y cópialo" },
+  en: { nombre: "English", copiar: "Copy prompt", copiado: "Copied", falla: "Select the text and copy it" },
+  ja: { nombre: "日本語", copiar: "プロンプトをコピー", copiado: "コピーしました", falla: "テキストを選択してコピーしてください" },
+} as const;
+export type Idioma = keyof typeof IDIOMAS;
+
+/** Una guía gratis en un idioma. */
+export interface GuiaEnIdioma {
+  titulo: string;
+  descripcion: string;
+  borrador: string;
+  aprendes: string[];
+  secciones: SeccionPago[];
+}
+
 /** Módulos en el orden en que aparecen. Vacío si el contenido se lee en una sola página. */
 export const modulosDe = (secciones: SeccionPago[]) => [...new Set(secciones.map((s) => s.modulo).filter((m): m is string => Boolean(m)))];
 

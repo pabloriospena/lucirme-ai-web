@@ -7,6 +7,27 @@ import { verificar, COOKIE_NAME } from "../../lib/acceso-ruta";
 import { idClerk } from "../../lib/cuenta-v2.ts";
 import ContenidoRelacionado from "./ContenidoRelacionado.astro";
 
+const TEXTOS = {
+  guia: "Guía",
+  gratis: "Gratis",
+  desbloqueada: "Guía desbloqueada",
+  contenido: "Contenido de la guía",
+  formTitulo: "Recibe la guía gratis",
+  formTexto: "Déjanos tu correo y la abres al instante.",
+  errorServidor: "No pudimos enviar tu correo. Intenta de nuevo en un momento.",
+  correo: "Correo",
+  errorCorreo: "Escribe un correo válido.",
+  aceptoAntes: "Acepto la ",
+  politica: "política de privacidad",
+  aceptoDespues: " y que me escriban con la guía y con novedades.",
+  errorAcepto: "Para continuar, acepta la política de privacidad.",
+  boton: "Recibir la guía gratis",
+  enviando: "Enviando",
+  reintentar: "Intentar de nuevo",
+  listo: "¡Listo, ya puedes abrir la guía!",
+  abrir: "Abrir la guía",
+};
+
 interface Props {
   slug: string;
   titulo: string;
@@ -20,9 +41,12 @@ interface Props {
   claveLocal?: string;
   // false cuando todavía no hay un correo que envíe esta guía.
   porCorreo?: boolean;
+  // Textos fijos de la plantilla, para las guías en otros idiomas.
+  textos?: Partial<typeof TEXTOS>;
   relacionados?: { titulo: string; tipo: string; url: string }[];
 }
-const { slug, titulo, descripcion, tema, aprendes, pdf, endpoint = "/api/unlock-recurso", claveLocal, porCorreo = true, relacionados = [] } = Astro.props;
+const { slug, titulo, descripcion, tema, aprendes, pdf, endpoint = "/api/unlock-recurso", claveLocal, porCorreo = true, textos, relacionados = [] } = Astro.props;
+const t = { ...TEXTOS, ...textos };
 let desbloqueada = false;
 try {
   desbloqueada = verificar(Astro.cookies.get(COOKIE_NAME)?.value);
@@ -40,16 +64,16 @@ const etiqueta = "inline-flex items-center rounded-full border-[0.8px] px-3 py-1
 const campo = "min-h-[52px] rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto aria-[invalid=true]:border-v2-error disabled:opacity-60";
 ---
 
-<div class="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-8 pt-2 sm:px-6" data-guia-gratis={slug} data-endpoint={endpoint} data-clave-local={claveLocal ?? ""} data-desbloqueada={desbloqueada ? "1" : "0"}>
+<div class="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-8 pt-2 sm:px-6" data-guia-gratis={slug} data-endpoint={endpoint} data-clave-local={claveLocal ?? ""} data-desbloqueada={desbloqueada ? "1" : "0"} data-boton={t.boton} data-enviando={t.enviando} data-reintentar={t.reintentar}>
   <section class="flex flex-wrap items-start gap-6 pt-2">
     <div class="flex min-w-0 grow shrink basis-[520px] flex-col gap-3">
       <div class="flex flex-wrap items-center gap-2">
-        <span class={`${etiqueta} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>Guía</span>
-        <span class={`${etiqueta} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>Gratis</span>
+        <span class={`${etiqueta} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>{t.guia}</span>
+        <span class={`${etiqueta} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>{t.gratis}</span>
         {tema && <span class={`${etiqueta} border-v2-neutro bg-v2-fondo text-v2-cuerpo`}>{tema}</span>}
         <span data-marca-desbloqueo class="hidden items-center gap-1.5 rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 7.5-2" /></svg>
-          Guía desbloqueada
+          {t.desbloqueada}
         </span>
       </div>
       <h1 class="text-[32px] font-extrabold leading-[1.14] tracking-[-0.8px] text-v2-texto sm:text-[40px] sm:tracking-[-1px]">{titulo}</h1>
@@ -71,7 +95,7 @@ const campo = "min-h-[52px] rounded-[14px] border-[0.8px] border-v2-control bg-v
         <div class="flex flex-col gap-2.5 overflow-hidden rounded-2xl border-[0.8px] border-dashed border-v2-control bg-v2-superficie p-5" aria-hidden="true">
           <div class="flex items-center gap-2.5 text-sm font-bold text-v2-cuerpo">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-            Contenido de la guía
+            {t.contenido}
           </div>
           <span class="block h-3 w-[92%] rounded-md bg-v2-neutro"></span>
           <span class="block h-3 w-[78%] rounded-md bg-v2-neutro"></span>
@@ -87,35 +111,35 @@ const campo = "min-h-[52px] rounded-[14px] border-[0.8px] border-v2-control bg-v
     </div>
 
     <div data-muro class="min-w-0 grow shrink basis-[340px] lg:max-w-[420px]">
-      <form data-form novalidate aria-label="Recibe la guía gratis" class="flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-fondo p-6">
+      <form data-form novalidate aria-label={t.formTitulo} class="flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-fondo p-6">
         <div class="flex flex-col gap-1">
-          <h2 class="text-xl font-bold text-v2-texto">Recibe la guía gratis</h2>
-          <p class="text-sm leading-5 text-v2-cuerpo">Déjanos tu correo y la abres al instante.</p>
+          <h2 class="text-xl font-bold text-v2-texto">{t.formTitulo}</h2>
+          <p class="text-sm leading-5 text-v2-cuerpo">{t.formTexto}</p>
         </div>
-        <p data-error-servidor role="alert" class="hidden text-sm font-semibold text-v2-error">No pudimos enviar tu correo. Intenta de nuevo en un momento.</p>
+        <p data-error-servidor role="alert" class="hidden text-sm font-semibold text-v2-error">{t.errorServidor}</p>
         <label class="flex flex-col gap-1.5 text-sm font-semibold text-v2-texto" for={`correo-${slug}`}>
-          Correo
+          {t.correo}
           <input data-correo id={`correo-${slug}`} name="email" type="email" required autocomplete="email" placeholder="tu@correo.com" aria-describedby={`error-correo-${slug}`} class={campo} />
-          <span data-error-correo id={`error-correo-${slug}`} class="hidden text-sm font-normal text-v2-error">Escribe un correo válido.</span>
+          <span data-error-correo id={`error-correo-${slug}`} class="hidden text-sm font-normal text-v2-error">{t.errorCorreo}</span>
         </label>
         <div class="flex flex-col gap-1.5">
           <label class="flex min-h-11 cursor-pointer items-start gap-3 text-sm leading-5 text-v2-cuerpo">
             <input data-acepto type="checkbox" required aria-describedby={`error-acepto-${slug}`} class="mt-0.5 h-6 w-6 flex-none cursor-pointer rounded-lg accent-v2-accion aria-[invalid=true]:outline aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-v2-error" />
-            <span>Acepto la <a href="/privacidad" class="underline">política de privacidad</a> y que me escriban con la guía y con novedades.</span>
+            <span>{t.aceptoAntes}<a href="/privacidad" class="underline">{t.politica}</a>{t.aceptoDespues}</span>
           </label>
-          <span data-error-acepto id={`error-acepto-${slug}`} class="hidden text-sm font-semibold text-v2-error">Para continuar, acepta la política de privacidad.</span>
+          <span data-error-acepto id={`error-acepto-${slug}`} class="hidden text-sm font-semibold text-v2-error">{t.errorAcepto}</span>
         </div>
         <button data-enviar type="submit" class="inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-not-allowed disabled:opacity-70">
           <svg data-spinner class="hidden h-5 w-5 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
-          <span data-etiqueta-enviar>Recibir la guía gratis</span>
+          <span data-etiqueta-enviar>{t.boton}</span>
         </button>
       </form>
       <div data-exito role="status" class="hidden flex-col gap-4 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-6">
         <div class="flex flex-col gap-1">
-          <p class="text-xl font-bold text-v2-texto">¡Listo, ya puedes abrir la guía!</p>
-          <p class="text-sm leading-5 text-v2-cuerpo">También te la enviamos al correo, por si la quieres después.</p>
+          <p class="text-xl font-bold text-v2-texto">{t.listo}</p>
+          {porCorreo && <p class="text-sm leading-5 text-v2-cuerpo">También te la enviamos al correo, por si la quieres después.</p>}
         </div>
-        <button data-abrir type="button" class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Abrir la guía</button>
+        <button data-abrir type="button" class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">{t.abrir}</button>
       </div>
     </div>
   </section>
@@ -142,7 +166,8 @@ const campo = "min-h-[52px] rounded-[14px] border-[0.8px] border-v2-control bg-v
     var correo = $("[data-correo]"), acepto = $("[data-acepto]"), enviar = $("[data-enviar]");
     var etiqueta = $("[data-etiqueta-enviar]"), spinner = $("[data-spinner]");
     var eCorreo = $("[data-error-correo]"), eAcepto = $("[data-error-acepto]"), eServidor = $("[data-error-servidor]");
-    var TEXTO = "Recibir la guía gratis";
+    var TEXTO = raiz.getAttribute("data-boton");
+    var REINTENTAR = raiz.getAttribute("data-reintentar");
 
     function mostrar(el, si) { el.classList.toggle("hidden", !si); }
     function abrir(enfocar) {
@@ -165,7 +190,7 @@ const campo = "min-h-[52px] rounded-[14px] border-[0.8px] border-v2-control bg-v
       form.setAttribute("aria-busy", si ? "true" : "false");
       correo.disabled = si; acepto.disabled = si; enviar.disabled = si;
       mostrar(spinner, si);
-      etiqueta.textContent = si ? "Enviando" : TEXTO;
+      etiqueta.textContent = si ? raiz.getAttribute("data-enviando") : TEXTO;
     }
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -181,13 +206,13 @@ const campo = "min-h-[52px] rounded-[14px] border-[0.8px] border-v2-control bg-v
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
         .then(function (res) {
           cargando(false);
-          if (!res.ok) { mostrar(eServidor, true); etiqueta.textContent = "Intentar de nuevo"; eServidor.focus && eServidor.setAttribute("tabindex", "-1"); return; }
+          if (!res.ok) { mostrar(eServidor, true); etiqueta.textContent = REINTENTAR; eServidor.focus && eServidor.setAttribute("tabindex", "-1"); return; }
           recordar();
           if (window.posthog) window.posthog.capture("resource_unlocked", { recurso: slug, origen: "guia_gratis_v2" });
           mostrar(form, false); exito.classList.remove("hidden"); exito.classList.add("flex");
           $("[data-abrir]").focus();
         })
-        .catch(function () { cargando(false); mostrar(eServidor, true); etiqueta.textContent = "Intentar de nuevo"; });
+        .catch(function () { cargando(false); mostrar(eServidor, true); etiqueta.textContent = REINTENTAR; });
     });
     $("[data-abrir]").addEventListener("click", function () { abrir(true); });
   })();
