@@ -6,6 +6,7 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { esAdmin } from "../../../lib/portal.ts";
 import { borrarDatosDeCuenta } from "../../../lib/cuenta-datos.ts";
 import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
+import { quitarDeAvisos } from "../../../lib/mailerlite-pruebas.ts";
 
 export const POST: APIRoute = async (context) => {
   if (!hayBaseDeDatos()) return json({ error: "No pudimos borrar la cuenta. Intenta más tarde." }, 503);
@@ -16,6 +17,7 @@ export const POST: APIRoute = async (context) => {
   if (cuerpo.confirmacion !== "BORRAR") return json({ error: "Escribe BORRAR para confirmar." }, 400);
   const db = sql();
   if (await esAdmin(db, { email: p.email.toLowerCase() })) return json({ error: "Esta cuenta administra el portal y no se borra desde aquí." }, 403);
+  await quitarDeAvisos(p.email).catch((e) => console.warn("No se pudo quitar del grupo de avisos", e));
   try {
     await borrarDatosDeCuenta(db, p.clerkUserId, p.verificados);
     await clerkClient(context).users.deleteUser(p.clerkUserId);

@@ -1,0 +1,96 @@
+---
+// Las preguntas de después de probar. Los errores se muestran junto a cada campo y no se pierde lo escrito.
+import { AFECTA, LOGRADO, MAX_CARACTERES, MIN_CARACTERES, PREGUNTAS, type Prueba } from "../../data/pruebas.ts";
+import type { Errores } from "../../lib/pruebas.ts";
+interface Props { prueba: Prueba; valores: (n: string) => string; errores: Errores; boton: string }
+const { prueba, valores, errores, boton } = Astro.props;
+
+const campo = "w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 py-2.5 text-base leading-6 text-v2-texto aria-[invalid=true]:border-v2-error";
+const pregunta = "text-base font-bold text-v2-texto";
+const opcion = "flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-semibold text-v2-texto has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte";
+const ayuda = `Mínimo ${MIN_CARACTERES} caracteres.`;
+const notas = ["1", "2", "3", "4", "5"];
+const abiertas = {
+  paraQue: { texto: PREGUNTAS.paraQue, pista: ayuda },
+  freno: { texto: PREGUNTAS.freno, pista: `Si no te frenaste, cuenta qué fue lo más fácil. ${ayuda}` },
+  esperabas: { texto: PREGUNTAS.esperabas, pista: ayuda },
+  cinco: { texto: PREGUNTAS.cinco, pista: `Si ya es un 5, cuenta qué fue lo mejor. ${ayuda}` },
+};
+---
+
+<form method="post" class="flex flex-col gap-6" data-formulario-prueba>
+  <input type="hidden" name="accion" value="enviar" />
+  <p class="text-sm leading-5 text-v2-cuerpo">Los puntos no dependen de que tu opinión sea buena. No pegues datos de clientes ni información privada.</p>
+
+  <div class="flex flex-col gap-1.5">
+    <label for="p-paraQue" class={pregunta}>{abiertas.paraQue.texto}</label>
+    <textarea id="p-paraQue" name="paraQue" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores.paraQue ? "true" : undefined} aria-describedby="a-paraQue">{valores("paraQue")}</textarea>
+    <p id="a-paraQue" class:list={["text-xs", errores.paraQue ? "text-v2-error" : "text-v2-suave"]}>{errores.paraQue || abiertas.paraQue.pista}</p>
+  </div>
+
+  <fieldset class="flex flex-col gap-2">
+    <legend class={`${pregunta} mb-2`}>{PREGUNTAS.logrado}</legend>
+    <div class="flex flex-wrap gap-2">
+      {Object.entries(LOGRADO).map(([v, t]) => (
+        <label class={opcion}><input type="radio" name="logrado" value={v} required checked={valores("logrado") === v} /> {t}</label>
+      ))}
+    </div>
+    {errores.logrado && <p class="text-xs text-v2-error">{errores.logrado}</p>}
+  </fieldset>
+
+  <div class="flex flex-col gap-1.5">
+    <label for="p-freno" class={pregunta}>{abiertas.freno.texto}</label>
+    <textarea id="p-freno" name="freno" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores.freno ? "true" : undefined} aria-describedby="a-freno" data-freno>{valores("freno")}</textarea>
+    <p id="a-freno" class:list={["text-xs", errores.freno ? "text-v2-error" : "text-v2-suave"]} data-pista-freno>{errores.freno || abiertas.freno.pista}</p>
+  </div>
+
+  <div class="flex flex-col gap-1.5">
+    <label for="p-esperabas" class={pregunta}>{abiertas.esperabas.texto}</label>
+    <textarea id="p-esperabas" name="esperabas" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores.esperabas ? "true" : undefined} aria-describedby="a-esperabas">{valores("esperabas")}</textarea>
+    <p id="a-esperabas" class:list={["text-xs", errores.esperabas ? "text-v2-error" : "text-v2-suave"]}>{errores.esperabas || abiertas.esperabas.pista}</p>
+  </div>
+
+  <fieldset class="flex flex-col gap-2">
+    <legend class={`${pregunta} mb-2`}>{PREGUNTAS.afecta}</legend>
+    <div class="flex flex-wrap gap-2">
+      {Object.entries(AFECTA).map(([v, t]) => (
+        <label class={opcion}><input type="radio" name="afecta" value={v} required checked={valores("afecta") === v} /> {t}</label>
+      ))}
+    </div>
+    {errores.afecta && <p class="text-xs text-v2-error">{errores.afecta}</p>}
+  </fieldset>
+
+  <fieldset class="flex flex-col gap-2">
+    <legend class={`${pregunta} mb-2`}>{PREGUNTAS.nota}</legend>
+    <div class="flex flex-wrap gap-2">
+      {notas.map((n) => <label class={opcion}><input type="radio" name="nota" value={n} required checked={valores("nota") === n} /> {n}</label>)}
+    </div>
+    {errores.nota && <p class="text-xs text-v2-error">{errores.nota}</p>}
+  </fieldset>
+
+  <div class="flex flex-col gap-1.5">
+    <label for="p-cinco" class={pregunta}>{abiertas.cinco.texto}</label>
+    <textarea id="p-cinco" name="cinco" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores.cinco ? "true" : undefined} aria-describedby="a-cinco">{valores("cinco")}</textarea>
+    <p id="a-cinco" class:list={["text-xs", errores.cinco ? "text-v2-error" : "text-v2-suave"]}>{errores.cinco || abiertas.cinco.pista}</p>
+  </div>
+
+  {prueba.preguntas.map((q, i) => (
+    <div class="flex flex-col gap-1.5">
+      <label for={`p-propia${i}`} class={pregunta}>{q}</label>
+      <textarea id={`p-propia${i}`} name={`propia${i}`} rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores[`propia${i}`] ? "true" : undefined} aria-describedby={`a-propia${i}`}>{valores(`propia${i}`)}</textarea>
+      <p id={`a-propia${i}`} class:list={["text-xs", errores[`propia${i}`] ? "text-v2-error" : "text-v2-suave"]}>{errores[`propia${i}`] || ayuda}</p>
+    </div>
+  ))}
+
+  {prueba.tipo === "patrocinado" && (
+    <div class="flex flex-col gap-1.5">
+      <label for="p-codigo" class={pregunta}>Código de {prueba.marca}</label>
+      <input id="p-codigo" name="codigo" required autocomplete="off" class={campo} value={valores("codigo")} aria-invalid={errores.codigo ? "true" : undefined} aria-describedby="a-codigo" />
+      <p id="a-codigo" class:list={["text-xs", errores.codigo ? "text-v2-error" : "text-v2-suave"]}>{errores.codigo || "Aparece en el proyecto cuando terminas la prueba."}</p>
+    </div>
+  )}
+
+  <div>
+    <button type="submit" data-accion-principal class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">{boton}</button>
+  </div>
+</form>

@@ -1,0 +1,81 @@
+---
+// LuciRMe Descubre: los proyectos que se pueden probar. Se ven sin cuenta. Con sesión se ven los puntos y cuántas
+// personas faltan por invitar para lo siguiente.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import TarjetaPrueba from "../../components/v2/TarjetaPrueba.astro";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { idClerk } from "../../lib/cuenta-v2.ts";
+import { cuposLibres, estaAbierta, listarPruebas, siguienteDesbloqueo } from "../../lib/pruebas.ts";
+import { lugarDeEntrada } from "../../lib/pruebas-medicion.ts";
+import { leerSaldo, minimoInvitacion, PUNTOS_POR_INVITADO, SIN_SALDO, type Saldo } from "../../lib/puntos.ts";
+import {
+  CUPO_SUGERIDO, GANCHO, hayEjemplos, NOMBRE_SECCION, PRUEBAS_EJEMPLO, PUNTOS_POR_PRUEBA, type Prueba,
+} from "../../data/pruebas.ts";
+
+lugarDeEntrada(Astro.url, Astro.cookies);
+let abiertas: Prueba[] = [];
+let fallo = false;
+if (hayBaseDeDatos()) {
+  try {
+    abiertas = (await listarPruebas(sql())).filter((p) => estaAbierta(p));
+  } catch (e) {
+    console.warn("[pruebas] No se pudieron leer los proyectos", e);
+    fallo = true;
+  }
+}
+const ejemplos = abiertas.length === 0 && hayEjemplos();
+const lista = ejemplos ? PRUEBAS_EJEMPLO : abiertas;
+// Primero los que todavía dan puntos.
+lista.sort((a, b) => Number(cuposLibres(b) > 0) - Number(cuposLibres(a) > 0));
+
+// ?muestra=si enseña, solo en vista previa, cómo se ven los puntos de alguien con una persona invitada.
+const muestra = hayEjemplos() && Astro.url.searchParams.get("muestra") === "si";
+const clerkId = muestra ? undefined : idClerk(Astro.locals);
+let saldo: Saldo | undefined = muestra ? { ...SIN_SALDO, invitacion: 100, pruebas: 200, total: 300 } : undefined;
+if (clerkId && hayBaseDeDatos()) saldo = await leerSaldo(sql(), clerkId).catch(() => undefined);
+const desbloqueo = saldo && siguienteDesbloqueo(saldo);
+---
+
+<LayoutV2 title={`LuciRMe ${NOMBRE_SECCION} | ${GANCHO}`} description="Prueba proyectos, cuenta cómo te fue y gana puntos. Junto con los de invitar, los redimes por guías y Premium.">
+  <div class="bg-v2-lienzo">
+    <main class="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 py-12 sm:px-8">
+      <header class="flex max-w-[720px] flex-col gap-2">
+        <p class="text-sm font-semibold text-v2-accion">LuciRMe {NOMBRE_SECCION}</p>
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">{GANCHO}</h1>
+        <p class="text-lg leading-7 text-v2-cuerpo">Prueba un proyecto, cuenta cómo te fue y gana {PUNTOS_POR_PRUEBA} puntos. Junto con los de invitar, los redimes por guías y Premium. Los puedes ver sin cuenta.</p>
+      </header>
+
+      {desbloqueo && (
+        <section aria-label="Tus puntos" class="flex max-w-[720px] flex-col items-start gap-1.5 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4">
+          <p class="text-base font-semibold leading-6 text-v2-texto">Tienes {saldo!.total} puntos. {desbloqueo.linea}</p>
+          {desbloqueo.invitados && <p class="text-sm leading-5 text-v2-cuerpo">{desbloqueo.invitados}</p>}
+          <a href={muestra ? "/v2/mi-cuenta?muestra=mitad#t-invitaciones" : "/v2/mi-cuenta#t-invitaciones"} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Ver mi enlace de invitación</a>
+        </section>
+      )}
+
+      {ejemplos && <p role="note" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 text-sm font-semibold text-v2-texto">Proyectos de ejemplo para revisar la vista previa. No guardan nada.</p>}
+
+      {fallo ? (
+        <p class="text-base text-v2-cuerpo" role="alert">No pudimos cargar los proyectos. Vuelve a intentarlo en un momento.</p>
+      ) : lista.length === 0 ? (
+        <div class="flex flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-6">
+          <p class="text-base text-v2-texto">Ahora no hay proyectos abiertos para probar. Vuelve pronto.</p>
+          <a href="/recursos" class="inline-flex min-h-11 items-center rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold text-v2-texto">Ver recursos</a>
+        </div>
+      ) : (
+        <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {lista.map((p) => <li class="flex"><TarjetaPrueba prueba={p} /></li>)}
+        </ul>
+      )}
+
+      <section aria-labelledby="t-para-que" class="flex max-w-[720px] flex-col gap-1.5">
+        <h2 id="t-para-que" class="text-[22px] font-bold text-v2-texto">Cómo se redimen los puntos</h2>
+        <p class="text-base leading-6 text-v2-cuerpo">
+          Con 500 puntos redimes una guía y con 1.200 un mes de Premium. Probar no alcanza solo, porque para una guía necesitas
+          {" "}al menos {minimoInvitacion(500) / PUNTOS_POR_INVITADO} personas invitadas y para Premium {minimoInvitacion(1200) / PUNTOS_POR_INVITADO}.
+          {" "}En cada proyecto las primeras {CUPO_SUGERIDO} respuestas ganan puntos.
+        </p>
+      </section>
+    </main>
+  </div>
+</LayoutV2>

@@ -73,9 +73,9 @@ test("en producción el canje solo está encendido para los Pasos 5 a 7 de Claud
 });
 
 test("cada canje: aprender máximo 20 %, redes máximo 20 %, invitados al menos 60 %", () => {
-  assert.deepEqual(repartir(500, { invitacion: 400, aprendizaje: 900, redes: 900 }), { invitacion: 300, aprendizaje: 100, redes: 100 });
+  assert.deepEqual(repartir(500, { invitacion: 400, aprendizaje: 900, redes: 900 }), { invitacion: 300, pruebas: 0, aprendizaje: 100, redes: 100 });
   assert.deepEqual(repartir(500, { invitacion: 300, aprendizaje: 30, redes: 0 }), null);
-  assert.deepEqual(repartir(500, { invitacion: 450, aprendizaje: 30, redes: 20 }), { invitacion: 450, aprendizaje: 30, redes: 20 });
+  assert.deepEqual(repartir(500, { invitacion: 450, aprendizaje: 30, redes: 20 }), { invitacion: 450, pruebas: 0, aprendizaje: 30, redes: 20 });
   assert.equal(faltan(500, { invitacion: 200, aprendizaje: 30, redes: 20 }), 250);
   const r = repartir(1700, { invitacion: 5000, aprendizaje: 5000, redes: 5000 });
   assert.ok(r.invitacion / 1700 >= 0.6);

@@ -14,6 +14,7 @@ import {
   textoPremium, tienePremium, valorPremium, wompiPremiumListo, type MiPremium,
 } from "../../../lib/premium.ts";
 import { PUNTOS_MES_PREMIUM, leerPuntosPremium, type PuntosPremium } from "../../../lib/premium-puntos.ts";
+import { faltan, minimoInvitacion, PUNTOS_POR_INVITADO, repartir } from "../../../lib/puntos.ts";
 
 const RUTA = "/v2/mi-cuenta/premium";
 const q = Astro.url.searchParams;
@@ -45,10 +46,9 @@ const ejemplo = (m: string): MiPremium | undefined => {
 const ejemploPuntos = (m: string): PuntosPremium => {
   const [invitados, aprendizaje, redes] = m === "con-puntos" ? [12, 210, 40] : [5, 140, 0];
   const invitacion = invitados * 100;
-  const saldo = { invitados, invitacion, aprendizaje, redes, total: invitacion + aprendizaje + redes, congelados: 0 };
-  const alcanza = invitacion + Math.min(aprendizaje, 240) + Math.min(redes, 240) >= PUNTOS_MES_PREMIUM;
+  const saldo = { invitados, invitacion, aprendizaje, redes, pruebas: 0, total: invitacion + aprendizaje + redes, congelados: 0 };
   return {
-    saldo, costo: PUNTOS_MES_PREMIUM, alcanza, faltan: alcanza ? 0 : PUNTOS_MES_PREMIUM - invitacion - Math.min(aprendizaje, 240) - Math.min(redes, 240),
+    saldo, costo: PUNTOS_MES_PREMIUM, alcanza: repartir(PUNTOS_MES_PREMIUM, saldo) !== null, faltan: faltan(PUNTOS_MES_PREMIUM, saldo),
     canjes: m === "con-puntos" ? 1 : 0, conPolar: m === "polar",
   };
 };
@@ -228,7 +228,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
           ) : (
             <>
               <div class="flex flex-col gap-2">
-                <p class="text-v2-cuerpo">Un mes de Premium cuesta {miles(PUNTOS_MES_PREMIUM)} puntos. Al menos el 60 % sale de invitar, y lo aprendido y las redes cubren hasta el 20 % cada uno. Tienes {miles(puntos.saldo.total)} puntos.</p>
+                <p class="text-v2-cuerpo">Un mes de Premium cuesta {miles(PUNTOS_MES_PREMIUM)} puntos. Al menos el 60 % sale de invitar y de probar proyectos, con mínimo {minimoInvitacion(PUNTOS_MES_PREMIUM) / PUNTOS_POR_INVITADO} personas invitadas. Lo aprendido y las redes cubren hasta el 20 % cada uno. Tienes {miles(puntos.saldo.total)} puntos.</p>
                 {puntos.alcanza ? (
                   <form method="post" action="/api/premium/canjear" data-canjear-mes>
                     <input type="hidden" name="vistos" value={puntos.canjes} />
@@ -236,7 +236,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
                   </form>
                 ) : (
                   <div class="flex flex-col items-start gap-2">
-                    <p class="text-sm font-semibold text-v2-suave">Te faltan {miles(puntos.faltan)} puntos de invitar para un mes.</p>
+                    <p class="text-sm font-semibold text-v2-suave">Te faltan {miles(puntos.faltan)} puntos para un mes.</p>
                     <a href="/v2/mi-cuenta#t-invitaciones" class={secundario}>Invitar para sumar {miles(puntos.faltan)} puntos</a>
                   </div>
                 )}

@@ -11,7 +11,8 @@ import { claseAbierta } from "../../data/clase-abierta.ts";
 import { PRECIO_PREMIUM, monedaDe } from "../../lib/premium.ts";
 import { formato, PRECIO_PLAN } from "../../lib/pagos-teams.ts";
 import CasillaAutorizacion from "./CasillaAutorizacion.astro";
-import { etiquetas, nodos, OPCIONES_INICIO, SALUDO_PERSONAS, type DatosChat, type TarjetaCaminoChat } from "../../data/inicio-chat.ts";
+import { hayEntradas } from "../../lib/pruebas.ts";
+import { etiquetas, nodos, opcionesInicio, SALUDO_PERSONAS, type DatosChat, type TarjetaCaminoChat } from "../../data/inicio-chat.ts";
 
 const porSlug = (slug: string) => CAMINOS.find((c) => c.slug === slug)!;
 const tarjeta = (c: Camino): TarjetaCaminoChat => {
@@ -39,6 +40,7 @@ const datos: DatosChat = {
   segmentos: { negocio: segmento("negocio"), empresa: segmento("empresa"), producto: segmento("producto"), buscando: segmento("buscando") },
   hayClase: Boolean(clase),
 };
+const opcionesDelSaludo = opcionesInicio(await hayEntradas());
 const L = etiquetas(datos);
 const N = nodos(datos);
 const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"));
@@ -50,8 +52,8 @@ const planes = PLANES.map((p) => ({
   destacado: p.recomendado,
 }));
 const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
-// Sin JavaScript los cuatro botones del saludo llevan a la página que responde lo mismo.
-const sinJs: Record<string, string> = { resolver: "/empezar", como: "/empezar", cuanto: "/premium", equipo: "/empresas" };
+// Sin JavaScript los botones del saludo llevan a la página que responde lo mismo.
+const sinJs: Record<string, string> = { resolver: "/empezar", como: "/empezar", cuanto: "/premium", equipo: "/empresas", puntos: "/descubre?desde=inicio" };
 const chip =
   "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-4 text-[15px] font-semibold text-v2-accion transition-colors duration-150 hover:border-v2-accion hover:bg-v2-marca-tinte";
 const boton =
@@ -74,7 +76,7 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
       data-chat-log
       data-nodos={JSON.stringify(N)}
       data-etiquetas={JSON.stringify(L)}
-      data-inicio={JSON.stringify(OPCIONES_INICIO)}
+      data-inicio={JSON.stringify(opcionesDelSaludo)}
     >
       {SALUDO_PERSONAS.map((t, i) => (
         <div class="flex items-start gap-2.5" data-saludo>
@@ -92,7 +94,7 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
     </div>
 
     <div class="flex flex-wrap gap-2 sm:pl-[46px]" role="group" aria-label="Respuestas" data-chat-opciones>
-      {OPCIONES_INICIO.map((o) => (
+      {opcionesDelSaludo.map((o) => (
         <a href={sinJs[o]} class={chip} data-opcion={o}>{L[o]}</a>
       ))}
     </div>

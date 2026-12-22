@@ -3,6 +3,7 @@
 // Escritorio: selector Para ti / Para empresas, menú de la puerta, Entrar o Mi cuenta y un botón de color.
 // Móvil: botón de 44 px que abre el selector, el menú, Entrar o Mi cuenta y el botón de color.
 import { botonColor, iconoCuenta, leerSesion, type SesionV2 } from "../../lib/cuenta-v2.ts";
+import { hayEntradas } from "../../lib/pruebas.ts";
 // Estado de cuenta. Sin sesión, el icono lleva a Entrar y el botón de color dice Empieza gratis.
 // Con sesión, el icono lleva a Mi cuenta (con tinte teal) y el botón de color cambia según el progreso.
 // La sesión sale de leerSesion (Clerk y Neon, src/lib/cuenta-v2.ts).
@@ -11,6 +12,8 @@ const sesion = Astro.props.sesion ?? (await leerSesion(Astro));
 const cuenta = iconoCuenta(sesion);
 const path = Astro.url.pathname;
 const enRuta = (href: string) => path === href || path.startsWith(href + "/");
+// Descubre solo aparece cuando hay algo que probar.
+const conDescubre = await hayEntradas();
 
 // La puerta sale de la ruta: /empresas es la de empresas y todo lo demás la de personas.
 const puerta = enRuta("/empresas") ? "empresas" : "personas";
@@ -29,8 +32,9 @@ const menu = puerta === "empresas"
       { href: "/#caminos", texto: "Caminos", clave: "caminos" },
       { href: "/recursos", texto: "Recursos", clave: "recursos" },
       { href: "/clases", texto: "Clases", clave: "clases" },
+      ...(conDescubre ? [{ href: "/descubre?desde=menu", texto: "Descubre", clave: "descubre" }] : []),
     ];
-const activo = (clave: string) => (clave === "caminos" ? enRuta("/camino") : clave === "recursos" ? enRuta("/recursos") : clave === "clases" ? enRuta("/clases") : false);
+const activo = (clave: string) => (clave === "caminos" ? enRuta("/camino") : clave === "recursos" ? enRuta("/recursos") : clave === "clases" ? enRuta("/clases") : clave === "descubre" ? enRuta("/descubre") : false);
 const color = puerta === "empresas"
   ? sesion.conSesion
     ? { texto: "Ir a mi equipo", href: "/v2/destino?puerta=empresas", clave: "ir-a-mi-equipo" }

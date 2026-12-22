@@ -1,0 +1,50 @@
+---
+// Crear o cambiar un proyecto para probar. Las preguntas fijas no se cambian aquí.
+import { CUPO_SUGERIDO, TIPOS_PRUEBA, type Prueba } from "../../data/pruebas.ts";
+import { campo, principal } from "../../lib/portal-vista.ts";
+interface Props { prueba?: Partial<Prueba>; escrito?: FormData; boton: string; desactivado?: boolean }
+const { prueba = {}, escrito, boton, desactivado = false } = Astro.props;
+// Si hubo un error, vuelve lo que se escribió.
+const v = (n: string, actual: unknown) => (escrito ? String(escrito.get(n) ?? "") : String(actual ?? ""));
+const etiqueta = "flex flex-col gap-1.5 text-sm font-semibold";
+const tipo = v("tipo", prueba.tipo ?? "tuyo");
+const estado = v("estado", prueba.estado ?? "borrador");
+const comision = escrito ? escrito.get("comision") === "si" : Boolean(prueba.comision);
+---
+
+<form method="post" class="flex flex-col gap-3.5">
+  <input type="hidden" name="accion" value="guardar" />
+  <label class={etiqueta}>Nombre<input class={campo} name="nombre" required maxlength="80" value={v("nombre", prueba.nombre)} /></label>
+  <label class={etiqueta}>Una línea de qué hace<input class={campo} name="linea" required maxlength="160" value={v("linea", prueba.linea)} /></label>
+  <label class={etiqueta}>Enlace al proyecto<input class={campo} name="enlace" type="url" required placeholder="https://" value={v("enlace", prueba.enlace)} /></label>
+  <label class={etiqueta}>Qué probar, de 1 a 3 pasos, uno por línea<textarea class={campo} name="pasos" rows="3" required>{v("pasos", prueba.pasos?.join("\n"))}</textarea></label>
+  <div class="grid gap-3.5 sm:grid-cols-3">
+    <label class={etiqueta}>Minutos<input class={campo} name="minutos" type="number" min="1" required value={v("minutos", prueba.minutos)} /></label>
+    <label class={etiqueta}>Cupos con puntos<input class={campo} name="cupo" type="number" min="1" required value={v("cupo", prueba.cupo ?? CUPO_SUGERIDO)} /></label>
+    <label class={etiqueta}>Cierra<input class={campo} name="cierra" type="date" value={v("cierra", prueba.cierra)} /></label>
+  </div>
+  <div class="grid gap-3.5 sm:grid-cols-2">
+    <label class={etiqueta}>Tipo
+      <select class={campo} name="tipo">{Object.entries(TIPOS_PRUEBA).map(([k, t]) => <option value={k} selected={tipo === k}>{t}</option>)}</select>
+    </label>
+    <label class={etiqueta}>Estado
+      <select class={campo} name="estado">
+        <option value="borrador" selected={estado === "borrador"}>Borrador</option>
+        <option value="abierto" selected={estado === "abierto"}>Abierto</option>
+        <option value="cerrado" selected={estado === "cerrado"}>Cerrado</option>
+      </select>
+    </label>
+  </div>
+  <label class={etiqueta}>Por qué lo recomiendas, solo si es recomendado<input class={campo} name="porQue" maxlength="200" value={v("porQue", prueba.porQue)} /></label>
+  <label class="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" name="comision" value="si" class="h-5 w-5" checked={comision} />Me deja comisión</label>
+  <div class="grid gap-3.5 sm:grid-cols-2">
+    <label class={etiqueta}>Marca, solo si es patrocinado<input class={campo} name="marca" maxlength="80" value={v("marca", prueba.marca)} /></label>
+    <label class={etiqueta}>Código que muestra la marca<input class={campo} name="codigo" maxlength="60" value={v("codigo", prueba.codigo)} /></label>
+  </div>
+  <label class={etiqueta}>Imagen para compartir, enlace https de 1200 por 630. Sin ella sale la del sitio<input class={campo} name="imagen" type="url" maxlength="500" placeholder="https://" value={v("imagen", prueba.imagen)} /></label>
+  <fieldset class="flex flex-col gap-2">
+    <legend class="mb-1 text-sm font-semibold">Preguntas propias, hasta 3, además de las fijas</legend>
+    {[0, 1, 2].map((i) => <input class={campo} name={`pregunta${i}`} maxlength="200" aria-label={`Pregunta propia ${i + 1}`} value={v(`pregunta${i}`, prueba.preguntas?.[i])} />)}
+  </fieldset>
+  <div><button type="submit" class={principal} disabled={desactivado}>{boton}</button></div>
+</form>

@@ -1,0 +1,12 @@
+---
+// De quién es el proyecto. Siempre se muestra, y la comisión se dice.
+import { TIPOS_PRUEBA, type Prueba } from "../../data/pruebas.ts";
+interface Props { prueba: Prueba }
+const { prueba: p } = Astro.props;
+const texto = p.tipo === "patrocinado" && p.marca ? `Patrocinado por ${p.marca}` : TIPOS_PRUEBA[p.tipo];
+---
+
+<div class="flex flex-col gap-1">
+  <span class:list={["inline-flex min-h-7 items-center self-start rounded-full border-[0.8px] px-2.5 text-xs font-semibold", p.tipo === "patrocinado" ? "border-v2-pago-borde bg-v2-pago-fondo text-v2-pago-texto" : "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion"]}>{texto}</span>
+  {p.comision && <span class="text-xs text-v2-cuerpo">Pablo recibe una comisión si compras por este enlace.</span>}
+</div>
