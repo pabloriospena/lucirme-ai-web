@@ -9,6 +9,8 @@ import { personaDe } from "../../lib/cuenta-peticion.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { esAdmin } from "../../lib/portal.ts";
 import { casosRecientes, diaSesion, listarSesiones, marcaDe, type Sesion } from "../../lib/sesiones.ts";
+import { resumenInscripciones } from "../../lib/inscripciones.ts";
+import type { Db } from "../../lib/cuenta-datos.ts";
 import { TEMAS } from "../../data/temas.ts";
 
 const persona = await personaDe(Astro.locals);
@@ -19,6 +21,7 @@ const sesion = await leerSesion(Astro);
 const q = Astro.url.searchParams;
 const lista: Sesion[] = await listarSesiones(sql(), false).catch(() => []);
 const casos = await casosRecientes(sql()).catch(() => []);
+const inscripciones = await resumenInscripciones(sql() as unknown as Db).catch((e) => (console.warn("[inscripciones] No se pudo leer el resumen", e), undefined));
 const editar = q.get("editar") ?? q.get("guardada") ?? "";
 const [fila] = editar
   ? await sql()`
@@ -107,6 +110,36 @@ const secundario = "inline-flex min-h-11 items-center justify-center whitespace-
         </form>
       </section>
 
+      <section id="inscripciones" class={tarjeta} aria-labelledby="t-inscripciones">
+        <h2 id="t-inscripciones" class="text-[22px] font-bold">Inscripciones a eventos gratis</h2>
+        {!inscripciones ? (
+          <p class="text-v2-cuerpo">Todavía no está la tabla de inscripciones en esta base.</p>
+        ) : inscripciones.eventos.length === 0 ? (
+          <p class="text-v2-cuerpo">Todavía no hay inscritos.</p>
+        ) : (
+          <ul class="flex flex-col">
+            {inscripciones.eventos.map((e) => (
+              <li class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde py-4" data-evento={e.evento}>
+                <p class="text-base font-bold">{e.titulo}: {e.inscritos} {e.inscritos === 1 ? "inscrito" : "inscritos"}</p>
+                {e.temas.length > 0 && <p class="text-sm text-v2-cuerpo">Temas más marcados: {e.temas.map((t) => `${t.tema} (${t.veces})`).join(", ")}.</p>}
+                {e.propuestas.length > 0 && (
+                  <>
+                    <p class="text-sm font-semibold">Lo que escribieron</p>
+                    <ul class="ph-no-capture flex list-disc flex-col gap-1 pl-5 text-sm" data-propuestas>
+                      {e.propuestas.map((t) => <li>{t}</li>)}
+                    </ul>
+                    <div><button type="button" class={`${secundario} cursor-pointer`} data-copiar-propuestas>Copiar lo que escribieron</button></div>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {inscripciones && inscripciones.sinEnviar > 0 && (
+          <p class="text-sm text-v2-cuerpo">Envíos a MailerLite pendientes: {inscripciones.sinEnviar}. Están guardados y se reintentan con el siguiente formulario que entre.</p>
+        )}
+      </section>
+
       <section class={tarjeta} aria-labelledby="t-casos">
         <h2 id="t-casos" class="text-[22px] font-bold">Casos que llegaron</h2>
         {casos.length === 0 ? <p class="text-v2-cuerpo">Todavía no llegan casos.</p> : (
@@ -122,4 +155,15 @@ const secundario = "inline-flex min-h-11 items-center justify-center whitespace-
       </section>
     </main>
   </div>
+  <script>
+    document.querySelectorAll<HTMLButtonElement>("[data-copiar-propuestas]").forEach((b) => b.addEventListener("click", async () => {
+      const lista = b.closest("[data-evento]")!.querySelectorAll("[data-propuestas] li");
+      try {
+        await navigator.clipboard.writeText([...lista].map((li) => li.textContent).join("\n"));
+        b.textContent = "Copiado";
+      } catch {
+        b.textContent = "No se pudo copiar";
+      }
+    }));
+  </script>
 </LayoutV2>

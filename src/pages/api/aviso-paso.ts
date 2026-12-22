@@ -2,9 +2,11 @@
 // Registra un correo en el grupo de MailerLite correspondiente al paso 1, 3 o 4, o a la lista de espera de la comunidad.
 // El cliente solo envía { email, paso }. La API key y los group IDs viven únicamente en el servidor.
 import type { APIRoute } from 'astro';
+import { fetchMailerLite, NO_SE_GUARDO, registrarFormulario } from '../../lib/funnel.ts';
 import { registrarAutorizacion } from '../../lib/autorizaciones';
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async (ctx) => {
+  const { request } = ctx;
   try {
     const body = await request.json().catch(() => ({}));
     const { email, paso, interes, autorizo } = body;
@@ -51,14 +53,6 @@ export const POST: APIRoute = async ({ request }) => {
 
     const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || '').trim();
 
-    if (!apiKey || !groupId) {
-      console.error(`[aviso-paso] Configuración faltante: apiKey=${Boolean(apiKey)}, groupId=${Boolean(groupId)} para paso ${pasoStr}`);
-      return new Response(
-        JSON.stringify({ ok: false, error: 'Servicio no disponible. Intenta más tarde.' }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
     // 4. Llamar a MailerLite
     const mailerliteBody: Record<string, unknown> = {
       email: emailStr,
@@ -75,8 +69,30 @@ export const POST: APIRoute = async ({ request }) => {
       mailerliteBody.fields = { camino: 'claude', paso: 'ruta-claude-kit' };
     }
 
+    const registro = await registrarFormulario(ctx, {
+      email: emailStr, tipo: 'correo', formulario: `aviso-paso-${pasoStr}`, detalle: { paso: pasoStr, interes: interesStr || undefined },
+      mailerlite: apiKey && groupId ? mailerliteBody : undefined,
+    });
+    if (registro.estado === 'fallo') {
+      return new Response(JSON.stringify({ ok: false, error: NO_SE_GUARDO }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    }
+    const guardado = registro.estado === 'guardado';
+    const listo = async () => {
+      if (pasoStr === 'claude-kit') await registrarAutorizacion(emailStr, 'avisoClaude');
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+
+    if (!apiKey || !groupId) {
+      console.error(`[aviso-paso] Configuración faltante: apiKey=${Boolean(apiKey)}, groupId=${Boolean(groupId)} para paso ${pasoStr}`);
+      if (guardado) return listo();
+      return new Response(
+        JSON.stringify({ ok: false, error: 'Servicio no disponible. Intenta más tarde.' }),
+        { status: 500, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
     const enviar = (cuerpo: Record<string, unknown>) =>
-      fetch('https://connect.mailerlite.com/api/subscribers', {
+      fetchMailerLite('https://connect.mailerlite.com/api/subscribers', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,
@@ -95,29 +111,19 @@ export const POST: APIRoute = async ({ request }) => {
       mlResponse = await enviar(sinCampos);
     }
 
-    if (!mlResponse.ok) {
-      const errorText = await mlResponse.text();
-      if (mlResponse.status === 409) {
-        console.info(`[aviso-paso] MailerLite suscriptor ya existente (409)`);
-        return new Response(JSON.stringify({ ok: true }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+    if (mlResponse.ok || mlResponse.status === 409) {
+      await registro.enviado();
+    } else {
+      console.error(`[aviso-paso] Error MailerLite ${mlResponse.status}: ${await mlResponse.text()}`);
+      if (!guardado) {
+        return new Response(
+          JSON.stringify({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }),
+          { status: 502, headers: { 'Content-Type': 'application/json' } }
+        );
       }
-
-      console.error(`[aviso-paso] Error MailerLite ${mlResponse.status}: ${errorText}`);
-      return new Response(
-        JSON.stringify({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }),
-        { status: 502, headers: { 'Content-Type': 'application/json' } }
-      );
     }
 
-    if (pasoStr === 'claude-kit') await registrarAutorizacion(emailStr, 'avisoClaude');
-
-    return new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return listo();
   } catch (error: unknown) {
     console.error('[aviso-paso] Error inesperado en el servidor:', error);
     return new Response(
