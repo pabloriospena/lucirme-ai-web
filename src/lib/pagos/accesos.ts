@@ -3,8 +3,18 @@
 import type { EventoPago } from "./tipos.ts";
 import { SLUG_SUSCRIPCION, type Producto } from "./productos.ts";
 import { RECURSOS, type Recurso } from "../../data/recursos.ts";
+import { extrasDe } from "../../data/caminos-pago.ts";
 
 type Db = (partes: TemplateStringsArray, ...valores: unknown[]) => Promise<any[]>;
+
+// Un pago puede abrir varias piezas del mismo camino (caminos-pago.ts). Todas quedan con la misma referencia.
+const otorgarCamino = async (db: Db, usuario: string, slug: string, referencia: string) => {
+  await otorgar(db, usuario, slug, referencia);
+  for (const extra of extrasDe(slug)) {
+    await db`insert into contenidos (slug, tipo) values (${extra}, 'guia') on conflict (slug) do nothing`;
+    await otorgar(db, usuario, extra, referencia);
+  }
+};
 
 const otorgar = async (db: Db, usuario: string, slug: string, referencia: string) => {
   await db`
@@ -23,6 +33,9 @@ export const contenidoDePago = (): { slug: string; tipo: "guia" | "clase" | "cur
   ...RECURSOS.filter((r) => r.acceso === "de-pago").map((r) => ({ slug: r.slug, tipo: TIPO_DE_FORMATO[r.formato] })),
   { slug: "ruta-claude-tramo-pago", tipo: "ruta" },
   { slug: "kit-evidencia", tipo: "guia" },
+  { slug: "guia-notebooklm", tipo: "guia" },
+  { slug: "plan-carrera-8-semanas", tipo: "guia" },
+  { slug: "ruta-product-paso-0", tipo: "guia" },
 ];
 
 const otorgarSuscripcion = async (db: Db, usuario: string, referencia: string) => {
@@ -61,7 +74,7 @@ export const aplicarEvento = async (db: Db, proveedor: string, evento: EventoPag
   const u = await db`select id from usuarios where lower(email) = ${correo}`;
   for (const f of u) {
     if (suscripcion) await otorgarSuscripcion(db, f.id as string, referencia);
-    else await otorgar(db, f.id as string, producto.slug, referencia);
+    else await otorgarCamino(db, f.id as string, producto.slug, referencia);
   }
   return u.length ? "desbloqueado" : "pendiente-de-cuenta";
 };
@@ -73,6 +86,6 @@ export const aplicarComprasPendientes = async (db: Db, usuario: string, email: s
   for (const f of filas) {
     const referencia = `${f.proveedor}:${f.transaccion}`;
     if (f.contenido_slug === SLUG_SUSCRIPCION) await otorgarSuscripcion(db, usuario, referencia);
-    else await otorgar(db, usuario, f.contenido_slug as string, referencia);
+    else await otorgarCamino(db, usuario, f.contenido_slug as string, referencia);
   }
 };

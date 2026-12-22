@@ -8,6 +8,8 @@ import { canjeDisponible, costoDe, faltan, leerSaldo } from "../../../lib/puntos
 import ContadorPuntos from "../../../components/v2/ContadorPuntos.astro";
 import BotonCanje from "../../../components/v2/BotonCanje.astro";
 import { ARCHIVOS_PAGO } from "../../../lib/pagos/archivos-pago.ts";
+import { entregable } from "../../../data/en-venta.ts";
+import { CAMINOS_PAGO } from "../../../data/caminos-pago.ts";
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
 const slug = Astro.params.slug ?? "";
@@ -37,6 +39,8 @@ if (!conAcceso) {
 }
 const costo = canjeDisponible(slug) ? costoDe(slug) : undefined;
 const saldo = !conAcceso && costo && id ? await leerSaldo(db, id) : undefined;
+// Lo demás que abre el mismo camino, para que quien pagó lo encuentre.
+const companeras = CAMINOS_PAGO.find((c) => c.incluye.some((i) => i.slug === slug))?.incluye.filter((i) => i.slug !== slug && entregable(i.slug)) ?? [];
 const secciones = conAcceso ? (contenido.secciones as { titulo: string; parrafos?: string[]; prompt?: string }[]) : [];
 ---
 
@@ -71,6 +75,12 @@ const secciones = conAcceso ? (contenido.secciones as { titulo: string; parrafos
           </div>
         )}
       </>
+    )}
+    {conAcceso && companeras.length > 0 && (
+      <nav aria-label="También es tuyo" class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde pt-4">
+        <h2 class="text-lg font-bold text-v2-texto">También es tuyo</h2>
+        {companeras.map((i) => <a href={`/v2/contenido/${i.slug}`} class="inline-flex min-h-11 items-center text-base font-semibold text-v2-accion">{i.titulo}</a>)}
+      </nav>
     )}
   </article>
 </LayoutV2>

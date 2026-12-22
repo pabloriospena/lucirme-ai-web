@@ -3,6 +3,8 @@
 // Los precios de mentorías, consultorías y B2B no van en la web.
 // Si un recurso de pago no tiene precio aquí, la web muestra De pago sin cifra. No se inventa ninguno.
 
+import { entregable, soloPremium } from "./en-venta.ts";
+
 export interface Precio {
   valor: number;
   moneda: "USD";
@@ -22,12 +24,14 @@ export const PRECIOS: Record<string, Precio> = {
   "kit-evidencia": { valor: 5, moneda: "USD", fuente: "Reglas sección 3" },
   // Plan de carrera de 8 semanas, Paso 8 de Carrera profesional. Notion, Camino completo. Carrera profesional, 9 dic 2026.
   "plan-carrera-8-semanas": { valor: 5, moneda: "USD", fuente: "Notion, Carrera profesional 8 pasos, 9 dic 2026" },
-  "bot-presentaciones": { valor: 8, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
+  // 5 USD como camino completo (Reglas sección 3, 21 dic 2026). Hasta que la web lo pueda entregar se sigue vendiendo a 8 en Hotmart.
+  "bot-presentaciones": { valor: entregable("bot-presentaciones") ? 5 : 8, moneda: "USD", fuente: "Reglas sección 3" },
   "curso-presentaciones": { valor: 35, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   "ebook-pm": { valor: 17, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
 };
 
 export const textoPrecio = (clave?: string) => {
   const p = clave ? PRECIOS[clave] : undefined;
+  if (clave && soloPremium(clave)) return "Solo en Premium";
   return p ? `${p.valor} ${p.moneda}` : undefined;
 };

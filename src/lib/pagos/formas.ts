@@ -5,11 +5,14 @@ import { COBRO_DIRECTO_ACTIVO, opcionesDeCobro, type OpcionCobro } from "./cobro
 import { PRODUCTOS } from "./productos.ts";
 import { DESBLOQUEO_ACTIVO, SLUG_TRAMO_PAGO } from "../tramo-pago.ts";
 import { canjeDisponible } from "../puntos.ts";
+import { entregable, soloPremium } from "../../data/en-venta.ts";
 
 export const cobrosDe = (slug: string): OpcionCobro[] => {
   const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
   const activo = slug === SLUG_TRAMO_PAGO ? DESBLOQUEO_ACTIVO : COBRO_DIRECTO_ACTIVO;
   if (!Object.hasOwn(PRODUCTOS.wompi, slug) || !(activo || vistaPrevia)) return [];
+  // No se cobra lo que la web no puede entregar, ni suelto lo que es solo de Premium.
+  if (!(vistaPrevia || entregable(slug)) || soloPremium(slug)) return [];
   return opcionesDeCobro(slug);
 };
 

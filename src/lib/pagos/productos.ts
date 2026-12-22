@@ -37,6 +37,10 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
     "atajos-ia": { slug: "atajos-ia", tipo: "guia" },
     "atajos-visuales": { slug: "atajos-visuales", tipo: "guia" },
     "ebook-pm": { slug: "ebook-pm", tipo: "guia" },
+    // Camino completo (21 dic 2026). Cada uno necesita su precio en WOMPI_PRECIOS para mostrar el botón, y en Polar
+    // su producto, con el id arriba y el enlace en POLAR_ENLACES.
+    "kit-evidencia": { slug: "kit-evidencia", tipo: "guia" },
+    "plan-carrera-8-semanas": { slug: "plan-carrera-8-semanas", tipo: "guia" },
   },
 };
 

@@ -1,0 +1,14 @@
+// Qué se puede entregar hoy en la web. Es el interruptor de venta de cada producto de pago.
+// Un slug entra aquí solo cuando su contenido está cargado en producción (contenido_pago, o el archivo en Blob) y Pablo
+// dio su sí para venderlo. Mientras no esté, la web no cobra por él y sigue como antes, con su enlace de Hotmart si lo tiene
+// (Reglas LuciRMe sección 3). En vista previa todo se ve como en venta, para revisar las pantallas.
+// bot-presentaciones además necesita que Polar y WOMPI_PRECIOS ya cobren 5 USD antes de entrar.
+export const CON_CONTENIDO = ["ruta-claude-tramo-pago", "kit-evidencia", "ebook-pm"];
+
+export const enVistaPrevia = () => typeof process !== "undefined" && process.env.VERCEL_ENV === "preview";
+
+export const entregable = (slug: string) => enVistaPrevia() || CON_CONTENIDO.includes(slug);
+
+export const SLUG_CURSO = "curso-presentaciones";
+/** El curso de presentaciones queda solo en Premium (Reglas sección 3, 21 dic 2026) cuando su contenido ya se puede leer en la web. */
+export const soloPremium = (slug: string) => slug === SLUG_CURSO && entregable(SLUG_CURSO);
