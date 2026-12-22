@@ -234,6 +234,7 @@ export const GUIA_PLANOS: Record<Idioma, GuiaEnIdioma> = {
     titulo: "Read construction drawings with AI",
     descripcion: "Set up a project that reads your PDF drawings, calculates with your rules and tells you which sheet each figure came from.",
     borrador: "Untested draft",
+    tema: "Documents",
     aprendes: [
       "How to prepare the folder of drawings.",
       "Instructions that make the AI ask which files to review and cite every figure.",
@@ -252,6 +253,7 @@ export const GUIA_PLANOS: Record<Idioma, GuiaEnIdioma> = {
     titulo: "AIで建築図面を読み取る",
     descripcion: "PDFの図面を読み、あなたのルールで計算し、どの図面から取った値かを示すプロジェクトを作ります。",
     borrador: "未検証の下書き",
+    tema: "文書",
     aprendes: [
       "図面フォルダの準備方法。",
       "確認するファイルをAIに尋ねさせ、すべての値に出典を付けさせる指示。",

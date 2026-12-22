@@ -94,6 +94,8 @@ export interface GuiaEnIdioma {
   titulo: string;
   descripcion: string;
   borrador: string;
+  /** Etiqueta de tema, si cambia con el idioma. */
+  tema?: string;
   aprendes: string[];
   secciones: SeccionPago[];
 }
