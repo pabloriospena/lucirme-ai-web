@@ -46,7 +46,7 @@ test("personas: sin pasos no hay sugerencias; al terminar un paso salen 3 con su
   assert.equal(r.visibles.filter((t) => t.recomendada).length, 1);
   assert.ok(r.visibles.filter(esPago).length <= 1);
   for (const t of r.visibles) {
-    assert.match(t.por, /^Porque terminaste Guía de NotebookLM/);
+    assert.match(t.por, /^Porque terminaste Guía de Gemini Notebook/);
     assert.equal(t.estado, "sugerida");
     // Solo piezas publicadas del catálogo, y ninguna es un paso de un camino (esos salen solos en la ruta).
     assert.ok(publicadas().some((p) => p.id === t.pieza.id));
