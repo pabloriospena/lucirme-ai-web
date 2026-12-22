@@ -6,7 +6,6 @@ import AvisoCompra from "./AvisoCompra.astro";
 import ContenidoRelacionado from "./ContenidoRelacionado.astro";
 import { textoPrecio } from "../../data/precios.ts";
 import { caminoPagoDeProducto } from "../../data/caminos-pago.ts";
-import { cobrosDe } from "../../lib/pagos/formas.ts";
 
 interface Props {
   slug: string;
@@ -14,20 +13,18 @@ interface Props {
   descripcion: string;
   tema?: string;
   precioClave?: string;
-  hrefPago: string;
   incluye: string[];
   vistaPrevia: string;
   relacionados: { titulo: string; tipo: string; url: string }[];
 }
-const { slug, titulo, descripcion, tema, precioClave, hrefPago, incluye, vistaPrevia, relacionados } = Astro.props;
+const { slug, titulo, descripcion, tema, precioClave, incluye, vistaPrevia, relacionados } = Astro.props;
 const precio = textoPrecio(precioClave);
 const esCurso = slug === "curso-presentaciones";
 // Camino completo: el mismo pago abre las demás piezas del camino.
 const camino = caminoPagoDeProducto(slug);
 const extras = camino?.incluye.filter((i) => i.slug !== slug) ?? [];
-// La garantía es de Hotmart. Si se cobra en la web no se promete (Reglas sección 3, sin garantía por ahora).
 const lista = [
-  ...incluye.filter((i) => !(cobrosDe(slug).length && i.includes("Hotmart"))),
+  ...incluye,
   ...extras.map((i) => `También abre ${i.titulo}, con el mismo pago.`),
 ];
 const tarjeta = "flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo p-6";
@@ -44,7 +41,7 @@ const tarjeta = "flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde 
       <p class="text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">{descripcion}</p>
     </div>
     <div class="min-w-0 grow shrink basis-[340px] lg:max-w-[420px]">
-      <AvisoCompra precio={precio} hrefPago={hrefPago} recurso={slug} esCamino={extras.length > 0} />
+      <AvisoCompra precio={precio} recurso={slug} esCamino={extras.length > 0} />
     </div>
   </section>
 

@@ -10,6 +10,8 @@ import BotonCanje from "../../../components/v2/BotonCanje.astro";
 import { ARCHIVOS_PAGO } from "../../../lib/pagos/archivos-pago.ts";
 import { entregable } from "../../../data/en-venta.ts";
 import { CAMINOS_PAGO } from "../../../data/caminos-pago.ts";
+import SeccionDePago from "../../../components/v2/SeccionDePago.astro";
+import { indiceDe, modulosDe, type SeccionPago } from "../../../lib/contenido-md.ts";
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
 const slug = Astro.params.slug ?? "";
@@ -22,7 +24,9 @@ const [fila] = archivo ? [] : await db`select titulo, secciones, publicado from 
 const contenido = archivo ? { titulo: archivo.titulo, secciones: [], publicado: true } : fila;
 const prueba = process.env.VERCEL_ENV !== "production";
 // El ejemplo de prueba se puede ver sin comprar, y solo fuera de producción.
-const esEjemplo = prueba && slug === "muestra" && Astro.url.searchParams.get("muestra") === "desbloqueada";
+// En las vistas previas, que piden entrar a Vercel, cualquier contenido cargado se puede revisar con ?muestra=desbloqueada.
+const esEjemplo = Astro.url.searchParams.get("muestra") === "desbloqueada" &&
+  (process.env.VERCEL_ENV === "preview" || (prueba && slug === "muestra"));
 if (!contenido || (!contenido.publicado && !prueba)) return new Response(null, { status: 404 });
 
 const sesion = await leerSesion(Astro);
@@ -41,25 +45,58 @@ const costo = canjeDisponible(slug) ? costoDe(slug) : undefined;
 const saldo = !conAcceso && costo && id ? await leerSaldo(db, id) : undefined;
 // Lo demás que abre el mismo camino, para que quien pagó lo encuentre.
 const companeras = CAMINOS_PAGO.find((c) => c.incluye.some((i) => i.slug === slug))?.incluye.filter((i) => i.slug !== slug && entregable(i.slug)) ?? [];
-const secciones = conAcceso ? (contenido.secciones as { titulo: string; parrafos?: string[]; prompt?: string }[]) : [];
+const todas = conAcceso ? (contenido.secciones as SeccionPago[]) : [];
+const modulos = modulosDe(todas);
+const pedido = Number(Astro.url.searchParams.get("modulo") ?? "1");
+const actual = Number.isInteger(pedido) && pedido >= 1 && pedido <= modulos.length ? pedido : 1;
+const secciones = modulos.length ? todas.filter((s) => s.modulo === modulos[actual - 1]) : todas;
+const indice = indiceDe(secciones);
+const enlaceModulo = (n: number) => `?${new URLSearchParams({ ...(esEjemplo ? { muestra: "desbloqueada" } : {}), modulo: String(n) })}`;
 ---
 
 <LayoutV2 title={`${contenido.titulo} | LuciRMe AI`} noindex sesion={sesion}>
   <article class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8">
     <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">{contenido.titulo}</h1>
+    {!contenido.publicado && <p class="w-fit rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto">Borrador sin revisar</p>}
     {conAcceso && archivo ? (
       <>
         <p class="text-base leading-7 text-v2-cuerpo">Ya tienes el acceso. Descárgalo cuando quieras desde esta página, con tu cuenta.</p>
         <a href={`/api/descarga/${slug}`} class="inline-flex min-h-[52px] w-fit items-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Descargar el PDF</a>
       </>
     ) : conAcceso ? (
-      secciones.map((s) => (
-        <section class="flex flex-col gap-3">
-          <h2 class="text-xl font-bold text-v2-texto">{s.titulo}</h2>
-          {s.parrafos?.map((p) => <p class="text-base leading-7 text-v2-cuerpo">{p}</p>)}
-          {s.prompt && <pre class="whitespace-pre-wrap rounded-2xl border-[0.8px] border-v2-borde bg-v2-superficie p-4 text-sm leading-6 text-v2-texto">{s.prompt}</pre>}
-        </section>
-      ))
+      <>
+        {modulos.length > 0 && (
+          <nav aria-label="Módulos" class="flex flex-col gap-1 rounded-2xl border-[0.8px] border-v2-borde bg-v2-superficie p-4">
+            {modulos.map((m, i) => (
+              <a href={enlaceModulo(i + 1)} aria-current={i + 1 === actual ? "page" : undefined} class="inline-flex min-h-11 items-center text-base font-semibold text-v2-accion aria-[current=page]:text-v2-texto">{m}</a>
+            ))}
+          </nav>
+        )}
+        {indice.length > 0 && (
+          <nav aria-label="Índice" class="flex flex-col gap-3 rounded-2xl border-[0.8px] border-v2-borde bg-v2-superficie p-4">
+            {indice.map((g) => (
+              <details open={indice.length === 1}>
+                <summary class="flex min-h-11 cursor-pointer items-center text-base font-bold text-v2-texto">{g.categoria || "En esta página"} ({g.items.length})</summary>
+                <ul class="flex flex-col">
+                  {g.items.map((i) => <li><a href={`#${i.id}`} class="inline-flex min-h-11 items-center text-base text-v2-accion">{i.titulo}</a></li>)}
+                </ul>
+              </details>
+            ))}
+          </nav>
+        )}
+        {secciones.map((s, i) => (
+          <>
+            {s.categoria && s.categoria !== secciones[i - 1]?.categoria && <p class="mt-4 text-sm font-bold uppercase tracking-[0.6px] text-v2-suave">{s.categoria}</p>}
+            <SeccionDePago id={`s${i + 1}`} seccion={s} />
+          </>
+        ))}
+        {modulos.length > 1 && (
+          <nav aria-label="Cambiar de módulo" class="flex flex-wrap justify-between gap-3 border-t-[0.8px] border-v2-borde pt-4">
+            {actual > 1 ? <a href={enlaceModulo(actual - 1)} class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">Módulo anterior</a> : <span />}
+            {actual < modulos.length && <a href={enlaceModulo(actual + 1)} class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">Siguiente módulo</a>}
+          </nav>
+        )}
+      </>
     ) : (
       <>
         <p class="text-base leading-7 text-v2-cuerpo">Este contenido es de pago. Entra con la cuenta que tiene el acceso.</p>
@@ -84,3 +121,18 @@ const secciones = conAcceso ? (contenido.secciones as { titulo: string; parrafos
     )}
   </article>
 </LayoutV2>
+
+<script is:inline>
+  document.addEventListener('click', async function (e) {
+    var boton = e.target.closest && e.target.closest('[data-copiar]');
+    if (!boton) return;
+    var texto = boton.parentElement.querySelector('[data-prompt]').textContent;
+    try {
+      await navigator.clipboard.writeText(texto);
+      boton.textContent = 'Copiado';
+    } catch (err) {
+      boton.textContent = 'Selecciona el texto y cópialo';
+    }
+    setTimeout(function () { boton.textContent = 'Copiar prompt'; }, 2000);
+  });
+</script>

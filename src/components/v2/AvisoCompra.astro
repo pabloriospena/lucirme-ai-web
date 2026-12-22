@@ -1,13 +1,13 @@
 ---
 // Aviso de pago de una guía (lienzo, componente 9). Si la guía se cobra en la web (Wompi o Polar listos y, para un archivo,
-// el archivo ya en el almacén), muestra esas formas y quita Hotmart. Si no, una sola acción: Comprar la guía, en Hotmart.
+// el archivo ya en el almacén), muestra esas formas. Si no, pide el correo para avisar. Nada se vende fuera de la web.
 // El precio llega leído de src/data/precios.ts. Sin precio cargado no se muestra cifra y no se inventa ninguna.
 import ContadorPuntos from "./ContadorPuntos.astro";
 import BotonCanje from "./BotonCanje.astro";
 import LineaPremium from "./LineaPremium.astro";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
 import { canjeDisponible, condicionInvitados, costoDe, faltan, pruebasSinUso } from "../../lib/puntos.ts";
-import { enlaceDeHotmartValido } from "../../lib/pagos/disponible.ts";
+import AvisoContenido from "./AvisoContenido.astro";
 import { cobrosDe } from "../../lib/pagos/formas.ts";
 import { ARCHIVOS_PAGO, archivoListo } from "../../lib/pagos/archivos-pago.ts";
 import { soloPremium } from "../../data/en-venta.ts";
@@ -15,14 +15,13 @@ import { leerTramo } from "../../lib/tramo-pago.ts";
 import { idClerk } from "../../lib/cuenta-v2.ts";
 interface Props {
   precio?: string;
-  hrefPago: string;
   recurso: string;
   // Aviso del camino completo (caminos-pago.ts): cambia la etiqueta y las frases que hablan de una guía.
   esCamino?: boolean;
   // En una página de camino el color es del avance: los botones de compra van secundarios.
   secundario?: boolean;
 }
-const { precio, hrefPago, recurso, esCamino = false, secundario = false } = Astro.props;
+const { precio, recurso, esCamino = false, secundario = false } = Astro.props;
 const boton = secundario ? "border-[0.8px] border-v2-control bg-v2-fondo text-v2-accion" : "bg-v2-accion text-v2-accion-texto hover:bg-v2-accion-hover";
 const enPremium = soloPremium(recurso);
 // El curso no es una guía.
@@ -30,7 +29,7 @@ const esCurso = recurso === "curso-presentaciones";
 const listoParaEntregar = ARCHIVOS_PAGO[recurso] ? await archivoListo(recurso) : true;
 const cobrosWeb = listoParaEntregar ? cobrosDe(recurso) : [];
 const volver = `/v2/contenido/${recurso}`;
-const hayPago = cobrosWeb.length > 0 || enlaceDeHotmartValido(hrefPago);
+const hayPago = cobrosWeb.length > 0;
 // Canje con puntos: solo aparece cuando el canje está encendido y el recurso se puede canjear.
 const costo = canjeDisponible(recurso) ? costoDe(recurso) : undefined;
 const esArchivo = Boolean(ARCHIVOS_PAGO[recurso]);
@@ -75,21 +74,8 @@ const falta = costo && saldo ? faltan(costo, saldo) : undefined;
       ))}
       <p class="text-sm leading-5 text-v2-cuerpo">{esCamino ? "Lo pagas una sola vez con tu cuenta y queda en ella apenas se confirme el pago." : esCurso ? "Pagas con tu cuenta y el curso queda en ella apenas se confirme el pago." : "Pagas con tu cuenta y la guía queda en ella apenas se confirme el pago."}</p>
     </>
-  ) : hayPago ? (
-    <>
-      <a
-        href={hrefPago}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
-        onclick={`if (window.posthog) { window.posthog.capture('hotmart_click', { recurso: '${recurso}', posicion: 'aviso-compra' }); }`}
-      >
-        {esCurso ? "Comprar el curso" : "Comprar la guía"}
-      </a>
-      <p class="text-sm leading-5 text-v2-cuerpo">El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo.</p>
-    </>
   ) : (
-    !costo && <p class="text-base font-bold text-v2-suave">Próximamente</p>
+    <AvisoContenido recurso={recurso} />
   )}
   {costo && !yaEsTuyo && (
     <div class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde pt-3">

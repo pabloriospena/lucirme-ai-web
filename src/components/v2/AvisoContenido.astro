@@ -1,0 +1,51 @@
+---
+// Avísame para un contenido que todavía no se puede pagar en la web. Guarda el correo con su autorización
+// en la tabla autorizaciones, con el formulario aviso:slug (src/pages/api/aviso-contenido.ts).
+import CasillaAutorizacion from "./CasillaAutorizacion.astro";
+interface Props { recurso: string }
+const { recurso } = Astro.props;
+const id = `aviso-${recurso}-${Math.random().toString(36).slice(2, 8)}`;
+---
+<form class="flex flex-col gap-2.5" data-aviso-contenido={recurso}>
+  <p class="text-base leading-6 text-v2-texto">Todavía no está a la venta. Deja tu correo y te aviso el día que abra.</p>
+  <label class="text-sm font-semibold text-v2-cuerpo" for={id}>Correo electrónico</label>
+  <input id={id} type="email" name="email" required autocomplete="email" class="min-h-[52px] w-full rounded-xl border-[0.8px] border-v2-control bg-v2-superficie px-4 text-base text-v2-texto" />
+  <CasillaAutorizacion id={`${id}-ok`} clave="avisoContenido" />
+  <button type="submit" class="inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Avísame</button>
+  <p role="status" class="text-sm font-semibold text-v2-texto" data-estado></p>
+</form>
+
+<script is:inline>
+  (function () {
+    document.querySelectorAll('form[data-aviso-contenido]').forEach(function (form) {
+      if (form.dataset.listo) return;
+      form.dataset.listo = '1';
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var recurso = form.dataset.avisoContenido;
+        var estado = form.querySelector('[data-estado]');
+        var boton = form.querySelector('button[type="submit"]');
+        boton.disabled = true;
+        estado.textContent = '';
+        try {
+          var res = await fetch('/api/aviso-contenido', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: form.email.value.trim(), recurso: recurso, autorizo: form.autorizo.checked }),
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (res.ok && data.ok) {
+            estado.textContent = 'Listo. Te aviso el día que abra.';
+            if (window.posthog) window.posthog.capture('aviso_contenido_registrado', { recurso: recurso });
+            form.reset();
+          } else {
+            estado.textContent = data.error || 'No pudimos guardar tu correo. Intenta de nuevo.';
+          }
+        } catch (err) {
+          estado.textContent = 'No pudimos guardar tu correo. Intenta de nuevo.';
+        }
+        boton.disabled = false;
+      });
+    });
+  })();
+</script>

@@ -1,0 +1,12 @@
+---
+// Una línea de contenido de pago con negrita, código y enlaces (src/lib/contenido-md.ts).
+import { trozosDe } from "../../lib/contenido-md.ts";
+interface Props { texto: string }
+const trozos = trozosDe(Astro.props.texto);
+---
+{trozos.map((t) =>
+  t.tipo === "fuerte" ? <strong class="font-bold text-v2-texto">{t.texto}</strong>
+  : t.tipo === "codigo" ? <code class="rounded bg-v2-superficie px-1 text-[0.9em]">{t.texto}</code>
+  : t.tipo === "enlace" ? <a href={t.url} target="_blank" rel="noopener noreferrer" class="font-semibold text-v2-accion underline">{t.texto}</a>
+  : t.texto
+)}

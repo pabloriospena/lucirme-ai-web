@@ -6,7 +6,6 @@ import { RUTA_PRODUCTO_DATA } from "./ruta-product.ts";
 import { RECURSOS, type Acceso } from "./recursos.ts";
 import { textoPrecio } from "./precios.ts";
 import { entregable, soloPremium } from "./en-venta.ts";
-import { LINKS } from "../lib/constants.js";
 import { PASOS_PRESENTACIONES, urlPasoPresentaciones } from "./presentaciones-camino.ts";
 import { PASOS_IMAGENES, urlPasoImagenes } from "./imagenes-camino.ts";
 import { PASOS_INFORMACION, urlPasoInformacion } from "./informacion-camino.ts";
@@ -109,8 +108,8 @@ export const CAMINOS: Camino[] = [
         acceso: "gratis",
       })),
       // Decisión de Pablo, 29 nov 2026: el camino de Presentaciones lleva el botón de color al curso y el bot va con botón secundario.
-      paso("bot-presentaciones", { hrefPago: LINKS.bot_presentaciones }),
-      paso("curso-presentaciones", { tipo: "Curso", hrefPago: LINKS.curso_presentaciones, principal: true }),
+      paso("bot-presentaciones"),
+      paso("curso-presentaciones", { tipo: "Curso", principal: true }),
     ],
   },
   {
@@ -130,7 +129,7 @@ export const CAMINOS: Camino[] = [
         url: urlPasoInformacion(p.numero),
         acceso: "gratis",
       })),
-      paso("atajos-ia", { hrefPago: LINKS.atajos_ia }),
+      paso("atajos-ia"),
     ],
   },
   {
@@ -198,7 +197,7 @@ export const CAMINOS: Camino[] = [
         url: urlPasoImagenes(p.numero),
         acceso: "gratis",
       })),
-      paso("atajos-visuales", { tipo: "Guía", hrefPago: LINKS.atajos_visuales }),
+      paso("atajos-visuales", { tipo: "Guía" }),
     ],
   },
 ];
