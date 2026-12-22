@@ -2,14 +2,15 @@
 // Un proyecto para probar, para Pablo: respuestas, quitar puntos, copiar y editar. Solo para quien administra.
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import FormPrueba from "../../../components/equipo/FormPrueba.astro";
-import { AFECTA, hayEjemplos, LOGRADO, PREGUNTA_ANTES, PREGUNTAS, PRUEBAS_EJEMPLO, type Prueba } from "../../../data/pruebas.ts";
+import { hayEjemplos, PRUEBAS_EJEMPLO, textoPremio, type Prueba } from "../../../data/pruebas.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { esAdmin } from "../../../lib/portal.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { capturar } from "../../../lib/medicion.ts";
 import { datosDeCuenta, propsDeMedicion } from "../../../lib/pruebas-medicion.ts";
 import {
-  anular, comoTexto, cuentaRespuesta, guardarPrueba, informeDeEmpresa, listarPruebas, respuestasDe, sinEnviar, type RespuestaAdmin,
+  anular, comoTexto, cuentaRespuesta, detalleDe, guardarPrueba, informeDeEmpresa, listarPruebas, primerasGanadoras, respuestasDe, sinEnviar,
+  type RespuestaAdmin,
 } from "../../../lib/pruebas.ts";
 import { campo, enlace, fecha, plural, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
@@ -33,7 +34,8 @@ if (muestra) {
       paraQue: "Para pasar de notas sueltas a una agenda con tiempos sin armarla a mano.", logrado: "a-medias",
       freno: "Al pegar las notas no supe si debía ordenar los temas antes o no.",
       esperabas: "Esperaba que me preguntara cuánto dura la reunión antes de repartir los tiempos.", afecta: "poco",
-      cinco: "Que pregunte la duración y quién participa antes de armar la agenda.", propias: (prueba?.preguntas ?? []).map(() => "Hoy lo hago en una hoja de cálculo que comparto con mi equipo."),
+      cinco: "Que pregunte la duración y quién participa antes de armar la agenda.",
+      propias: (prueba?.preguntas ?? []).map((q) => (q.opciones ? [q.opciones[0]] : "Hoy lo hago en una hoja de cálculo que comparto con mi equipo.")),
     },
   }];
 } else {
@@ -71,6 +73,8 @@ if (!prueba) return new Response("No encontrado", { status: 404 });
 const validas = lista.filter(cuentaRespuesta);
 const texto = comoTexto(prueba, lista);
 const informe = informeDeEmpresa(prueba, lista, pendientes);
+const premio = textoPremio(prueba);
+const ganadoras = premio && prueba.premioForma === "primeras" ? primerasGanadoras(lista, prueba.premioGanadores) : [];
 ---
 
 <LayoutEquipo titulo={prueba.nombre} inicio="/equipo" miga="Descubre" salir={!muestra}>
@@ -88,6 +92,16 @@ const informe = informeDeEmpresa(prueba, lista, pendientes);
     <span role="status" class="self-center text-sm text-v2-cuerpo" data-copiado></span>
   </div>
 
+  {premio && (
+    <section class={seccion} aria-labelledby="t-premio">
+      <h2 id="t-premio" class="text-lg font-bold">Premio</h2>
+      <p class="text-sm text-v2-cuerpo">{premio}. Se entrega a mano, como saldo o código.</p>
+      {prueba.premioForma === "primeras"
+        ? <p class="text-sm text-v2-cuerpo">{ganadoras.length ? `Van ${ganadoras.length} de ${prueba.premioGanadores}. ${ganadoras.map((g) => g.correo).join(", ")}` : "Todavía no hay respuestas válidas."}</p>
+        : <p class="text-sm text-v2-cuerpo">La marca elige sobre las respuestas copiadas sin nombres. El número de cada una es el orden de abajo entre las válidas.</p>}
+    </section>
+  )}
+
   {lista.map((r) => (
     <section class={seccion}>
       <h2 class="text-lg font-bold">{r.nombre || r.correo}</h2>
@@ -97,11 +111,7 @@ const informe = informeDeEmpresa(prueba, lista, pendientes);
         {r.correcciones > 0 && " Corregida."}
       </p>
       <dl class="flex flex-col gap-2 text-sm">
-        {[
-          [PREGUNTA_ANTES, r.antes], [PREGUNTAS.paraQue, r.respuestas.paraQue], [PREGUNTAS.logrado, LOGRADO[r.respuestas.logrado]],
-          [PREGUNTAS.freno, r.respuestas.freno], [PREGUNTAS.esperabas, r.respuestas.esperabas], [PREGUNTAS.afecta, AFECTA[r.respuestas.afecta]],
-          [PREGUNTAS.cinco, r.respuestas.cinco], ...prueba.preguntas.map((q, i) => [q, r.respuestas.propias[i] ?? ""]),
-        ].filter(([, a]) => a).map(([q, a]) => (
+        {detalleDe(prueba, r).map(([q, a]) => (
           <div><dt class="font-semibold">{q}</dt><dd class="whitespace-pre-line text-v2-cuerpo">{a}</dd></div>
         ))}
       </dl>

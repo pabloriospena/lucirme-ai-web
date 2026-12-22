@@ -1,9 +1,12 @@
 ---
 // Las preguntas de después de probar. Los errores se muestran junto a cada campo y no se pierde lo escrito.
-import { AFECTA, LOGRADO, MAX_CARACTERES, MIN_CARACTERES, PREGUNTAS, type Prueba } from "../../data/pruebas.ts";
+import { AFECTA, LOGRADO, MAX_CARACTERES, MAX_CORTA, MIN_CARACTERES, PREGUNTAS, type Prueba } from "../../data/pruebas.ts";
 import type { Errores } from "../../lib/pruebas.ts";
-interface Props { prueba: Prueba; valores: (n: string) => string; errores: Errores; boton: string }
-const { prueba, valores, errores, boton } = Astro.props;
+interface Props { prueba: Prueba; valores: (n: string) => string; marcadas: (n: string) => string[]; errores: Errores; boton: string }
+const { prueba, valores, marcadas, errores, boton } = Astro.props;
+// El formulario de la marca deja solo si lo lograste y la nota, y suma sus preguntas.
+const completo = prueba.formulario !== "propio";
+const opcionesDe = (q: Prueba["preguntas"][number]) => (q.tipo === "escala" ? ["1", "2", "3", "4", "5"] : q.tipo === "sino" ? ["Sí", "No"] : q.opciones ?? []);
 
 const campo = "w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 py-2.5 text-base leading-6 text-v2-texto aria-[invalid=true]:border-v2-error";
 const pregunta = "text-base font-bold text-v2-texto";
@@ -22,11 +25,11 @@ const abiertas = {
   <input type="hidden" name="accion" value="enviar" />
   <p class="text-sm leading-5 text-v2-cuerpo">Los puntos no dependen de que tu opinión sea buena. No pegues datos de clientes ni información privada.</p>
 
-  <div class="flex flex-col gap-1.5">
+  {completo && <div class="flex flex-col gap-1.5">
     <label for="p-paraQue" class={pregunta}>{abiertas.paraQue.texto}</label>
     <textarea id="p-paraQue" name="paraQue" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores.paraQue ? "true" : undefined} aria-describedby="a-paraQue">{valores("paraQue")}</textarea>
     <p id="a-paraQue" class:list={["text-xs", errores.paraQue ? "text-v2-error" : "text-v2-suave"]}>{errores.paraQue || abiertas.paraQue.pista}</p>
-  </div>
+  </div>}
 
   <fieldset class="flex flex-col gap-2">
     <legend class={`${pregunta} mb-2`}>{PREGUNTAS.logrado}</legend>
@@ -38,19 +41,19 @@ const abiertas = {
     {errores.logrado && <p class="text-xs text-v2-error">{errores.logrado}</p>}
   </fieldset>
 
-  <div class="flex flex-col gap-1.5">
+  {completo && <div class="flex flex-col gap-1.5">
     <label for="p-freno" class={pregunta}>{abiertas.freno.texto}</label>
     <textarea id="p-freno" name="freno" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores.freno ? "true" : undefined} aria-describedby="a-freno" data-freno>{valores("freno")}</textarea>
     <p id="a-freno" class:list={["text-xs", errores.freno ? "text-v2-error" : "text-v2-suave"]} data-pista-freno>{errores.freno || abiertas.freno.pista}</p>
-  </div>
+  </div>}
 
-  <div class="flex flex-col gap-1.5">
+  {completo && <div class="flex flex-col gap-1.5">
     <label for="p-esperabas" class={pregunta}>{abiertas.esperabas.texto}</label>
     <textarea id="p-esperabas" name="esperabas" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores.esperabas ? "true" : undefined} aria-describedby="a-esperabas">{valores("esperabas")}</textarea>
     <p id="a-esperabas" class:list={["text-xs", errores.esperabas ? "text-v2-error" : "text-v2-suave"]}>{errores.esperabas || abiertas.esperabas.pista}</p>
-  </div>
+  </div>}
 
-  <fieldset class="flex flex-col gap-2">
+  {completo && <fieldset class="flex flex-col gap-2">
     <legend class={`${pregunta} mb-2`}>{PREGUNTAS.afecta}</legend>
     <div class="flex flex-wrap gap-2">
       {Object.entries(AFECTA).map(([v, t]) => (
@@ -58,7 +61,7 @@ const abiertas = {
       ))}
     </div>
     {errores.afecta && <p class="text-xs text-v2-error">{errores.afecta}</p>}
-  </fieldset>
+  </fieldset>}
 
   <fieldset class="flex flex-col gap-2">
     <legend class={`${pregunta} mb-2`}>{PREGUNTAS.nota}</legend>
@@ -68,19 +71,43 @@ const abiertas = {
     {errores.nota && <p class="text-xs text-v2-error">{errores.nota}</p>}
   </fieldset>
 
-  <div class="flex flex-col gap-1.5">
+  {completo && <div class="flex flex-col gap-1.5">
     <label for="p-cinco" class={pregunta}>{abiertas.cinco.texto}</label>
     <textarea id="p-cinco" name="cinco" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores.cinco ? "true" : undefined} aria-describedby="a-cinco">{valores("cinco")}</textarea>
     <p id="a-cinco" class:list={["text-xs", errores.cinco ? "text-v2-error" : "text-v2-suave"]}>{errores.cinco || abiertas.cinco.pista}</p>
-  </div>
+  </div>}
 
-  {prueba.preguntas.map((q, i) => (
-    <div class="flex flex-col gap-1.5">
-      <label for={`p-propia${i}`} class={pregunta}>{q}</label>
-      <textarea id={`p-propia${i}`} name={`propia${i}`} rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores[`propia${i}`] ? "true" : undefined} aria-describedby={`a-propia${i}`}>{valores(`propia${i}`)}</textarea>
-      <p id={`a-propia${i}`} class:list={["text-xs", errores[`propia${i}`] ? "text-v2-error" : "text-v2-suave"]}>{errores[`propia${i}`] || ayuda}</p>
-    </div>
-  ))}
+  {prueba.preguntas.map((q, i) => {
+    const n = `propia${i}`;
+    const imagen = q.imagen && <img src={q.imagen} alt="" loading="lazy" referrerpolicy="no-referrer" class="max-h-80 w-auto max-w-full self-start rounded-2xl border-[0.8px] border-v2-borde" />;
+    if (q.tipo === "larga" || q.tipo === "corta") {
+      return (
+        <div class="flex flex-col gap-1.5">
+          <label for={`p-${n}`} class={pregunta}>{q.texto}</label>
+          {imagen}
+          {q.tipo === "larga"
+            ? <textarea id={`p-${n}`} name={n} rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} class={campo} aria-invalid={errores[n] ? "true" : undefined} aria-describedby={`a-${n}`}>{valores(n)}</textarea>
+            : <input id={`p-${n}`} name={n} required maxlength={MAX_CORTA} class={campo} value={valores(n)} aria-invalid={errores[n] ? "true" : undefined} aria-describedby={`a-${n}`} />}
+          <p id={`a-${n}`} class:list={["text-xs", errores[n] ? "text-v2-error" : "text-v2-suave"]}>{errores[n] || (q.tipo === "larga" ? ayuda : "En pocas palabras.")}</p>
+        </div>
+      );
+    }
+    const varias = q.tipo === "multiple";
+    return (
+      <fieldset class="flex flex-col gap-2">
+        <legend class={`${pregunta} mb-2`}>{q.texto}</legend>
+        {imagen}
+        <div class="flex flex-wrap gap-2">
+          {opcionesDe(q).map((o) => (
+            <label class={opcion}>
+              <input type={varias ? "checkbox" : "radio"} name={n} value={o} required={!varias} checked={varias ? marcadas(n).includes(o) : valores(n) === o} /> {o}
+            </label>
+          ))}
+        </div>
+        {(errores[n] || varias) && <p class:list={["text-xs", errores[n] ? "text-v2-error" : "text-v2-suave"]}>{errores[n] || "Puedes marcar varias."}</p>}
+      </fieldset>
+    );
+  })}
 
   {prueba.tipo === "patrocinado" && (
     <div class="flex flex-col gap-1.5">

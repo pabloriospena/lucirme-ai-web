@@ -9,7 +9,7 @@ import { cuposLibres, estaAbierta, listarPruebas, siguienteDesbloqueo } from "..
 import { lugarDeEntrada } from "../../lib/pruebas-medicion.ts";
 import { leerSaldo, minimoInvitacion, PUNTOS_POR_INVITADO, SIN_SALDO, type Saldo } from "../../lib/puntos.ts";
 import {
-  CUPO_SUGERIDO, GANCHO, hayEjemplos, NOMBRE_SECCION, PRUEBAS_EJEMPLO, PUNTOS_POR_PRUEBA, type Prueba,
+  CUPO_SUGERIDO, GANCHO, hayEjemplos, NOMBRE_SECCION, PATROCINIO, PRUEBAS_EJEMPLO, PUNTOS_POR_PRUEBA, RUTA_PATROCINAR, type Prueba,
 } from "../../data/pruebas.ts";
 
 lugarDeEntrada(Astro.url, Astro.cookies);
@@ -73,8 +73,14 @@ const desbloqueo = saldo && siguienteDesbloqueo(saldo);
         <p class="text-base leading-6 text-v2-cuerpo">
           Con 500 puntos redimes una guía y con 1.200 un mes de Premium. Probar no alcanza solo, porque para una guía necesitas
           {" "}al menos {minimoInvitacion(500) / PUNTOS_POR_INVITADO} personas invitadas y para Premium {minimoInvitacion(1200) / PUNTOS_POR_INVITADO}.
-          {" "}En cada proyecto las primeras {CUPO_SUGERIDO} respuestas ganan puntos.
+          {" "}En cada proyecto las primeras {CUPO_SUGERIDO} respuestas ganan puntos. En algunos patrocinados son las primeras {PATROCINIO.cupoPago}.
         </p>
+      </section>
+
+      <section aria-labelledby="t-patrocinar" class="flex max-w-[720px] flex-col items-start gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+        <h2 id="t-patrocinar" class="text-[22px] font-bold text-v2-texto">¿Tienes un negocio o un emprendimiento?</h2>
+        <p class="text-base leading-6 text-v2-cuerpo">Pon a la gente a probar lo tuyo y recibe lo que te digan. Desde {PATROCINIO.minimoUsd} USD.</p>
+        <a href={RUTA_PATROCINAR} class="inline-flex min-h-11 items-center rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip">Quiero patrocinar</a>
       </section>
     </main>
   </div>

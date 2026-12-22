@@ -2,16 +2,19 @@
 // LuciRMe Descubre, panel de Pablo: los proyectos y el formulario para crear uno. Solo para quien administra.
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import FormPrueba from "../../../components/equipo/FormPrueba.astro";
-import { hayEjemplos, PRUEBAS_EJEMPLO, type Prueba } from "../../../data/pruebas.ts";
+import { FORMAS_PREMIO, hayEjemplos, PATROCINIO, PRUEBAS_EJEMPLO, textoPremio, TIPOS_PREGUNTA, type Prueba } from "../../../data/pruebas.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { esAdmin } from "../../../lib/portal.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { guardarPrueba, hayPruebas, listarPruebas, vencida } from "../../../lib/pruebas.ts";
-import { clasePastilla, enlace, plural, seccion, titulo } from "../../../lib/portal-vista.ts";
+import { crearBorrador, descartar, solicitudesPendientes, type Solicitud } from "../../../lib/patrocinios.ts";
+import { clasePastilla, enlace, plural, secundario, seccion, titulo } from "../../../lib/portal-vista.ts";
 
 // ?muestra=si enseña el panel con ejemplos, solo en vista previa. No lee ni guarda nada.
 const muestra = hayEjemplos() && Astro.url.searchParams.get("muestra") === "si";
 let lista: Prueba[] = PRUEBAS_EJEMPLO;
+let solicitudes: Solicitud[] = [];
+let falloSolicitud = "";
 let listo = true;
 let error = "";
 let escrito: FormData | undefined;
@@ -23,12 +26,35 @@ if (!muestra) {
   if (!(await esAdmin(db, persona))) return new Response("No encontrado", { status: 404 });
   listo = await hayPruebas(db);
   if (listo && Astro.request.method === "POST") {
-    escrito = await Astro.request.formData();
-    const r = await guardarPrueba(db, escrito);
-    if (r.ok) return Astro.redirect(`/equipo/pruebas/${r.id}?guardado=1`, 303);
-    error = r.error;
+    const f = await Astro.request.formData();
+    const accion = String(f.get("accion") ?? "");
+    const solicitud = String(f.get("solicitud") ?? "");
+    if (accion === "descartar") {
+      await descartar(db, solicitud);
+      return Astro.redirect("/equipo/pruebas", 303);
+    } else if (accion === "borrador-pago" || accion === "borrador-sin-cobro") {
+      const r = await crearBorrador(db, solicitud, accion === "borrador-sin-cobro");
+      if (r.ok) return Astro.redirect(`/equipo/pruebas/${r.id}?guardado=1`, 303);
+      falloSolicitud = r.error;
+    } else {
+      escrito = f;
+      const r = await guardarPrueba(db, f);
+      if (r.ok) return Astro.redirect(`/equipo/pruebas/${r.id}?guardado=1`, 303);
+      error = r.error;
+    }
   }
   lista = await listarPruebas(db);
+  solicitudes = await solicitudesPendientes(db);
+}
+if (muestra) {
+  solicitudes = [{
+    id: "ejemplo", estado: "recibida", contacto: "Persona de ejemplo", correo: "marca@ejemplo.com", pruebaId: null, creadaEn: "2026-12-22",
+    datos: {
+      marca: "Café de ejemplo", linea: "Pide tu café por WhatsApp.", enlace: "https://ejemplo.co/pedido", pasos: ["Haz un pedido de prueba."], minutos: 4,
+      totalUsd: 10, premioUsd: 5, premioGanadores: 5, premioForma: "primeras", redes: { instagram: "https://www.instagram.com/lucirmeai/" },
+      preguntas: [{ tipo: "unica", texto: "¿Cuánto pagarías por el envío?", opciones: ["Nada", "Poco", "Lo normal"] }],
+    },
+  }];
 }
 const nombreEstado = (p: Prueba) => (p.estado === "borrador" ? "Borrador" : p.estado === "cerrado" || vencida(p) ? "Cerrado" : "Abierto");
 ---
@@ -38,6 +64,31 @@ const nombreEstado = (p: Prueba) => (p.estado === "borrador" ? "Borrador" : p.es
   {muestra && <p role="note" class="text-sm font-semibold text-v2-suave">Vista de ejemplo del panel. No guarda nada.</p>}
   {!listo && <p role="alert" class="text-v2-error">Faltan las tablas en la base de datos (db/030).</p>}
   {lista.length === 0 && listo && <p class="text-v2-cuerpo">Todavía no hay proyectos. Crea el primero abajo.</p>}
+  {solicitudes.length > 0 && (
+    <h2 class="text-lg font-bold">Solicitudes de patrocinio</h2>
+  )}
+  {falloSolicitud && <p role="alert" class="text-sm font-semibold text-v2-error">{falloSolicitud}</p>}
+  {solicitudes.map((s) => (
+    <section class={seccion}>
+      <h3 class="text-lg font-bold">{s.datos.marca}</h3>
+      <p class="break-words text-sm text-v2-suave">{s.contacto}, {s.correo}. Llegó el {s.creadaEn}.</p>
+      <p class="text-sm text-v2-cuerpo">{s.datos.linea}</p>
+      <p class="break-all text-sm text-v2-cuerpo">{s.datos.enlace}</p>
+      <p class="text-sm text-v2-cuerpo">
+        Ofrece {s.datos.totalUsd} USD. {textoPremio(s.datos) ? `Premio, ${textoPremio(s.datos)}. ${FORMAS_PREMIO[s.datos.premioForma]}.` : "Sin premio."}
+      </p>
+      <ol class="flex list-decimal flex-col gap-1 pl-5 text-sm">
+        {s.datos.preguntas.map((q) => <li>{q.texto} <span class="text-v2-suave">{TIPOS_PREGUNTA[q.tipo]}{q.opciones && `, ${q.opciones.join(", ")}`}{q.imagen && ", con imagen"}</span></li>)}
+      </ol>
+      <form method="post" class="flex flex-wrap gap-3">
+        <input type="hidden" name="solicitud" value={s.id} />
+        <button type="submit" name="accion" value="borrador-pago" class={secundario} disabled={muestra}>Crear borrador pagado, {PATROCINIO.cupoPago} cupos</button>
+        <button type="submit" name="accion" value="borrador-sin-cobro" class={secundario} disabled={muestra}>Sin cobro ni premio, {PATROCINIO.cupoPiloto} cupos</button>
+        <button type="submit" name="accion" value="descartar" class={secundario} disabled={muestra}>Descartar</button>
+      </form>
+    </section>
+  ))}
+
   {lista.map((p) => (
     <section class={seccion}>
       <div class="flex flex-wrap items-center justify-between gap-2">

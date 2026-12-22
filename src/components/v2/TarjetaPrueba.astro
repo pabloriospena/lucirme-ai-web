@@ -3,10 +3,11 @@
 import EtiquetaPrueba from "./EtiquetaPrueba.astro";
 import NotaPrueba from "./NotaPrueba.astro";
 import { cuposLibres } from "../../lib/pruebas.ts";
-import { RUTA_DESCUBRE, type Prueba } from "../../data/pruebas.ts";
+import { RUTA_DESCUBRE, textoPremio, type Prueba } from "../../data/pruebas.ts";
 interface Props { prueba: Prueba }
 const { prueba: p } = Astro.props;
 const libres = cuposLibres(p);
+const premio = textoPremio(p);
 ---
 
 <article class="flex w-full flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
@@ -14,6 +15,7 @@ const libres = cuposLibres(p);
   <h2 class="text-xl font-bold leading-7 text-v2-texto">{p.nombre}</h2>
   <p class="text-base leading-6 text-v2-cuerpo">{p.linea}</p>
   <p class="text-sm font-semibold text-v2-texto">{p.minutos} minutos · {libres === 0 ? "Sin puntos, los cupos se llenaron" : `${p.puntos} puntos · ${libres === 1 ? "Queda 1 cupo" : `Quedan ${libres} cupos`}`}</p>
+  {premio && <p class="text-sm text-v2-cuerpo">Premio, {premio}.</p>}
   <NotaPrueba prueba={p} />
   <div class="mt-auto">
     <a href={`${RUTA_DESCUBRE}/${p.slug}`} class="inline-flex min-h-11 items-center rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip">

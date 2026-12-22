@@ -1,0 +1,160 @@
+---
+// Una empresa pide patrocinar en Descubre (Reglas sección 3, 22 dic 2026). No cobra nada al enviar: guarda la solicitud
+// y Pablo la revisa antes de cualquier pago. ?ver=listo enseña la confirmación en la vista previa.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import EditorPreguntas from "../../components/EditorPreguntas.astro";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import {
+  FORMAS_PREMIO, hayEjemplos, MAX_PREGUNTAS_MARCA, NOMBRE_SECCION, PATROCINIO, REDES, RUTA_DESCUBRE, RUTA_PATROCINAR,
+} from "../../data/pruebas.ts";
+import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { contar } from "../../lib/limite.ts";
+import { isLikelySpam } from "../../lib/spam-filter.ts";
+import { guardarSolicitud, hayPatrocinios, leerSolicitud } from "../../lib/patrocinios.ts";
+import type { Errores } from "../../lib/pruebas.ts";
+
+let errores: Errores = {};
+let aviso = "";
+let escrito: FormData | undefined;
+const listo = Astro.url.searchParams.has("listo") || (hayEjemplos() && Astro.url.searchParams.get("ver") === "listo");
+
+if (Astro.request.method === "POST") {
+  escrito = await Astro.request.formData();
+  const leido = leerSolicitud(escrito);
+  errores = leido.errores;
+  // Campo trampa: una persona no lo ve. Lo que parece automático se responde igual y no se guarda.
+  if (isLikelySpam({ email: leido.correo, name: leido.contacto, empresa: leido.datos.marca, honeypot: escrito.get("website") })) {
+    return Astro.redirect(`${RUTA_PATROCINAR}?listo=1`, 303);
+  }
+  if (leido.bien) {
+    const ip = Astro.request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "sin-ip";
+    if (!hayBaseDeDatos() || !(await hayPatrocinios(sql()).catch(() => false))) {
+      aviso = "Ahora no podemos recibir solicitudes. Vuelve a intentarlo más tarde.";
+    } else if ((await contar(`patrocinio:${ip}`, 3600)) > 5) {
+      aviso = "Recibimos varias solicitudes desde tu conexión. Vuelve a intentarlo en una hora.";
+    } else {
+      await guardarSolicitud(sql(), leido);
+      await registrarAutorizacion(leido.correo, "patrocinio");
+      return Astro.redirect(`${RUTA_PATROCINAR}?listo=1`, 303);
+    }
+  }
+}
+
+const v = (n: string, inicial = "") => (escrito ? String(escrito.get(n) ?? "") : inicial);
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6";
+const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
+const campo = "min-h-11 w-full min-w-0 rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 py-2.5 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
+const etiqueta = "flex min-w-0 flex-col gap-1.5 text-base font-bold text-v2-texto";
+const error = "text-xs font-normal text-v2-error";
+const inval = (n: string) => (errores[n] ? "true" : undefined);
+const forma = v("forma", "primeras");
+---
+
+<LayoutV2 title={`Patrocina en LuciRMe ${NOMBRE_SECCION}`} description="Pon a la gente a probar tu producto y recibe lo que te digan, sin nombres.">
+  <div class="bg-v2-lienzo">
+    <main class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8 sm:px-6">
+      <header class="flex flex-col gap-3">
+        <a href={RUTA_DESCUBRE} class="inline-flex min-h-11 items-center self-start text-base font-semibold text-v2-accion">‹ {NOMBRE_SECCION}</a>
+        <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">Pon a la gente a probar lo tuyo</h1>
+        <p class="text-lg leading-7 text-v2-cuerpo">Desde {PATROCINIO.minimoUsd} USD, en un solo pago y con respuestas sin límite. Las primeras {PATROCINIO.cupoPago} ganan puntos.</p>
+        <p class="text-base leading-6 text-v2-cuerpo">Las primeras 1 o 2 empresas entran sin cobro, con {PATROCINIO.cupoPiloto} cupos con puntos.</p>
+        <p class="text-base font-semibold leading-6 text-v2-texto">Hoy no pagas nada. Primero revisamos tu proyecto y después te escribimos para el pago.</p>
+      </header>
+
+      {listo ? (
+        <section role="status" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6" data-listo>
+          <h2 class="text-2xl font-bold text-v2-texto">Recibimos tu solicitud</h2>
+          <p class="text-base leading-6 text-v2-cuerpo">La revisamos y te escribimos al correo que dejaste. No se cobró nada.</p>
+          <a href={RUTA_DESCUBRE} class="inline-flex min-h-[52px] items-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Ver {NOMBRE_SECCION}</a>
+        </section>
+      ) : (
+        <form method="post" action={RUTA_PATROCINAR} class="flex flex-col gap-6" data-patrocinio>
+          {Object.keys(errores).length > 0 && <p role="alert" class="text-base font-semibold text-v2-error">Revisa los campos marcados.</p>}
+          {aviso && <p role="alert" class="text-base font-semibold text-v2-error">{aviso}</p>}
+
+          <section aria-labelledby="t-aporte" class={tarjeta}>
+            <h2 id="t-aporte" class={h2}>Tu aporte y el premio</h2>
+            <label class={etiqueta}>Cuánto pagas, en USD
+              <input class={campo} name="total" type="number" inputmode="decimal" min={PATROCINIO.minimoUsd} step="1" required value={v("total", String(PATROCINIO.minimoUsd))} aria-invalid={inval("total")} />
+              {errores.total && <span class={error}>{errores.total}</span>}
+            </label>
+            <label class={etiqueta}>De eso, cuánto se reparte como premio, en USD
+              <input class={campo} name="premio" type="number" inputmode="decimal" min="0" step="0.5" value={v("premio", String(PATROCINIO.premioSugerido))} aria-invalid={inval("premio")} />
+              <span class="text-xs font-normal text-v2-suave">Hasta la mitad de tu aporte. Pon 0 si no quieres premio.</span>
+              {errores.premio && <span class={error}>{errores.premio}</span>}
+            </label>
+            <label class={etiqueta}>Entre cuántas personas, máximo {PATROCINIO.maxGanadores}
+              <input class={campo} name="ganadores" type="number" min="1" max={PATROCINIO.maxGanadores} value={v("ganadores", String(PATROCINIO.maxGanadores))} aria-invalid={inval("ganadores")} />
+              {errores.ganadores && <span class={error}>{errores.ganadores}</span>}
+            </label>
+            <fieldset class="flex flex-col gap-2">
+              <legend class="mb-2 text-base font-bold text-v2-texto">Cómo se eligen</legend>
+              {Object.entries(FORMAS_PREMIO).map(([k, t]) => (
+                <label class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-sm text-v2-texto has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
+                  <input type="radio" name="forma" value={k} checked={forma === k} /> {t}
+                </label>
+              ))}
+              {errores.forma && <p class={error}>{errores.forma}</p>}
+            </fieldset>
+            <p class="text-sm leading-5 text-v2-cuerpo">El premio se entrega como saldo o código, no en efectivo.</p>
+          </section>
+
+          <section aria-labelledby="t-negocio" class={tarjeta}>
+            <h2 id="t-negocio" class={h2}>Tu negocio</h2>
+            <label class={etiqueta}>Tu nombre<input class={campo} name="contacto" required maxlength="80" autocomplete="name" value={v("contacto")} aria-invalid={inval("contacto")} />{errores.contacto && <span class={error}>{errores.contacto}</span>}</label>
+            <label class={etiqueta}>Tu correo<input class={campo} name="correo" type="email" required maxlength="160" autocomplete="email" value={v("correo")} aria-invalid={inval("correo")} />{errores.correo && <span class={error}>{errores.correo}</span>}</label>
+            <label class={etiqueta}>Nombre de tu negocio<input class={campo} name="marca" required maxlength="80" autocomplete="organization" value={v("marca")} aria-invalid={inval("marca")} />{errores.marca && <span class={error}>{errores.marca}</span>}</label>
+            <label class={etiqueta}>Qué quieres que prueben, en una línea<input class={campo} name="linea" required maxlength="160" value={v("linea")} aria-invalid={inval("linea")} />{errores.linea && <span class={error}>{errores.linea}</span>}</label>
+            <label class={etiqueta}>Enlace para probarlo<input class={campo} name="enlace" type="url" required placeholder="https://" maxlength="500" value={v("enlace")} aria-invalid={inval("enlace")} />{errores.enlace && <span class={error}>{errores.enlace}</span>}</label>
+            <label class={etiqueta}>La tarea, de 1 a 3 pasos, uno por línea<textarea class={campo} name="pasos" rows="3" required maxlength="800" aria-invalid={inval("pasos")}>{v("pasos")}</textarea>{errores.pasos && <span class={error}>{errores.pasos}</span>}</label>
+            <label class={etiqueta}>Cuántos minutos toma<input class={campo} name="minutos" type="number" min="1" max="120" required value={v("minutos", "5")} aria-invalid={inval("minutos")} />{errores.minutos && <span class={error}>{errores.minutos}</span>}</label>
+          </section>
+
+          <section aria-labelledby="t-redes" class={tarjeta}>
+            <h2 id="t-redes" class={h2}>Tus redes</h2>
+            <p class="text-sm leading-5 text-v2-cuerpo">Salen en tu proyecto. Todas son opcionales.</p>
+            {Object.entries(REDES).map(([k, t]) => (
+              <label class={etiqueta}>{t}
+                <input class={campo} name={k} maxlength="300" value={v(k)} placeholder={k === "web" ? "tunegocio.com o tu número" : "@tunegocio"} aria-invalid={inval(k)} />
+                {errores[k] && <span class={error}>{errores[k]}</span>}
+              </label>
+            ))}
+          </section>
+
+          <section aria-labelledby="t-formulario" class={tarjeta}>
+            <h2 id="t-formulario" class={h2}>Tu formulario</h2>
+            <p class="text-sm leading-5 text-v2-cuerpo">Hasta {MAX_PREGUNTAS_MARCA} preguntas, para que la gente sí termine. Si lo lograron y la nota de 1 a 5 ya van incluidas.</p>
+            {errores.preguntas && <p role="alert" class="text-sm font-semibold text-v2-error">{errores.preguntas}</p>}
+            <EditorPreguntas escrito={escrito} maximo={MAX_PREGUNTAS_MARCA} campo={campo} boton="Agregar pregunta" />
+          </section>
+
+          <section aria-labelledby="t-recibes" class={tarjeta}>
+            <h2 id="t-recibes" class={h2}>Dónde te mencionamos y qué recibes</h2>
+            <ul class="flex list-disc flex-col gap-1.5 pl-5 text-base leading-6 text-v2-texto">
+              <li>Tu proyecto en Descubre, marcado como patrocinado y con tus redes.</li>
+              <li>Una historia semanal de LuciRMe con quienes patrocinan.</li>
+              <li>El próximo en vivo gratis de LuciRMe.</li>
+              <li>Los resultados en conjunto y los comentarios, sin nombres. La nota promedio desde 5 respuestas.</li>
+            </ul>
+            <p class="text-sm leading-5 text-v2-cuerpo">No recibes nombres ni correos. Patrocinar no compra una buena calificación.</p>
+          </section>
+
+          <div class="hidden" aria-hidden="true"><label>Sitio web<input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+          <label class="flex cursor-pointer items-start gap-3 rounded-2xl border-[0.8px] border-v2-control bg-v2-superficie p-3.5">
+            <input type="checkbox" name="autorizo" required class="mt-0.5 h-5 w-5 flex-none cursor-pointer" checked={escrito?.get("autorizo") === "on"} />
+            <span class="text-sm leading-5 text-v2-texto">{AUTORIZACION.patrocinio} <a href="/privacidad" class="font-semibold text-v2-accion underline underline-offset-2">Política de privacidad</a>.</span>
+          </label>
+          {errores.autorizo && <p class="text-xs text-v2-error">{errores.autorizo}</p>}
+          <button type="submit" data-accion-principal class="inline-flex min-h-[52px] cursor-pointer items-center justify-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Enviar a revisión</button>
+        </form>
+      )}
+    </main>
+  </div>
+  <script is:inline>
+    (function () {
+      var medir = function (n) { if (window.posthog) window.posthog.capture(n); };
+      medir(document.querySelector("[data-listo]") ? "patrocinio_enviado" : "patrocinio_vista");
+    })();
+  </script>
+</LayoutV2>

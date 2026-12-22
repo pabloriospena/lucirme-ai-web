@@ -24,6 +24,7 @@ export const AUTORIZACION = {
   ruta: "Autorizo a LuciRMe AI a guardar mis respuestas, también la tarea que me quita tiempo, para armar mi ruta y decidir qué contenido crear. Puedo borrarlas desde Mi cuenta cuando quiera.",
   prueba: "Autorizo a LuciRMe AI a guardar mis respuestas sobre este proyecto junto con mi nombre y mi correo, para mejorarlo y entregarme mis puntos. Mi nota se publica solo como promedio, sin nombres. Si el proyecto es patrocinado, la marca recibe los resultados en conjunto y mis comentarios sin mi nombre. Puedo pedir que las borren cuando quiera.",
   avisoPruebas: "Quiero recibir por correo el aviso de nuevos proyectos para probar.",
+  patrocinio: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi negocio para revisar esta solicitud y escribirme sobre ella. Confirmo que puedo usar las imágenes que envío. Puedo pedir que borren mis datos cuando quiera.",
   avisoClaude: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",
 } as const;
 
