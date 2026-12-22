@@ -1,10 +1,12 @@
 import type { APIRoute } from 'astro';
+import { fetchMailerLite, NO_SE_GUARDO, registrarFormulario } from '../../lib/funnel.ts';
 import { calculateBottleneckDiagnosis } from '../../lib/bottleneck';
 import Groq from 'groq-sdk';
 import { MODELO_GROQ, frenarAbuso } from '../../lib/ia.ts';
 import { isLikelySpam } from '../../lib/spam-filter';
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async (ctx) => {
+  const { request } = ctx;
   const freno = await frenarAbuso(request, 'bottleneck-diagnosis');
   if (freno) return freno;
 
@@ -63,6 +65,13 @@ export const POST: APIRoute = async ({ request }) => {
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
+
+    // Primero a la base: si no queda guardado, no se muestra éxito.
+    const registro = await registrarFormulario(ctx, {
+      email: emailStr, nombre: nameStr, empresa: empresaStr, tipo: 'pedido_empresa', frente: 'empresas', formulario: 'diagnostico',
+      detalle: { proceso, tamano, industria, pais, ciudad },
+    });
+    if (registro.estado === 'fallo') return new Response(JSON.stringify({ error: NO_SE_GUARDO }), { status: 503, headers: { 'Content-Type': 'application/json' } });
 
     // Generate AI Diagnostic Report
     let aiReport = '';
@@ -147,8 +156,13 @@ export const POST: APIRoute = async ({ request }) => {
         mailerliteBody.groups = [groupId];
       }
 
+      // El envío completo se anota aparte, para reintentarlo si MailerLite no responde.
+      const envio = await registrarFormulario(ctx, {
+        email: emailStr, tipo: 'pedido_empresa', frente: 'empresas', formulario: 'diagnostico-envio', mailerlite: mailerliteBody,
+      });
+
       try {
-        const mlResponse = await fetch('https://connect.mailerlite.com/api/subscribers', {
+        const mlResponse = await fetchMailerLite('https://connect.mailerlite.com/api/subscribers', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${apiToken}`,
@@ -157,7 +171,10 @@ export const POST: APIRoute = async ({ request }) => {
           },
           body: JSON.stringify(mailerliteBody),
         });
-        if (mlResponse.ok) mailerliteSuccess = true;
+        if (mlResponse.ok) {
+          mailerliteSuccess = true;
+          await envio.enviado();
+        }
       } catch (mlErr) {
         console.error('[MailerLite Exception]:', mlErr);
       }

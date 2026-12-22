@@ -2,12 +2,14 @@
 import type { APIRoute } from "astro";
 import { registrarAutorizacion } from "../../lib/autorizaciones";
 import { comentariosSimulados, urlComentarios } from "../../lib/comentarios";
+import { NO_SE_GUARDO, registrarFormulario } from "../../lib/funnel.ts";
 
 const json = (cuerpo: Record<string, unknown>, status: number) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json" } });
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async (ctx) => {
+  const { request } = ctx;
   try {
     const body = await request.json().catch(() => ({}));
     // Campo trampa: las personas no lo ven.
@@ -21,6 +23,9 @@ export const POST: APIRoute = async ({ request }) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: false, campo: "email" }, 400);
     if (!comentario) return json({ ok: false, campo: "comentario" }, 400);
     if (body.autorizo !== true) return json({ ok: false, campo: "autorizo" }, 400);
+
+    const registro = await registrarFormulario(ctx, { email, nombre, tipo: "correo", formulario: "comentario", detalle: { pagina, comentario } });
+    if (registro.estado === "fallo") return json({ ok: false, error: NO_SE_GUARDO }, 503);
 
     if (comentariosSimulados()) return json({ ok: true, simulado: true }, 200);
     const url = urlComentarios();

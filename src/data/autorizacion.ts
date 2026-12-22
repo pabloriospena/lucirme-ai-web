@@ -13,11 +13,13 @@
 // (Pablo lo confirmó el 17 dic 2026, tal como está). Los textos anteriores no cambian.
 // 22 dic 2026, LuciRMe Descubre: se suman prueba y avisoPruebas. Pablo dio por aprobadas las revisiones legales el
 // 21 dic 2026 (Notion, Definición · Descubre, sección 7). Los anteriores no cambian.
-export const AUTORIZACION_VERSION = "2026-12-22";
+// 22 dic 2026 (embudo): clases suma el nombre y el tema propuesto, y se agrega inscripcionCuenta. Sin revisión del asesor legal.
+export const AUTORIZACION_VERSION = "2026-12-22b";
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
 
 export const AUTORIZACION = {
-  clases: "Autorizo a LuciRMe AI a guardar mi correo y los temas que elijo, y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
+  clases: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los temas que elijo o propongo, y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
+  inscripcionCuenta: "Al inscribirte autorizas a LuciRMe AI a guardar tu correo y los temas que elijas o propongas, y a escribirte sobre este evento y las próximas clases. Puedes darte de baja cuando quieras.",
   rutaWeb: "Autorizo a LuciRMe AI a guardar mi correo y la opción que elijo, y a escribirme cuando abra el Camino Web. Puedo darme de baja cuando quiera.",
   comentario: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y mi comentario para decidir qué enseñar.",
   correos: "Autorizo a LuciRMe AI a guardar mi correo y mi avance, y a escribirme con el siguiente paso de mis caminos. Puedo darme de baja cuando quiera.",

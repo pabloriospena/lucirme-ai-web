@@ -2,6 +2,7 @@ import { AUTORIZACION } from "../data/autorizacion.ts";
 // Mis datos (Cierre 4, decisión de Pablo del 7 dic 2026): casillas, descarga y borrado de la cuenta.
 // Al borrar se van el usuario y, en cascada, su avance, puntos, canjes, racha, accesos, invitaciones y casillas.
 // Se conservan las autorizaciones (prueba del consentimiento) y las compras (para recuperar el acceso).
+// El contacto, los hechos y las inscripciones del funnel (db/032) también se borran.
 // MailerLite no se toca desde aquí. Recibe la conexión como parámetro para poder probarse con una base local.
 export type Db = (partes: TemplateStringsArray, ...valores: any[]) => Promise<any[]>;
 
@@ -59,6 +60,18 @@ const pruebasDe = async (db: Db, clerkUserId: string) => {
     where u.clerk_user_id = ${clerkUserId} order by i.empezada_at`;
 };
 
+// Registro del funnel e inscripciones (db/032), por los correos verificados.
+const hayFunnel = async (db: Db) => (await db`select to_regclass('contactos') is not null as hay`)[0]?.hay === true;
+
+const funnelDe = async (db: Db, lista: string[]) => {
+  if (!(await hayFunnel(db))) return undefined;
+  return {
+    contacto: await db`select email, nombre, whatsapp, empresa, utm_source, utm_medium, utm_campaign, pagina, posthog_id, permisos, created_at from contactos where email = any(${lista})`,
+    hechos: await db`select e.tipo, e.frente, e.detalle, e.origen, e.fecha from eventos_funnel e join contactos c on c.id = e.contacto_id where c.email = any(${lista}) order by e.fecha`,
+    inscripciones: await db`select i.evento, i.titulo, i.temas, i.propuesta, i.created_at from inscripciones i join contactos c on c.id = i.contacto_id where c.email = any(${lista}) order by i.created_at`,
+  };
+};
+
 // correos: solo los verificados de la cuenta, para no entregar datos de otra persona.
 export const exportarDatos = async (db: Db, clerkUserId: string, correos: string[]) => {
   const lista = correos.map((c) => c.toLowerCase());
@@ -84,6 +97,7 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     autorizaciones,
     compras,
     equipos: await datosDeEquipos(db, lista),
+    recorrido: await funnelDe(db, lista),
   };
 };
 
@@ -98,6 +112,10 @@ export const borrarDatosDeCuenta = async (db: Db, clerkUserId: string, correos: 
       update equipo_miembros set email = 'borrado-' || id || '@cuenta.invalid', nombre = 'Cuenta borrada',
         archivado_at = coalesce(archivado_at, now())
       where email = any(${lista})`;
+  }
+  // El registro del funnel de la persona se va con la cuenta: el de sus correos verificados y el unido a la cuenta.
+  if (await hayFunnel(db)) {
+    await db`delete from contactos where email = any(${lista}) or usuario_id in (select id from usuarios where clerk_user_id = ${clerkUserId})`;
   }
   await db`delete from usuarios where clerk_user_id = ${clerkUserId}`;
 };
