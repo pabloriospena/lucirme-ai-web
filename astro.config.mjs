@@ -39,7 +39,10 @@ export default defineConfig({
     '/content/casosreales': '/sobre-pablo',
     '/content/como_funciona': '/recursos',
     '/content/precios': '/recursos',
-    '/v2/camino': '/recursos#banda-paso-a-paso'
+    '/v2/camino': '/recursos#banda-paso-a-paso',
+    // La sección se llamó Gana puntos en la primera vista previa. Desde el 21 dic 2026 es LuciRMe Descubre.
+    '/gana-puntos': '/descubre',
+    '/gana-puntos/[slug]': '/descubre/[slug]'
   },
   // 60 segundos: armar el plan de LuciRMe Teams con Gemini puede tardar hasta 50 (src/lib/plan-ia.ts).
   adapter: isVercel ? vercel({ maxDuration: 60 }) : node({ mode: 'standalone' }),

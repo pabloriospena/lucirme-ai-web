@@ -5,7 +5,9 @@ import LayoutV2 from "../../layouts/LayoutV2.astro";
 import EtiquetaPrueba from "../../components/v2/EtiquetaPrueba.astro";
 import NotaPrueba from "../../components/v2/NotaPrueba.astro";
 import FormularioPrueba from "../../components/v2/FormularioPrueba.astro";
-import { hayEjemplos, MAX_CARACTERES, MIN_CARACTERES, PREGUNTA_ANTES, PRUEBAS_EJEMPLO, type Prueba } from "../../data/pruebas.ts";
+import {
+  enlaceDeProyecto, hayEjemplos, MAX_CARACTERES, MIN_CARACTERES, NOMBRE_SECCION, PREGUNTA_ANTES, PRUEBAS_EJEMPLO, RUTA_DESCUBRE, type Prueba,
+} from "../../data/pruebas.ts";
 import { AUTORIZACION } from "../../data/autorizacion.ts";
 import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
@@ -16,6 +18,10 @@ import { personaPortal } from "../../lib/portal-sesion.ts";
 import { esAdmin } from "../../lib/portal.ts";
 import { capturar } from "../../lib/medicion.ts";
 import { contar } from "../../lib/limite.ts";
+import { codigoDe } from "../../lib/invitaciones.ts";
+import { AVISOS_PRUEBAS, guardarPreferencia, leerPreferencias } from "../../lib/cuenta-datos.ts";
+import { sincronizarAviso } from "../../lib/mailerlite-pruebas.ts";
+import { datosDeCuenta, lugarDeEntrada, propsDeMedicion, utmDeVisita } from "../../lib/pruebas-medicion.ts";
 import { leerSaldo, SIN_SALDO, type Saldo } from "../../lib/puntos.ts";
 import {
   cuposLibres, empezar, enviar, errorTexto, estaAbierta, leerAntes, leerMia, leerRespuestas, listarPruebas, siguienteDesbloqueo,
@@ -23,7 +29,7 @@ import {
 } from "../../lib/pruebas.ts";
 
 const slug = Astro.params.slug ?? "";
-const ruta = `/gana-puntos/${slug}`;
+const ruta = `${RUTA_DESCUBRE}/${slug}`;
 let prueba: Prueba | undefined;
 if (hayBaseDeDatos()) prueba = (await listarPruebas(sql()).catch(() => [])).find((p) => p.slug === slug && p.estado !== "borrador");
 const ejemplo = !prueba && hayEjemplos();
@@ -39,6 +45,13 @@ if (persona) {
   mia = await leerMia(sql(), prueba.id, usuario);
 }
 
+// Medición: proyecto, tipo, de dónde venía, por dónde entró y si la cuenta es nueva.
+const lugar = lugarDeEntrada(Astro.url, Astro.cookies);
+const cuenta = usuario ? await datosDeCuenta(sql(), usuario).catch(() => undefined) : undefined;
+const medicion = propsDeMedicion({ prueba, lugar, utm: utmDeVisita(Astro.url, Astro.cookies) ?? cuenta?.utm, cuentaNueva: cuenta?.nueva });
+// Quien ya marcó los avisos no vuelve a ver la casilla.
+const conAvisos = persona ? (await leerPreferencias(sql(), persona.clerkUserId).catch(() => ({} as Record<string, boolean>)))[AVISOS_PRUEBAS.clave] === true : false;
+
 let errores: Errores = {};
 let aviso = "";
 let escrito: FormData | undefined;
@@ -46,6 +59,8 @@ let escrito: FormData | undefined;
 const ver = ejemplo ? Astro.url.searchParams.get("ver") : null;
 let empezadaEjemplo = ver === "formulario";
 let resultadoEjemplo: ResultadoEnvio | undefined = ver === "listo" ? "ganados" : undefined;
+// ?ver=lleno enseña un ejemplo que ya usó todos sus cupos con puntos.
+if (ver === "lleno") prueba = { ...prueba, tomados: prueba.cupo };
 
 if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
@@ -57,10 +72,18 @@ if (Astro.request.method === "POST") {
     if (f.get("autorizo") === null) errores.autorizo = "Marca la casilla para guardar tus respuestas.";
     if (!Object.keys(errores).length) {
       if (ejemplo) empezadaEjemplo = true;
-      else if (persona && usuario && estaAbierta(prueba) && cuposLibres(prueba) > 0) {
+      else if (persona && usuario && estaAbierta(prueba)) {
         if (await empezar(sql(), prueba.id, usuario, antes)) {
           await registrarAutorizacion(persona.email, "prueba");
-          await capturar("prueba_empezada", usuario, { proyecto: prueba.slug, tipo: prueba.tipo }, persona.email);
+          await capturar("prueba_empezada", usuario, medicion, persona.email);
+        }
+        // Casilla aparte de avisos de proyectos nuevos. Si MailerLite falla, la casilla queda guardada.
+        if (f.get("avisos") === "si" && !conAvisos) {
+          await guardarPreferencia(sql(), usuario, AVISOS_PRUEBAS.clave, true);
+          await registrarAutorizacion(persona.email, "avisoPruebas");
+          await sincronizarAviso(sql(), { usuarioId: usuario, email: persona.email, proyecto: prueba.slug })
+            .catch((e) => console.warn("No se pudo sumar al grupo de avisos", e));
+          await capturar("prueba_aviso_inscrito", usuario, medicion, persona.email);
         }
         return Astro.redirect(`${ruta}#prueba`, 303);
       }
@@ -73,7 +96,7 @@ if (Astro.request.method === "POST") {
     if (errores.codigo && usuario && (await contar(`prueba-codigo:${usuario}:${prueba.id}`, 3600)) > 10) {
       aviso = "Probaste demasiados códigos. Vuelve a intentarlo en una hora.";
     } else if (leido.bien && ejemplo) {
-      resultadoEjemplo = "ganados";
+      resultadoEjemplo = cuposLibres(prueba) > 0 ? "ganados" : "sin-cupo";
     } else if (leido.bien && persona && usuario) {
       const portal = await personaPortal(Astro.locals);
       const r = await enviar(sql(), {
@@ -81,13 +104,13 @@ if (Astro.request.method === "POST") {
         nombre: persona.nombre,
         esAdmin: portal ? await esAdmin(sql(), portal).catch(() => false) : false,
       });
-      if (r === "ganados" || r === "en-revision" || r === "sin-puntos") {
-        const props = { proyecto: prueba.slug, tipo: prueba.tipo, calificacion: leido.nota };
+      if (r === "ganados" || r === "en-revision" || r === "sin-puntos" || r === "sin-cupo") {
+        const props = { ...medicion, calificacion: leido.nota, con_puntos: r === "ganados" || r === "en-revision" };
         await capturar("prueba_enviada", usuario, props, persona.email);
         if (r === "ganados") await capturar("prueba_validada", usuario, props, persona.email);
         return Astro.redirect(`${ruta}?enviada=${r}#prueba`, 303);
       }
-      aviso = { cerrada: "Este proyecto ya cerró.", "sin-cupo": "Se acabaron los cupos mientras respondías.", "sin-empezar": "Primero toca Probar.", "ya-enviada": "Ya habías enviado tu respuesta." }[r];
+      aviso = { cerrada: "Este proyecto ya cerró.", "sin-empezar": "Primero toca Probar.", "ya-enviada": "Ya habías enviado tu respuesta." }[r];
     }
   }
 }
@@ -95,7 +118,9 @@ if (Astro.request.method === "POST") {
 const respuesta = mia.respuesta;
 const corregir = respuesta?.estado === "anulada" && respuesta.correcciones === 0;
 const enviada = Boolean(resultadoEjemplo) || Boolean(respuesta && !corregir);
-const abierta = estaAbierta(prueba) && cuposLibres(prueba) > 0;
+const abierta = estaAbierta(prueba);
+// Sin cupos con puntos se puede seguir probando y respondiendo. Se avisa antes de tocar Probar.
+const sinCupo = cuposLibres(prueba) === 0;
 const empezada = empezadaEjemplo || Boolean(mia.inicio);
 const paso = enviada ? "enviada" : corregir ? "corregir" : !abierta ? "cerrada" : empezada ? "responder" : "antes";
 
@@ -105,6 +130,26 @@ if (paso === "enviada") {
   saldo = ejemplo ? { ...SIN_SALDO, pruebas: prueba.puntos, total: prueba.puntos } : await leerSaldo(sql(), persona!.clerkUserId).catch(() => undefined);
 }
 const desbloqueo = saldo && siguienteDesbloqueo(saldo);
+const sinPuntos = respuesta ? respuesta.puntos === 0 : resultadoEjemplo === "sin-cupo";
+const soyAdmin = paso === "enviada" && sinPuntos && !ejemplo
+  ? await personaPortal(Astro.locals).then((p) => (p ? esAdmin(sql(), p) : false)).catch(() => false) : false;
+
+// Enlace para compartir este proyecto. Con sesión lleva el código de invitación, con la regla de siempre.
+const compartido = new URL(ruta, Astro.url.origin);
+compartido.searchParams.set("desde", "compartido");
+let conInvitacion = false;
+if (persona) {
+  try {
+    compartido.searchParams.set("ref", await codigoDe({ clerkUserId: persona.clerkUserId, email: persona.email }));
+    compartido.searchParams.set("utm_source", "invitacion");
+    compartido.searchParams.set("utm_medium", "descubre");
+    compartido.searchParams.set("utm_campaign", prueba.slug);
+    conInvitacion = true;
+  } catch (e) {
+    console.warn("[pruebas] No se pudo armar el enlace de invitación", e);
+  }
+}
+const salida = enlaceDeProyecto(prueba.enlace, prueba.slug);
 
 // Lo escrito vuelve al formulario si hay errores. Al corregir, parte de la respuesta anterior.
 const valores = (n: string) => {
@@ -120,20 +165,25 @@ const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-bor
 const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
 const color = "inline-flex min-h-[52px] items-center justify-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
 const secundario = "inline-flex min-h-11 items-center justify-center self-start rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
-const vista = `if (window.posthog) { window.posthog.capture('prueba_vista', ${JSON.stringify({ proyecto: prueba.slug, tipo: prueba.tipo, ejemplo })}); }`;
+const paraMedir = { ...medicion, ejemplo };
+const fallos = Object.keys(errores);
 ---
 
-<LayoutV2 title={`${prueba.nombre} | Gana puntos`} description={prueba.linea} noindex={ejemplo}>
+<LayoutV2 title={`${prueba.nombre} | LuciRMe ${NOMBRE_SECCION}`} description={prueba.linea} image={prueba.imagen ?? undefined} noindex={ejemplo}>
   <div class="bg-v2-lienzo">
     <main class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8 sm:px-6">
       <header class="flex flex-col gap-3">
-        <a href="/gana-puntos" class="inline-flex min-h-11 items-center self-start text-base font-semibold text-v2-accion">‹ Gana puntos</a>
+        <a href={RUTA_DESCUBRE} class="inline-flex min-h-11 items-center self-start text-base font-semibold text-v2-accion">‹ {NOMBRE_SECCION}</a>
         <EtiquetaPrueba prueba={prueba} />
         <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">{prueba.nombre}</h1>
         <p class="text-lg leading-7 text-v2-cuerpo">{prueba.linea}</p>
         {prueba.porQue && <p class="text-base leading-6 text-v2-texto">{prueba.porQue}</p>}
-        <p class="text-sm font-semibold text-v2-texto">{prueba.minutos} minutos · {prueba.puntos} puntos · {cuposLibres(prueba) === 1 ? "Queda 1 cupo" : `Quedan ${cuposLibres(prueba)} cupos`}</p>
+        <p class="text-sm font-semibold text-v2-texto">{prueba.minutos} minutos · {sinCupo ? "Los cupos con puntos ya se llenaron" : `${prueba.puntos} puntos · ${cuposLibres(prueba) === 1 ? "Queda 1 cupo con puntos" : `Quedan ${cuposLibres(prueba)} cupos con puntos`}`}</p>
         <NotaPrueba prueba={prueba} />
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" class={`${secundario} cursor-pointer`} data-compartir={compartido.href}>Compartir</button>
+          <span role="status" class="text-sm text-v2-cuerpo" data-compartido></span>
+        </div>
       </header>
 
       {ejemplo && <p role="note" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 text-sm font-semibold text-v2-texto">Proyecto de ejemplo para revisar la vista previa. Funciona sin cuenta y no guarda nada.{prueba.codigo && ` El código de ejemplo es ${prueba.codigo}.`}</p>}
@@ -152,13 +202,14 @@ const vista = `if (window.posthog) { window.posthog.capture('prueba_vista', ${JS
         {paso === "antes" && (
           <section aria-labelledby="t-antes" class={tarjeta}>
             <h2 id="t-antes" class={h2}>Antes de probar</h2>
+            {sinCupo && <p role="note" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-3.5 text-sm leading-5 text-v2-texto">Los {prueba.cupo} cupos con puntos ya se llenaron. Puedes probarlo y contar cómo te fue, sin puntos.</p>}
             {!ejemplo && !conSesion ? (
               <>
-                <p class="text-base leading-6 text-v2-cuerpo">Para probar y ganar los puntos necesitas tu cuenta. Es gratis.</p>
-                <a href={`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(ruta)}`} class={color} data-accion-principal>Probar</a>
+                <p class="text-base leading-6 text-v2-cuerpo">{sinCupo ? "Para probar y responder necesitas tu cuenta. Es gratis." : "Para probar y ganar los puntos necesitas tu cuenta. Es gratis."}</p>
+                <a href={`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(ruta)}`} class={color} data-accion-principal data-probar>Probar</a>
               </>
             ) : (
-              <form method="post" action={`${ruta}#prueba`} class="flex flex-col gap-3" data-empezar data-enlace={prueba.enlace}>
+              <form method="post" action={`${ruta}#prueba`} class="flex flex-col gap-3" data-empezar data-enlace={salida}>
                 <input type="hidden" name="accion" value="empezar" />
                 <label for="p-antes" class="text-base font-bold text-v2-texto">{PREGUNTA_ANTES}</label>
                 <textarea id="p-antes" name="antes" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} aria-invalid={errores.antes ? "true" : undefined} aria-describedby="a-antes" class="w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 py-2.5 text-base leading-6 text-v2-texto aria-[invalid=true]:border-v2-error">{valores("antes")}</textarea>
@@ -168,7 +219,13 @@ const vista = `if (window.posthog) { window.posthog.capture('prueba_vista', ${JS
                   <span class="text-sm leading-5 text-v2-texto">{AUTORIZACION.prueba} <a href="/privacidad" class="font-semibold text-v2-accion underline underline-offset-2">Política de privacidad</a>.</span>
                 </label>
                 {errores.autorizo && <p class="text-xs text-v2-error">{errores.autorizo}</p>}
-                <button type="submit" class={`${color} cursor-pointer`} data-accion-principal>Probar</button>
+                {!conAvisos && (
+                  <label class="flex min-h-11 cursor-pointer items-start gap-3 px-3.5">
+                    <input type="checkbox" name="avisos" value="si" class="mt-0.5 h-5 w-5 flex-none cursor-pointer" checked={escrito?.get("avisos") === "si"} />
+                    <span class="text-sm leading-5 text-v2-texto">{AUTORIZACION.avisoPruebas}</span>
+                  </label>
+                )}
+                <button type="submit" class={`${color} cursor-pointer`} data-accion-principal data-probar>Probar</button>
               </form>
             )}
           </section>
@@ -178,8 +235,8 @@ const vista = `if (window.posthog) { window.posthog.capture('prueba_vista', ${JS
           <section aria-labelledby="t-responder" class={tarjeta}>
             <h2 id="t-responder" class={h2}>{paso === "corregir" ? "Corrige tu respuesta" : "Cuéntame cómo te fue"}</h2>
             {paso === "corregir" && <p role="alert" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-3.5 text-sm leading-5 text-v2-texto">Quitamos los puntos de esta respuesta. {respuesta!.motivo} Puedes corregirla una vez.</p>}
-            <a href={prueba.enlace} target="_blank" rel="noopener" class={secundario}>Abrir el proyecto</a>
-            <FormularioPrueba prueba={prueba} valores={valores} errores={errores} boton={paso === "corregir" ? "Enviar la corrección" : "Enviar y ganar puntos"} />
+            <a href={salida} target="_blank" rel="noopener" class={secundario} data-abrir>Abrir el proyecto</a>
+            <FormularioPrueba prueba={prueba} valores={valores} errores={errores} boton={paso === "corregir" ? "Enviar la corrección" : sinCupo ? "Enviar" : "Enviar y ganar puntos"} />
           </section>
         )}
 
@@ -188,12 +245,12 @@ const vista = `if (window.posthog) { window.posthog.capture('prueba_vista', ${JS
             <h2 id="t-listo" class="text-2xl font-bold text-v2-texto">
               {respuesta?.estado === "anulada" ? "Esta respuesta no suma puntos"
                 : respuesta?.congelada ? "Recibimos tu respuesta"
-                : (respuesta && respuesta.puntos === 0) ? "Recibimos tu respuesta"
+                : sinPuntos ? "Recibimos tu respuesta"
                 : `Listo, ganaste ${prueba.puntos} puntos`}
             </h2>
             {respuesta?.estado === "anulada" ? <p class="text-base leading-6 text-v2-cuerpo">{respuesta.motivo}</p>
               : respuesta?.congelada ? <p class="text-base leading-6 text-v2-cuerpo">Tus {respuesta.puntos} puntos quedaron en revisión.</p>
-              : respuesta && respuesta.puntos === 0 ? <p class="text-base leading-6 text-v2-cuerpo">Las cuentas que administran el sitio no ganan puntos.</p>
+              : sinPuntos ? <p class="text-base leading-6 text-v2-cuerpo">{soyAdmin ? "Las cuentas que administran el sitio no ganan puntos." : "Los cupos con puntos ya estaban llenos. Tu respuesta cuenta igual."}</p>
               : null}
             {desbloqueo && (
               <>
@@ -201,26 +258,67 @@ const vista = `if (window.posthog) { window.posthog.capture('prueba_vista', ${JS
                 {desbloqueo.invitados && <p class="text-sm leading-5 text-v2-cuerpo">{desbloqueo.invitados}</p>}
               </>
             )}
-            <a href="/gana-puntos" class={color} data-accion-principal>Ver más proyectos</a>
+            <a href={RUTA_DESCUBRE} class={color} data-accion-principal>Ver más proyectos</a>
+            <div class="flex flex-col items-start gap-2">
+              {conInvitacion && <p class="text-sm leading-5 text-v2-cuerpo">Si alguien entra por tu enlace, crea su cuenta y hace su primer paso, sumas 100 puntos.</p>}
+              <button type="button" class={`${secundario} cursor-pointer`} data-compartir={compartido.href}>{conInvitacion ? "Compartir con mi enlace" : "Compartir"}</button>
+              <span role="status" class="text-sm text-v2-cuerpo" data-compartido></span>
+            </div>
             <a href={ejemplo ? "/v2/mi-cuenta?muestra=mitad#t-invitaciones" : "/v2/mi-cuenta#t-invitaciones"} class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-v2-accion">Ver mis puntos</a>
           </section>
         )}
 
         {paso === "cerrada" && (
           <section class={tarjeta}>
-            <p class="text-base text-v2-texto">{estaAbierta(prueba) ? "Ya se llenaron los cupos de este proyecto." : "Este proyecto ya cerró."}</p>
-            <a href="/gana-puntos" class={secundario}>Ver otros proyectos</a>
+            <p class="text-base text-v2-texto">Este proyecto ya cerró.</p>
+            <a href={RUTA_DESCUBRE} class={secundario}>Ver otros proyectos</a>
           </section>
         )}
       </div>
     </main>
   </div>
-  <script is:inline set:html={vista}></script>
-  <script is:inline>
+  <script is:inline define:vars={{ paraMedir, fallos }}>
     (function () {
+      var medir = function (nombre, extra) {
+        if (window.posthog) window.posthog.capture(nombre, Object.assign({}, paraMedir, extra || {}));
+      };
+      medir("prueba_vista");
+      // Del formulario solo se manda el nombre del campo que falló, nunca lo escrito.
+      var fallo = function (campo) { if (campo) medir("prueba_error_formulario", { campo: campo }); };
+      fallos.forEach(fallo);
+      var vistos = {};
+      document.addEventListener("invalid", function (e) {
+        var campo = e.target && e.target.name;
+        if (!campo || vistos[campo] || !e.target.closest("[data-empezar], [data-formulario-prueba]")) return;
+        vistos[campo] = true;
+        fallo(campo);
+        setTimeout(function () { vistos = {}; }, 1000);
+      }, true);
+      document.querySelectorAll("[data-probar]").forEach(function (b) {
+        b.addEventListener("click", function () { medir("prueba_probar_click"); });
+      });
+      document.querySelectorAll("[data-abrir]").forEach(function (a) {
+        a.addEventListener("click", function () { medir("prueba_enlace_click"); });
+      });
       // Al tocar Probar, con todo lleno, el proyecto se abre en otra pestaña y el formulario sigue aquí.
       var antes = document.querySelector("[data-empezar]");
-      if (antes) antes.addEventListener("submit", function () { window.open(antes.getAttribute("data-enlace"), "_blank", "noopener"); });
+      if (antes) antes.addEventListener("submit", function () {
+        medir("prueba_enlace_click");
+        window.open(antes.getAttribute("data-enlace"), "_blank", "noopener");
+      });
+      document.querySelectorAll("[data-compartir]").forEach(function (b) {
+        var aviso = b.parentNode.querySelector("[data-compartido]");
+        b.addEventListener("click", function () {
+          var url = b.getAttribute("data-compartir");
+          var copiar = function () {
+            return navigator.clipboard.writeText(url).then(function () { aviso.textContent = "Enlace copiado."; medir("prueba_compartida", { metodo: "copiar" }); });
+          };
+          var envio = navigator.share
+            ? navigator.share({ title: document.title, url: url }).then(function () { medir("prueba_compartida", { metodo: "menu" }); })
+            : copiar();
+          envio.catch(function (e) { if (!e || e.name !== "AbortError") aviso.textContent = "No se pudo compartir."; });
+        });
+      });
       // Si sí lo logró, dónde te frenaste es opcional.
       var form = document.querySelector("[data-formulario-prueba]");
       if (!form) return;

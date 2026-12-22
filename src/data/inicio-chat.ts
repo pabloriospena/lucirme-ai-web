@@ -50,15 +50,15 @@ export const SALUDO_PERSONAS = [
 ];
 
 export const OPCIONES_INICIO: Opcion[] = ["resolver", "como", "cuanto", "equipo"];
-/** Con algún proyecto abierto se suma el botón de Gana puntos. */
-export const opcionesInicio = (ganaPuntos: boolean): Opcion[] => (ganaPuntos ? [...OPCIONES_INICIO, "puntos"] : OPCIONES_INICIO);
+/** Con algún proyecto abierto se suma el botón de Descubre. */
+export const opcionesInicio = (conDescubre: boolean): Opcion[] => (conDescubre ? [...OPCIONES_INICIO, "puntos"] : OPCIONES_INICIO);
 
 export const etiquetas = (d: DatosChat): Record<Opcion, string> => ({
   resolver: "Tengo algo que resolver ya",
   como: "¿Cómo funciona?",
   cuanto: "¿Cuánto cuesta?",
   equipo: "Es para mi equipo",
-  puntos: "Gana puntos",
+  puntos: "Prueba, invita y redime",
   pres: "Preparar presentaciones",
   info: "Resumir y ordenar información",
   claude: "Aprender a usar Claude",
@@ -117,8 +117,8 @@ export const nodos = (d: DatosChat): Record<Opcion, Nodo> => {
     },
     puntos: {
       mensajes: [
-        { texto: "Pruebas un proyecto, cuentas cómo te fue y ganas 100 puntos. Sirven para abrir guías y Premium, junto con los que ganas invitando." },
-        { tarjeta: "enlace", boton: "Ver proyectos para probar", href: "/gana-puntos", clave: "ver-gana-puntos" },
+        { texto: "En LuciRMe Descubre pruebas un proyecto, cuentas cómo te fue y ganas 100 puntos. Junto con los de invitar, los redimes por guías y Premium. Para redimir necesitas al menos 2 personas invitadas para una guía y 4 para Premium." },
+        { tarjeta: "enlace", boton: "Ver proyectos para probar", href: "/descubre?desde=inicio", clave: "ver-descubre" },
       ],
       opciones: ["resolver", "cuanto"],
       publico: "personas",

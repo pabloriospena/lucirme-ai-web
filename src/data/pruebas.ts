@@ -1,7 +1,10 @@
-// Gana puntos (Notion, Propuesta · Prueba proyectos, 21 dic 2026). Reglas y textos fijos.
+// LuciRMe Descubre (antes Gana puntos, Notion, Definición · Descubre, 21 dic 2026). Reglas y textos fijos.
 // Las preguntas son las que Pablo pidió el 21 dic 2026 por la noche, en lugar de las de la primera propuesta.
 // Voz de la web: español neutro, tuteando, sin dos puntos, comillas, paréntesis ni guiones largos.
 
+export const NOMBRE_SECCION = "Descubre";
+export const RUTA_DESCUBRE = "/descubre";
+export const GANCHO = "Prueba, invita y redime";
 export const PUNTOS_POR_PRUEBA = 100;
 /** Mínimo de cada respuesta abierta. Estimación inicial, se ajusta con casos reales. */
 export const MIN_CARACTERES = 40;
@@ -9,6 +12,7 @@ export const MIN_CARACTERES = 40;
 export const MIN_SEGUNDOS = 60;
 /** El promedio se muestra desde esta cantidad de notas. */
 export const MIN_NOTAS = 5;
+/** Las primeras respuestas que ganan puntos. Las demás se reciben sin puntos (Notion, Growth, 21 dic 2026). */
 export const CUPO_SUGERIDO = 30;
 export const MAX_CARACTERES = 1500;
 
@@ -30,7 +34,25 @@ export const PREGUNTAS = {
   cinco: "¿Qué la haría un 5?",
 } as const;
 
-export const AVISO_NOTA = "Quien califica recibe puntos, sea buena o mala la nota.";
+export const AVISO_NOTA = "Quien califica puede recibir puntos, sea buena o mala la nota.";
+
+/** Por dónde entró la persona a la sección. Se pasa en ?desde= y se recuerda un día, para la medición. */
+export const LUGARES = ["menu", "inicio", "cuenta", "logro", "recursos", "compartido", "correo"] as const;
+export type Lugar = (typeof LUGARES)[number] | "directo";
+export const COOKIE_DESDE = "lucirme_desde";
+
+/** El enlace que sale hacia el proyecto, con etiquetas para que su dueño vea ese tráfico en sus métricas. */
+export const enlaceDeProyecto = (enlace: string, slug: string) => {
+  try {
+    const u = new URL(enlace);
+    u.searchParams.set("utm_source", "lucirme");
+    u.searchParams.set("utm_medium", "descubre");
+    u.searchParams.set("utm_campaign", slug);
+    return u.href;
+  } catch {
+    return enlace;
+  }
+};
 
 export interface Prueba {
   id: string;
@@ -51,6 +73,7 @@ export interface Prueba {
   comision: boolean;
   preguntas: string[];
   codigo: string | null;
+  imagen: string | null;
   notas: number;
   promedio: number | null;
 }
@@ -58,7 +81,7 @@ export interface Prueba {
 // Proyectos de ejemplo. Solo se ven en vista previa y en desarrollo, nunca en lucirme.com, y no guardan nada.
 const ejemplo = (p: Partial<Prueba> & Pick<Prueba, "slug" | "nombre" | "linea" | "tipo">): Prueba => ({
   id: p.slug, enlace: "https://lucirme.com/recursos", pasos: [], minutos: 5, puntos: PUNTOS_POR_PRUEBA, cupo: CUPO_SUGERIDO, tomados: 0,
-  cierra: null, estado: "abierto", marca: null, porQue: null, comision: false, preguntas: [], codigo: null, notas: 0, promedio: null, ...p,
+  cierra: null, estado: "abierto", marca: null, porQue: null, comision: false, preguntas: [], codigo: null, imagen: null, notas: 0, promedio: null, ...p,
 });
 
 export const PRUEBAS_EJEMPLO: Prueba[] = [

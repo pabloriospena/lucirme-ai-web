@@ -1,10 +1,14 @@
-// Gana puntos: enviar una vez, filtros que congelan, cupo, corrección, canje con mínimo de invitados y revocación.
+// LuciRMe Descubre: enviar una vez, filtros que congelan, cupo, corrección, canje con mínimo de invitados y revocación.
 // Contra PGlite con todas las migraciones.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { canjear, faltan, leerSaldo, minimoInvitacion, repartir } from "../src/lib/puntos.ts";
+import { canjear, faltan, leerSaldo, minimoInvitacion, repartir, SIN_SALDO } from "../src/lib/puntos.ts";
+import { enlaceDeProyecto } from "../src/data/pruebas.ts";
+import { lugarDeEntrada, propsDeMedicion } from "../src/lib/pruebas-medicion.ts";
+import { quitarDeAvisos, sincronizarAviso } from "../src/lib/mailerlite-pruebas.ts";
+import { idDeMedicion } from "../src/lib/identidad.ts";
 import { pendientes, resolver } from "../src/lib/atipicos.ts";
 import { canjearMesPremium } from "../src/lib/premium-puntos.ts";
 import { borrarDatosDeCuenta, exportarDatos } from "../src/lib/cuenta-datos.ts";
@@ -74,7 +78,7 @@ test("sin tocar Probar no se envía, y lo cerrado o vencido no recibe respuestas
   assert.equal(await probar(await proyecto({ cierra: "2020-01-01" }), ana), "cerrada");
 });
 
-test("el cupo no se pasa", async () => {
+test("los cupos con puntos no se pasan, y después se responde sin puntos", async () => {
   const { db, usuario, proyecto, probar } = await base();
   const p = await proyecto({ cupo: "1" });
   assert.equal(await probar(p, await usuario("ana")), "ganados");
@@ -82,6 +86,9 @@ test("el cupo no se pasa", async () => {
   assert.equal(await probar(p, luz), "sin-cupo");
   assert.equal((await leerSaldo(db, "luz")).total, 0);
   assert.equal((await P.listarPruebas(db))[0].tomados, 1);
+  // La respuesta queda guardada, con cero puntos, y no se puede repetir.
+  assert.equal((await P.leerMia(db, p.id, luz.id)).respuesta.puntos, 0);
+  assert.equal(await probar(p, luz), "ya-enviada");
 });
 
 test("se congela lo enviado muy rápido, el texto repetido y el copiado de otra cuenta, y Pablo decide", async () => {
@@ -232,4 +239,75 @@ test("las respuestas salen en la descarga de datos y se borran con la cuenta", a
   await borrarDatosDeCuenta(db, "ana");
   assert.equal((await db`select count(*)::int as n from prueba_respuestas`)[0].n, 0);
   assert.equal((await db`select count(*)::int as n from prueba_inicios`)[0].n, 0);
+});
+
+test("el promedio y el informe cuentan las mismas respuestas, sin las de administración ni las que están en revisión", async () => {
+  const { db, usuario, proyecto, probar, respuestas } = await base();
+  const p = await proyecto({ cupo: "5" });
+  const jefe = await usuario("jefe");
+  await db`insert into portal_admins (email) select email from usuarios where id = ${jefe.id}`;
+  assert.equal(await probar(p, jefe, respuestas("jefe"), { esAdmin: true, nota: 1 }), "sin-puntos");
+  assert.equal((await P.listarPruebas(db))[0].tomados, 0);
+  for (let i = 0; i < 5; i++) await probar(p, await usuario(`u${i}`), respuestas(`persona ${i}`));
+  // Una sexta, sin cupo: cuenta en el promedio, marcada sin puntos. Y una copiada, que queda en revisión y no cuenta.
+  assert.equal(await probar(p, await usuario("sexta"), respuestas("sexta"), { nota: 1 }), "sin-cupo");
+  let [fila] = await P.listarPruebas(db);
+  assert.deepEqual([fila.notas, fila.promedio], [6, 3.5]);
+  await probar(p, await usuario("copia"), respuestas("persona 0"), { nota: 1 });
+  [fila] = await P.listarPruebas(db);
+  assert.deepEqual([fila.notas, fila.promedio], [5, 3.4]);
+  const lista = await P.respuestasDe(db, p.id);
+  assert.equal(lista.filter(P.cuentaRespuesta).length, 5);
+  const informe = P.informeDeEmpresa(p, lista, await P.sinEnviar(db, p.id));
+  assert.match(informe, /Empezaron 7\. Enviaron 7\. Respuestas válidas 5\./);
+  assert.match(informe, /3,4/);
+});
+
+test("junto a los puntos se dice cuántas personas faltan por invitar", () => {
+  const s = (invitacion, pruebas) => ({ ...SIN_SALDO, invitacion, pruebas, total: invitacion + pruebas });
+  assert.equal(P.siguienteDesbloqueo(s(0, 500)).invitados, "Para ese canje te falta invitar a 2 personas.");
+  assert.equal(P.siguienteDesbloqueo(s(100, 0)).invitados, "Para ese canje te falta invitar a 1 persona.");
+  assert.equal(P.siguienteDesbloqueo(s(200, 0)).invitados, "");
+  assert.equal(P.siguienteDesbloqueo(s(200, 1000)).invitados, "Para ese canje te falta invitar a 2 personas.");
+});
+
+test("el enlace al proyecto sale con etiquetas y el lugar de entrada se recuerda", () => {
+  assert.equal(
+    enlaceDeProyecto("https://ejemplo.co/app?plan=1", "agenda"),
+    "https://ejemplo.co/app?plan=1&utm_source=lucirme&utm_medium=descubre&utm_campaign=agenda",
+  );
+  const guardadas = new Map();
+  const cookies = { get: (n) => (guardadas.has(n) ? { value: guardadas.get(n) } : undefined), set: (n, v) => guardadas.set(n, v) };
+  assert.equal(lugarDeEntrada(new URL("https://lucirme.com/descubre"), cookies), "directo");
+  assert.equal(lugarDeEntrada(new URL("https://lucirme.com/descubre?desde=menu"), cookies), "menu");
+  assert.equal(lugarDeEntrada(new URL("https://lucirme.com/descubre/agenda"), cookies), "menu");
+  assert.equal(lugarDeEntrada(new URL("https://lucirme.com/descubre?desde=otra"), cookies), "menu");
+  const props = propsDeMedicion({ prueba: { slug: "agenda", tipo: "tuyo" }, lugar: "menu" });
+  assert.deepEqual([props.origen, props.lugar, "cuenta_nueva" in props], ["directo", "menu", false]);
+});
+
+test("la casilla de avisos solo envía a MailerLite cuando el grupo está configurado", async () => {
+  const { db, usuario } = await base();
+  const ana = await usuario("ana");
+  const llamadas = [];
+  const enviar = async (url, o) => (llamadas.push([url, o]), { ok: true, status: 200, json: async () => ({ data: { id: "7" } }) });
+  delete process.env.MAILERLITE_GROUP_PRUEBAS;
+  assert.equal(await sincronizarAviso(db, { usuarioId: ana.id, email: "ana@correo.co" }, enviar), "sin-config");
+  assert.equal(await quitarDeAvisos("ana@correo.co", enviar), "sin-config");
+  assert.equal(llamadas.length, 0);
+  process.env.MAILERLITE_API_KEY = "clave-de-prueba";
+  process.env.MAILERLITE_GROUP_PRUEBAS = "123";
+  assert.equal(await sincronizarAviso(db, { usuarioId: ana.id, email: "ana@correo.co", proyecto: "agenda" }, enviar), "enviado");
+  assert.deepEqual(JSON.parse(llamadas[0][1].body), { email: "ana@correo.co", groups: ["123"], fields: { proyecto_prueba: "agenda" } });
+  assert.equal(await quitarDeAvisos("ana@correo.co", enviar), "quitado");
+  assert.equal(llamadas.at(-1)[1].method, "DELETE");
+  delete process.env.MAILERLITE_GROUP_PRUEBAS;
+  delete process.env.MAILERLITE_API_KEY;
+});
+
+test("la cuenta se identifica por su id y sin correo", async () => {
+  const { db, usuario } = await base();
+  const ana = await usuario("ana");
+  assert.equal(await idDeMedicion(db, "ana"), ana.id);
+  assert.equal(await idDeMedicion(db, "nadie"), "");
 });

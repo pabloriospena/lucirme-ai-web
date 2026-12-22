@@ -14,7 +14,9 @@ export const REDES = [
 export const NOMBRE_AL_INVITAR = { clave: "nombre-al-invitar", texto: "Mostrar mi nombre cuando invite a otras personas" };
 // El texto de la casilla de correos es el de autorización (src/data/autorizacion.ts). Marcarla lleva a MailerLite (mailerlite-camino.ts).
 export const CORREOS = { clave: "correos-contenido", texto: AUTORIZACION.correos };
-export const CLAVES = [...REDES, NOMBRE_AL_INVITAR, CORREOS].map((c) => c.clave);
+/** Avisos de proyectos nuevos en LuciRMe Descubre (21 dic 2026). Casilla aparte de la de correos. */
+export const AVISOS_PRUEBAS = { clave: "avisos-pruebas", texto: AUTORIZACION.avisoPruebas };
+export const CLAVES = [...REDES, NOMBRE_AL_INVITAR, CORREOS, AVISOS_PRUEBAS].map((c) => c.clave);
 
 export const leerPreferencias = async (db: Db, clerkUserId: string): Promise<Record<string, boolean>> => {
   const filas = await db`
@@ -47,7 +49,7 @@ const canjesDe = async (db: Db, clerkUserId: string) => {
   return db`select c.contenido_slug, c.puntos_invitacion, c.puntos_aprendizaje, c.created_at from canjes c join usuarios u on u.id = c.usuario_id where u.clerk_user_id = ${clerkUserId}`;
 };
 
-// Gana puntos (db/030). Las respuestas se borran solas con la cuenta.
+// LuciRMe Descubre (db/030). Las respuestas se borran solas con la cuenta.
 const pruebasDe = async (db: Db, clerkUserId: string) => {
   if (!(await db`select to_regclass('prueba_respuestas') is not null as hay`)[0]?.hay) return [];
   return db`

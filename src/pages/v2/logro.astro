@@ -11,7 +11,7 @@ import { avanceMuestra, idClerk, leerSesion, type SesionV2 } from "../../lib/cue
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { armarRuta, siguienteDeRuta } from "../../data/ruta-personas.ts";
 import { leerRuta } from "../../lib/ruta-db.ts";
-import { hayEntradas } from "../../lib/pruebas.ts";
+import { hayPuntosPorGanar } from "../../lib/pruebas.ts";
 
 const muestra = Astro.url.searchParams.get("muestra");
 const slug = muestra ? "ruta-product-paso-2" : (Astro.url.searchParams.get("paso") ?? "");
@@ -53,7 +53,7 @@ if (!muestra) {
   }
 }
 const total = gratis.length;
-const ganaPuntos = await hayEntradas();
+const conDescubre = await hayPuntosPorGanar();
 const faltan = total - aplicados;
 const sigue = siguiente >= 0 ? gratis[siguiente] : undefined;
 const boton = "flex w-full items-center justify-center rounded-full text-base font-semibold";
@@ -127,8 +127,8 @@ const eventoRuta = enRuta ? `if (window.posthog) { window.posthog.capture('paso_
         <a href={urlCamino(camino)} class={secundario}>Por hoy está bien</a>
       </>
     )}
-    {ganaPuntos && (
-      <a href="/gana-puntos" class="inline-flex min-h-11 items-center self-center text-center text-sm font-semibold text-v2-accion" onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'gana-puntos', pagina: 'logro' }); }">
+    {conDescubre && (
+      <a href="/descubre?desde=logro" class="inline-flex min-h-11 items-center self-center text-center text-sm font-semibold text-v2-accion" onclick="if (window.posthog) { window.posthog.capture('cta_click', { boton: 'descubre', pagina: 'logro' }); }">
         Gana 100 puntos probando un proyecto
       </a>
     )}

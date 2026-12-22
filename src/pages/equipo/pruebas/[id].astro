@@ -7,8 +7,9 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { esAdmin } from "../../../lib/portal.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { capturar } from "../../../lib/medicion.ts";
+import { datosDeCuenta, propsDeMedicion } from "../../../lib/pruebas-medicion.ts";
 import {
-  anular, comoTexto, guardarPrueba, informeDeEmpresa, listarPruebas, respuestasDe, sinEnviar, type RespuestaAdmin,
+  anular, comoTexto, cuentaRespuesta, guardarPrueba, informeDeEmpresa, listarPruebas, respuestasDe, sinEnviar, type RespuestaAdmin,
 } from "../../../lib/pruebas.ts";
 import { campo, enlace, fecha, plural, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
@@ -26,7 +27,7 @@ if (muestra) {
   pendientes = 2;
   lista = [{
     id: "ejemplo", nombre: "Persona de ejemplo", correo: "persona@ejemplo.com", nota: 4, puntos: 100, estado: "valida", motivo: null,
-    correcciones: 0, congelada: false, enviadaEn: new Date().toISOString(),
+    correcciones: 0, congelada: false, deAdmin: false, enviadaEn: new Date().toISOString(),
     antes: "El lunes pasado, lo armé a mano en una hoja y me tomó casi una hora.",
     respuestas: {
       paraQue: "Para pasar de notas sueltas a una agenda con tiempos sin armarla a mano.", logrado: "a-medias",
@@ -50,7 +51,8 @@ if (muestra) {
       const propia = (await respuestasDe(db, prueba.id)).some((r) => r.id === respuesta);
       const r = propia && motivo ? await anular(db, respuesta, motivo) : undefined;
       if (r) {
-        await capturar("prueba_anulada", r.usuarioId, { proyecto: prueba.slug, tipo: prueba.tipo });
+        const cuenta = await datosDeCuenta(db, r.usuarioId).catch(() => undefined);
+        await capturar("prueba_anulada", r.usuarioId, propsDeMedicion({ prueba, lugar: "directo", utm: cuenta?.utm, cuentaNueva: cuenta?.nueva }));
         aviso = r.canjesRevocados.length ? `Puntos quitados. Se retiró el acceso a ${r.canjesRevocados.join(", ")}.` : "Puntos quitados.";
       } else aviso = "No se pudo. Escribe el motivo.";
     } else {
@@ -66,13 +68,13 @@ if (muestra) {
   }
 }
 if (!prueba) return new Response("No encontrado", { status: 404 });
-const validas = lista.filter((r) => r.estado === "valida");
+const validas = lista.filter(cuentaRespuesta);
 const texto = comoTexto(prueba, lista);
 const informe = informeDeEmpresa(prueba, lista, pendientes);
 ---
 
-<LayoutEquipo titulo={prueba.nombre} inicio="/equipo" miga="Gana puntos" salir={!muestra}>
-  <a href={muestra ? "/equipo/pruebas?muestra=si" : "/equipo/pruebas"} class={enlace}>‹ Gana puntos</a>
+<LayoutEquipo titulo={prueba.nombre} inicio="/equipo" miga="Descubre" salir={!muestra}>
+  <a href={muestra ? "/equipo/pruebas?muestra=si" : "/equipo/pruebas"} class={enlace}>‹ Descubre</a>
   <h1 class={titulo}>{prueba.nombre}</h1>
   {muestra && <p role="note" class="text-sm font-semibold text-v2-suave">Vista de ejemplo del panel. No guarda nada.</p>}
   {aviso && <p role="status" class="text-v2-cuerpo">{aviso}</p>}
@@ -91,7 +93,7 @@ const informe = informeDeEmpresa(prueba, lista, pendientes);
       <h2 class="text-lg font-bold">{r.nombre || r.correo}</h2>
       <p class="text-sm text-v2-suave">
         {r.correo}. {fecha(r.enviadaEn)}. Nota {r.nota} de 5.
-        {r.estado === "anulada" ? ` Sin puntos. ${r.motivo}` : r.congelada ? " Puntos en revisión." : ` ${r.puntos} puntos.`}
+        {r.estado === "anulada" ? ` Sin puntos. ${r.motivo}` : r.congelada ? " En revisión, no cuenta en el promedio." : r.deAdmin ? " Cuenta de administración, no cuenta en el promedio." : r.puntos === 0 ? " Sin puntos." : ` ${r.puntos} puntos.`}
         {r.correcciones > 0 && " Corregida."}
       </p>
       <dl class="flex flex-col gap-2 text-sm">
@@ -108,7 +110,7 @@ const informe = informeDeEmpresa(prueba, lista, pendientes);
           <input type="hidden" name="accion" value="quitar" />
           <input type="hidden" name="respuesta" value={r.id} />
           <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">Motivo, la persona lo lee<input class={campo} name="motivo" required maxlength="300" /></label>
-          <button type="submit" class={secundario} disabled={muestra}>Quitar puntos</button>
+          <button type="submit" class={secundario} disabled={muestra}>{r.puntos > 0 ? "Quitar puntos" : "Anular respuesta"}</button>
         </form>
       )}
     </section>

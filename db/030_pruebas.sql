@@ -1,4 +1,4 @@
--- Gana puntos (Notion, Propuesta · Prueba proyectos, cortes 1 y 2, 21 dic 2026): proyectos que las personas prueban,
+-- LuciRMe Descubre (antes Gana puntos, Notion, Definición · Descubre, cortes 1 y 2, 21 dic 2026): proyectos que las personas prueban,
 -- responden y califican, y los puntos que ganan por eso. Solo agrega. Se puede correr más de una vez.
 -- Aplicar en producción antes de publicar, y solo con el visto bueno de Pablo.
 
@@ -23,9 +23,14 @@ create table if not exists pruebas (
   preguntas jsonb not null default '[]',
   -- Código que muestra la marca en un proyecto patrocinado.
   codigo text,
+  -- Imagen propia para cuando se comparte la página. Sin ella sale la del sitio.
+  imagen text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Para una base donde la tabla se creó antes de que existiera la columna.
+alter table pruebas add column if not exists imagen text;
 
 -- Cuando la persona toca Probar: su respuesta de antes y la hora, para saber cuánto tardó en responder.
 create table if not exists prueba_inicios (

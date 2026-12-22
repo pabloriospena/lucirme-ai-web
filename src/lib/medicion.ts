@@ -14,8 +14,9 @@ export type EventoMedicion =
   | "sesion_entrada" | "caso_enviado"
   // Sugerencias con progreso (Plan con IA, cortes 3 y 4, 19 dic 2026). sugerencia_mostrada se mide en el navegador.
   | "sugerencia_agregada" | "sugerencia_descartada" | "sugerencia_avance" | "sugerencia_hecha"
-  // Gana puntos (21 dic 2026). prueba_vista se mide en el navegador.
-  | "prueba_empezada" | "prueba_enviada" | "prueba_validada" | "prueba_anulada";
+  // LuciRMe Descubre (21 dic 2026). prueba_vista, prueba_probar_click, prueba_enlace_click, prueba_compartida y
+  // prueba_error_formulario se miden en el navegador.
+  | "prueba_empezada" | "prueba_enviada" | "prueba_validada" | "prueba_anulada" | "prueba_aviso_inscrito";
 
 const CLAVE_PUBLICA = "phc_kSyqfd9vkMePJjoH95yV9oPupWgV3de8zftzZLPtzzM7";
 const DESTINO = "https://us.i.posthog.com/capture/";

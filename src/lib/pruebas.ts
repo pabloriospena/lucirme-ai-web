@@ -1,4 +1,4 @@
-// Gana puntos: proyectos para probar, respuestas y puntos (db/030). Recibe la conexión como parámetro para poder
+// LuciRMe Descubre: proyectos para probar, respuestas y puntos (db/030). Recibe la conexión como parámetro para poder
 // probarse con una base local. Los puntos de una prueba cuentan en el canje junto con los de invitar (src/lib/puntos.ts).
 import type { Db } from "./cuenta-datos.ts";
 import { congelar, revocarCanjesSinRespaldo } from "./atipicos.ts";
@@ -16,20 +16,30 @@ export { hayPruebas };
 const aPrueba = (f: any): Prueba => ({
   id: f.id, slug: f.slug, nombre: f.nombre, linea: f.linea, enlace: f.enlace, pasos: f.pasos ?? [], minutos: f.minutos,
   puntos: f.puntos, cupo: f.cupo, tomados: f.tomados, cierra: f.cierra ?? null, estado: f.estado, tipo: f.tipo, marca: f.marca,
-  porQue: f.por_que, comision: f.comision, preguntas: f.preguntas ?? [], codigo: f.codigo, notas: f.notas ?? 0,
+  porQue: f.por_que, comision: f.comision, preguntas: f.preguntas ?? [], codigo: f.codigo, imagen: f.imagen ?? null, notas: f.notas ?? 0,
   // El promedio solo sale desde la quinta nota.
   promedio: (f.notas ?? 0) >= MIN_NOTAS ? Number(f.promedio) : null,
 });
 
-/** Todos los proyectos con sus notas vigentes, el más nuevo primero. */
+/**
+ * Todos los proyectos con sus notas vigentes, el más nuevo primero. La nota sale de las mismas respuestas que el informe
+ * (cuentaRespuesta): ni las anuladas, ni las que están en revisión, ni las de cuentas que administran el sitio.
+ */
 export const listarPruebas = async (db: Db): Promise<Prueba[]> => {
   if (!(await hayPruebas(db))) return [];
   const filas = await db`
     select p.id, p.slug, p.nombre, p.linea, p.enlace, p.pasos, p.minutos, p.puntos, p.cupo, p.tomados,
-      to_char(p.cierra, 'YYYY-MM-DD') as cierra, p.estado, p.tipo, p.marca, p.por_que, p.comision, p.preguntas, p.codigo,
-      (select count(*)::int from prueba_respuestas r where r.prueba_id = p.id and r.estado = 'valida') as notas,
-      (select round(avg(r.nota)::numeric, 1) from prueba_respuestas r where r.prueba_id = p.id and r.estado = 'valida') as promedio
-    from pruebas p order by p.created_at desc`;
+      to_char(p.cierra, 'YYYY-MM-DD') as cierra, p.estado, p.tipo, p.marca, p.por_que, p.comision, p.preguntas, p.codigo, p.imagen,
+      n.notas, n.promedio
+    from pruebas p
+    left join lateral (
+      select count(*)::int as notas, round(avg(r.nota)::numeric, 1) as promedio
+      from prueba_respuestas r join usuarios u on u.id = r.usuario_id
+      where r.prueba_id = p.id and r.estado = 'valida'
+        and not exists (select 1 from puntos_congelados c where c.origen = 'prueba' and c.referencia = r.id and c.estado = 'congelado')
+        and not exists (select 1 from portal_admins a where lower(a.email) = lower(u.email))
+    ) n on true
+    order by p.created_at desc`;
   return filas.map(aPrueba);
 };
 
@@ -122,7 +132,8 @@ export const empezar = async (db: Db, pruebaId: string, usuarioId: string, antes
   return f.length > 0;
 };
 
-export type ResultadoEnvio = "ganados" | "en-revision" | "sin-puntos" | "cerrada" | "sin-cupo" | "sin-empezar" | "ya-enviada";
+/** sin-cupo y sin-puntos guardan la respuesta: la primera porque ya se usaron los cupos con puntos, la otra por ser de administración. */
+export type ResultadoEnvio = "ganados" | "en-revision" | "sin-puntos" | "sin-cupo" | "cerrada" | "sin-empezar" | "ya-enviada";
 
 interface Envio {
   prueba: Prueba; usuarioId: string; nombre: string; respuestas: Respuestas; nota: number;
@@ -146,39 +157,49 @@ const revisar = async (db: Db, id: string, usuarioId: string, huellas: string[],
 export const enviar = async (db: Db, e: Envio): Promise<ResultadoEnvio> => {
   const { prueba, usuarioId } = e;
   const mia = await leerMia(db, prueba.id, usuarioId);
-  const puntos = e.esAdmin ? 0 : prueba.puntos;
   const huellas = abiertas(e.respuestas).map(huellaDe).filter(Boolean);
   const datos = JSON.stringify(e.respuestas);
-  const resultado = (congelada: boolean): ResultadoEnvio => (puntos === 0 ? "sin-puntos" : congelada ? "en-revision" : "ganados");
+  const resultado = (puntos: number, congelada: boolean): ResultadoEnvio =>
+    puntos === 0 ? (e.esAdmin ? "sin-puntos" : "sin-cupo") : congelada ? "en-revision" : "ganados";
 
-  // Corregir una respuesta a la que Pablo le quitó los puntos, una sola vez. Vale aunque el proyecto ya esté cerrado.
+  // Corregir una respuesta que Pablo anuló, una sola vez. Vale aunque el proyecto ya esté cerrado.
   if (mia.respuesta) {
     const [f] = await db`
       update prueba_respuestas set respuestas = ${datos}::jsonb, nota = ${e.nota}, huellas = ${huellas}::text[], nombre = ${e.nombre},
         estado = 'valida', motivo = null, correcciones = correcciones + 1, enviada_at = now()
-      where id = ${mia.respuesta.id} and estado = 'anulada' and correcciones = 0 returning id`;
+      where id = ${mia.respuesta.id} and estado = 'anulada' and correcciones = 0 returning id, puntos`;
     if (!f) return "ya-enviada";
     await db`delete from puntos_congelados where origen = 'prueba' and referencia = ${f.id}`;
-    return resultado(await revisar(db, f.id as string, usuarioId, huellas, null));
+    return resultado(f.puntos as number, await revisar(db, f.id as string, usuarioId, huellas, null));
   }
 
   if (!estaAbierta(prueba)) return "cerrada";
   if (!mia.inicio) return "sin-empezar";
-  let filas: any[];
+  let puntos = e.esAdmin ? 0 : prueba.puntos;
+  let filas: any[] = [];
   try {
     // El cupo y la respuesta van en una sola instrucción: si la respuesta choca, el cupo no se gasta.
-    filas = await db`
-      with cupo as (update pruebas set tomados = tomados + 1 where id = ${prueba.id} and tomados < cupo returning id)
-      insert into prueba_respuestas (prueba_id, usuario_id, nombre, respuestas, nota, huellas, puntos)
-      select id, ${usuarioId}, ${e.nombre}, ${datos}::jsonb, ${e.nota}, ${huellas}::text[], ${puntos} from cupo
-      returning id`;
+    if (puntos > 0) {
+      filas = await db`
+        with cupo as (update pruebas set tomados = tomados + 1 where id = ${prueba.id} and tomados < cupo returning id)
+        insert into prueba_respuestas (prueba_id, usuario_id, nombre, respuestas, nota, huellas, puntos)
+        select id, ${usuarioId}, ${e.nombre}, ${datos}::jsonb, ${e.nota}, ${huellas}::text[], ${puntos} from cupo
+        returning id`;
+    }
+    // Sin cupo, o desde una cuenta que administra, la respuesta se recibe sin puntos y no gasta cupo.
+    if (!filas.length) {
+      puntos = 0;
+      filas = await db`
+        insert into prueba_respuestas (prueba_id, usuario_id, nombre, respuestas, nota, huellas, puntos)
+        values (${prueba.id}, ${usuarioId}, ${e.nombre}, ${datos}::jsonb, ${e.nota}, ${huellas}::text[], 0)
+        returning id`;
+    }
   } catch (error: any) {
     if (error?.code === "23505") return "ya-enviada";
     throw error;
   }
-  if (!filas.length) return "sin-cupo";
   const segundos = ((e.ahora ?? new Date()).getTime() - mia.inicio.empezadaEn.getTime()) / 1000;
-  return resultado(await revisar(db, filas[0].id as string, usuarioId, huellas, segundos));
+  return resultado(puntos, await revisar(db, filas[0].id as string, usuarioId, huellas, segundos));
 };
 
 /** Pablo quita los puntos de una respuesta, con motivo. Si ya se canjearon, se retira el acceso de los canjes más recientes. */
@@ -194,13 +215,20 @@ export const anular = async (db: Db, respuestaId: string, motivo: string) => {
 export interface RespuestaAdmin {
   id: string; nombre: string; correo: string; antes: string; respuestas: Respuestas; nota: number; puntos: number;
   estado: "valida" | "anulada"; motivo: string | null; correcciones: number; congelada: boolean; enviadaEn: string;
+  /** De una cuenta que administra el sitio: no cuenta en el promedio ni en el informe. */
+  deAdmin: boolean;
 }
+
+/** La regla única de qué respuestas cuentan, en el promedio público, en el informe y en lo que se copia. */
+export const cuentaRespuesta = (r: Pick<RespuestaAdmin, "estado" | "congelada" | "deAdmin">) =>
+  r.estado === "valida" && !r.congelada && !r.deAdmin;
 
 export const respuestasDe = async (db: Db, pruebaId: string) => {
   const filas = await db`
     select r.id, r.nombre, u.email as correo, coalesce(i.antes, '') as antes, r.respuestas, r.nota, r.puntos, r.estado, r.motivo,
       r.correcciones, r.enviada_at,
-      exists (select 1 from puntos_congelados c where c.origen = 'prueba' and c.referencia = r.id and c.estado = 'congelado') as congelada
+      exists (select 1 from puntos_congelados c where c.origen = 'prueba' and c.referencia = r.id and c.estado = 'congelado') as congelada,
+      exists (select 1 from portal_admins a where lower(a.email) = lower(u.email)) as "deAdmin"
     from prueba_respuestas r join usuarios u on u.id = r.usuario_id
     left join prueba_inicios i on i.prueba_id = r.prueba_id and i.usuario_id = r.usuario_id
     where r.prueba_id = ${pruebaId} order by r.enviada_at desc`;
@@ -209,12 +237,13 @@ export const respuestasDe = async (db: Db, pruebaId: string) => {
 
 export const sinEnviar = async (db: Db, pruebaId: string) =>
   (await db`
-    select count(*)::int as n from prueba_inicios i where i.prueba_id = ${pruebaId}
+    select count(*)::int as n from prueba_inicios i join usuarios u on u.id = i.usuario_id where i.prueba_id = ${pruebaId}
+    and not exists (select 1 from portal_admins a where lower(a.email) = lower(u.email))
     and not exists (select 1 from prueba_respuestas r where r.prueba_id = i.prueba_id and r.usuario_id = i.usuario_id)`)[0].n as number;
 
 /** Las respuestas como texto para copiar, sin nombres ni correos, para poder compartirlas. */
 export const comoTexto = (prueba: Pick<Prueba, "nombre" | "preguntas">, lista: RespuestaAdmin[]) =>
-  [prueba.nombre, ...lista.filter((r) => r.estado === "valida").map((r, i) => [
+  [prueba.nombre, ...lista.filter(cuentaRespuesta).map((r, i) => [
     `\nRespuesta ${i + 1}`,
     `${PREGUNTA_ANTES} ${r.antes}`,
     `${PREGUNTAS.paraQue} ${r.respuestas.paraQue}`,
@@ -246,6 +275,7 @@ export const guardarPrueba = async (db: Db, f: Campos, id?: string): Promise<{ o
   const marca = corto("marca", 80) || null;
   const porQue = corto("porQue", 200) || null;
   const codigo = corto("codigo", 60) || null;
+  const imagen = corto("imagen", 500) || null;
   const comision = f.get("comision") === "si";
 
   const error =
@@ -258,6 +288,7 @@ export const guardarPrueba = async (db: Db, f: Campos, id?: string): Promise<{ o
     : !["borrador", "abierto", "cerrado"].includes(estado) || !Object.hasOwn(TIPOS_PRUEBA, tipo) ? "Datos no válidos."
     : tipo === "recomendado" && !porQue ? "Un recomendado lleva tu línea de por qué."
     : tipo === "patrocinado" && (!marca || !codigo) ? "Un patrocinado necesita la marca y su código."
+    : imagen && !/^https:\/\/[^\s]+\.[^\s]+$/.test(imagen) ? "El enlace de la imagen debe empezar por https."
     : "";
   if (error) return { ok: false, error };
 
@@ -265,7 +296,7 @@ export const guardarPrueba = async (db: Db, f: Campos, id?: string): Promise<{ o
     const [x] = await db`
       update pruebas set nombre = ${nombre}, linea = ${linea}, enlace = ${enlace}, pasos = ${JSON.stringify(pasos)}::jsonb, minutos = ${minutos},
         cupo = ${cupo}, cierra = ${cierra}::date, estado = ${estado}, tipo = ${tipo}, marca = ${marca}, por_que = ${porQue}, comision = ${comision},
-        preguntas = ${JSON.stringify(preguntas)}::jsonb, codigo = ${codigo}, updated_at = now()
+        preguntas = ${JSON.stringify(preguntas)}::jsonb, codigo = ${codigo}, imagen = ${imagen}, updated_at = now()
       where id = ${id} returning id`;
     return x ? { ok: true, id } : { ok: false, error: "Ese proyecto no existe." };
   }
@@ -273,32 +304,36 @@ export const guardarPrueba = async (db: Db, f: Campos, id?: string): Promise<{ o
   for (let n = 1; n <= 20; n++) {
     const slug = n === 1 ? base : `${base}-${n}`;
     const [x] = await db`
-      insert into pruebas (slug, nombre, linea, enlace, pasos, minutos, puntos, cupo, cierra, estado, tipo, marca, por_que, comision, preguntas, codigo)
+      insert into pruebas (slug, nombre, linea, enlace, pasos, minutos, puntos, cupo, cierra, estado, tipo, marca, por_que, comision, preguntas, codigo, imagen)
       values (${slug}, ${nombre}, ${linea}, ${enlace}, ${JSON.stringify(pasos)}::jsonb, ${minutos}, ${PUNTOS_POR_PRUEBA}, ${cupo}, ${cierra}::date, ${estado},
-        ${tipo}, ${marca}, ${porQue}, ${comision}, ${JSON.stringify(preguntas)}::jsonb, ${codigo})
+        ${tipo}, ${marca}, ${porQue}, ${comision}, ${JSON.stringify(preguntas)}::jsonb, ${codigo}, ${imagen})
       on conflict (slug) do nothing returning id`;
     if (x) return { ok: true, id: x.id as string };
   }
   return { ok: false, error: "Cambia el nombre, ya hay muchos iguales." };
 };
 
-// Las cuatro entradas solo se muestran cuando hay algo que probar, para que nadie llegue a una sección vacía.
+// Las entradas solo se muestran cuando hay algo que probar, para que nadie llegue a una sección vacía.
 // Se recuerda un minuto por instancia, porque la cabecera lo pregunta en cada página.
-let recuerdo: { hay: boolean; hasta: number } | undefined;
-export const hayEntradas = async () => {
+let recuerdo: { abiertos: boolean; conPuntos: boolean; hasta: number } | undefined;
+const loAbierto = async () => {
   // En vista previa siempre, para poder revisar cómo se llega.
-  if (hayEjemplos()) return true;
-  if (!hayBaseDeDatos()) return false;
-  if (recuerdo && recuerdo.hasta > Date.now()) return recuerdo.hay;
-  let hay = false;
+  if (hayEjemplos()) return { abiertos: true, conPuntos: true };
+  if (!hayBaseDeDatos()) return { abiertos: false, conPuntos: false };
+  if (recuerdo && recuerdo.hasta > Date.now()) return recuerdo;
+  let abiertas: Prueba[] = [];
   try {
-    hay = (await listarPruebas(sql())).some((p) => estaAbierta(p) && cuposLibres(p) > 0);
+    abiertas = (await listarPruebas(sql())).filter((p) => estaAbierta(p));
   } catch (e) {
     console.warn("[pruebas] No se pudo revisar si hay proyectos abiertos", e);
   }
-  recuerdo = { hay, hasta: Date.now() + 60_000 };
-  return hay;
+  recuerdo = { abiertos: abiertas.length > 0, conPuntos: abiertas.some((p) => cuposLibres(p) > 0), hasta: Date.now() + 60_000 };
+  return recuerdo;
 };
+/** Hay algún proyecto que se puede probar, con o sin puntos. */
+export const hayEntradas = async () => (await loAbierto()).abiertos;
+/** Hay algún proyecto abierto que todavía da puntos. */
+export const hayPuntosPorGanar = async () => (await loAbierto()).conPuntos;
 
 const miles = (n: number) => n.toLocaleString("es-CO");
 
@@ -308,28 +343,30 @@ export const siguienteDesbloqueo = (saldo: Saldo) => {
   const paraGuia = faltan(guia, saldo);
   const paraMes = faltan(PUNTOS_MES_PREMIUM, saldo);
   const costo = paraGuia ? guia : PUNTOS_MES_PREMIUM;
-  const invitados = minimoInvitacion(costo) / PUNTOS_POR_INVITADO;
+  // Cuántas personas faltan para el mínimo de este canje. Se muestra siempre junto a los puntos.
+  const personas = Math.max(0, Math.ceil((minimoInvitacion(costo) - saldo.invitacion) / PUNTOS_POR_INVITADO));
   const linea = paraGuia ? `Te faltan ${miles(paraGuia)} puntos para abrir una guía de 5 USD.`
     : paraMes ? `Ya te alcanza para una guía. Te faltan ${miles(paraMes)} puntos para un mes de Premium.`
     : "Ya te alcanza para un mes de Premium.";
   const falta = paraGuia || paraMes;
   return {
     linea,
-    // Las personas invitadas no se reemplazan probando: se avisa mientras no estén.
-    invitados: falta && saldo.invitacion < minimoInvitacion(costo)
-      ? `Para ese canje, al menos ${invitados} personas tienen que venir de tu enlace de invitación.` : "",
+    // Las personas invitadas no se reemplazan probando: se avisa mientras falten.
+    invitados: falta && personas > 0
+      ? `Para ese canje te falta invitar a ${personas === 1 ? "1 persona" : `${personas} personas`}.` : "",
   };
 };
 
 /** Informe para una empresa: solo cifras juntas, sin nombres, correos ni respuestas sueltas. Las trabas las resume Pablo. */
 export const informeDeEmpresa = (prueba: Pick<Prueba, "nombre">, lista: RespuestaAdmin[], sinEnviarlas: number) => {
-  const validas = lista.filter((r) => r.estado === "valida" && !r.congelada);
+  const validas = lista.filter(cuentaRespuesta);
+  const enviadas = lista.filter((r) => !r.deAdmin);
   const cuantas = <T extends string>(nombres: Record<T, string>, de: (r: RespuestaAdmin) => T) =>
     (Object.keys(nombres) as T[]).map((k) => `${nombres[k]} ${validas.filter((r) => de(r) === k).length}`).join(", ");
   const promedio = validas.length ? (validas.reduce((s, r) => s + r.nota, 0) / validas.length).toLocaleString("es-CO", { maximumFractionDigits: 1 }) : "sin notas";
   return [
     `Informe de ${prueba.nombre}`,
-    `Empezaron ${lista.length + sinEnviarlas}. Enviaron ${lista.length}. Respuestas válidas ${validas.length}.`,
+    `Empezaron ${enviadas.length + sinEnviarlas}. Enviaron ${enviadas.length}. Respuestas válidas ${validas.length}.`,
     `Nota promedio de 1 a 5: ${validas.length >= MIN_NOTAS ? promedio : `se muestra desde ${MIN_NOTAS} respuestas`}.`,
     `${PREGUNTAS.logrado} ${cuantas(LOGRADO, (r) => r.respuestas.logrado)}.`,
     `${PREGUNTAS.afecta} ${cuantas(AFECTA, (r) => r.respuestas.afecta)}.`,

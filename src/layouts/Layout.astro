@@ -4,6 +4,8 @@ import Footer from "../components/Footer.astro";
 import Analytics from "@vercel/analytics/astro";
 import { LINKS } from "../lib/constants.js";
 import { diagnosticoUrl } from "../lib/diagnostico.ts";
+import { hayBaseDeDatos, sql } from "../lib/db.ts";
+import { idDeMedicion } from "../lib/identidad.ts";
 import { UserButton } from "@clerk/astro/components";
 
 const {
@@ -27,6 +29,8 @@ const diagnosticoHref = diagnosticoUrl(Astro.url.pathname);
 const locals = Astro.locals as any;
 const auth = locals.auth;
 const userId = typeof auth === "function" ? auth().userId : auth?.userId;
+// PostHog une la visita con la cuenta por su id interno, el mismo que usa el servidor. Nunca el correo ni el nombre.
+const idMedicion = userId && hayBaseDeDatos() ? await idDeMedicion(sql(), userId).catch(() => "") : "";
 
 // Schema.org por defecto en todas las páginas: Organization, Person y WebSite enlazados por @id.
 const SITE = "https://lucirme.com";
@@ -192,7 +196,24 @@ const defaultSchema = {
         api_host: "https://us.i.posthog.com",
         defaults: "2026-01-30",
         person_profiles: "identified_only",
+        // En las grabaciones no se ve el texto del menú de la cuenta, que muestra nombre y correo.
+        session_recording: { maskTextSelector: ".cl-userPreview, .cl-userButtonPopoverCard, .ph-no-capture" },
       });
+    </script>
+    <script is:inline define:vars={{ idMedicion, conSesion: Boolean(userId) }}>
+      // Se une al entrar y se suelta al cerrar sesión, también si después entra otra persona en el mismo navegador.
+      try {
+        var clave = "lr_medicion";
+        var previo = localStorage.getItem(clave);
+        if (previo && (!conSesion || (idMedicion && previo !== idMedicion))) {
+          window.posthog.reset();
+          localStorage.removeItem(clave);
+        }
+        if (idMedicion) {
+          window.posthog.identify(idMedicion);
+          localStorage.setItem(clave, idMedicion);
+        }
+      } catch (e) {}
     </script>
 
     <!-- Metricool Tracking -->

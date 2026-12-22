@@ -11,8 +11,9 @@
 // 10 dic 2026, Canal growth: se suman correos (Mi cuenta), caminoEvidencia y avisoClaude. Los tres textos anteriores no cambian.
 // 17 dic 2026, Personas corte A: se suma ruta (arranque de 5 preguntas). Texto validado por el asesor legal
 // (Pablo lo confirmó el 17 dic 2026, tal como está). Los textos anteriores no cambian.
-// 21 dic 2026, Gana puntos: se suma prueba. PENDIENTE de validar con el asesor legal antes de publicar. Los anteriores no cambian.
-export const AUTORIZACION_VERSION = "2026-12-21";
+// 22 dic 2026, LuciRMe Descubre: se suman prueba y avisoPruebas. Pablo dio por aprobadas las revisiones legales el
+// 21 dic 2026 (Notion, Definición · Descubre, sección 7). Los anteriores no cambian.
+export const AUTORIZACION_VERSION = "2026-12-22";
 
 export const AUTORIZACION = {
   clases: "Autorizo a LuciRMe AI a guardar mi correo y los temas que elijo, y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
@@ -22,6 +23,7 @@ export const AUTORIZACION = {
   caminoEvidencia: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme sobre el Camino Evidencia. Puedo darme de baja cuando quiera.",
   ruta: "Autorizo a LuciRMe AI a guardar mis respuestas, también la tarea que me quita tiempo, para armar mi ruta y decidir qué contenido crear. Puedo borrarlas desde Mi cuenta cuando quiera.",
   prueba: "Autorizo a LuciRMe AI a guardar mis respuestas sobre este proyecto junto con mi nombre y mi correo, para mejorarlo y entregarme mis puntos. Mi nota se publica solo como promedio, sin nombres. Si el proyecto es patrocinado, la marca recibe los resultados en conjunto y mis comentarios sin mi nombre. Puedo pedir que las borren cuando quiera.",
+  avisoPruebas: "Quiero recibir por correo el aviso de nuevos proyectos para probar.",
   avisoClaude: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",
 } as const;
 

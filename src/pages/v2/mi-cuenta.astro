@@ -33,7 +33,7 @@ import { codigoDe } from "../../lib/invitaciones.ts";
 import { canjeDisponible, misCanjes, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
 import { hayEntradas, siguienteDesbloqueo } from "../../lib/pruebas.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
-import { CORREOS, leerPreferencias, NOMBRE_AL_INVITAR, REDES } from "../../lib/cuenta-datos.ts";
+import { AVISOS_PRUEBAS, CORREOS, leerPreferencias, NOMBRE_AL_INVITAR, REDES } from "../../lib/cuenta-datos.ts";
 import {
   aplicadosEn,
   caminoEmpezado,
@@ -80,8 +80,8 @@ if (!pedidaMuestra && hayBaseDeDatos()) {
   } catch {}
 }
 const sinCompras = estado === "sin-acceso";
-// Gana puntos, junto a los puntos y lo que falta para lo siguiente.
-const ganaPuntos = await hayEntradas();
+// Descubre, junto a los puntos, lo que falta para lo siguiente y cuántas personas faltan por invitar.
+const conDescubre = await hayEntradas();
 const desbloqueo = siguienteDesbloqueo(saldo);
 
 const evento = (destino: string) =>
@@ -103,7 +103,8 @@ if (clerkId && hayBaseDeDatos()) {
 // La casilla de correos se ve en producción desde el 10 dic 2026: Pablo validó el texto y pidió encender el envío a MailerLite.
 const idCanjes = pedidaMuestra ? undefined : idClerk(Astro.locals);
 const canjes = idCanjes && hayBaseDeDatos() ? await misCanjes(sql(), idCanjes).catch(() => []) : [];
-const casillas = [NOMBRE_AL_INVITAR, CORREOS];
+// La casilla de avisos de Descubre se ve cuando hay algo que probar, o si ya está marcada, para poder quitarla.
+const casillas = [NOMBRE_AL_INVITAR, CORREOS, ...((await hayEntradas()) || guardadas[AVISOS_PRUEBAS.clave] ? [AVISOS_PRUEBAS] : [])];
 
 // Tu ruta (Personas, corte A, 17 dic 2026): arriba de todo, la semana actual, el siguiente paso con un solo botón y la
 // barra de la ruta. La ruta se vuelve a armar con las reglas desde las respuestas guardadas (db/022). Si la tabla todavía
@@ -397,7 +398,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
         <h2 id="t-invitaciones" class={h2}>Mis puntos</h2>
         <ContadorPuntos puntos={saldo.total} />
         <p class="text-sm leading-5 text-v2-cuerpo">
-          Por invitar {saldo.invitacion}.{(ganaPuntos || saldo.pruebas > 0) && ` Por probar ${saldo.pruebas}.`} Por aprender {saldo.aprendizaje}. Por redes {saldo.redes}.
+          Por invitar {saldo.invitacion}.{(conDescubre || saldo.pruebas > 0) && ` Por probar ${saldo.pruebas}.`} Por aprender {saldo.aprendizaje}. Por redes {saldo.redes}.
           {saldo.invitados === 1 ? " 1 persona creó su cuenta con tu enlace y ya hizo su primer paso." : ` ${saldo.invitados} personas crearon su cuenta con tu enlace y ya hicieron su primer paso.`}
           {saldo.congelados > 0 && ` Hay ${saldo.congelados} puntos en revisión.`}
         </p>
@@ -405,11 +406,12 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
           Sumas {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace y hace su primer paso.
           {!canjeDisponible() && " Canjear todavía no está activo."}
         </p>
-        {ganaPuntos && (
+        {conDescubre && (
           <div class="flex flex-col items-start gap-2 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4">
             <p class="text-sm font-semibold leading-5 text-v2-texto">{desbloqueo.linea}</p>
             {desbloqueo.invitados && <p class="text-sm leading-5 text-v2-cuerpo">{desbloqueo.invitados}</p>}
-            <a href="/gana-puntos" class={secundario} onclick={evento("gana-puntos")}>Gana puntos probando</a>
+            <p class="text-sm font-semibold leading-5 text-v2-texto">Prueba, invita y redime</p>
+            <a href="/descubre?desde=cuenta" class={secundario} onclick={evento("descubre")}>Ver LuciRMe Descubre</a>
           </div>
         )}
         {canjes.length > 0 && (
@@ -429,14 +431,14 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-col">
             <span class={etiqueta}>Nombre</span>
-            <span class="text-base text-v2-texto">{pedidaMuestra ? "Nombre de muestra" : (persona.nombre || "Sin nombre")}</span>
+            <span class="ph-no-capture text-base text-v2-texto">{pedidaMuestra ? "Nombre de muestra" : (persona.nombre || "Sin nombre")}</span>
           </div>
           {pedidaMuestra && <button type="button" class={`${secundario} cursor-pointer`}>Editar<span class="sr-only"> el nombre</span></button>}
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-col">
             <span class={etiqueta}>Correo</span>
-            <span class="text-base text-v2-texto">{pedidaMuestra ? "correo@ejemplo.com" : persona.correo}</span>
+            <span class="ph-no-capture text-base text-v2-texto">{pedidaMuestra ? "correo@ejemplo.com" : persona.correo}</span>
           </div>
           {pedidaMuestra && <button type="button" class={`${secundario} cursor-pointer`}>Editar<span class="sr-only"> el correo</span></button>}
         </div>

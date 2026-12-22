@@ -1,5 +1,5 @@
 ---
-// Gana puntos, panel de Pablo: los proyectos y el formulario para crear uno. Solo para quien administra.
+// LuciRMe Descubre, panel de Pablo: los proyectos y el formulario para crear uno. Solo para quien administra.
 import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
 import FormPrueba from "../../../components/equipo/FormPrueba.astro";
 import { hayEjemplos, PRUEBAS_EJEMPLO, type Prueba } from "../../../data/pruebas.ts";
@@ -33,8 +33,8 @@ if (!muestra) {
 const nombreEstado = (p: Prueba) => (p.estado === "borrador" ? "Borrador" : p.estado === "cerrado" || vencida(p) ? "Cerrado" : "Abierto");
 ---
 
-<LayoutEquipo titulo="Gana puntos" inicio="/equipo" salir={!muestra}>
-  <h1 class={titulo}>Gana puntos</h1>
+<LayoutEquipo titulo="Descubre" inicio="/equipo" salir={!muestra}>
+  <h1 class={titulo}>Descubre</h1>
   {muestra && <p role="note" class="text-sm font-semibold text-v2-suave">Vista de ejemplo del panel. No guarda nada.</p>}
   {!listo && <p role="alert" class="text-v2-error">Faltan las tablas en la base de datos (db/030).</p>}
   {lista.length === 0 && listo && <p class="text-v2-cuerpo">Todavía no hay proyectos. Crea el primero abajo.</p>}
@@ -44,10 +44,10 @@ const nombreEstado = (p: Prueba) => (p.estado === "borrador" ? "Borrador" : p.es
         <h2 class="text-lg font-bold">{p.nombre}</h2>
         <span class={clasePastilla(nombreEstado(p) === "Abierto" ? "En curso" : "")}>{nombreEstado(p)}</span>
       </div>
-      <p class="text-sm text-v2-cuerpo">{p.tomados} de {p.cupo} cupos. {plural(p.notas, "respuesta válida", "respuestas válidas")}{p.promedio !== null && `, nota ${p.promedio.toLocaleString("es-CO")} de 5`}.</p>
+      <p class="text-sm text-v2-cuerpo">{p.tomados} de {p.cupo} cupos con puntos. {plural(p.notas, "respuesta válida", "respuestas válidas")}{p.promedio !== null && `, nota ${p.promedio.toLocaleString("es-CO")} de 5`}.</p>
       <div class="flex flex-wrap gap-x-4">
         <a href={muestra ? `/equipo/pruebas/${p.slug}?muestra=si` : `/equipo/pruebas/${p.id}`} class={enlace}>Ver respuestas y editar</a>
-        {p.estado !== "borrador" && <a href={`/gana-puntos/${p.slug}`} class={enlace}>Ver la página</a>}
+        {p.estado !== "borrador" && <a href={`/descubre/${p.slug}`} class={enlace}>Ver la página</a>}
       </div>
     </section>
   ))}

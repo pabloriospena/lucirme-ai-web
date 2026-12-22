@@ -1,6 +1,6 @@
 // Puntos y canje (Reglas LuciRMe sección 3, aprobado por Pablo el 8 dic 2026 y ajustado el 9 dic 2026).
 // Se ganan invitando (referidos que hicieron su primer paso), aprendiendo (avance_eventos) y por redes (puntos_redes).
-// Probar proyectos (Gana puntos, db/030) puede cubrir hasta la mitad de lo que antes salía solo de invitar (Pablo, 21 dic 2026).
+// Probar proyectos (LuciRMe Descubre, db/030) puede cubrir hasta la mitad de lo que antes salía solo de invitar (Pablo, 21 dic 2026).
 // Canjear gasta puntos a precio completo, sin pago parcial. Los puntos no se compran ni vencen.
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import { PRECIOS } from "../data/precios.ts";
@@ -57,7 +57,7 @@ export interface Saldo {
   invitacion: number;
   aprendizaje: number;
   redes: number;
-  /** Ganados probando proyectos (Gana puntos). */
+  /** Ganados probando proyectos (Descubre). */
   pruebas: number;
   total: number;
   /** Puntos de invitación, redes y pruebas que el detector congeló y esperan a Pablo. */
@@ -92,7 +92,7 @@ export const pruebasSinUso = (costo: number, saldo: Origenes) => (saldo.pruebas 
 const hayTabla = async (db: Db, nombre: string) => (await db`select to_regclass(${nombre}) is not null as hay`)[0]?.hay === true;
 export const hayCanjes = (db: Db) => hayTabla(db, "canjes");
 export const hayPuntosRedes = (db: Db) => hayTabla(db, "puntos_redes");
-/** Gana puntos (migración 030). Sin ella nadie ha ganado puntos probando. */
+/** Descubre (migración 030). Sin ella nadie ha ganado puntos probando. */
 export const hayPruebas = (db: Db) => hayTabla(db, "prueba_respuestas");
 /** Meses de Premium canjeados con puntos (migración 024). Sin ella no se ha gastado nada en Premium. */
 export const hayPremiumConPuntos = async (db: Db) =>
