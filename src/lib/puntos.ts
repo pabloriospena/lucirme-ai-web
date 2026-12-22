@@ -18,6 +18,12 @@ export const TOPE_REDES = 0.2;
 /** Lo mínimo de cada canje que tiene que salir de invitados: la mitad del 60 %. 2 personas en 500 puntos y 4 en 1.200. */
 export const minimoInvitacion = (costo: number) => Math.ceil((costo * 3) / (10 * PUNTOS_POR_INVITADO)) * PUNTOS_POR_INVITADO;
 
+/** La condición de invitados de un canje, en palabras. Va junto a cada oferta de canje. */
+export const condicionInvitados = (costo: number) => {
+  const n = minimoInvitacion(costo) / PUNTOS_POR_INVITADO;
+  return `Para canjear necesitas al menos ${n} ${n === 1 ? "persona invitada" : "personas invitadas"} por ti, que creen su cuenta y hagan su primer paso.`;
+};
+
 /** Puntos de redes, una sola vez por acción. Valores propuestos por Claude, ajustables (Reglas sección 3). */
 export const PUNTOS_REDES = {
   "seguir-instagram": 20,

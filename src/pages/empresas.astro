@@ -6,6 +6,7 @@
 // La ventana de 4 pasos sigue solo para pedir cotización de formación puntual, que envía a /api/empresas-lead.
 // El diagnóstico de procesos que vivía aquí pasó a /empresas/diagnostico.
 // Sin anuncios ni patrocinios en esta página. El chat de contenido general se apaga (sinChat) y va Lucki para empresas.
+import CasillaAutorizacion from "../components/v2/CasillaAutorizacion.astro";
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import CitasClientes from "../components/v2/CitasClientes.astro";
 import { PRECIO_EXTRA } from "../lib/equipo-personas.ts";
@@ -84,9 +85,9 @@ const datosCliente = {
           <span class={`${pill} self-start border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>LuciRMe Teams · Para empresas</span>
           <h1 class="text-[34px] font-extrabold leading-[1.1] text-v2-texto sm:text-[48px]">Que tu equipo use la IA todos los días, y que se note en las horas.</h1>
           <p class="text-lg leading-8 text-v2-cuerpo">Para pymes de 10 a 50 personas. Un plan por área, evidencias de uso real y el tiempo que el equipo recupera, todo en un solo lugar y con el método de LuciRMe AI.</p>
-          <div class="flex flex-col gap-3 sm:flex-row">
-            <a href="/empresas/empezar" data-ir-empezar="hero" data-accion-principal class={primario}>Empezar con mi equipo</a>
-            <a href="/empresas/ejemplo" data-ir-ejemplo="hero" class={secundario}>Ver una empresa de ejemplo</a>
+          <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <a href="/empresas/empezar" data-ir-empezar="hero" data-accion-principal class={`${primario} whitespace-nowrap`}>Empezar con mi equipo</a>
+            <a href="/empresas/ejemplo" data-ir-ejemplo="hero" class={`${secundario} whitespace-nowrap`}>Ver una empresa de ejemplo</a>
           </div>
           <p class="text-sm leading-6 text-v2-cuerpo">Trabaja con las cuentas de ChatGPT, Claude o Gemini que tu empresa ya tiene. No vendemos licencias de IA.</p>
         </div>
@@ -460,7 +461,7 @@ const datosCliente = {
     <section class={seccion}>
       <div class={`${contenedor} flex flex-col items-start gap-4 sm:items-center sm:text-center`}>
         <h2 class={h2}>Empieza con tu equipo esta semana.</h2>
-        <p class={intro}>Cuatro pasos. Al final eliges el plan y te escribimos para activarlo.</p>
+        <p class={intro}>Tres pasos y armas tu plan de adopción. Armarlo y verlo no cuesta.</p>
         <a href="/empresas/empezar" data-ir-empezar="cierre" class={primario}>Empezar con mi equipo</a>
       </div>
     </section>
@@ -573,6 +574,8 @@ const datosCliente = {
         <label class="flex flex-col gap-1.5"><span class={etiqueta}>¿Qué quieres que aprenda el equipo?</span>
           <textarea class={`${campo} min-h-[96px] py-3`} name="c_tema" maxlength="400"></textarea>
         </label>
+        <CasillaAutorizacion id="c-autorizo" clave="cotizacion" />
+        <p class="text-sm text-v2-cuerpo"><a href="/privacidad" target="_blank" rel="noopener" class="font-semibold text-v2-accion underline">Política de privacidad</a></p>
       </fieldset>
 
       <!-- Hecho -->
@@ -841,6 +844,7 @@ const datosCliente = {
         if (!campoF("c_empresa").value.trim()) { mostrarError("Escribe el nombre de tu empresa."); campoF("c_empresa").focus(); return false; }
         if (!campoF("c_nombre").value.trim()) { mostrarError("Escribe tu nombre."); campoF("c_nombre").focus(); return false; }
         if (!correo.test(campoF("c_correo").value.trim())) { mostrarError("Escribe un correo válido."); campoF("c_correo").focus(); return false; }
+        if (!campoF("autorizo").checked) { mostrarError("Marca la casilla para que podamos escribirte."); campoF("autorizo").focus(); return false; }
         return true;
       }
       if (paso === 1) {
@@ -857,7 +861,7 @@ const datosCliente = {
       const area = (c: string) => datos.areas.find((a: any) => a.clave === c)?.nombre ?? c;
       const cuerpo = modo === "cotizacion"
         ? {
-            landing: "teams-formacion",
+            landing: "teams-formacion", autorizo: campoF("autorizo").checked,
             name: campoF("c_nombre").value, email: campoF("c_correo").value, empresa: campoF("c_empresa").value,
             tamano: campoF("c_personas").value ? `${campoF("c_personas").value} personas` : "",
             proceso: [`Formación puntual. ${(form.elements.namedItem("c_formacion") as HTMLSelectElement).selectedOptions[0]?.textContent}`, campoF("c_tema").value.trim()].filter(Boolean).join(" | "),

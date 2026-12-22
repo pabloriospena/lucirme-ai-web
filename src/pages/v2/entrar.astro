@@ -1,8 +1,10 @@
 ---
 // Entrar (Web v2). La cuenta se pide solo para guardar el progreso; las guías gratis se leen sin cuenta.
+// Es la única ruta de entrada (22 dic 2026). Con ?crear=1 la misma página muestra crear cuenta. /sign-in y /sign-up
+// redirigen aquí con lo que traigan, también los enlaces de invitación de Clerk (__clerk_ticket y __clerk_status).
 // El método de entrada (enlace o código al correo y Google, sin contraseñas) se configura en Clerk.
 // Sin indexar. Si la persona ya tiene sesión, pasa directo a su destino.
-import { SignIn } from "@clerk/astro/components";
+import { SignIn, SignUp } from "@clerk/astro/components";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { RUTA_DESTINO, idClerk } from "../../lib/cuenta-v2.ts";
 
@@ -16,16 +18,37 @@ try {
 } catch {}
 if (conSesion) return Astro.redirect(destino);
 
+const q = Astro.url.searchParams;
+const crear = q.get("__clerk_status") !== "sign_in" && (q.has("crear") || q.has("__clerk_ticket"));
+const vuelta = pedido ? `redirect_url=${encodeURIComponent(destino)}` : "";
+const urlEntrar = `/v2/entrar${vuelta ? `?${vuelta}` : ""}`;
+const urlCrear = `/v2/entrar?crear=1${vuelta ? `&${vuelta}` : ""}`;
+
 const SignInV2 = SignIn as any;
+const SignUpV2 = SignUp as any;
 ---
 
-<LayoutV2 title="Entrar | LuciRMe AI" noindex>
+<LayoutV2 title={crear ? "Crea tu cuenta | LuciRMe AI" : "Entrar | LuciRMe AI"} noindex>
   <main class="mx-auto flex w-full max-w-[1120px] flex-col items-center gap-6 px-4 py-12 sm:px-8">
     <div class="flex max-w-[480px] flex-col gap-2 text-center">
-      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">Entra a LuciRMe AI</h1>
-      <p class="text-base leading-6 text-v2-cuerpo">Un solo ingreso. Te llevamos a tu cuenta, a tu equipo o al portal de tu empresa.</p>
+      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">{crear ? "Crea tu cuenta gratis" : "Entra a LuciRMe AI"}</h1>
+      <p class="text-base leading-6 text-v2-cuerpo">Con Google o con un código que llega a tu correo.</p>
     </div>
-    <SignInV2 forceRedirectUrl={destino} signUpForceRedirectUrl={destino} />
+    <div class="flex w-full flex-col items-center" data-ingreso>
+      <p data-cargando role="status" class="flex min-h-[320px] items-center gap-3 text-base text-v2-cuerpo">
+        <svg class="h-6 w-6 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
+        Cargando el ingreso
+      </p>
+      {crear
+        ? <SignUpV2 forceRedirectUrl={destino} signInForceRedirectUrl={destino} signInUrl={urlEntrar} />
+        : <SignInV2 forceRedirectUrl={destino} signUpForceRedirectUrl={destino} signUpUrl={urlCrear} />}
+      <noscript><p class="text-center text-base text-v2-cuerpo">Para entrar necesitas activar JavaScript en tu navegador.</p></noscript>
+    </div>
     <p class="max-w-[480px] text-center text-sm leading-6 text-v2-cuerpo">Si vienes por tu equipo, usa el correo que agregó el administrador de tu equipo.</p>
   </main>
 </LayoutV2>
+
+<style is:global>
+  /* El indicador se va cuando Clerk pinta su tarjeta. */
+  [data-ingreso]:has(.cl-card) [data-cargando] { display: none; }
+</style>

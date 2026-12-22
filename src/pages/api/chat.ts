@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { indiceChat } from "../../lib/chat-paginas.ts";
-import { buscar, esConsultaB2B } from "../../lib/chat-buscar.js";
+import { buscar, esConsultaB2B, puntuar, variar } from "../../lib/chat-buscar.js";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
 import { avanceEnLuckiActivo, preguntaPorSuAvance, respuestaDeAvance } from "../../lib/lucki-avance.ts";
 
@@ -76,7 +76,8 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
     if (respuesta) return json({ respuesta, fuentes: [] });
   }
 
-  const encontrados = buscar(indiceChat(), pregunta, 5);
+  // Máximo dos fragmentos por página, para que una sola no llene la respuesta.
+  const encontrados = variar(buscar(indiceChat(), pregunta, 12), 5);
   if (!encontrados.length) {
     return json({ respuesta: "No encontré eso en el contenido de LuciRMe. Prueba con otras palabras o mira la sección Recursos.", fuentes: [] });
   }
@@ -119,9 +120,13 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
         return e ? `[ver página](${e.t.url})` : "";
       })
       .replace(/ +([.,!?])/g, "$1");
+    // En Contenido relacionado no se repite ni la página ni el nombre.
     const vistas = new Set<string>();
-    const fuentes = encontrados.filter((e) => !vistas.has(e.t.url) && vistas.add(e.t.url)).slice(0, 3).map((e) => ({ titulo: e.t.titulo.replace(/^Prompt: /, ""), url: e.t.url }));
-    return json({ respuesta, fuentes });
+    const fuentes = encontrados
+      .map((e) => ({ titulo: e.t.titulo.replace(/^Prompt: /, ""), url: e.t.url }))
+      .filter((f) => !vistas.has(f.url) && !vistas.has(f.titulo) && vistas.add(f.url) && vistas.add(f.titulo))
+      .slice(0, 3);
+    return json({ respuesta: puntuar(respuesta), fuentes });
   } catch (e) {
     console.error("chat:", e);
     return json({ error: "No pude responder ahora. Intenta de nuevo en un momento." }, 502);

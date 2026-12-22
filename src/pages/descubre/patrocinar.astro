@@ -62,6 +62,22 @@ const forma = v("forma", "primeras");
         <p class="text-base font-semibold leading-6 text-v2-texto">Hoy no pagas nada. Primero revisamos tu proyecto y después te escribimos para el pago.</p>
       </header>
 
+      {!listo && (
+        <section aria-labelledby="t-ejemplo" class={tarjeta}>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="t-ejemplo" class={h2}>Así se ve lo que recibes</h2>
+            <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto">Ejemplo inventado</span>
+          </div>
+          <p class="text-sm leading-5 text-v2-cuerpo">Una tienda pide probar su catálogo en línea. Las cifras y los comentarios son de ejemplo.</p>
+          <ul class="flex list-disc flex-col gap-1.5 pl-5 text-base leading-6 text-v2-texto">
+            <li>12 personas lo probaron.</li>
+            <li>Lo lograron 8, a medias 3 y no pudo 1.</li>
+            <li>Nota promedio 4,1 de 5.</li>
+            <li>Comentario sin nombre. No encontré cómo saber si hacen envíos a mi ciudad.</li>
+          </ul>
+        </section>
+      )}
+
       {listo ? (
         <section role="status" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6" data-listo>
           <h2 class="text-2xl font-bold text-v2-texto">Recibimos tu solicitud</h2>
@@ -69,7 +85,7 @@ const forma = v("forma", "primeras");
           <a href={RUTA_DESCUBRE} class="inline-flex min-h-[52px] items-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Ver {NOMBRE_SECCION}</a>
         </section>
       ) : (
-        <form method="post" action={RUTA_PATROCINAR} class="flex flex-col gap-6" data-patrocinio>
+        <form method="post" action={RUTA_PATROCINAR} novalidate class="flex flex-col gap-6" data-patrocinio>
           {Object.keys(errores).length > 0 && <p role="alert" class="text-base font-semibold text-v2-error">Revisa los campos marcados.</p>}
           {aviso && <p role="alert" class="text-base font-semibold text-v2-error">{aviso}</p>}
 
@@ -155,6 +171,8 @@ const forma = v("forma", "primeras");
     (function () {
       var medir = function (n) { if (window.posthog) window.posthog.capture(n); };
       medir(document.querySelector("[data-listo]") ? "patrocinio_enviado" : "patrocinio_vista");
+      var mal = document.querySelector('[data-patrocinio] [aria-invalid="true"]');
+      if (mal) mal.focus();
     })();
   </script>
 </LayoutV2>

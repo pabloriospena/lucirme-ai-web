@@ -104,7 +104,7 @@ if (clerkId && hayBaseDeDatos()) {
 const idCanjes = pedidaMuestra ? undefined : idClerk(Astro.locals);
 const canjes = idCanjes && hayBaseDeDatos() ? await misCanjes(sql(), idCanjes).catch(() => []) : [];
 // La casilla de avisos de Descubre se ve cuando hay algo que probar, o si ya está marcada, para poder quitarla.
-const casillas = [NOMBRE_AL_INVITAR, CORREOS, ...((await hayEntradas()) || guardadas[AVISOS_PRUEBAS.clave] ? [AVISOS_PRUEBAS] : [])];
+const casillas = [NOMBRE_AL_INVITAR, CORREOS, ...((await hayEntradas()) || guardadas[AVISOS_PRUEBAS.clave] || Astro.url.searchParams.get("avisos") === "descubre" ? [AVISOS_PRUEBAS] : [])];
 
 // Tu ruta (Personas, corte A, 17 dic 2026): arriba de todo, la semana actual, el siguiente paso con un solo botón y la
 // barra de la ruta. La ruta se vuelve a armar con las reglas desde las respuestas guardadas (db/022). Si la tabla todavía

@@ -94,6 +94,7 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
   }
   .chat-c__abrir:hover { background: var(--color-v2-chip); border-color: var(--color-v2-accion); }
   .chat-c__ico { flex: none; }
+  .chat-c[data-tapa] .chat-c__abrir:not(:focus-visible) { opacity: 0; pointer-events: none; }
 
   /* Ventana: el único elemento flotante, por eso lleva sombra. */
   .chat-c__panel {
@@ -350,12 +351,40 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
     window.visualViewport?.addEventListener("resize", pedirAcomodo);
     acomodar();
 
+    /* ---- Móvil: el botón se esconde mientras debajo haya un botón o un campo, para que no lo tape ---- */
+    const CONTROLES = "a, button, input, textarea, select, label, summary";
+    let revision = 0;
+    const revisarTapado = () => {
+      revision = 0;
+      let tapa = false;
+      if (movil.matches && raiz.dataset.abierto !== "true") {
+        const c = abrir.getBoundingClientRect();
+        for (const x of [c.left + 6, c.left + c.width / 2, c.right - 6]) {
+          for (const y of [c.top + 6, c.top + c.height / 2, c.bottom - 6]) {
+            const debajo = document.elementsFromPoint(x, y).find((el) => !raiz.contains(el));
+            const control = debajo?.closest<HTMLElement>(CONTROLES);
+            // Las tarjetas enteras que son un enlace se pueden tocar por otra parte, así que no cuentan.
+            if (control && control.getBoundingClientRect().height <= 90) tapa = true;
+          }
+        }
+      }
+      raiz.toggleAttribute("data-tapa", tapa);
+    };
+    const pedirRevision = () => { if (!revision) revision = window.setTimeout(revisarTapado, 80); };
+    window.addEventListener("scroll", pedirRevision, { passive: true });
+    window.addEventListener("resize", pedirRevision);
+    window.addEventListener("load", pedirRevision);
+    document.addEventListener("click", () => window.setTimeout(pedirRevision, 250));
+    new ResizeObserver(pedirRevision).observe(document.body);
+    pedirRevision();
+
     /* ---- Abrir y cerrar ---- */
     const abierto = () => !panel.hidden && panel.dataset.abierto === "true";
     let cierre = 0;
     const mostrar = (valor: boolean) => {
       clearTimeout(cierre);
       raiz.dataset.abierto = String(valor);
+      pedirRevision();
       abrir.setAttribute("aria-expanded", String(valor));
       document.documentElement.style.overflow = valor && movil.matches ? "hidden" : "";
       if (valor) {

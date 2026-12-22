@@ -1,0 +1,31 @@
+---
+// Bloque Continúa con el camino para los pasos que viven en /recursos. Es el mismo de PasoGuiado.
+// El siguiente sale de caminos.ts: el primer paso gratis y publicado después de este.
+import { CAMINOS, esGratis } from "../../data/caminos.ts";
+
+interface Props { slug: string }
+const { slug } = Astro.props;
+
+let siguiente: { numero: number; href: string } | undefined;
+const camino = CAMINOS.find((c) => c.pasos.some((p) => p.slug === slug));
+if (camino) {
+  const desde = camino.pasos.findIndex((p) => p.slug === slug);
+  const hasta = camino.pasos.findIndex((p, i) => i > desde && esGratis(p) && !p.proximamente);
+  if (hasta >= 0) siguiente = { numero: (camino.base ?? 1) + hasta, href: camino.pasos[hasta].urlCorta ?? camino.pasos[hasta].url };
+}
+---
+
+{siguiente && (
+  <section class="flex flex-col items-start gap-3" data-continua-paso>
+    <h2 class="text-xl font-bold tracking-tight text-v2-texto">Continúa con el camino</h2>
+    <a
+      href={siguiente.href}
+      data-accion-principal
+      class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+      onclick={`if (window.posthog) { window.posthog.capture('camino_continuar', { camino: '${camino!.slug}', paso: ${siguiente.numero} }); }`}
+    >
+      <span>Ir al Paso {siguiente.numero}</span>
+      <span aria-hidden="true" class="text-base leading-none">→</span>
+    </a>
+  </section>
+)}

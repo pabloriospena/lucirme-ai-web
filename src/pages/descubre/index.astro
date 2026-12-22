@@ -34,6 +34,9 @@ const clerkId = muestra ? undefined : idClerk(Astro.locals);
 let saldo: Saldo | undefined = muestra ? { ...SIN_SALDO, invitacion: 100, pruebas: 200, total: 300 } : undefined;
 if (clerkId && hayBaseDeDatos()) saldo = await leerSaldo(sql(), clerkId).catch(() => undefined);
 const desbloqueo = saldo && siguienteDesbloqueo(saldo);
+// La casilla de avisos vive en Mi cuenta. ?avisos=descubre la deja a la vista aunque no haya proyectos.
+const destinoAviso = "/v2/mi-cuenta?avisos=descubre#t-autorizaciones";
+const AVISAME = idClerk(Astro.locals) ? destinoAviso : `/v2/entrar?redirect_url=${encodeURIComponent(destinoAviso)}`;
 ---
 
 <LayoutV2 title={`LuciRMe ${NOMBRE_SECCION} | ${GANCHO}`} description="Prueba proyectos, cuenta cómo te fue y gana puntos. Junto con los de invitar, los redimes por guías y Premium.">
@@ -42,7 +45,7 @@ const desbloqueo = saldo && siguienteDesbloqueo(saldo);
       <header class="flex max-w-[720px] flex-col gap-2">
         <p class="text-sm font-semibold text-v2-accion">LuciRMe {NOMBRE_SECCION}</p>
         <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">{GANCHO}</h1>
-        <p class="text-lg leading-7 text-v2-cuerpo">Prueba un proyecto, cuenta cómo te fue y gana {PUNTOS_POR_PRUEBA} puntos. Junto con los de invitar, los redimes por guías y Premium. Los puedes ver sin cuenta.</p>
+        <p class="text-lg leading-7 text-v2-cuerpo">Prueba un proyecto, cuenta cómo te fue y gana {PUNTOS_POR_PRUEBA} puntos. Junto con los de invitar, los redimes por guías y Premium. No necesitas cuenta para ver los proyectos.</p>
       </header>
 
       {desbloqueo && (
@@ -59,8 +62,12 @@ const desbloqueo = saldo && siguienteDesbloqueo(saldo);
         <p class="text-base text-v2-cuerpo" role="alert">No pudimos cargar los proyectos. Vuelve a intentarlo en un momento.</p>
       ) : lista.length === 0 ? (
         <div class="flex flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-6">
-          <p class="text-base text-v2-texto">Ahora no hay proyectos abiertos para probar. Vuelve pronto.</p>
-          <a href="/recursos" class="inline-flex min-h-11 items-center rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold text-v2-texto">Ver recursos</a>
+          <p class="text-base text-v2-texto">Ahora no hay proyectos abiertos para probar.</p>
+          <p class="text-sm text-v2-cuerpo">Para que te avisemos, entra con tu cuenta y marca la casilla de proyectos nuevos.</p>
+          <div class="flex flex-wrap gap-3">
+            <a href={AVISAME} data-accion-principal class="inline-flex min-h-11 items-center rounded-full bg-v2-accion px-5 text-sm font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick="if (window.posthog) { window.posthog.capture('descubre_avisame_click'); }">Avísame cuando haya uno</a>
+            <a href="/recursos" class="inline-flex min-h-11 items-center rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold text-v2-texto">Ver recursos</a>
+          </div>
         </div>
       ) : (
         <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

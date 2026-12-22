@@ -121,6 +121,16 @@ const puntos = costoInvita ? costoInvita - faltan(costoInvita, saldo) : saldo.to
 const destinoCuenta = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(Astro.url.pathname)}`;
 
 const evento = `if (window.posthog) { window.posthog.capture('camino_vista', { camino: '${camino.slug}' }); }`;
+// Dónde se paga lo que se ve: en la web (enlace interno, Wompi o Polar) o en Hotmart (enlace externo).
+const textoPago = (ps: PasoCamino[]) => {
+  const enlaces = ps.flatMap((p) => (p.hrefPago ? [p.hrefPago] : []));
+  const fuera = enlaces.filter((h) => h.startsWith("http")).length;
+  if (!enlaces.length) return "";
+  if (!fuera) return "El pago se hace en la web con Wompi o Polar. Lo que pagas queda en tu cuenta.";
+  return fuera === enlaces.length
+    ? "El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo."
+    : "En la ficha de cada producto ves cómo se paga.";
+};
 const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-linked-to-a-fourfold-increase-in-productivity-growth.html";
 ---
 
@@ -166,7 +176,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
           {!conCuenta && invitarCuenta && !libre && (
             <section aria-labelledby="t-cuenta" class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-tarjeta p-5 sm:p-6">
               <h2 id="t-cuenta" class="text-2xl font-bold leading-8 text-v2-texto">Crea tu cuenta y guarda tu avance</h2>
-              <p class="text-lg leading-7 text-v2-cuerpo">Es gratis y entras con Google. Ves en qué paso vas y qué sigue.</p>
+              <p class="text-lg leading-7 text-v2-cuerpo">Es gratis y entras con Google o con un código que llega a tu correo. Ves en qué paso vas y qué sigue.</p>
               <div>
                 <a href={destinoCuenta} data-accion-principal class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={`if (window.posthog) { window.posthog.capture('camino_crear_cuenta_click', { camino: '${camino.slug}' }); }`}>
                   Crear mi cuenta gratis
@@ -185,7 +195,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                 <section aria-labelledby="t-aparte" class="flex flex-col gap-3">
                   <h2 id="t-aparte" class="text-[22px] font-bold text-v2-texto">Aparte del camino gratis</h2>
                   {aparte.map((p) => <TarjetaPaso paso={{ ...p, principal: false }} camino={camino.slug} />)}
-                  {aparte.some((p) => p.hrefPago) && <p class="text-base leading-6 text-v2-cuerpo">El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo.</p>}
+                  {textoPago(aparte) && <p class="text-base leading-6 text-v2-cuerpo">{textoPago(aparte)}</p>}
                 </section>
               )}
             </>
@@ -221,7 +231,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                     <div class="flex flex-wrap gap-4">
                       {grupo.map((g) => <div class="flex min-w-[280px] flex-1"><TarjetaPaso paso={g} camino={camino.slug} /></div>)}
                     </div>
-                    <p class="text-base leading-6 text-v2-cuerpo">El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo.</p>
+                    {textoPago(grupo) && <p class="text-base leading-6 text-v2-cuerpo">{textoPago(grupo)}</p>}
                   </section>
                 </li>
               ) : (

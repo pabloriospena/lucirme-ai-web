@@ -8,6 +8,7 @@
 // Sin indexar y fuera del menú, como /premium. Para revisar el diseño sin cuenta: ?muestra=premium, sin-premium,
 // sin-cuenta, en-vivo o vacia.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { HORARIO_PREMIUM, primeraSesionPremium } from "../../data/sesion-premium.ts";
 import { idClerk, leerSesion, RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import {
@@ -75,6 +76,7 @@ const nombreTipo = (t: string) => (t === "premium" ? "Sesión Premium" : "Sesió
         <span class="text-[13px] font-bold text-v2-accion">Premium</span>
         <h1 id="t-sesiones" class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] md:text-[40px] md:tracking-[-1px]">Sesiones en vivo con Pablo</h1>
         <p class="max-w-[640px] text-lg text-v2-cuerpo">Una sesión cada semana para resolver casos reales con IA. Quien tiene Premium entra en vivo y vuelve a verlas cuando quiera.</p>
+        <p class="text-base font-semibold text-v2-texto">{HORARIO_PREMIUM} {primeraSesionPremium()}</p>
       </section>
 
       {falla && <p role="alert" class="text-sm text-v2-error">No pudimos leer las sesiones. Recarga la página en un momento.</p>}
@@ -87,7 +89,7 @@ const nombreTipo = (t: string) => (t === "premium" ? "Sesión Premium" : "Sesió
         <section class={tarjeta} aria-labelledby="t-proxima">
           <h2 id="t-proxima" class="text-[22px] font-bold">Próxima sesión</h2>
           {!proxima ? (
-            <p class="text-v2-cuerpo">El día y la hora de la próxima sesión se anuncian pronto, aquí y en Mi cuenta.</p>
+            <p class="text-v2-cuerpo">{HORARIO_PREMIUM} {primeraSesionPremium()}</p>
           ) : (
             <>
               <div class="flex flex-wrap items-center gap-2">

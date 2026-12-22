@@ -80,7 +80,7 @@ export const BANDAS: { id: BandaId; nombre: string; descripcion: string }[] = [
   {
     id: "clases",
     nombre: "Clases en vivo",
-    descripcion: "Clases con Pablo que quedan grabadas.",
+    descripcion: "Clases en vivo con Pablo.",
   },
   {
     id: "biblioteca",

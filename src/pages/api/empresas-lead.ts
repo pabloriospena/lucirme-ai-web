@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { isLikelySpam } from '../../lib/spam-filter';
+import { registrarAutorizacion } from '../../lib/autorizaciones';
 
 // Leads de las landings /empresas/claude-m y /empresas/claude-l, y de LuciRMe Teams en /empresas.
 // Se guardan en MailerLite en el grupo "Empresas · Landing Claude" (204054484403357208), que se puede
@@ -53,6 +54,11 @@ export const POST: APIRoute = async ({ request }) => {
       return json({ error: 'Cuéntame brevemente qué proceso o tarea les pesa más.' }, 400);
     }
 
+    // La cotización pide la casilla de datos (Ley 1581 de 2012). Texto en src/data/autorizacion.ts.
+    if (landing === 'teams-formacion' && data.autorizo !== true) {
+      return json({ error: 'Marca la casilla para que podamos escribirte.' }, 400);
+    }
+
     // Los envíos que parecen bot responden con éxito pero no se guardan.
     if (isLikelySpam({ email, name, empresa, honeypot: data.website })) {
       return json({ success: true, mailerliteSaved: false });
@@ -104,6 +110,8 @@ export const POST: APIRoute = async ({ request }) => {
     } else {
       console.warn('[MailerLite Notice]: MAILERLITE_API_KEY missing or invalid. empresas-lead processed locally.');
     }
+
+    if (landing === 'teams-formacion') await registrarAutorizacion(email, 'cotizacion');
 
     return json({ success: true, mailerliteSaved });
   } catch (error) {

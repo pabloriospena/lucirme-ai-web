@@ -287,7 +287,7 @@ export const FAQ = [
   },
   {
     p: "¿Cómo se paga?",
-    r: "En pesos colombianos con Wompi o en dólares con Polar. El valor depende del plan y del tamaño del equipo, y te lo damos al empezar.",
+    r: "En pesos colombianos con Wompi o en dólares con Polar. El precio de Autónomo y de Asíncrono está arriba, en Planes, y sube si son más de 10 personas. El acompañamiento en vivo se cuadra en una conversación.",
   },
   {
     p: "¿Hay anuncios dentro de la plataforma?",

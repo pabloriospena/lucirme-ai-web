@@ -88,6 +88,28 @@ export function buscar(indice, pregunta, n = 5) {
   return puntos.filter((x) => x.puntos > 0).sort((a, b2) => b2.puntos - a.puntos).slice(0, n);
 }
 
+// Deja como mucho `porPagina` fragmentos de la misma dirección y corta en n.
+export function variar(resultados, n = 5, porPagina = 2) {
+  const cuenta = new Map();
+  return resultados.filter((r) => {
+    const c = (cuenta.get(r.t.url) || 0) + 1;
+    cuenta.set(r.t.url, c);
+    return c <= porPagina;
+  }).slice(0, n);
+}
+
+// Pone el punto que el modelo deja sin poner al final de un paso o de una línea con enlace. No toca prompts copiados.
+export function puntuar(texto) {
+  const lineas = String(texto || "").split("\n");
+  const ultima = lineas.reduce((u, l, i) => (l.trim() ? i : u), -1);
+  return lineas.map((linea, i) => {
+    const l = linea.trimEnd();
+    const esPaso = /^\s*(Primero|Segundo|Tercero|Después|Luego|Por último|Al final)\b/.test(l) || l.includes("](/");
+    if (!l || (!esPaso && i !== ultima) || !/[a-záéíóúñ0-9)]$/i.test(l)) return linea;
+    return `${l}.`;
+  }).join("\n");
+}
+
 // Preguntas sobre clientes, propuestas o contratos: el chatbot no las responde, las deriva a Pablo.
 const B2B = /(propuesta|cotizaci|contrato|clientes?\s+(de|suyos|que|con)|qui[eé]nes\s+son\s+(tus|sus)\s+clientes|casos?\s+de\s+clientes)/i;
 export const esConsultaB2B = (texto) => B2B.test(String(texto || ""));

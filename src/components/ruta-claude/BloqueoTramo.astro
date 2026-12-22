@@ -5,7 +5,7 @@ import { DESBLOQUEO_ACTIVO, type EstadoTramo } from "../../lib/tramo-pago.ts";
 import { COBRO_ACTUAL } from "../../lib/pagos/productos.ts";
 import { cobrosDe, nombreCobro } from "../../lib/pagos/formas.ts";
 import { SLUG_TRAMO_PAGO } from "../../lib/tramo-pago.ts";
-import { canjeDisponible, costoDe, faltan, PUNTOS_POR_INVITADO, pruebasSinUso } from "../../lib/puntos.ts";
+import { canjeDisponible, condicionInvitados, costoDe, faltan, PUNTOS_POR_INVITADO, pruebasSinUso } from "../../lib/puntos.ts";
 import ContadorPuntos from "../v2/ContadorPuntos.astro";
 import BotonCanje from "../v2/BotonCanje.astro";
 import LineaPremium from "../v2/LineaPremium.astro";
@@ -28,7 +28,7 @@ const alcanza = faltan(costo, estado.saldo) === 0;
 // Wompi y Polar aparecen solo cuando existan sus llaves y /api/pagos/comprar acepte el producto.
 const opciones = cobrosDe(slug);
 const canje = canjeDisponible(slug);
-const formas = [...opciones.map((o) => nombreCobro[o.id] ?? o.etiqueta), ...(canje ? [`Con ${costo} puntos, que ganas invitando, avanzando en los caminos o siguiendo las redes.`] : [])];
+const formas = [...opciones.map((o) => nombreCobro[o.id] ?? o.etiqueta), ...(canje ? [`Con ${costo} puntos, que ganas invitando y avanzando en los caminos. ${condicionInvitados(costo)}`] : [])];
 const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
 ---
 
@@ -43,17 +43,17 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
           <ul class="list-disc space-y-1 pl-5 text-sm sm:text-base text-v2-cuerpo leading-relaxed">
             {formas.map((f) => <li>{f}</li>)}
           </ul>
-          <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">Para {opciones.length && canje ? "pagar o canjear" : canje ? "canjear" : "pagar"} necesitas tu cuenta, que creas con Google. Lo que abres queda guardado en ella. Los pasos gratis siguen abiertos.</p>
+          <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">Para {opciones.length && canje ? "pagar o canjear" : canje ? "canjear" : "pagar"} necesitas tu cuenta, que creas con Google o con un código que llega a tu correo. Lo que abres queda guardado en ella. Los pasos gratis siguen abiertos.</p>
         </>
       ) : (
-        <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">Todavía no se puede abrir. Crea tu cuenta con Google y guardas tu avance mientras tanto. Los pasos gratis siguen abiertos.</p>
+        <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">Todavía no se puede abrir. Crea tu cuenta y guardas tu avance mientras tanto. Los pasos gratis siguen abiertos.</p>
       )}
       <a
         href={destino}
         onclick="if (window.posthog) { window.posthog.capture('ruta_claude_bloqueo_registro_click', { ubicacion: 'bloqueo' }); }"
         class="inline-flex items-center justify-center gap-2 font-semibold bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto rounded-full py-3.5 px-6 transition text-sm"
       >
-        <span>Crear mi cuenta con Google</span>
+        <span>Crear mi cuenta</span>
         <span class="text-base leading-none">→</span>
       </a>
     </>
@@ -103,14 +103,14 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
         <p class="text-xs font-bold uppercase tracking-widest text-v2-suave">Segunda salida</p>
         <h3 class="text-lg font-bold text-v2-texto">Canjear {costo} puntos</h3>
         <p class="text-sm text-v2-cuerpo leading-relaxed">
-          Sumas {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace y hace su primer paso. Lo que ganas aprendiendo y por redes cubre hasta el 20 % del canje cada uno.
+          Sumas {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace y hace su primer paso. Lo que ganas aprendiendo cubre hasta el 20 % del canje. {condicionInvitados(costo)}
           {!canjeDisponible(slug) && " Canjear todavía no está activo."}
         </p>
         <ContadorPuntos puntos={costo - faltan(costo, estado.saldo)} meta={costo} />
         {canjeDisponible(slug) && alcanza && <BotonCanje slug={slug} puntos={costo} />}
         {canjeDisponible(slug) && !alcanza && (
           <p class="text-sm font-semibold text-v2-texto">
-            Te faltan {faltan(costo, estado.saldo)} puntos. Los ganas invitando a otras personas, avanzando en los caminos o siguiendo nuestras redes.{pruebasSinUso(costo, estado.saldo) > 0 && " Parte de lo que ganaste probando no cuenta aquí, porque este canje pide un mínimo de invitados."}
+            Te faltan {faltan(costo, estado.saldo)} puntos. Los ganas invitando a otras personas o avanzando en los caminos.{pruebasSinUso(costo, estado.saldo) > 0 && " Parte de lo que ganaste probando no cuenta aquí, porque este canje pide un mínimo de invitados."}
           </p>
         )}
         {enlace ? (

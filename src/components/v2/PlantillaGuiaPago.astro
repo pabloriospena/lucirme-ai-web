@@ -21,6 +21,7 @@ interface Props {
 }
 const { slug, titulo, descripcion, tema, precioClave, hrefPago, incluye, vistaPrevia, relacionados } = Astro.props;
 const precio = textoPrecio(precioClave);
+const esCurso = slug === "curso-presentaciones";
 // Camino completo: el mismo pago abre las demás piezas del camino.
 const camino = caminoPagoDeProducto(slug);
 const extras = camino?.incluye.filter((i) => i.slug !== slug) ?? [];
@@ -36,7 +37,7 @@ const tarjeta = "flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde 
   <section class="flex flex-wrap items-start gap-6 pt-2">
     <div class="flex min-w-0 grow shrink basis-[560px] flex-col gap-3">
       <div class="flex flex-wrap gap-2">
-        <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Guía</span>
+        <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">{esCurso ? "Curso" : "Guía"}</span>
         {tema && <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">{tema}</span>}
       </div>
       <h1 class="text-[32px] font-extrabold leading-[1.14] tracking-[-0.8px] text-v2-texto sm:text-[40px] sm:tracking-[-1px]">{titulo}</h1>
@@ -71,7 +72,7 @@ const tarjeta = "flex flex-col gap-4 rounded-3xl border-[0.8px] border-v2-borde 
       <p class="text-base leading-6 text-v2-cuerpo">{vistaPrevia}</p>
       <div class="flex items-center gap-3 rounded-2xl border-[0.8px] border-dashed border-v2-control bg-v2-superficie p-4 text-v2-cuerpo">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-        <span class="text-sm">El resto se desbloquea al comprar la guía.</span>
+        <span class="text-sm">{esCurso ? "El resto se desbloquea al comprar el curso." : "El resto se desbloquea al comprar la guía."}</span>
       </div>
     </div>
   </section>

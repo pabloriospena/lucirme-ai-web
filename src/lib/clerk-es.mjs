@@ -27,6 +27,21 @@ const TUTEO = {
   "Use su clave de acceso para continuar con la autenticación.": "Usa tu clave de acceso para continuar.",
 };
 
+Object.assign(TUTEO, {
+  "Ingrese su dirección de correo electrónico": "Escribe tu correo",
+  "Ingrese su correo electrónico o nombre de usuario": "Escribe tu correo o usuario",
+  "Ingrese su contraseña": "Escribe tu contraseña",
+  "Ingrese su nombre": "Escribe tu nombre",
+  "Ingrese su apellido": "Escribe tu apellido",
+  "Ingrese su nombre de usuario": "Escribe tu usuario",
+  "Ingrese su número telefónico": "Escribe tu teléfono",
+  "Ingrese su código de respaldo": "Escribe tu código de respaldo",
+  "Confirme la contraseña": "Confirma la contraseña",
+  "Elija una cuenta": "Elige una cuenta",
+  "Seleccione la cuenta con la que desea continuar.": "Elige la cuenta con la que quieres continuar.",
+  "Por razones de seguridad, se requiere restablecer su contraseña.": "Por seguridad, tienes que restablecer tu contraseña.",
+});
+
 const cambiar = (v) => {
   if (typeof v === "string") return (TUTEO[v] ?? v).replaceAll("{{applicationName}}", NOMBRE);
   if (Array.isArray(v)) return v.map(cambiar);
