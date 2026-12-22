@@ -1,38 +1,21 @@
 ---
 // Punto de pago con dos salidas: pagar o canjear puntos.
-// El precio llega leído de src/data/precios.ts. Si no hay precio, el botón dice Pagar la guía sin cifra.
 import ContadorPuntos from "./ContadorPuntos.astro";
 import { canjeDisponible, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
-import { enlaceDeHotmartValido } from "../../lib/pagos/disponible.ts";
 interface Props {
   titulo: string;
-  precio?: string;
-  hrefPago: string;
   costo: number;
   puntos: number;
 }
-const { titulo, precio, hrefPago, costo, puntos } = Astro.props;
-const hayPago = enlaceDeHotmartValido(hrefPago);
+const { titulo, costo, puntos } = Astro.props;
 ---
 
 <div class="flex flex-col">
   <div class="rounded-2xl border border-v2-pago-borde bg-v2-pago-fondo p-[18px]">
     <p class="text-xs font-bold uppercase tracking-[0.05em] text-v2-pago-texto">Primera salida</p>
     <h2 class="mb-1 mt-1.5 text-xl font-bold text-v2-texto">Pagar la guía</h2>
-    <p class="mb-3.5 text-sm leading-6 text-v2-cuerpo">
-      {hayPago ? `Pago único${precio ? ` de ${precio}` : ""}. El pago se hace en Hotmart y desbloquea ${titulo} en tu cuenta.` : `El pago en línea todavía no está listo para ${titulo}.`}
-    </p>
-    {hayPago ? (
-      <a
-        href={hrefPago}
-        class="flex min-h-[52px] items-center justify-center rounded-xl bg-v2-pago-boton px-4 text-base font-bold text-v2-pago-boton-texto hover:brightness-90"
-        onclick="if (window.posthog) { window.posthog.capture('hotmart_click', { posicion: 'punto-de-pago' }); }"
-      >
-        {precio ? `Pagar ${precio}` : "Pagar la guía"}
-      </a>
-    ) : (
-      <p class="text-base font-bold text-v2-suave">Próximamente</p>
-    )}
+    <p class="mb-3.5 text-sm leading-6 text-v2-cuerpo">{`El pago en línea todavía no está listo para ${titulo}.`}</p>
+    <p class="text-base font-bold text-v2-suave">Próximamente</p>
   </div>
 
   <p class="my-3 text-center text-sm font-bold text-v2-suave">o</p>

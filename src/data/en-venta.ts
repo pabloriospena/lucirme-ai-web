@@ -1,7 +1,8 @@
 // Qué se puede entregar hoy en la web. Es el interruptor de venta de cada producto de pago.
 // Un slug entra aquí solo cuando su contenido está cargado en producción (contenido_pago, o el archivo en Blob) y Pablo
-// dio su sí para venderlo. Mientras no esté, la web no cobra por él y sigue como antes, con su enlace de Hotmart si lo tiene
-// (Reglas LuciRMe sección 3). En vista previa todo se ve como en venta, para revisar las pantallas.
+// dio su sí para venderlo. Mientras no esté, la web no lo vende y pide el correo para avisar. Nada se vende por Hotmart
+// (Reglas LuciRMe sección 3). En vista previa todo se ve como en venta, para revisar las pantallas. El administrador
+// puede comprarlo en producción por el enlace directo de /api/pagos/comprar, para la compra de prueba.
 // bot-presentaciones además necesita que Polar y WOMPI_PRECIOS ya cobren 5 USD antes de entrar.
 export const CON_CONTENIDO = ["ruta-claude-tramo-pago", "kit-evidencia", "ebook-pm"];
 

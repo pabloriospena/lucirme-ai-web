@@ -1,0 +1,67 @@
+---
+// Sesión 1 a 1 y pack de 4, con pago en la web (Pablo, 22 dic 2026). El precio no se escribe aquí, porque los precios
+// de mentorías no van en la web: se ve en la pantalla de Wompi. Solo se cobra por Wompi. Se puede comprar más de una vez.
+// Mientras el producto no esté en CON_CONTENIDO, o sin precio cargado, pide el correo para avisar.
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import AvisoContenido from "../components/v2/AvisoContenido.astro";
+import { LINKS } from "../lib/constants.js";
+import { idClerk, leerSesion } from "../lib/cuenta-v2.ts";
+import { cobrosDe } from "../lib/pagos/formas.ts";
+import { leerTramo } from "../lib/tramo-pago.ts";
+import { entregable } from "../data/en-venta.ts";
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+const sesion = await leerSesion(Astro);
+let clerkId: string | undefined;
+try { clerkId = idClerk(Astro.locals); } catch {}
+
+const ofertas = await Promise.all([
+  { slug: "sesion-1a1", titulo: "Una sesión", texto: "Para destrabar un caso concreto de tu trabajo." },
+  { slug: "sesiones-pack-4", titulo: "Pack de 4 sesiones", texto: "Para acompañar un proceso completo, desde el primer flujo hasta que lo uses por tu cuenta." },
+].map(async (o) => ({
+  ...o,
+  cobros: cobrosDe(o.slug),
+  pagada: clerkId ? (await leerTramo(clerkId, o.slug)).desbloqueado : false,
+})));
+const pagada = ofertas.some((o) => o.pagada);
+const agendar = `${LINKS.whatsapp}?text=${encodeURIComponent("Hola Pablo, ya pagué y quiero agendar. El correo de mi compra es ")}`;
+const preguntar = `${LINKS.whatsapp}?text=${encodeURIComponent("Hola Pablo, tengo una pregunta sobre la sesión 1 a 1.")}`;
+---
+
+<LayoutV2 title="Sesión 1 a 1 | LuciRMe AI" description="Una sesión en vivo sobre tu caso real para aplicar IA a tu trabajo." noindex={!entregable("sesion-1a1")} sesion={sesion}>
+  <div class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8">
+    <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">Sesión 1 a 1 con Pablo</h1>
+    <p class="text-lg leading-7 text-v2-cuerpo">Una sesión en vivo y en pantalla compartida sobre tu caso real. Llegas con un problema de tu trabajo y sales con un siguiente paso claro.</p>
+
+    {pagada && (
+      <section class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-6">
+        <h2 class="text-xl font-bold text-v2-texto">Tu compra ya está en tu cuenta</h2>
+        <p class="text-base leading-7 text-v2-cuerpo">Escríbeme por WhatsApp con el correo de tu compra y acordamos la fecha.</p>
+        <a href={agendar} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[52px] w-fit items-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Agendar por WhatsApp</a>
+      </section>
+    )}
+
+    {ofertas.map((o) => (
+      <section id={o.slug} class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo p-6">
+        <h2 class="text-xl font-bold text-v2-texto">{o.titulo}</h2>
+        <p class="text-base leading-7 text-v2-cuerpo">{o.texto}</p>
+        {o.cobros.length > 0 ? (
+          <>
+            {o.cobros.map((c) => (
+              <a
+                href={`/api/pagos/comprar?producto=${o.slug}&con=${c.id}&volver=/sesion-1-a-1`}
+                class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+                onclick={`if (window.posthog) { window.posthog.capture('guia_pagar_click', { recurso: '${o.slug}', con: '${c.id}', posicion: 'sesion-1a1' }); }`}
+              >{c.etiqueta}</a>
+            ))}
+            <p class="text-sm leading-5 text-v2-cuerpo">Ves el precio antes de pagar. Pagas con tu cuenta y la compra queda en ella.</p>
+          </>
+        ) : (
+          <AvisoContenido recurso={o.slug} />
+        )}
+      </section>
+    ))}
+
+    <p class="text-base leading-7 text-v2-cuerpo">Después de pagar, me escribes por WhatsApp y acordamos la fecha. <a href={preguntar} target="_blank" rel="noopener noreferrer" class="font-bold text-v2-accion underline underline-offset-2">Preguntar antes de pagar</a></p>
+  </div>
+</LayoutV2>

@@ -1,6 +1,7 @@
 // A dónde se manda a pagar. Todo sale de variables de entorno: sin ellas no aparece ningún botón.
 // Los precios no van en el repositorio. Viven en Reglas sección 3 y, para firmar el cobro, en WOMPI_PRECIOS.
 //   Wompi (pesos): WOMPI_LLAVE_PUBLICA, WOMPI_SECRETO_INTEGRIDAD y WOMPI_PRECIOS {"slug": centavos}.
+//   WOMPI_PRECIOS_NUEVOS, con la misma forma, manda sobre WOMPI_PRECIOS para los slugs que trae (precios del 22 dic 2026).
 //   Polar (fuera de Colombia): POLAR_ENLACES {"slug": "enlace de checkout"}.
 import { createHash, randomBytes } from "node:crypto";
 import { referenciaDe } from "./wompi.ts";
@@ -17,7 +18,7 @@ const mapa = (nombre: string): Record<string, unknown> => {
   try { const m = JSON.parse(env(nombre) || "{}"); return m && typeof m === "object" ? m : {}; } catch { return {}; }
 };
 const centavos = (slug: string) => {
-  const m = mapa("WOMPI_PRECIOS");
+  const m = { ...mapa("WOMPI_PRECIOS"), ...mapa("WOMPI_PRECIOS_NUEVOS") };
   const v = Object.hasOwn(m, slug) ? m[slug] : 0;
   return Number.isInteger(v) && (v as number) > 0 ? (v as number) : 0;
 };
