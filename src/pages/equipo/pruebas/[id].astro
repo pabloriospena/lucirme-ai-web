@@ -10,7 +10,7 @@ import { capturar } from "../../../lib/medicion.ts";
 import {
   anular, comoTexto, guardarPrueba, informeDeEmpresa, listarPruebas, respuestasDe, sinEnviar, type RespuestaAdmin,
 } from "../../../lib/pruebas.ts";
-import { campo, enlace, fecha, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+import { campo, enlace, fecha, plural, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
 
 const id = Astro.params.id ?? "";
 const muestra = hayEjemplos() && Astro.url.searchParams.get("muestra") === "si";
@@ -71,13 +71,13 @@ const texto = comoTexto(prueba, lista);
 const informe = informeDeEmpresa(prueba, lista, pendientes);
 ---
 
-<LayoutEquipo titulo={prueba.nombre} inicio="/equipo" miga="Gana puntos">
+<LayoutEquipo titulo={prueba.nombre} inicio="/equipo" miga="Gana puntos" salir={!muestra}>
   <a href={muestra ? "/equipo/pruebas?muestra=si" : "/equipo/pruebas"} class={enlace}>‹ Gana puntos</a>
   <h1 class={titulo}>{prueba.nombre}</h1>
   {muestra && <p role="note" class="text-sm font-semibold text-v2-suave">Vista de ejemplo del panel. No guarda nada.</p>}
   {aviso && <p role="status" class="text-v2-cuerpo">{aviso}</p>}
   <p class="text-v2-cuerpo">
-    {validas.length} respuestas válidas. {pendientes} personas empezaron y no enviaron.
+    {plural(validas.length, "respuesta válida", "respuestas válidas")}. {plural(pendientes, "persona empezó y no envió", "personas empezaron y no enviaron")}.
     {validas.length > 0 && ` Nota promedio ${(validas.reduce((s, r) => s + r.nota, 0) / validas.length).toLocaleString("es-CO", { maximumFractionDigits: 1 })} de 5.`}
   </p>
   <div class="flex flex-wrap gap-3">

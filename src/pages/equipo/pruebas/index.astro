@@ -7,7 +7,7 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { esAdmin } from "../../../lib/portal.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import { guardarPrueba, hayPruebas, listarPruebas, vencida } from "../../../lib/pruebas.ts";
-import { clasePastilla, enlace, seccion, titulo } from "../../../lib/portal-vista.ts";
+import { clasePastilla, enlace, plural, seccion, titulo } from "../../../lib/portal-vista.ts";
 
 // ?muestra=si enseña el panel con ejemplos, solo en vista previa. No lee ni guarda nada.
 const muestra = hayEjemplos() && Astro.url.searchParams.get("muestra") === "si";
@@ -33,7 +33,7 @@ if (!muestra) {
 const nombreEstado = (p: Prueba) => (p.estado === "borrador" ? "Borrador" : p.estado === "cerrado" || vencida(p) ? "Cerrado" : "Abierto");
 ---
 
-<LayoutEquipo titulo="Gana puntos" inicio="/equipo">
+<LayoutEquipo titulo="Gana puntos" inicio="/equipo" salir={!muestra}>
   <h1 class={titulo}>Gana puntos</h1>
   {muestra && <p role="note" class="text-sm font-semibold text-v2-suave">Vista de ejemplo del panel. No guarda nada.</p>}
   {!listo && <p role="alert" class="text-v2-error">Faltan las tablas en la base de datos (db/030).</p>}
@@ -44,7 +44,7 @@ const nombreEstado = (p: Prueba) => (p.estado === "borrador" ? "Borrador" : p.es
         <h2 class="text-lg font-bold">{p.nombre}</h2>
         <span class={clasePastilla(nombreEstado(p) === "Abierto" ? "En curso" : "")}>{nombreEstado(p)}</span>
       </div>
-      <p class="text-sm text-v2-cuerpo">{p.tomados} de {p.cupo} cupos. {p.notas} respuestas válidas{p.promedio !== null && `, nota ${p.promedio.toLocaleString("es-CO")} de 5`}.</p>
+      <p class="text-sm text-v2-cuerpo">{p.tomados} de {p.cupo} cupos. {plural(p.notas, "respuesta válida", "respuestas válidas")}{p.promedio !== null && `, nota ${p.promedio.toLocaleString("es-CO")} de 5`}.</p>
       <div class="flex flex-wrap gap-x-4">
         <a href={muestra ? `/equipo/pruebas/${p.slug}?muestra=si` : `/equipo/pruebas/${p.id}`} class={enlace}>Ver respuestas y editar</a>
         {p.estado !== "borrador" && <a href={`/gana-puntos/${p.slug}`} class={enlace}>Ver la página</a>}
