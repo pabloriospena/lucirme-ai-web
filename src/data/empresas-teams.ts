@@ -55,7 +55,7 @@ export const VISTA_PREVIA = [
 ];
 
 export const RECORRIDO = [
-  { t: "Aprender", d: "Cada tarea trae su guía o su cápsula con un caso de negocio real." },
+  { t: "Aprender", d: "Cada tarea trae una guía corta con un caso de negocio real." },
   { t: "Conectar", d: "El equipo elige qué herramientas usa cada área y sigue la guía para ponerlas a andar." },
   { t: "Aplicar", d: "Cada persona usa la IA en su trabajo de la semana y sube la evidencia." },
   { t: "Medir", d: "Cada evidencia dice cuánto tiempo ahorró y qué tanto mejoró, de 1 a 5." },
@@ -65,7 +65,7 @@ export const RECORRIDO = [
 export const PILARES = [
   {
     n: "01",
-    titulo: "Experiencia del empleado y del equipo",
+    titulo: "Lo que ve cada persona",
     d: "Cada persona ve qué le toca, qué herramienta usar y cómo aprenderla.",
     items: [
       { t: "Evidencias de uso con capturas, documentos, enlaces o prompts reales" },
@@ -76,34 +76,34 @@ export const PILARES = [
   },
   {
     n: "02",
-    titulo: "Performance y gestión",
+    titulo: "Lo que ve el gerente",
     d: "El gerente ve qué área avanza, quién está quieto y cuántas horas se recuperaron.",
     items: [
-      { t: "Constructor del plan de adopción por empresa y por área" },
-      { t: "Catálogo guiado de conectores con su estado en tu plan" },
+      { t: "Un plan para la empresa y uno para cada área" },
+      { t: "Lista de herramientas, cada una con su guía y cómo va en tu plan" },
       { t: "Tareas con responsable, fecha y prioridad" },
-      { t: "Alertas de baja adopción antes de que alguien abandone", enCamino: true },
-      { t: "Tablero de horas ahorradas y adopción por equipo", enCamino: true },
+      { t: "Aviso cuando alguien está dejando de usarla", enCamino: true },
+      { t: "Tablero de horas ahorradas y uso por equipo", enCamino: true },
     ],
   },
   {
     n: "03",
-    titulo: "Equipo y alianza",
+    titulo: "Cómo los acompañamos",
     d: "No quedan solos con la herramienta. El acompañamiento crece según el plan.",
     items: [
-      { t: "Cápsulas y guías enlazadas a cada tarea y a cada conector" },
+      { t: "Guías cortas para cada tarea y cada herramienta" },
       { t: "Revisión de evidencias o sesiones en vivo, según el plan" },
-      { t: "Onboarding por etapas de E0 a E5" },
+      { t: "Un arranque en seis pasos" },
     ],
   },
   {
     n: "04",
-    titulo: "Seguridad y tecnología",
+    titulo: "Cómo cuidamos sus datos",
     d: "Los datos de tu empresa quedan en su propio espacio.",
     items: [
       { t: "Cada empresa aislada de las demás, con sus archivos y evidencias" },
       { t: "Permisos por rol, administrador, líder de área y colaborador" },
-      { t: "Registro de cambios en planes, conectores y permisos" },
+      { t: "Registro de cambios en planes, herramientas y permisos" },
     ],
   },
 ];
@@ -203,10 +203,10 @@ export const BANCO_FASES = [
 export const ONBOARDING = [
   { e: "E0", t: "Preparación", d: "Bienvenida, activación de la cuenta, líderes definidos y objetivos iniciales." },
   { e: "E1", t: "Configuración inicial", d: "Áreas y equipos creados, colaboradores invitados, permisos y revisión de las herramientas que ya usan." },
-  { e: "E2", t: "Plan y conectores", d: "Primer plan de adopción armado y conectores prioritarios elegidos por área." },
+  { e: "E2", t: "Plan y herramientas", d: "Primer plan de adopción armado y herramientas elegidas para cada área." },
   { e: "E3", t: "Capacitación base", d: "Cada equipo recibe sus rutas de aprendizaje según su perfil." },
   { e: "E4", t: "Primeras evidencias", d: "Arranca el trabajo con metas de primeras evidencias y medición de mejora." },
-  { e: "E5", t: "Cierre de arranque y NPS", d: "Revisión de los primeros resultados, ajustes al plan y encuesta de satisfacción." },
+  { e: "E5", t: "Cierre y encuesta", d: "Revisión de los primeros resultados, ajustes al plan y encuesta de satisfacción." },
 ];
 
 // Los tres planes, como en el documento B2B y en Reglas sección 3 (aprobados el 11 dic 2026).
@@ -217,7 +217,7 @@ export const PLANES = [
     nombre: "Autónomo",
     para: "Para pymes con un líder técnico interno que solo necesitan la herramienta.",
     incluye: [
-      "Plataforma completa, plan de adopción, conectores, evidencias, mejora y comentarios",
+      "Plataforma completa, plan de adopción, herramientas, evidencias, mejora y comentarios",
       "Plan armado por tu equipo con plantillas",
       "Guías de la web para cada tarea",
     ],
@@ -243,7 +243,7 @@ export const PLANES = [
     para: "Para pymes que buscan avanzar rápido con acompañamiento cercano.",
     incluye: [
       "Plataforma completa para tu equipo",
-      "Onboarding guiado en vivo de E0 a E5",
+      "Arranque en seis pasos, guiado en vivo",
       "Sesiones periódicas en vivo y capacitación a los equipos",
       "Retroalimentación continua en sesiones y en la plataforma",
     ],
@@ -279,7 +279,7 @@ export const FAQ = [
   },
   {
     p: "¿Necesitamos un programador o integraciones técnicas?",
-    r: "No para empezar. El catálogo de conectores es guiado, cada herramienta trae su paso a paso y su estado dentro del plan.",
+    r: "No para empezar. Cada herramienta trae su guía paso a paso y en tu plan se ve cómo va.",
   },
   {
     p: "¿Qué pasa si somos más de 10 personas?",
@@ -301,7 +301,7 @@ export const FAQ = [
 
 // Respuestas fijas de Lucki para empresas. Sin modelo de IA, para que siempre diga lo mismo.
 export const LUCKI_B2B = [
-  { p: "¿Por dónde empiezo?", r: "Toca Empezar. En cuatro pasos creas la cuenta de tu empresa, eliges áreas y fases, marcas tus conectores y escoges el plan." },
+  { p: "¿Por dónde empiezo?", r: "Toca Empezar. En tres pasos nos cuentas cómo es tu empresa, creas tu acceso y llegas a tu plan. Armarlo y verlo no cuesta." },
   { p: "¿Qué plan me conviene?", r: "Si tienes a alguien que lidera la IA por dentro, el Autónomo. Si quieren criterio experto sin reuniones, el Asíncrono, que es el que más recomendamos. Si quieren avanzar rápido con sesiones, el Acompañamiento en vivo." },
   { p: "¿Sirve si usamos Gemini o Copilot?", r: "Sí. La plataforma no depende de una sola IA. Trabajamos con las cuentas que tu empresa ya usa." },
   { p: "¿Y si no sé qué proceso mejorar?", r: "Haz primero el diagnóstico de procesos. Son siete preguntas y te dice dónde se va el tiempo de tu equipo." },
