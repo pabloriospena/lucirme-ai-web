@@ -1,0 +1,95 @@
+---
+// Pago del patrocinio. Llega aquí la empresa con el enlace que le manda quien administra, después de aceptar la
+// solicitud. El enlace lleva el id de la solicitud, que no se puede adivinar. Aquí no se cobra: se va al checkout de
+// Wompi, y el proyecto se abre cuando Wompi avisa (src/lib/pagos/recibir.ts). /descubre/pagar/ejemplo es la muestra
+// de la vista previa.
+import LayoutV2 from "../../../layouts/LayoutV2.astro";
+import {
+  hayEjemplos, NOMBRE_SECCION, PATROCINIO, RUTA_DESCUBRE, RUTA_PAGAR, textoPremio,
+} from "../../../data/pruebas.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { enPesos, leerCobro, urlPagoPatrocinio, valorCop, type Cobro } from "../../../lib/patrocinios.ts";
+
+const id = Astro.params.id ?? "";
+const muestra = hayEjemplos() && id === "ejemplo";
+let cobro: Cobro | null = null;
+if (muestra) {
+  cobro = {
+    id, contacto: "Persona de ejemplo", correo: "tienda@ejemplo.com", montoCop: valorCop(PATROCINIO.minimoUsd), estado: "pendiente",
+    proyecto: { slug: "ejemplo", codigo: "LR-EJEMPL", abierto: false },
+    datos: {
+      marca: "Tienda de ejemplo", linea: "Prueba su catálogo en línea.", enlace: "https://ejemplo.co", pasos: ["Busca un producto."], minutos: 4,
+      totalUsd: PATROCINIO.minimoUsd, premioUsd: 5, premioGanadores: 5, premioForma: "primeras", redes: {}, preguntas: [],
+    },
+  };
+} else if (hayBaseDeDatos()) {
+  cobro = await leerCobro(sql(), id);
+}
+if (!cobro) return new Response("No encontrado", { status: 404 });
+Astro.response.headers.set("Cache-Control", "no-store");
+Astro.response.headers.set("Referrer-Policy", "strict-origin");
+
+const ruta = `${RUTA_PAGAR}/${cobro.id}`;
+// Wompi devuelve a la persona con ?id=<transacción>. El aviso puede tardar, así que no se ofrece pagar otra vez.
+const confirmando = cobro.estado === "pendiente" && Astro.url.searchParams.has("id");
+const destino = cobro.estado === "pendiente" && !confirmando && !muestra
+  ? urlPagoPatrocinio(cobro, new URL(ruta, Astro.url.origin).href)
+  : null;
+const premio = textoPremio(cobro.datos);
+const tarjeta = "flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6";
+const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
+const boton = "inline-flex min-h-[52px] items-center justify-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+---
+
+<LayoutV2 title={`Paga tu patrocinio en LuciRMe ${NOMBRE_SECCION}`} description="Pago del patrocinio aceptado." noindex={true}>
+  <div class="bg-v2-lienzo">
+    <main class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8 sm:px-6">
+      <header class="flex flex-col gap-3">
+        <a href={RUTA_DESCUBRE} class="inline-flex min-h-11 items-center self-start text-base font-semibold text-v2-accion">‹ {NOMBRE_SECCION}</a>
+        <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">Paga tu patrocinio</h1>
+        <p class="text-lg leading-7 text-v2-cuerpo">{cobro.datos.marca}. {cobro.datos.linea}</p>
+        {muestra && <p role="note" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 text-sm font-semibold text-v2-texto">Vista de ejemplo. Aquí no se cobra nada.</p>}
+      </header>
+
+      {cobro.estado === "pagado" ? (
+        <section role="status" class={tarjeta}>
+          <h2 class={h2}>Recibimos tu pago de {enPesos(cobro.montoCop)}</h2>
+          {cobro.proyecto.abierto
+            ? <Fragment><p class="text-base leading-6 text-v2-cuerpo">Tu proyecto ya está abierto.</p><a href={`/descubre/${cobro.proyecto.slug}`} class={boton}>Ver tu proyecto</a></Fragment>
+            : <p class="text-base leading-6 text-v2-cuerpo">Te escribimos al correo que dejaste con el estado de tu proyecto.</p>}
+        </section>
+      ) : cobro.estado === "anulado" ? (
+        <section role="status" class={tarjeta}>
+          <h2 class={h2}>El pago se anuló</h2>
+          <p class="text-base leading-6 text-v2-cuerpo">Espera a que te escribamos antes de volver a pagar.</p>
+        </section>
+      ) : confirmando ? (
+        <section role="status" class={tarjeta}>
+          <h2 class={h2}>Estamos confirmando tu pago</h2>
+          <p class="text-base leading-6 text-v2-cuerpo">Puede tardar unos minutos. No pagues otra vez.</p>
+          <a href={ruta} class={boton}>Revisar de nuevo</a>
+        </section>
+      ) : (
+        <Fragment>
+          <section aria-labelledby="t-codigo" class={tarjeta}>
+            <h2 id="t-codigo" class={h2}>Antes de pagar, pon tu código</h2>
+            <p class="text-base leading-6 text-v2-cuerpo">Muéstralo donde la gente termina la tarea. Sin él no pueden enviar su respuesta.</p>
+            <p class="select-all text-2xl font-extrabold tracking-wide text-v2-texto">{cobro.proyecto.codigo}</p>
+          </section>
+          <section aria-labelledby="t-pago" class={tarjeta}>
+            <h2 id="t-pago" class={h2}>{enPesos(cobro.montoCop)}</h2>
+            <ul class="flex list-disc flex-col gap-1.5 pl-5 text-base leading-6 text-v2-texto">
+              <li>Es un solo pago.</li>
+              <li>Tu proyecto se abre en {NOMBRE_SECCION} cuando Wompi confirma el pago.</li>
+              <li>Las primeras {PATROCINIO.cupoPago} respuestas ganan puntos y las demás entran sin puntos.</li>
+              {premio && <li>De tu aporte sale el premio. {premio}.</li>}
+            </ul>
+            {destino ? <a href={destino} class={boton} data-pagar>Pagar con Wompi</a>
+              : muestra ? <button type="button" class={`${boton} opacity-60`} disabled>Pagar con Wompi</button>
+              : <p class="text-base font-semibold text-v2-texto">El pago todavía no está disponible. Te avisamos al correo que dejaste.</p>}
+          </section>
+        </Fragment>
+      )}
+    </main>
+  </div>
+</LayoutV2>

@@ -36,7 +36,9 @@ export const MAX_CORTA = 200;
 export const normalizarPregunta = (p: unknown): Pregunta => (typeof p === "string" ? { tipo: "larga", texto: p } : (p as Pregunta));
 
 // Patrocinio de pago único (Reglas sección 3, 22 dic 2026, aprobado para vista previa). Las primeras empresas entran sin cobro.
-export const PATROCINIO = { minimoUsd: 10, cupoPago: 10, cupoPiloto: 30, premioSugerido: 5, maxGanadores: 5 } as const;
+export const PATROCINIO = { minimoUsd: 10, cupoPago: 10, cupoPiloto: 30, premioSugerido: 5, maxGanadores: 5, copPorUsd: 3500, minimoCop: 35000 } as const;
+// copPorUsd es la tasa de la lista de precios en pesos del 9 dic. minimoCop, el mínimo del patrocinio (Pablo, 22 dic).
+export const RUTA_PAGAR = "/descubre/pagar";
 export const RUTA_PATROCINAR = "/descubre/patrocinar";
 /** Sin sorteo: un premio por azar pide permiso de Coljuegos. */
 export const FORMAS_PREMIO = {
