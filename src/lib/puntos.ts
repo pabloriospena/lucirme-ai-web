@@ -4,6 +4,9 @@
 // Canjear gasta puntos a precio completo, sin pago parcial. Los puntos no se compran ni vencen.
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import { PRECIOS } from "../data/precios.ts";
+import { CON_CONTENIDO, soloPremium } from "../data/en-venta.ts";
+import { extrasDe } from "../data/caminos-pago.ts";
+import { ARCHIVOS_PAGO, archivoListo } from "./pagos/archivos-pago.ts";
 import type { Db } from "./cuenta-datos.ts";
 import { revisarPersona } from "./atipicos.ts";
 
@@ -27,11 +30,12 @@ export type AccionRedes = keyof typeof PUNTOS_REDES;
 
 /** Encendido el 10 dic 2026 por decisión de Pablo, solo para lo que ya tiene contenido cargado. En vista previa no hace falta. */
 export const CANJE_ACTIVO = true;
-/** Lo que se puede canjear hoy en producción: Pasos 5 a 7 de Claude y Kit de Evidencia. El resto sigue apagado hasta tener contenido. */
-export const CANJE_ENCENDIDOS = ["ruta-claude-tramo-pago", "kit-evidencia"];
+/** Lo que se puede canjear hoy en producción: lo que ya tiene contenido para entregar (en-venta.ts). */
+export const CANJE_ENCENDIDOS = CON_CONTENIDO;
 /** Sin slug responde por el canje en general. Con slug responde por ese contenido. */
 export const canjeDisponible = (slug?: string) =>
-  process.env.VERCEL_ENV === "preview" || (CANJE_ACTIVO && (slug === undefined || CANJE_ENCENDIDOS.includes(slug)));
+  !(slug && soloPremium(slug)) &&
+  (process.env.VERCEL_ENV === "preview" || (CANJE_ACTIVO && (slug === undefined || CANJE_ENCENDIDOS.includes(slug))));
 
 /** Lo que se puede canjear, a precio completo: guías de 5 USD, bot, ebook y curso. Los precios salen de PRECIOS. */
 export const CANJEABLES = [
@@ -42,6 +46,7 @@ export const CANJEABLES = [
   "bot-presentaciones",
   "ebook-pm",
   "curso-presentaciones",
+  "plan-carrera-8-semanas",
 ];
 
 /** Puntos que cuesta un precio en USD, a 100 puntos por dólar. En centavos para no arrastrar decimales. */
@@ -197,8 +202,13 @@ export const canjear = async (db: Db, usuario: { id: string; clerkUserId: string
   // Sin la migración 014 no hay dónde guardar de dónde salió cada punto, así que no se canjea.
   if (costo === undefined || !(await hayPuntosRedes(db))) return "no-canjeable";
   // No se cobran puntos por algo que no se puede entregar.
-  const contenido = await db`select publicado from contenido_pago where slug = ${slug}`;
-  if (!contenido[0] || (soloPublicado && !contenido[0].publicado)) return "sin-contenido";
+  // El ebook se entrega como archivo y no tiene fila en contenido_pago.
+  if (ARCHIVOS_PAGO[slug]) {
+    if (!(await archivoListo(slug))) return "sin-contenido";
+  } else {
+    const contenido = await db`select publicado from contenido_pago where slug = ${slug}`;
+    if (!contenido[0] || (soloPublicado && !contenido[0].publicado)) return "sin-contenido";
+  }
   const acceso = await db`
     select 1 from derechos where usuario_id = ${usuario.id} and contenido_slug = ${slug} and (hasta is null or hasta > now()) limit 1`;
   if (acceso[0]) return "ya-lo-tienes";
@@ -219,5 +229,14 @@ export const canjear = async (db: Db, usuario: { id: string; clerkUserId: string
     select usuario_id, contenido_slug, 'invitacion', 'canje' from canje
     on conflict (usuario_id, contenido_slug, origen) do update set hasta = null, referencia_externa = excluded.referencia_externa
     returning contenido_slug`;
-  return hecho.length ? "canjeado" : "reintentar";
+  if (!hecho.length) return "reintentar";
+  // Lo demás que abre el mismo camino (caminos-pago.ts).
+  for (const extra of extrasDe(slug)) {
+    await db`insert into contenidos (slug, tipo) values (${extra}, 'guia') on conflict (slug) do nothing`;
+    await db`
+      insert into derechos (usuario_id, contenido_slug, origen, referencia_externa)
+      values (${usuario.id}, ${extra}, 'invitacion', 'canje')
+      on conflict (usuario_id, contenido_slug, origen) do update set hasta = null, referencia_externa = excluded.referencia_externa`;
+  }
+  return "canjeado";
 };

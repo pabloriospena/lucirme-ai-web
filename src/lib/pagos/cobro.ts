@@ -4,6 +4,7 @@
 //   Polar (fuera de Colombia): POLAR_ENLACES {"slug": "enlace de checkout"}.
 import { createHash, randomBytes } from "node:crypto";
 import { referenciaDe } from "./wompi.ts";
+import { PRODUCTOS } from "./productos.ts";
 
 /** En true desde el 9 dic 2026: la compra de prueba en el sandbox de Polar llegó y quedó guardada. En vista previa no hace falta. */
 export const COBRO_DIRECTO_ACTIVO = true;
@@ -29,7 +30,8 @@ const enlacePolar = (slug: string) => {
 export const opcionesDeCobro = (slug: string): OpcionCobro[] => {
   const opciones: OpcionCobro[] = [];
   if (env("WOMPI_LLAVE_PUBLICA") && env("WOMPI_SECRETO_INTEGRIDAD") && centavos(slug)) opciones.push({ id: "wompi", etiqueta: "Pagar en pesos con Wompi" });
-  if (enlacePolar(slug)) opciones.push({ id: "polar", etiqueta: "Pagar desde otro país con Polar" });
+  // Sin el id del producto de Polar en productos.ts el pago se cobraría y no abriría nada.
+  if (enlacePolar(slug) && Object.values(PRODUCTOS.polar).some((x) => x.slug === slug)) opciones.push({ id: "polar", etiqueta: "Pagar desde otro país con Polar" });
   return opciones;
 };
 

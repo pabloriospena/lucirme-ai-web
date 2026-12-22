@@ -5,6 +5,7 @@
 import { RUTA_PRODUCTO_DATA } from "./ruta-product.ts";
 import { RECURSOS, type Acceso } from "./recursos.ts";
 import { textoPrecio } from "./precios.ts";
+import { entregable, soloPremium } from "./en-venta.ts";
 import { LINKS } from "../lib/constants.js";
 import { PASOS_PRESENTACIONES, urlPasoPresentaciones } from "./presentaciones-camino.ts";
 import { PASOS_IMAGENES, urlPasoImagenes } from "./imagenes-camino.ts";
@@ -31,6 +32,8 @@ export interface PasoCamino {
   principal?: boolean;
   // Paso que todavía no se publica. Se ve como Próximamente y no cuenta como pendiente.
   proximamente?: boolean;
+  // No se vende suelto, se abre con Premium.
+  soloPremium?: boolean;
   // Etiqueta corta que se muestra junto al paso, por ejemplo Gratis o De pago. Solo la usan los caminos con ejemplos.
   etiqueta?: string;
   // Línea corta bajo el título del paso, por ejemplo el plan de Claude que pide.
@@ -81,7 +84,8 @@ const paso = (slug: string, extra: Extra = {}): PasoCamino => {
     url: extra.url ?? r.url,
     acceso: r.acceso ?? "gratis",
     precio: r.acceso === "de-pago" ? textoPrecio(r.precio) : undefined,
-    hrefPago: extra.hrefPago,
+    hrefPago: soloPremium(slug) ? undefined : extra.hrefPago,
+    soloPremium: soloPremium(slug) || undefined,
     principal: extra.principal,
     urlCorta: extra.urlCorta,
   };
@@ -165,15 +169,16 @@ export const CAMINOS: Camino[] = [
         const d = PASOS_CARRERA.find((x) => x.numero === n)!;
         return { slug: d.slug, tipo: d.laboratorio ? "Laboratorio" : "Guía", titulo: d.titulo, descripcion: d.lograr, url: urlPasoCarrera(n), acceso: "gratis" };
       }),
-      // Hoy el plan se lee gratis dentro de la guía de NotebookLM (Notion, Mapa de caminos, 10 dic 2026). Mientras no se
-      // pueda comprar, se muestra como paso gratis, sin precio ni Hotmart. El precio de 5 USD sigue en precios.ts.
+      // El plan es de pago y sale de la guía de NotebookLM (Reglas sección 3, 21 dic 2026). Mientras no se pueda entregar
+      // (en-venta.ts), sigue como paso gratis dentro de la guía, sin precio.
       {
         slug: SLUG_PLAN_CARRERA,
         tipo: "Plan",
         titulo: "Tu plan de carrera de 8 semanas",
-        descripcion: "Una meta por semana con lo que te falta en todas tus vacantes guardadas. Está dentro de la guía de NotebookLM.",
+        descripcion: `Una meta por semana con lo que te falta en todas tus vacantes guardadas.${entregable(SLUG_PLAN_CARRERA) ? "" : " Está dentro de la guía de NotebookLM."}`,
         url: urlPasoCarrera(8),
-        acceso: "gratis",
+        acceso: entregable(SLUG_PLAN_CARRERA) ? "de-pago" : "gratis",
+        precio: entregable(SLUG_PLAN_CARRERA) ? textoPrecio(SLUG_PLAN_CARRERA) : undefined,
       },
     ],
   },

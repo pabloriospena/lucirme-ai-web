@@ -1,7 +1,13 @@
 ---
 import RutaProductLayout from "../../../layouts/RutaProductLayout.astro";
+import { caminoPagoDe } from "../../../data/caminos-pago.ts";
+import { textoPrecio } from "../../../data/precios.ts";
 
 const HOTMART_URL = "https://pay.hotmart.com/R108077233J?off=uc6vfm93";
+// Camino completo de Product (Reglas sección 3): con la plantilla cargada en la web, se compra junto al ebook en un solo pago.
+const camino = caminoPagoDe("product-management");
+const compraUrl = camino ? "/recursos/ebook-pm" : HOTMART_URL;
+const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "data-hotmart-cta": true };
 ---
 
 <RutaProductLayout
@@ -32,10 +38,8 @@ const HOTMART_URL = "https://pay.hotmart.com/R108077233J?off=uc6vfm93";
       </p>
       <div class="pt-2">
         <a
-          href={HOTMART_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-hotmart-cta
+          href={compraUrl}
+          {...fuera}
           data-ubicacion="hero"
           class="inline-flex items-center justify-center gap-2 bg-v2-barra-relleno hover:bg-v2-accion-hover text-white font-bold py-3.5 px-7 rounded-[20px] transition text-sm sm:text-base"
         >
@@ -48,22 +52,31 @@ const HOTMART_URL = "https://pay.hotmart.com/R108077233J?off=uc6vfm93";
     <!-- Caja de Precio y Compra Principal -->
     <div data-evento="contenido_paso_0_precio_visto" class="border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo text-v2-texto rounded-[20px] p-8 sm:p-10 space-y-6 max-w-3xl relative overflow-hidden">
       
-      <div class="flex flex-wrap items-baseline gap-4">
-        <span class="text-v2-suave line-through text-xl">17 USD</span>
-        <span class="text-4xl sm:text-5xl font-black text-v2-exito">8 USD</span>
-        <span class="text-xs bg-v2-exito-fondo text-v2-exito px-3 py-1 rounded-full border border-v2-exito-borde/30 font-semibold">Oferta Lanzamiento</span>
-      </div>
+      {camino ? (
+        <div class="space-y-2">
+          <p class="text-4xl sm:text-5xl font-black text-v2-exito">{textoPrecio(camino.producto)}</p>
+          <p class="text-xs sm:text-sm text-v2-cuerpo leading-relaxed">
+            Un solo pago abre esta plantilla y el Ebook de Product Management. También entra en Premium.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div class="flex flex-wrap items-baseline gap-4">
+            <span class="text-v2-suave line-through text-xl">17 USD</span>
+            <span class="text-4xl sm:text-5xl font-black text-v2-exito">8 USD</span>
+            <span class="text-xs bg-v2-exito-fondo text-v2-exito px-3 py-1 rounded-full border border-v2-exito-borde/30 font-semibold">Oferta Lanzamiento</span>
+          </div>
 
-      <p class="text-xs sm:text-sm text-v2-cuerpo leading-relaxed">
-        Precio de lanzamiento por ahora. El precio normal es 17 USD.
-      </p>
+          <p class="text-xs sm:text-sm text-v2-cuerpo leading-relaxed">
+            Precio de lanzamiento por ahora. El precio normal es 17 USD.
+          </p>
+        </>
+      )}
 
       <div class="pt-2">
         <a
-          href={HOTMART_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-hotmart-cta
+          href={compraUrl}
+          {...fuera}
           data-ubicacion="precio"
           class="inline-flex items-center justify-center gap-2 w-full sm:w-auto bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto font-extrabold py-4 px-8 rounded-[20px] transition text-base active:scale-[0.99]"
         >
@@ -152,15 +165,16 @@ const HOTMART_URL = "https://pay.hotmart.com/R108077233J?off=uc6vfm93";
       </div>
     </div>
 
-    <!-- Garantía -->
-    <section data-evento="contenido_paso_0_garantia_vista" class="bg-v2-fondo rounded-[20px] border border-v2-borde p-8 sm:p-10 space-y-4 max-w-3xl">
-      <h2 class="text-xl font-bold text-v2-texto tracking-tight">
-        Garantía de 7 días
-      </h2>
-      <p class="text-base text-v2-cuerpo leading-relaxed">
-        Garantía de 7 días. Si al revisar la guía sientes que no te sirve para conectar tus herramientas, escríbenos a pablo@lucirme.com dentro de los 7 días siguientes a tu compra. Te devolvemos el importe completo, sin preguntas.
-      </p>
-    </section>
+    {!camino && (
+      <section data-evento="contenido_paso_0_garantia_vista" class="bg-v2-fondo rounded-[20px] border border-v2-borde p-8 sm:p-10 space-y-4 max-w-3xl">
+        <h2 class="text-xl font-bold text-v2-texto tracking-tight">
+          Garantía de 7 días
+        </h2>
+        <p class="text-base text-v2-cuerpo leading-relaxed">
+          Garantía de 7 días. Si al revisar la guía sientes que no te sirve para conectar tus herramientas, escríbenos a pablo@lucirme.com dentro de los 7 días siguientes a tu compra. Te devolvemos el importe completo, sin preguntas.
+        </p>
+      </section>
+    )}
 
     <!-- Preguntas frecuentes -->
     <section class="bg-v2-fondo rounded-[20px] border border-v2-borde p-8 sm:p-10 space-y-6 max-w-3xl">
@@ -179,22 +193,22 @@ const HOTMART_URL = "https://pay.hotmart.com/R108077233J?off=uc6vfm93";
           <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">Funciona con las versiones actuales. Si tienes dudas, escríbeme antes de comprar.</p>
         </div>
 
-        <div class="pt-4 space-y-2">
-          <h3 class="text-base font-bold text-v2-texto">¿Qué pasa si no me funciona?</h3>
-          <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">
-            Garantía de 7 días. Si al revisar la guía sientes que no te sirve para conectar tus herramientas, escríbenos a pablo@lucirme.com dentro de los 7 días siguientes a tu compra. Te devolvemos el importe completo, sin preguntas.
-          </p>
-        </div>
+        {!camino && (
+          <div class="pt-4 space-y-2">
+            <h3 class="text-base font-bold text-v2-texto">¿Qué pasa si no me funciona?</h3>
+            <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">
+              Garantía de 7 días. Si al revisar la guía sientes que no te sirve para conectar tus herramientas, escríbenos a pablo@lucirme.com dentro de los 7 días siguientes a tu compra. Te devolvemos el importe completo, sin preguntas.
+            </p>
+          </div>
+        )}
       </div>
     </section>
 
     <!-- CTA Final -->
     <div class="max-w-3xl">
       <a
-        href={HOTMART_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-hotmart-cta
+        href={compraUrl}
+        {...fuera}
         data-ubicacion="final"
         class="inline-flex items-center justify-center gap-2 w-full bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto font-extrabold py-4 px-8 rounded-[20px] transition text-base"
       >
