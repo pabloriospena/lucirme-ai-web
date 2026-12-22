@@ -1,0 +1,101 @@
+---
+// Debajo del chat del inicio (Notion, Propuesta · Landing clara, secciones 8.2 y 8.5, corte C4): la explicación en texto para
+// Google y para quien prefiere leer. Cómo funciona, Gratis y Premium, la próxima clase, Quién te acompaña y Para empresas.
+// Precios de premium.ts y la clase de clase-abierta.ts. Nada se escribe a mano.
+import { PRECIO_PREMIUM } from "../../lib/premium.ts";
+import { formato } from "../../lib/pagos-teams.ts";
+import { claseAbierta } from "../../data/clase-abierta.ts";
+
+const clase = claseAbierta();
+const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
+const pasos = [
+  { t: "Eliges qué resolver", d: "Respondes cinco preguntas y te mostramos por dónde empezar." },
+  { t: "Lo haces con tu trabajo", d: "Cada paso trae el prompt y un ejemplo para probarlo con tu propio material. Tu avance queda guardado." },
+  { t: "Lo resuelves en vivo", d: "En las sesiones con Pablo llevas tu caso y sales con el siguiente paso." },
+];
+const gratis = ["Los pasos gratis de todos los caminos.", "Las sesiones gratis en vivo.", "Prompts y guías."];
+const premium = ["Todo el contenido de pago de los caminos.", "Una sesión en vivo con Pablo cada semana, solo para Premium.", "Las grabaciones de todas las sesiones."];
+const contenedor = "mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 py-12 sm:px-6 sm:py-14";
+const h2 = "text-2xl font-extrabold tracking-[-0.6px] text-v2-texto sm:text-[28px]";
+const boton = "inline-flex min-h-11 items-center justify-center self-start rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const evento = (b: string) => `if (window.posthog) { window.posthog.capture('cta_click', { boton: '${b}', pagina: 'inicio', lugar: 'debajo-del-chat' }); }`;
+---
+
+<section aria-labelledby="t-como-funciona">
+  <div class={contenedor}>
+    <h2 id="t-como-funciona" class={h2}>Cómo funciona</h2>
+    <ol class="grid gap-4 md:grid-cols-3">
+      {pasos.map((p, i) => (
+        <li class="flex flex-col gap-2 rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo p-[22px]">
+          <span class="text-[13px] font-bold text-v2-accion">{i + 1}</span>
+          <h3 class="text-lg font-bold text-v2-texto">{p.t}</h3>
+          <p class="text-[15px] leading-[22px] text-v2-cuerpo">{p.d}</p>
+        </li>
+      ))}
+    </ol>
+    <a href="/empezar" class={boton} onclick={evento("empieza-gratis-como-funciona")}>Empieza gratis</a>
+  </div>
+</section>
+
+<section aria-labelledby="t-gratis-premium" class="border-y-[0.8px] border-v2-borde bg-v2-superficie">
+  <div class={contenedor}>
+    <h2 id="t-gratis-premium" class={h2}>Gratis y Premium</h2>
+    <div class="grid gap-4 md:grid-cols-2">
+      <div class="flex flex-col gap-2.5 rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo p-6">
+        <h3 class="text-xl font-extrabold text-v2-texto">Gratis</h3>
+        <ul class="list-disc pl-5 text-[15px] leading-[26px] text-v2-texto">
+          {gratis.map((g) => <li>{g}</li>)}
+        </ul>
+        <a href="/empezar" class={`${boton} mt-auto`} onclick={evento("empieza-gratis-gratis-premium")}>Empieza gratis</a>
+      </div>
+      <div class="flex flex-col gap-2.5 rounded-2xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-6">
+        <h3 class="text-xl font-extrabold text-v2-texto">Premium, {precioPremium}</h3>
+        <ul class="list-disc pl-5 text-[15px] leading-[26px] text-v2-texto">
+          {premium.map((g) => <li>{g}</li>)}
+        </ul>
+        <p class="text-sm leading-5 text-v2-texto">También puedes abrir un mes con los puntos que ganas invitando a otras personas.</p>
+        <a
+          href="/premium?desde=inicio"
+          class="mt-auto inline-flex min-h-11 items-center justify-center self-start rounded-full bg-v2-pago-boton px-6 text-base font-bold text-v2-pago-boton-texto"
+          onclick={evento("ver-premium")}
+        >Ver Premium</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="t-proxima-sesion">
+  <div class={`${contenedor} gap-3`}>
+    <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">{clase ? "Próxima sesión gratis en vivo" : "Sesiones en vivo"}</span>
+    <h2 id="t-proxima-sesion" class={h2}>{clase ? clase.titulo : "Aprende en vivo con Pablo"}</h2>
+    <p class="text-base leading-6 text-v2-cuerpo">
+      {clase ? `${clase.cuando} Ven con una tarea que repites cada semana.` : "Clases cortas para aplicar IA a tu trabajo. En vivo son gratis."} Las sesiones Premium son todos los miércoles a las 7 p. m. hora de Colombia.
+    </p>
+    <a
+      href="/clases"
+      class="inline-flex min-h-11 items-center justify-center self-start rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion hover:bg-v2-marca-tinte"
+      onclick={evento(clase ? "anotarme-clase" : "avisarme")}
+    >
+      {clase ? "Anotarme" : "Avisarme"}<span class="sr-only">&nbsp;{clase ? `a la clase ${clase.titulo}` : "de la próxima clase"}</span>
+    </a>
+  </div>
+</section>
+
+<section aria-labelledby="t-quien" class="border-t-[0.8px] border-v2-borde">
+  <div class="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-8 px-4 py-12 sm:px-6 sm:py-14">
+    <img src="/pablo-rios.jpeg" alt="Pablo Ríos" width="160" height="160" loading="lazy" class="h-[160px] w-[160px] flex-none rounded-full border-[0.8px] border-v2-borde object-cover object-top" />
+    <div class="flex min-w-0 flex-[1_1_420px] flex-col gap-2.5">
+      <h2 id="t-quien" class={h2}>Quién te acompaña</h2>
+      <p class="text-base leading-[26px] text-v2-texto">Soy Pablo Ríos. Llevo 13 años haciendo producto en startups de Latinoamérica y desde 2013 acompaño a otras personas a hacerlo mejor. Hoy ayudo a personas y equipos a usar la IA en su trabajo diario, y las sesiones en vivo las doy yo.</p>
+      <a href="/sobre-pablo" class="inline-flex min-h-11 items-center self-start font-bold text-v2-accion" onclick={evento("conoce-mi-historia")}>Conoce mi historia ›</a>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="t-para-empresas" class="bg-v2-marca-texto">
+  <div class="mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-between gap-4 px-4 py-10 sm:px-6">
+    <h2 id="t-para-empresas" class="sr-only">Para empresas</h2>
+    <p class="min-w-0 flex-[1_1_520px] text-lg leading-7 text-v2-accion-texto">¿Quieres que todo tu equipo lo use? Armamos con tu equipo un plan por área con las cuentas de IA que ya tienen, y cada mejora queda medida en horas.</p>
+    <a href="/empresas" class="inline-flex min-h-11 items-center justify-center rounded-full bg-v2-fondo px-6 text-base font-bold text-v2-marca-texto" onclick={evento("ver-planes-empresas")}>Ver los planes para empresas</a>
+  </div>
+</section>

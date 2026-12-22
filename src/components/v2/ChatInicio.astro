@@ -1,0 +1,396 @@
+---
+// Inicio en chat para quien llega sin sesión (Notion, Propuesta · Landing clara, sección 8, corte C1 con las ramas del prototipo).
+// Chat guiado con botones: las respuestas están en src/data/inicio-chat.ts y no gastan IA. La caja de texto abre a Lucki,
+// la burbuja de siempre, que responde con el contenido de la web. Sin JavaScript se ven el saludo y los botones como enlaces.
+// Las tarjetas toman sus datos de las fuentes de siempre: caminos, premium.ts, pagos-teams.ts, empresas-teams.ts y clase-abierta.ts.
+import { CAMINOS, pasosGratis, textoPasosGratis, urlCamino, type Camino } from "../../data/caminos.ts";
+import { CAMINO_CLAUDE, CAMINO_EVIDENCIA } from "../../data/caminos-con-ejemplos.ts";
+import { SEGMENTOS } from "../../data/ruta-personas.ts";
+import { PLANES } from "../../data/empresas-teams.ts";
+import { claseAbierta } from "../../data/clase-abierta.ts";
+import { PRECIO_PREMIUM, monedaDe } from "../../lib/premium.ts";
+import { formato, PRECIO_PLAN } from "../../lib/pagos-teams.ts";
+import CasillaAutorizacion from "./CasillaAutorizacion.astro";
+import { etiquetas, nodos, OPCIONES_INICIO, SALUDO_PERSONAS, type DatosChat, type TarjetaCaminoChat } from "../../data/inicio-chat.ts";
+
+const porSlug = (slug: string) => CAMINOS.find((c) => c.slug === slug)!;
+const tarjeta = (c: Camino): TarjetaCaminoChat => {
+  const primero = pasosGratis(c)[0];
+  return {
+    slug: c.slug,
+    titulo: c.titulo,
+    trayecto: c.trayecto,
+    conteo: textoPasosGratis(pasosGratis(c).length),
+    numero: c.base ?? 1,
+    paso: primero?.titulo ?? "",
+    href: primero?.url || urlCamino(c),
+  };
+};
+const segmento = (clave: string) => SEGMENTOS.find((s) => s.clave === clave)!.texto;
+const clase = claseAbierta();
+const datos: DatosChat = {
+  caminos: {
+    pres: tarjeta(porSlug("presentaciones")),
+    info: tarjeta(porSlug("informacion-y-sintesis")),
+    claude: tarjeta(CAMINO_CLAUDE),
+    evid: tarjeta(CAMINO_EVIDENCIA),
+    carrera: tarjeta(porSlug("carrera-profesional")),
+  },
+  segmentos: { negocio: segmento("negocio"), empresa: segmento("empresa"), producto: segmento("producto"), buscando: segmento("buscando") },
+  hayClase: Boolean(clase),
+};
+const L = etiquetas(datos);
+const N = nodos(datos);
+const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"));
+const planes = PLANES.map((p) => ({
+  clave: p.clave,
+  nombre: p.clave === "en-vivo" ? "En vivo" : p.nombre,
+  precio: p.clave === "autonomo" || p.clave === "asincrono" ? `${formato(PRECIO_PLAN[p.clave][moneda], moneda)} al mes` : "Por conversación",
+  linea: p.clave === "autonomo" ? "La plataforma para que tu equipo avance solo." : p.clave === "asincrono" ? "La plataforma con revisiones de Pablo." : "Pablo acompaña a tu equipo en sesiones.",
+  destacado: p.recomendado,
+}));
+const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
+// Sin JavaScript los cuatro botones del saludo llevan a la página que responde lo mismo.
+const sinJs: Record<string, string> = { resolver: "/empezar", como: "/empezar", cuanto: "/premium", equipo: "/empresas" };
+const chip =
+  "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-4 text-[15px] font-semibold text-v2-accion transition-colors duration-150 hover:border-v2-accion hover:bg-v2-marca-tinte";
+const boton =
+  "inline-flex min-h-11 items-center justify-center self-start rounded-full bg-v2-accion px-5 text-[15px] font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-v2-fondo px-4 py-3 text-base leading-6 text-v2-texto";
+const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
+---
+
+<section id="caminos" aria-labelledby="t-inicio" class="scroll-mt-6 border-b-[0.8px] border-v2-borde bg-v2-superficie" data-accion-principal>
+  <div class="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 pb-10 pt-10 sm:px-6 sm:pt-12">
+    <h1 id="t-inicio" class="text-center text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px] sm:tracking-[-1px]" data-chat-titulo>
+      Aprende a usar la IA en el trabajo que ya haces.
+    </h1>
+
+    <div
+      class="flex flex-col gap-3.5"
+      role="log"
+      aria-live="polite"
+      aria-label="Conversación con Lucki"
+      data-chat-log
+      data-nodos={JSON.stringify(N)}
+      data-etiquetas={JSON.stringify(L)}
+      data-inicio={JSON.stringify(OPCIONES_INICIO)}
+    >
+      {SALUDO_PERSONAS.map((t, i) => (
+        <div class="flex items-start gap-2.5" data-saludo>
+          {i === 0 ? (
+            <span aria-hidden="true" class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-v2-accion text-[15px] font-extrabold text-v2-accion-texto">L</span>
+          ) : (
+            <span aria-hidden="true" class="w-9 flex-none"></span>
+          )}
+          <div class="flex max-w-[85%] flex-col gap-1">
+            {i === 0 && <span class="text-xs font-semibold text-v2-suave">Lucki, asistente con IA de LuciRMe AI</span>}
+            <p class={burbuja}>{t}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <div class="flex flex-wrap gap-2 sm:pl-[46px]" role="group" aria-label="Respuestas" data-chat-opciones>
+      {OPCIONES_INICIO.map((o) => (
+        <a href={sinJs[o]} class={chip} data-opcion={o}>{L[o]}</a>
+      ))}
+    </div>
+
+    <form class="flex gap-2 sm:pl-[46px]" data-chat-caja>
+      <label for="inicio-chat-texto" class="sr-only">Escríbele a Lucki</label>
+      <input
+        id="inicio-chat-texto"
+        type="text"
+        maxlength="500"
+        autocomplete="off"
+        placeholder="O cuéntame qué haces en tu trabajo"
+        class="min-h-11 min-w-0 flex-1 rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-[18px] text-base text-v2-texto"
+        data-chat-campo
+      />
+      <button type="submit" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-v2-accion px-5 text-[15px] font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Enviar</button>
+    </form>
+    <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+      <button type="button" hidden class="inline-flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-v2-cuerpo hover:text-v2-texto" data-chat-reiniciar>Volver a empezar</button>
+      <a href="/recursos#banda-paso-a-paso" class="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-v2-cuerpo hover:text-v2-texto" data-chat-todos>Ver todos los caminos</a>
+    </div>
+  </div>
+
+  <!-- Moldes de las tarjetas. El script las copia dentro de la conversación. -->
+  <template data-molde="burbuja-lucki">
+    <div class="flex items-start gap-2.5">
+      <span aria-hidden="true" class="w-9 flex-none"></span>
+      <div class="flex max-w-[85%] min-w-0 flex-col gap-1" data-cuerpo></div>
+    </div>
+  </template>
+  <template data-molde="burbuja-persona">
+    <div class="flex justify-end">
+      <p class="max-w-[80%] rounded-[18px_18px_4px_18px] bg-v2-marca-texto px-4 py-2.5 text-base leading-6 text-v2-accion-texto" data-texto></p>
+    </div>
+  </template>
+  <template data-molde="texto">
+    <p class={burbuja} data-texto></p>
+  </template>
+  <template data-molde="camino">
+    <div class="flex w-full min-w-0 flex-col gap-2 rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo p-[18px] sm:min-w-[300px]">
+      <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Camino</span>
+      <span class="text-xl font-extrabold text-v2-texto" data-titulo></span>
+      <span class="text-[15px] text-v2-cuerpo" data-trayecto></span>
+      <span class="self-start rounded-full border-[0.8px] border-v2-exito-borde bg-v2-exito-fondo px-2.5 py-1 text-[13px] font-semibold text-v2-texto" data-conteo></span>
+      <span class="text-sm text-v2-texto" data-paso></span>
+      <a class={`${boton} mt-1`} data-boton></a>
+    </div>
+  </template>
+  <template data-molde="enlace">
+    <a class={boton} data-boton></a>
+  </template>
+  <template data-molde="premium">
+    <div class="flex w-full min-w-0 flex-col gap-2 rounded-2xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-[18px] sm:min-w-[300px]">
+      <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-pago-texto">Premium</span>
+      <span class="text-[22px] font-extrabold text-v2-texto">{precioPremium}</span>
+      <span class="text-[15px] text-v2-texto">Todo el contenido de pago, una sesión en vivo con Pablo cada semana y todas las grabaciones.</span>
+      <a href="/premium?desde=inicio-chat" class="mt-1 inline-flex min-h-11 items-center justify-center self-start rounded-full bg-v2-pago-boton px-5 text-[15px] font-bold text-v2-pago-boton-texto" data-final="ver-premium">Ver Premium</a>
+    </div>
+  </template>
+  <template data-molde="planes">
+    <div class="flex w-full min-w-0 flex-col gap-2.5">
+      <div class="grid gap-2.5 sm:grid-cols-3">
+        {planes.map((p) => (
+          <div class:list={["flex flex-col gap-1.5 rounded-[14px] border-[0.8px] p-3.5", p.destacado ? "border-v2-accion bg-v2-marca-tinte" : "border-v2-borde bg-v2-fondo"]}>
+            <span class="text-[15px] font-extrabold text-v2-texto">{p.nombre}</span>
+            <span class="text-lg font-extrabold text-v2-accion">{p.precio}</span>
+            <span class="text-[13px] leading-5 text-v2-cuerpo">{p.linea}</span>
+          </div>
+        ))}
+      </div>
+      <span class="text-[13px] text-v2-cuerpo">Los planes no incluyen licencias de IA. Hasta 10 personas incluidas.</span>
+      <a href="/empresas/empezar" class={boton} data-final="empezar-con-mi-equipo">Empezar con mi equipo</a>
+    </div>
+  </template>
+  <template data-molde="sesion">
+    <div class="flex w-full min-w-0 flex-col gap-2.5 rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo p-[18px] sm:min-w-[300px]">
+      <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">{clase ? "Próxima sesión gratis en vivo" : "Sesiones gratis en vivo"}</span>
+      {clase && <span class="text-xl font-extrabold text-v2-texto">{clase.titulo}</span>}
+      <span class="text-[15px] text-v2-cuerpo">{clase ? `${clase.cuando} Ven con una tarea que repites cada semana.` : "Clases cortas con Pablo para aplicar IA a tu trabajo."}</span>
+      <form novalidate class="flex flex-col gap-3" data-sesion-form data-clase={clase?.slug ?? ""}>
+        <div class="flex flex-col gap-1.5">
+          <label data-para="correo" class="text-sm font-semibold text-v2-texto">Tu correo</label>
+          <input data-id="correo" type="email" name="email" autocomplete="email" placeholder="tu@correo.com" class={campo} />
+          <p data-id="correo-error" class="hidden text-sm text-v2-error">Escribe un correo válido.</p>
+        </div>
+        <CasillaAutorizacion id="inicio-sesion-autorizo" clave="clases" />
+        <button type="submit" class={`${boton} cursor-pointer disabled:cursor-wait disabled:opacity-70`}>{clase ? "Anotarme" : "Avisarme"}</button>
+        <p data-id="fallo" class="hidden text-sm text-v2-error" role="alert"></p>
+      </form>
+      <p hidden role="status" class="text-[15px] font-semibold text-v2-texto" data-sesion-listo>
+        {clase ? "Listo, quedaste en la lista. Antes de la clase te escribimos con el enlace." : "Listo, te avisamos cuando abramos la próxima clase."}
+      </p>
+      <span class="text-[13px] text-v2-cuerpo">Las sesiones Premium son todos los miércoles a las 7 p. m. hora de Colombia.</span>
+    </div>
+  </template>
+</section>
+
+<script is:inline>
+  (function () {
+    var log = document.querySelector("[data-chat-log]");
+    if (!log) return;
+    var N = JSON.parse(log.getAttribute("data-nodos"));
+    var L = JSON.parse(log.getAttribute("data-etiquetas"));
+    var INICIO = JSON.parse(log.getAttribute("data-inicio"));
+    var opciones = document.querySelector("[data-chat-opciones]");
+    var reiniciar = document.querySelector("[data-chat-reiniciar]");
+    var caja = document.querySelector("[data-chat-caja]");
+    var campo = document.querySelector("[data-chat-campo]");
+    var titulo = document.querySelector("[data-chat-titulo]");
+    var TITULO = { personas: titulo.textContent.trim(), empresas: "Que tu equipo use la IA todos los días, y que se note en las horas." };
+    var PISTA = { personas: "O cuéntame qué haces en tu trabajo", empresas: "O cuéntame qué hace tu empresa" };
+    // Como en el prototipo, la conversación de empresas cambia el título y la pista de la caja.
+    var cambiarPublico = function (p) { publico = p; titulo.textContent = TITULO[p]; campo.placeholder = PISTA[p]; };
+    var publico = "personas";
+    var pasos = 0;
+    var copias = 0;
+    var claseChip = opciones.firstElementChild ? opciones.firstElementChild.className : "";
+    var ph = function (evento, props) { if (window.posthog) window.posthog.capture(evento, props); };
+    var molde = function (nombre) { return document.querySelector('template[data-molde="' + nombre + '"]').content.firstElementChild.cloneNode(true); };
+
+    function burbujaLucki(nodo) {
+      var b = molde("burbuja-lucki");
+      b.querySelector("[data-cuerpo]").appendChild(nodo);
+      log.appendChild(b);
+    }
+
+    function tarjeta(m, opcion) {
+      if (m.texto !== undefined) {
+        var t = molde("texto");
+        t.textContent = m.texto;
+        return t;
+      }
+      if (m.tarjeta === "camino") {
+        var c = molde("camino");
+        var k = m.camino;
+        c.querySelector("[data-titulo]").textContent = k.titulo;
+        c.querySelector("[data-trayecto]").textContent = k.trayecto;
+        c.querySelector("[data-conteo]").textContent = k.conteo;
+        var p = c.querySelector("[data-paso]");
+        if (k.paso) p.textContent = "Paso " + k.numero + ". " + k.paso; else p.remove();
+        var a = c.querySelector("[data-boton]");
+        a.href = k.href;
+        a.textContent = "Empezar el paso " + k.numero + " gratis";
+        a.setAttribute("data-final", "empezar-paso");
+        a.setAttribute("data-camino", k.slug);
+        return c;
+      }
+      if (m.tarjeta === "enlace") {
+        var e = molde("enlace");
+        e.href = m.href;
+        e.textContent = m.boton;
+        e.setAttribute("data-final", m.clave);
+        return e;
+      }
+      if (m.tarjeta === "sesion") {
+        var s = molde("sesion");
+        // Cada copia lleva sus propios id para que las etiquetas y los avisos apunten a su campo.
+        copias += 1;
+        var suf = "-" + copias;
+        s.querySelectorAll("[id]").forEach(function (x) {
+          var viejo = x.id;
+          x.id = viejo + suf;
+          s.querySelectorAll('[for="' + viejo + '"]').forEach(function (l) { l.setAttribute("for", viejo + suf); });
+          s.querySelectorAll('[aria-describedby="' + viejo + '"]').forEach(function (l) { l.setAttribute("aria-describedby", viejo + suf); });
+        });
+        s.querySelectorAll("[data-id]").forEach(function (x) { x.id = "inicio-sesion-" + x.getAttribute("data-id") + suf; });
+        var correo = s.querySelector('[data-id="correo"]');
+        s.querySelector('[data-para="correo"]').setAttribute("for", correo.id);
+        correo.setAttribute("aria-describedby", "inicio-sesion-correo-error" + suf);
+        activarSesion(s);
+        return s;
+      }
+      return molde(m.tarjeta);
+    }
+
+    function activarSesion(s) {
+      var form = s.querySelector("[data-sesion-form]");
+      var correo = form.querySelector('input[type="email"]');
+      var errorCorreo = form.querySelector('[data-id="correo-error"]');
+      var autorizo = form.querySelector('input[name="autorizo"]');
+      var errorAut = form.querySelector("[data-error-autorizacion]");
+      var fallo = form.querySelector('[data-id="fallo"]');
+      var listo = s.querySelector("[data-sesion-listo]");
+      var enviar = form.querySelector('button[type="submit"]');
+      var marcar = function (el, aviso, on) {
+        el.setAttribute("aria-invalid", on ? "true" : "false");
+        aviso.classList.toggle("hidden", !on);
+        aviso.classList.toggle("flex", on && aviso === errorAut);
+      };
+      autorizo.addEventListener("change", function () { marcar(autorizo, errorAut, false); });
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var valor = correo.value.trim();
+        var bien = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor);
+        marcar(correo, errorCorreo, !bien);
+        if (!bien) { correo.focus(); return; }
+        if (!autorizo.checked) { marcar(autorizo, errorAut, true); autorizo.focus(); return; }
+        fallo.classList.add("hidden");
+        enviar.disabled = true;
+        fetch("/api/lista-espera-clases", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: valor, temas: [], autorizo: true }),
+        })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (d) {
+            if (d && d.ok) {
+              ph("avisarme_clase", { temas: "sin_tema", clase: form.getAttribute("data-clase") || "ninguna", lugar: "inicio-chat" });
+              form.hidden = true;
+              listo.hidden = false;
+              listo.setAttribute("tabindex", "-1");
+              listo.focus();
+            } else if (d && d.campo === "autorizo") {
+              marcar(autorizo, errorAut, true); autorizo.focus();
+            } else if (d && d.campo === "email") {
+              marcar(correo, errorCorreo, true); correo.focus();
+            } else {
+              fallo.textContent = (d && d.error) || "No pudimos registrar tu correo. Intenta de nuevo.";
+              fallo.classList.remove("hidden");
+            }
+          })
+          .catch(function () {
+            fallo.textContent = "No pudimos registrar tu correo. Intenta de nuevo.";
+            fallo.classList.remove("hidden");
+          })
+          .then(function () { enviar.disabled = false; });
+      });
+    }
+
+    function pintarOpciones(lista) {
+      opciones.innerHTML = "";
+      lista.forEach(function (o) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = claseChip + " cursor-pointer";
+        b.textContent = L[o];
+        b.setAttribute("data-opcion", o);
+        opciones.appendChild(b);
+      });
+    }
+
+    function elegir(o) {
+      var n = N[o];
+      if (!n) return;
+      pasos += 1;
+      if (n.publico !== publico) cambiarPublico(n.publico);
+      ph("inicio_chat_opcion", { opcion: o, publico: publico, paso: pasos });
+      var yo = molde("burbuja-persona");
+      yo.querySelector("[data-texto]").textContent = L[o];
+      log.appendChild(yo);
+      n.mensajes.forEach(function (m) { burbujaLucki(tarjeta(m, o)); });
+      pintarOpciones(n.opciones);
+      reiniciar.hidden = false;
+      var primero = opciones.querySelector("button");
+      if (primero) primero.focus({ preventScroll: true });
+      var ultimo = log.lastElementChild;
+      var quieto = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (ultimo) ultimo.scrollIntoView({ block: "nearest", behavior: quieto ? "auto" : "smooth" });
+    }
+
+    // Los botones del saludo son enlaces sin JavaScript. Con JavaScript responden en el chat.
+    opciones.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-opcion]");
+      if (!b) return;
+      ev.preventDefault();
+      elegir(b.getAttribute("data-opcion"));
+    });
+    log.addEventListener("click", function (ev) {
+      var a = ev.target.closest("[data-final]");
+      if (!a) return;
+      ph("cta_click", { boton: a.getAttribute("data-final"), pagina: "inicio", lugar: "chat", publico: publico, camino: a.getAttribute("data-camino") || undefined });
+    });
+    reiniciar.addEventListener("click", function () {
+      log.querySelectorAll(":scope > :not([data-saludo])").forEach(function (x) { x.remove(); });
+      cambiarPublico("personas");
+      pintarOpciones(INICIO);
+      reiniciar.hidden = true;
+      ph("inicio_chat_reiniciar", { paso: pasos });
+      var primero = opciones.querySelector("button");
+      if (primero) primero.focus();
+    });
+    document.querySelector("[data-chat-todos]").addEventListener("click", function () {
+      ph("cta_click", { boton: "ver-todos-los-caminos", pagina: "inicio", lugar: "chat" });
+    });
+    // La caja abre a Lucki, la burbuja de siempre, con lo que la persona escribió.
+    caja.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var texto = campo.value.trim();
+      if (!texto) { campo.focus(); return; }
+      ph("cta_click", { boton: "preguntar-a-lucki", pagina: "inicio", lugar: "chat", publico: publico });
+      var abrir = document.querySelector(".chat-c__abrir");
+      var entrada = document.getElementById("chat-c-entrada");
+      if (!abrir || !entrada || !entrada.form) return;
+      if (abrir.getAttribute("aria-expanded") !== "true") abrir.click();
+      entrada.value = texto;
+      entrada.dispatchEvent(new Event("input", { bubbles: true }));
+      entrada.form.requestSubmit();
+      campo.value = "";
+    });
+  })();
+</script>

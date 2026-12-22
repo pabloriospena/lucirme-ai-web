@@ -1,6 +1,7 @@
 ---
 // Inicio de la web nueva (Web v2). Un solo trabajo: que la persona elija su camino.
-// Visitante (tableros 1A y 2A, 8 dic): la pregunta y los cinco caminos sin bajar, Lucki, la trayectoria de Pablo y Lo que viene.
+// Visitante, desde el 21 dic 2026: el inicio en chat con Lucki y debajo la explicación en texto (Notion, Propuesta · Landing
+// clara, sección 8; ChatInicio y ExplicacionInicio). Lo de antes para visitantes sigue en el historial de git.
 // Con cuenta: Continúa donde ibas arriba, Tus caminos con progreso y columna fija con Tu avance. En móvil, barra inferior.
 // La portada anterior sigue en el historial de git y en src/pages/_inicio-anterior.astro (Astro no la publica).
 import LayoutV2 from "../layouts/LayoutV2.astro";
@@ -11,6 +12,8 @@ import CaminosInicio from "../components/v2/CaminosInicio.astro";
 import ContinuaCamino from "../components/v2/ContinuaCamino.astro";
 import RachaPuntos from "../components/v2/RachaPuntos.astro";
 import BarraContinuar from "../components/v2/BarraContinuar.astro";
+import ChatInicio from "../components/v2/ChatInicio.astro";
+import ExplicacionInicio from "../components/v2/ExplicacionInicio.astro";
 import { BANDAS } from "../data/recursos.ts";
 import { CAMINOS, pasosGratis } from "../data/caminos.ts";
 import { POSES } from "../data/personaje.ts";
@@ -43,9 +46,19 @@ const clase = claseAbierta();
 
 <LayoutV2
   title="LuciRMe AI | Aprende a usar IA en tu trabajo"
-  description="Elige tu camino para aplicar la inteligencia artificial a lo que haces cada día, con Pablo Ríos."
+  description={conCuenta ? "Elige tu camino para aplicar la inteligencia artificial a lo que haces cada día, con Pablo Ríos." : "Aprende a usar la IA en el trabajo que ya haces, con caminos cortos y gratis y sesiones en vivo con Pablo Ríos."}
   sesion={sesion}
 >
+  {!conCuenta && (
+    <main>
+      <ChatInicio />
+      <ExplicacionInicio />
+      <div class="mx-auto w-full max-w-[1120px] px-4 py-10 sm:px-6">
+        <SigueEnRedes posicion="inicio" />
+      </div>
+    </main>
+  )}
+  {conCuenta && (
   <main class:list={["px-4 pt-2 sm:px-6", hayContinuar ? "pb-28 lg:pb-14" : "pb-14"]}>
     <div class:list={["mx-auto flex w-full max-w-[1200px] flex-col gap-8", avance && "lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:items-start"]}>
       {hayContinuar && sigue && (
@@ -199,6 +212,7 @@ const clase = claseAbierta();
 
     </div>
   </main>
+  )}
 
   {hayContinuar && sigue && <BarraContinuar numero={sigue.numero} titulo={sigue.paso.titulo} href={sigue.paso.url} />}
 
