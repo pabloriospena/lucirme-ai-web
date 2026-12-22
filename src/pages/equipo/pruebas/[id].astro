@@ -1,0 +1,134 @@
+---
+// Un proyecto para probar, para Pablo: respuestas, quitar puntos, copiar y editar. Solo para quien administra.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import FormPrueba from "../../../components/equipo/FormPrueba.astro";
+import { AFECTA, hayEjemplos, LOGRADO, PREGUNTA_ANTES, PREGUNTAS, PRUEBAS_EJEMPLO, type Prueba } from "../../../data/pruebas.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { esAdmin } from "../../../lib/portal.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { capturar } from "../../../lib/medicion.ts";
+import {
+  anular, comoTexto, guardarPrueba, informeDeEmpresa, listarPruebas, respuestasDe, sinEnviar, type RespuestaAdmin,
+} from "../../../lib/pruebas.ts";
+import { campo, enlace, fecha, seccion, secundario, titulo } from "../../../lib/portal-vista.ts";
+
+const id = Astro.params.id ?? "";
+const muestra = hayEjemplos() && Astro.url.searchParams.get("muestra") === "si";
+let prueba: Prueba | undefined;
+let lista: RespuestaAdmin[] = [];
+let pendientes = 0;
+let aviso = Astro.url.searchParams.has("guardado") ? "Guardado." : "";
+let error = "";
+let escrito: FormData | undefined;
+
+if (muestra) {
+  prueba = PRUEBAS_EJEMPLO.find((p) => p.slug === id);
+  pendientes = 2;
+  lista = [{
+    id: "ejemplo", nombre: "Persona de ejemplo", correo: "persona@ejemplo.com", nota: 4, puntos: 100, estado: "valida", motivo: null,
+    correcciones: 0, congelada: false, enviadaEn: new Date().toISOString(),
+    antes: "El lunes pasado, lo armé a mano en una hoja y me tomó casi una hora.",
+    respuestas: {
+      paraQue: "Para pasar de notas sueltas a una agenda con tiempos sin armarla a mano.", logrado: "a-medias",
+      freno: "Al pegar las notas no supe si debía ordenar los temas antes o no.",
+      esperabas: "Esperaba que me preguntara cuánto dura la reunión antes de repartir los tiempos.", afecta: "poco",
+      cinco: "Que pregunte la duración y quién participa antes de armar la agenda.", propias: (prueba?.preguntas ?? []).map(() => "Hoy lo hago en una hoja de cálculo que comparto con mi equipo."),
+    },
+  }];
+} else {
+  const persona = await personaPortal(Astro.locals);
+  if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${encodeURIComponent(`/equipo/pruebas/${id}`)}`);
+  if (!hayBaseDeDatos()) return new Response("No disponible", { status: 503 });
+  const db = sql();
+  if (!(await esAdmin(db, persona))) return new Response("No encontrado", { status: 404 });
+  prueba = (await listarPruebas(db)).find((p) => p.id === id);
+  if (prueba && Astro.request.method === "POST") {
+    const f = await Astro.request.formData();
+    if (f.get("accion") === "quitar") {
+      const respuesta = String(f.get("respuesta") ?? "");
+      const motivo = String(f.get("motivo") ?? "").trim().slice(0, 300);
+      const propia = (await respuestasDe(db, prueba.id)).some((r) => r.id === respuesta);
+      const r = propia && motivo ? await anular(db, respuesta, motivo) : undefined;
+      if (r) {
+        await capturar("prueba_anulada", r.usuarioId, { proyecto: prueba.slug, tipo: prueba.tipo });
+        aviso = r.canjesRevocados.length ? `Puntos quitados. Se retiró el acceso a ${r.canjesRevocados.join(", ")}.` : "Puntos quitados.";
+      } else aviso = "No se pudo. Escribe el motivo.";
+    } else {
+      escrito = f;
+      const r = await guardarPrueba(db, f, prueba.id);
+      if (r.ok) return Astro.redirect(`/equipo/pruebas/${prueba.id}?guardado=1`, 303);
+      error = r.error;
+    }
+  }
+  if (prueba) {
+    lista = await respuestasDe(db, prueba.id);
+    pendientes = await sinEnviar(db, prueba.id);
+  }
+}
+if (!prueba) return new Response("No encontrado", { status: 404 });
+const validas = lista.filter((r) => r.estado === "valida");
+const texto = comoTexto(prueba, lista);
+const informe = informeDeEmpresa(prueba, lista, pendientes);
+---
+
+<LayoutEquipo titulo={prueba.nombre} inicio="/equipo" miga="Gana puntos">
+  <a href={muestra ? "/equipo/pruebas?muestra=si" : "/equipo/pruebas"} class={enlace}>‹ Gana puntos</a>
+  <h1 class={titulo}>{prueba.nombre}</h1>
+  {muestra && <p role="note" class="text-sm font-semibold text-v2-suave">Vista de ejemplo del panel. No guarda nada.</p>}
+  {aviso && <p role="status" class="text-v2-cuerpo">{aviso}</p>}
+  <p class="text-v2-cuerpo">
+    {validas.length} respuestas válidas. {pendientes} personas empezaron y no enviaron.
+    {validas.length > 0 && ` Nota promedio ${(validas.reduce((s, r) => s + r.nota, 0) / validas.length).toLocaleString("es-CO", { maximumFractionDigits: 1 })} de 5.`}
+  </p>
+  <div class="flex flex-wrap gap-3">
+    <button type="button" class={`${secundario} cursor-pointer`} data-copiar={texto}>Copiar respuestas sin nombres</button>
+    {prueba.tipo === "patrocinado" && <button type="button" class={`${secundario} cursor-pointer`} data-copiar={informe}>Copiar informe para la empresa</button>}
+    <span role="status" class="self-center text-sm text-v2-cuerpo" data-copiado></span>
+  </div>
+
+  {lista.map((r) => (
+    <section class={seccion}>
+      <h2 class="text-lg font-bold">{r.nombre || r.correo}</h2>
+      <p class="text-sm text-v2-suave">
+        {r.correo}. {fecha(r.enviadaEn)}. Nota {r.nota} de 5.
+        {r.estado === "anulada" ? ` Sin puntos. ${r.motivo}` : r.congelada ? " Puntos en revisión." : ` ${r.puntos} puntos.`}
+        {r.correcciones > 0 && " Corregida."}
+      </p>
+      <dl class="flex flex-col gap-2 text-sm">
+        {[
+          [PREGUNTA_ANTES, r.antes], [PREGUNTAS.paraQue, r.respuestas.paraQue], [PREGUNTAS.logrado, LOGRADO[r.respuestas.logrado]],
+          [PREGUNTAS.freno, r.respuestas.freno], [PREGUNTAS.esperabas, r.respuestas.esperabas], [PREGUNTAS.afecta, AFECTA[r.respuestas.afecta]],
+          [PREGUNTAS.cinco, r.respuestas.cinco], ...prueba.preguntas.map((q, i) => [q, r.respuestas.propias[i] ?? ""]),
+        ].filter(([, a]) => a).map(([q, a]) => (
+          <div><dt class="font-semibold">{q}</dt><dd class="whitespace-pre-line text-v2-cuerpo">{a}</dd></div>
+        ))}
+      </dl>
+      {r.estado === "valida" && (
+        <form method="post" class="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="accion" value="quitar" />
+          <input type="hidden" name="respuesta" value={r.id} />
+          <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">Motivo, la persona lo lee<input class={campo} name="motivo" required maxlength="300" /></label>
+          <button type="submit" class={secundario} disabled={muestra}>Quitar puntos</button>
+        </form>
+      )}
+    </section>
+  ))}
+
+  <section class={seccion} aria-labelledby="t-editar">
+    <h2 id="t-editar" class="text-lg font-bold">Editar o cerrar</h2>
+    {error && <p role="alert" class="text-sm font-semibold text-v2-error">{error}</p>}
+    <FormPrueba prueba={prueba} escrito={error ? escrito : undefined} boton="Guardar" desactivado={muestra} />
+  </section>
+  <script is:inline>
+    (function () {
+      var aviso = document.querySelector("[data-copiado]");
+      document.querySelectorAll("[data-copiar]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          navigator.clipboard.writeText(b.getAttribute("data-copiar")).then(
+            function () { aviso.textContent = "Copiado."; },
+            function () { aviso.textContent = "No se pudo copiar."; });
+        });
+      });
+    })();
+  </script>
+</LayoutEquipo>

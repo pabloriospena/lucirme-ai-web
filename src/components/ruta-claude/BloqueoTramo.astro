@@ -5,7 +5,7 @@ import { DESBLOQUEO_ACTIVO, type EstadoTramo } from "../../lib/tramo-pago.ts";
 import { COBRO_ACTUAL } from "../../lib/pagos/productos.ts";
 import { cobrosDe, nombreCobro } from "../../lib/pagos/formas.ts";
 import { SLUG_TRAMO_PAGO } from "../../lib/tramo-pago.ts";
-import { canjeDisponible, costoDe, faltan, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
+import { canjeDisponible, costoDe, faltan, PUNTOS_POR_INVITADO, pruebasSinUso } from "../../lib/puntos.ts";
 import ContadorPuntos from "../v2/ContadorPuntos.astro";
 import BotonCanje from "../v2/BotonCanje.astro";
 import LineaPremium from "../v2/LineaPremium.astro";
@@ -110,7 +110,7 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
         {canjeDisponible(slug) && alcanza && <BotonCanje slug={slug} puntos={costo} />}
         {canjeDisponible(slug) && !alcanza && (
           <p class="text-sm font-semibold text-v2-texto">
-            Te faltan {faltan(costo, estado.saldo)} puntos. Los ganas invitando a otras personas, avanzando en los caminos o siguiendo nuestras redes.
+            Te faltan {faltan(costo, estado.saldo)} puntos. Los ganas invitando a otras personas, avanzando en los caminos o siguiendo nuestras redes.{pruebasSinUso(costo, estado.saldo) > 0 && " Parte de lo que ganaste probando no cuenta aquí, porque este canje pide un mínimo de invitados."}
           </p>
         )}
         {enlace ? (

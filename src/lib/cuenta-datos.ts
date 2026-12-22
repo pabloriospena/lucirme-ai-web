@@ -47,6 +47,16 @@ const canjesDe = async (db: Db, clerkUserId: string) => {
   return db`select c.contenido_slug, c.puntos_invitacion, c.puntos_aprendizaje, c.created_at from canjes c join usuarios u on u.id = c.usuario_id where u.clerk_user_id = ${clerkUserId}`;
 };
 
+// Gana puntos (db/030). Las respuestas se borran solas con la cuenta.
+const pruebasDe = async (db: Db, clerkUserId: string) => {
+  if (!(await db`select to_regclass('prueba_respuestas') is not null as hay`)[0]?.hay) return [];
+  return db`
+    select p.nombre as proyecto, i.antes, i.empezada_at, r.respuestas, r.nota, r.puntos, r.estado, r.enviada_at
+    from prueba_inicios i join usuarios u on u.id = i.usuario_id join pruebas p on p.id = i.prueba_id
+    left join prueba_respuestas r on r.prueba_id = i.prueba_id and r.usuario_id = i.usuario_id
+    where u.clerk_user_id = ${clerkUserId} order by i.empezada_at`;
+};
+
 // correos: solo los verificados de la cuenta, para no entregar datos de otra persona.
 export const exportarDatos = async (db: Db, clerkUserId: string, correos: string[]) => {
   const lista = correos.map((c) => c.toLowerCase());
@@ -65,6 +75,7 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     progreso,
     puntos: logros,
     canjes: await canjesDe(db, clerkUserId),
+    pruebas: await pruebasDe(db, clerkUserId),
     accesos,
     personasInvitadas: (invitaciones[0]?.n as number) ?? 0,
     casillas,

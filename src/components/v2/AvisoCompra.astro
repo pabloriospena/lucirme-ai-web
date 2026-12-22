@@ -6,7 +6,7 @@ import ContadorPuntos from "./ContadorPuntos.astro";
 import BotonCanje from "./BotonCanje.astro";
 import LineaPremium from "./LineaPremium.astro";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
-import { canjeDisponible, costoDe, faltan } from "../../lib/puntos.ts";
+import { canjeDisponible, costoDe, faltan, pruebasSinUso } from "../../lib/puntos.ts";
 import { enlaceDeHotmartValido } from "../../lib/pagos/disponible.ts";
 import { cobrosDe } from "../../lib/pagos/formas.ts";
 import { ARCHIVOS_PAGO, archivoListo } from "../../lib/pagos/archivos-pago.ts";
@@ -82,7 +82,7 @@ const falta = costo && saldo ? faltan(costo, saldo) : undefined;
           {falta === 0 ? (
             <BotonCanje slug={recurso} puntos={costo} />
           ) : (
-            <p class="text-sm leading-5 text-v2-cuerpo">Te faltan {falta} puntos. Los ganas invitando a otras personas, avanzando en los caminos o siguiendo nuestras redes.</p>
+            <p class="text-sm leading-5 text-v2-cuerpo">Te faltan {falta} puntos. Los ganas invitando a otras personas, avanzando en los caminos o siguiendo nuestras redes.{saldo && costo && pruebasSinUso(costo, saldo) > 0 && " Parte de lo que ganaste probando no cuenta aquí, porque este canje pide un mínimo de invitados."}</p>
           )}
         </>
       )}

@@ -1,0 +1,61 @@
+---
+// Gana puntos, panel de Pablo: los proyectos y el formulario para crear uno. Solo para quien administra.
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import FormPrueba from "../../../components/equipo/FormPrueba.astro";
+import { hayEjemplos, PRUEBAS_EJEMPLO, type Prueba } from "../../../data/pruebas.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { esAdmin } from "../../../lib/portal.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import { guardarPrueba, hayPruebas, listarPruebas, vencida } from "../../../lib/pruebas.ts";
+import { clasePastilla, enlace, seccion, titulo } from "../../../lib/portal-vista.ts";
+
+// ?muestra=si enseña el panel con ejemplos, solo en vista previa. No lee ni guarda nada.
+const muestra = hayEjemplos() && Astro.url.searchParams.get("muestra") === "si";
+let lista: Prueba[] = PRUEBAS_EJEMPLO;
+let listo = true;
+let error = "";
+let escrito: FormData | undefined;
+if (!muestra) {
+  const persona = await personaPortal(Astro.locals);
+  if (!persona) return Astro.redirect("/v2/entrar?redirect_url=/equipo/pruebas");
+  if (!hayBaseDeDatos()) return new Response("No disponible", { status: 503 });
+  const db = sql();
+  if (!(await esAdmin(db, persona))) return new Response("No encontrado", { status: 404 });
+  listo = await hayPruebas(db);
+  if (listo && Astro.request.method === "POST") {
+    escrito = await Astro.request.formData();
+    const r = await guardarPrueba(db, escrito);
+    if (r.ok) return Astro.redirect(`/equipo/pruebas/${r.id}?guardado=1`, 303);
+    error = r.error;
+  }
+  lista = await listarPruebas(db);
+}
+const nombreEstado = (p: Prueba) => (p.estado === "borrador" ? "Borrador" : p.estado === "cerrado" || vencida(p) ? "Cerrado" : "Abierto");
+---
+
+<LayoutEquipo titulo="Gana puntos" inicio="/equipo">
+  <h1 class={titulo}>Gana puntos</h1>
+  {muestra && <p role="note" class="text-sm font-semibold text-v2-suave">Vista de ejemplo del panel. No guarda nada.</p>}
+  {!listo && <p role="alert" class="text-v2-error">Faltan las tablas en la base de datos (db/030).</p>}
+  {lista.length === 0 && listo && <p class="text-v2-cuerpo">Todavía no hay proyectos. Crea el primero abajo.</p>}
+  {lista.map((p) => (
+    <section class={seccion}>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg font-bold">{p.nombre}</h2>
+        <span class={clasePastilla(nombreEstado(p) === "Abierto" ? "En curso" : "")}>{nombreEstado(p)}</span>
+      </div>
+      <p class="text-sm text-v2-cuerpo">{p.tomados} de {p.cupo} cupos. {p.notas} respuestas válidas{p.promedio !== null && `, nota ${p.promedio.toLocaleString("es-CO")} de 5`}.</p>
+      <div class="flex flex-wrap gap-x-4">
+        <a href={muestra ? `/equipo/pruebas/${p.slug}?muestra=si` : `/equipo/pruebas/${p.id}`} class={enlace}>Ver respuestas y editar</a>
+        {p.estado !== "borrador" && <a href={`/gana-puntos/${p.slug}`} class={enlace}>Ver la página</a>}
+      </div>
+    </section>
+  ))}
+  <section class={seccion} aria-labelledby="t-nuevo">
+    <h2 id="t-nuevo" class="text-lg font-bold">Proyecto nuevo</h2>
+    <p class="text-sm text-v2-cuerpo">Un proyecto de un cliente o de un aliado solo se publica con su sí.</p>
+    {error && <p role="alert" class="text-sm font-semibold text-v2-error">{error}</p>}
+    <FormPrueba escrito={error ? escrito : undefined} boton="Crear proyecto" desactivado={muestra} />
+  </section>
+  <a href="/equipo/puntos" class={enlace}>Ver puntos en revisión</a>
+</LayoutEquipo>

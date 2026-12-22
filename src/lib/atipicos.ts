@@ -2,7 +2,7 @@
 // los puntos atípicos; Pablo los libera o los revoca. Los límites son estimaciones iniciales que se afinan con casos reales.
 // No se detecta todavía: varias cuentas desde el mismo dispositivo o red, porque el sitio no guarda dispositivo ni red.
 import type { Db } from "./cuenta-datos.ts";
-import { PUNTOS_POR_INVITADO, hayPremiumConPuntos, saldoCrudo } from "./puntos.ts";
+import { PUNTOS_POR_INVITADO, hayPremiumConPuntos, hayPruebas, saldoCrudo } from "./puntos.ts";
 
 export const LIMITES = {
   primerPasoSegundos: 30,
@@ -13,7 +13,7 @@ export const LIMITES = {
   correosConMismoPatron: 3,
 } as const;
 
-type Origen = "invitacion" | "redes";
+type Origen = "invitacion" | "redes" | "prueba";
 
 /** Congela puntos. Lo que ya se liberó o revocó no se vuelve a congelar. Devuelve cuántos puntos nuevos quedaron congelados. */
 export const congelar = async (db: Db, usuarioId: string, origen: Origen, referencias: string[], motivo: string) => {
@@ -111,7 +111,12 @@ export const pendientes = async (db: Db): Promise<Congelado[]> => {
     from puntos_congelados c join usuarios u on u.id = c.usuario_id
     left join puntos_redes p on c.origen = 'redes' and p.id = c.referencia
     where c.estado = 'congelado' order by c.created_at`;
-  return filas.map((f) => ({ id: f.id, usuarioId: f.usuario_id, correo: f.email, origen: f.origen, motivo: f.motivo, puntos: f.puntos, creadoEn: String(f.created_at) }));
+  // Los de pruebas tienen su propio valor, en la respuesta.
+  const dePruebas = (await hayPruebas(db))
+    ? new Map((await db`select c.id, r.puntos from puntos_congelados c join prueba_respuestas r on r.id = c.referencia where c.origen = 'prueba' and c.estado = 'congelado'`)
+        .map((f) => [f.id as string, f.puntos as number]))
+    : new Map<string, number>();
+  return filas.map((f) => ({ id: f.id, usuarioId: f.usuario_id, correo: f.email, origen: f.origen, motivo: f.motivo, puntos: dePruebas.get(f.id) ?? f.puntos, creadoEn: String(f.created_at) }));
 };
 
 /**
@@ -121,23 +126,28 @@ export const pendientes = async (db: Db): Promise<Congelado[]> => {
 export const resolver = async (db: Db, id: string, decision: "liberar" | "revocar") => {
   const estado = decision === "liberar" ? "liberado" : "revocado";
   const f = await db`
-    update puntos_congelados set estado = ${estado}, resuelto_at = now() where id = ${id} and estado = 'congelado' returning usuario_id`;
+    update puntos_congelados set estado = ${estado}, resuelto_at = now() where id = ${id} and estado = 'congelado' returning usuario_id, origen, referencia`;
   if (!f[0]) return { ok: false as const, canjesRevocados: [] as string[] };
+  // Al revocar una prueba, la persona ve el motivo y puede corregir su respuesta una vez.
+  if (decision === "revocar" && f[0].origen === "prueba") {
+    await db`update prueba_respuestas set estado = 'anulada', motivo = 'La revisamos y no cumple las condiciones.' where id = ${f[0].referencia} and estado = 'valida'`;
+  }
   return { ok: true as const, canjesRevocados: decision === "revocar" ? await revocarCanjesSinRespaldo(db, f[0].usuario_id as string) : [] };
 };
 
-const revocarCanjesSinRespaldo = async (db: Db, usuarioId: string) => {
+export const revocarCanjesSinRespaldo = async (db: Db, usuarioId: string) => {
   const clerk = (await db`select clerk_user_id from usuarios where id = ${usuarioId}`)[0]?.clerk_user_id as string;
   const conPremium = await hayPremiumConPuntos(db);
   const revocados: string[] = [];
   for (;;) {
     const s = await saldoCrudo(db, clerk);
-    if (s.invitacion >= 0 && s.aprendizaje >= 0 && s.redes >= 0) return revocados;
+    if (s.invitacion >= 0 && s.aprendizaje >= 0 && s.redes >= 0 && s.invitacion + s.pruebas >= 0) return revocados;
     // El canje más reciente cae primero, sea un contenido o un mes de Premium pagado con puntos.
     const mes = conPremium ? (await db`
       select p.id, p.created_at > coalesce((select max(c.created_at) from canjes c where c.usuario_id = ${usuarioId} and c.revocado_at is null), '-infinity') as es_ultimo
       from premium_pagos p
-      where p.usuario_id = ${usuarioId} and p.revocado_at is null and p.puntos_invitacion + p.puntos_aprendizaje + p.puntos_redes > 0
+      where p.usuario_id = ${usuarioId} and p.revocado_at is null
+        and p.puntos_invitacion + p.puntos_aprendizaje + p.puntos_redes + coalesce((to_jsonb(p)->>'puntos_pruebas')::int, 0) > 0
       order by p.created_at desc limit 1`)[0] : undefined;
     if (mes?.es_ultimo) {
       await quitarMesPremium(db, usuarioId, mes.id as string);

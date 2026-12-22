@@ -1,0 +1,238 @@
+---
+// Un proyecto para probar, una sola acción por pantalla: responder lo de antes y tocar Probar, contar cómo fue y ver los puntos.
+// Se ve sin cuenta. La cuenta se pide al tocar Probar. Los ejemplos de la vista previa funcionan sin cuenta y no guardan nada.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import EtiquetaPrueba from "../../components/v2/EtiquetaPrueba.astro";
+import NotaPrueba from "../../components/v2/NotaPrueba.astro";
+import FormularioPrueba from "../../components/v2/FormularioPrueba.astro";
+import { hayEjemplos, MAX_CARACTERES, MIN_CARACTERES, PREGUNTA_ANTES, PRUEBAS_EJEMPLO, type Prueba } from "../../data/pruebas.ts";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { idClerk, RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
+import { usuarioId } from "../../lib/progreso-db.ts";
+import { personaDe } from "../../lib/cuenta-peticion.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+import { esAdmin } from "../../lib/portal.ts";
+import { capturar } from "../../lib/medicion.ts";
+import { contar } from "../../lib/limite.ts";
+import { leerSaldo, SIN_SALDO, type Saldo } from "../../lib/puntos.ts";
+import {
+  cuposLibres, empezar, enviar, errorTexto, estaAbierta, leerAntes, leerMia, leerRespuestas, listarPruebas, siguienteDesbloqueo,
+  type Errores, type Mia, type ResultadoEnvio,
+} from "../../lib/pruebas.ts";
+
+const slug = Astro.params.slug ?? "";
+const ruta = `/gana-puntos/${slug}`;
+let prueba: Prueba | undefined;
+if (hayBaseDeDatos()) prueba = (await listarPruebas(sql()).catch(() => [])).find((p) => p.slug === slug && p.estado !== "borrador");
+const ejemplo = !prueba && hayEjemplos();
+if (ejemplo) prueba = PRUEBAS_EJEMPLO.find((p) => p.slug === slug);
+if (!prueba) return new Response("No encontramos ese proyecto.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+
+const conSesion = !ejemplo && Boolean(idClerk(Astro.locals));
+const persona = conSesion ? await personaDe(Astro.locals) : undefined;
+let usuario: string | undefined;
+let mia: Mia = {};
+if (persona) {
+  usuario = await usuarioId({ clerkUserId: persona.clerkUserId, email: persona.email });
+  mia = await leerMia(sql(), prueba.id, usuario);
+}
+
+let errores: Errores = {};
+let aviso = "";
+let escrito: FormData | undefined;
+// Estado del recorrido de los ejemplos, que no se guarda.
+let empezadaEjemplo = false;
+let resultadoEjemplo: ResultadoEnvio | undefined;
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  escrito = f;
+  const accion = f.get("accion");
+  if (accion === "empezar") {
+    const antes = leerAntes(f);
+    if (errorTexto(antes)) errores.antes = errorTexto(antes);
+    if (f.get("autorizo") === null) errores.autorizo = "Marca la casilla para guardar tus respuestas.";
+    if (!Object.keys(errores).length) {
+      if (ejemplo) empezadaEjemplo = true;
+      else if (persona && usuario && estaAbierta(prueba) && cuposLibres(prueba) > 0) {
+        if (await empezar(sql(), prueba.id, usuario, antes)) {
+          await registrarAutorizacion(persona.email, "prueba");
+          await capturar("prueba_empezada", usuario, { proyecto: prueba.slug, tipo: prueba.tipo }, persona.email);
+        }
+        return Astro.redirect(`${ruta}#prueba`, 303);
+      }
+    }
+  } else if (accion === "enviar") {
+    empezadaEjemplo = ejemplo;
+    const leido = leerRespuestas(f, prueba);
+    errores = leido.errores;
+    // Frena a quien prueba códigos al azar.
+    if (errores.codigo && usuario && (await contar(`prueba-codigo:${usuario}:${prueba.id}`, 3600)) > 10) {
+      aviso = "Probaste demasiados códigos. Vuelve a intentarlo en una hora.";
+    } else if (leido.bien && ejemplo) {
+      resultadoEjemplo = "ganados";
+    } else if (leido.bien && persona && usuario) {
+      const portal = await personaPortal(Astro.locals);
+      const r = await enviar(sql(), {
+        prueba, usuarioId: usuario, respuestas: leido.respuestas, nota: leido.nota,
+        nombre: persona.nombre,
+        esAdmin: portal ? await esAdmin(sql(), portal).catch(() => false) : false,
+      });
+      if (r === "ganados" || r === "en-revision" || r === "sin-puntos") {
+        const props = { proyecto: prueba.slug, tipo: prueba.tipo, calificacion: leido.nota };
+        await capturar("prueba_enviada", usuario, props, persona.email);
+        if (r === "ganados") await capturar("prueba_validada", usuario, props, persona.email);
+        return Astro.redirect(`${ruta}?enviada=${r}#prueba`, 303);
+      }
+      aviso = { cerrada: "Este proyecto ya cerró.", "sin-cupo": "Se acabaron los cupos mientras respondías.", "sin-empezar": "Primero toca Probar.", "ya-enviada": "Ya habías enviado tu respuesta." }[r];
+    }
+  }
+}
+
+const respuesta = mia.respuesta;
+const corregir = respuesta?.estado === "anulada" && respuesta.correcciones === 0;
+const enviada = Boolean(resultadoEjemplo) || Boolean(respuesta && !corregir);
+const abierta = estaAbierta(prueba) && cuposLibres(prueba) > 0;
+const empezada = empezadaEjemplo || Boolean(mia.inicio);
+const paso = enviada ? "enviada" : corregir ? "corregir" : !abierta ? "cerrada" : empezada ? "responder" : "antes";
+
+let saldo: Saldo | undefined;
+if (paso === "enviada") {
+  // En el ejemplo, una persona que acaba de ganar sus primeros puntos.
+  saldo = ejemplo ? { ...SIN_SALDO, pruebas: prueba.puntos, total: prueba.puntos } : await leerSaldo(sql(), persona!.clerkUserId).catch(() => undefined);
+}
+const desbloqueo = saldo && siguienteDesbloqueo(saldo);
+
+// Lo escrito vuelve al formulario si hay errores. Al corregir, parte de la respuesta anterior.
+const valores = (n: string) => {
+  if (escrito) return String(escrito.get(n) ?? "");
+  if (!corregir) return "";
+  if (n === "nota") return String(respuesta!.nota);
+  const r = respuesta!.respuestas as unknown as Record<string, unknown>;
+  const propia = /^propia(\d)$/.exec(n);
+  return String((propia ? respuesta!.respuestas.propias[Number(propia[1])] : r[n]) ?? "");
+};
+
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6";
+const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
+const color = "inline-flex min-h-[52px] items-center justify-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const secundario = "inline-flex min-h-11 items-center justify-center self-start rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
+const vista = `if (window.posthog) { window.posthog.capture('prueba_vista', ${JSON.stringify({ proyecto: prueba.slug, tipo: prueba.tipo, ejemplo })}); }`;
+---
+
+<LayoutV2 title={`${prueba.nombre} | Gana puntos`} description={prueba.linea} noindex={ejemplo}>
+  <div class="bg-v2-lienzo">
+    <main class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8 sm:px-6">
+      <header class="flex flex-col gap-3">
+        <a href="/gana-puntos" class="inline-flex min-h-11 items-center self-start text-base font-semibold text-v2-accion">‹ Gana puntos</a>
+        <EtiquetaPrueba prueba={prueba} />
+        <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">{prueba.nombre}</h1>
+        <p class="text-lg leading-7 text-v2-cuerpo">{prueba.linea}</p>
+        {prueba.porQue && <p class="text-base leading-6 text-v2-texto">{prueba.porQue}</p>}
+        <p class="text-sm font-semibold text-v2-texto">{prueba.minutos} minutos · {prueba.puntos} puntos · {cuposLibres(prueba) === 1 ? "Queda 1 cupo" : `Quedan ${cuposLibres(prueba)} cupos`}</p>
+        <NotaPrueba prueba={prueba} />
+      </header>
+
+      {ejemplo && <p role="note" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 text-sm font-semibold text-v2-texto">Proyecto de ejemplo para revisar la vista previa. Funciona sin cuenta y no guarda nada.{prueba.codigo && ` El código de ejemplo es ${prueba.codigo}.`}</p>}
+
+      <section aria-labelledby="t-probar" class={tarjeta}>
+        <h2 id="t-probar" class={h2}>Qué probar</h2>
+        <ol class="flex list-decimal flex-col gap-1.5 pl-5 text-base leading-6 text-v2-texto">
+          {prueba.pasos.map((p) => <li>{p}</li>)}
+        </ol>
+        <p class="text-sm leading-5 text-v2-cuerpo">El proyecto se abre en otra pestaña y puede pedirte sus propios datos.</p>
+      </section>
+
+      <div id="prueba" class="flex scroll-mt-6 flex-col gap-4">
+        {aviso && <p role="alert" class="text-base font-semibold text-v2-error">{aviso}</p>}
+
+        {paso === "antes" && (
+          <section aria-labelledby="t-antes" class={tarjeta}>
+            <h2 id="t-antes" class={h2}>Antes de probar</h2>
+            {!ejemplo && !conSesion ? (
+              <>
+                <p class="text-base leading-6 text-v2-cuerpo">Para probar y ganar los puntos necesitas tu cuenta. Es gratis.</p>
+                <a href={`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(ruta)}`} class={color} data-accion-principal>Probar</a>
+              </>
+            ) : (
+              <form method="post" action={`${ruta}#prueba`} class="flex flex-col gap-3" data-empezar data-enlace={prueba.enlace}>
+                <input type="hidden" name="accion" value="empezar" />
+                <label for="p-antes" class="text-base font-bold text-v2-texto">{PREGUNTA_ANTES}</label>
+                <textarea id="p-antes" name="antes" rows="3" required minlength={MIN_CARACTERES} maxlength={MAX_CARACTERES} aria-invalid={errores.antes ? "true" : undefined} aria-describedby="a-antes" class="w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 py-2.5 text-base leading-6 text-v2-texto aria-[invalid=true]:border-v2-error">{valores("antes")}</textarea>
+                <p id="a-antes" class:list={["text-xs", errores.antes ? "text-v2-error" : "text-v2-suave"]}>{errores.antes || `Mínimo ${MIN_CARACTERES} caracteres.`}</p>
+                <label class="flex cursor-pointer items-start gap-3 rounded-2xl border-[0.8px] border-v2-control bg-v2-superficie p-3.5">
+                  <input type="checkbox" name="autorizo" required class="mt-0.5 h-5 w-5 flex-none cursor-pointer" checked={escrito?.get("autorizo") !== undefined && escrito?.get("autorizo") !== null} />
+                  <span class="text-sm leading-5 text-v2-texto">{AUTORIZACION.prueba} <a href="/privacidad" class="font-semibold text-v2-accion underline underline-offset-2">Política de privacidad</a>.</span>
+                </label>
+                {errores.autorizo && <p class="text-xs text-v2-error">{errores.autorizo}</p>}
+                <button type="submit" class={`${color} cursor-pointer`} data-accion-principal>Probar</button>
+              </form>
+            )}
+          </section>
+        )}
+
+        {(paso === "responder" || paso === "corregir") && (
+          <section aria-labelledby="t-responder" class={tarjeta}>
+            <h2 id="t-responder" class={h2}>{paso === "corregir" ? "Corrige tu respuesta" : "Cuéntame cómo te fue"}</h2>
+            {paso === "corregir" && <p role="alert" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-3.5 text-sm leading-5 text-v2-texto">Quitamos los puntos de esta respuesta. {respuesta!.motivo} Puedes corregirla una vez.</p>}
+            <a href={prueba.enlace} target="_blank" rel="noopener" class={secundario}>Abrir el proyecto</a>
+            <FormularioPrueba prueba={prueba} valores={valores} errores={errores} boton={paso === "corregir" ? "Enviar la corrección" : "Enviar y ganar puntos"} />
+          </section>
+        )}
+
+        {paso === "enviada" && (
+          <section aria-labelledby="t-listo" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6" role="status">
+            <h2 id="t-listo" class="text-2xl font-bold text-v2-texto">
+              {respuesta?.estado === "anulada" ? "Esta respuesta no suma puntos"
+                : respuesta?.congelada ? "Recibimos tu respuesta"
+                : (respuesta && respuesta.puntos === 0) ? "Recibimos tu respuesta"
+                : `Listo, ganaste ${prueba.puntos} puntos`}
+            </h2>
+            {respuesta?.estado === "anulada" ? <p class="text-base leading-6 text-v2-cuerpo">{respuesta.motivo}</p>
+              : respuesta?.congelada ? <p class="text-base leading-6 text-v2-cuerpo">Tus {respuesta.puntos} puntos quedaron en revisión.</p>
+              : respuesta && respuesta.puntos === 0 ? <p class="text-base leading-6 text-v2-cuerpo">Las cuentas que administran el sitio no ganan puntos.</p>
+              : null}
+            {desbloqueo && (
+              <>
+                <p class="text-base leading-6 text-v2-texto">Tienes {saldo!.total} puntos. {desbloqueo.linea}</p>
+                {desbloqueo.invitados && <p class="text-sm leading-5 text-v2-cuerpo">{desbloqueo.invitados}</p>}
+              </>
+            )}
+            <a href="/gana-puntos" class={color} data-accion-principal>Ver más proyectos</a>
+            <a href={ejemplo ? "/v2/mi-cuenta?muestra=mitad#t-invitaciones" : "/v2/mi-cuenta#t-invitaciones"} class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-v2-accion">Ver mis puntos</a>
+          </section>
+        )}
+
+        {paso === "cerrada" && (
+          <section class={tarjeta}>
+            <p class="text-base text-v2-texto">{estaAbierta(prueba) ? "Ya se llenaron los cupos de este proyecto." : "Este proyecto ya cerró."}</p>
+            <a href="/gana-puntos" class={secundario}>Ver otros proyectos</a>
+          </section>
+        )}
+      </div>
+    </main>
+  </div>
+  <script is:inline set:html={vista}></script>
+  <script is:inline>
+    (function () {
+      // Al tocar Probar, con todo lleno, el proyecto se abre en otra pestaña y el formulario sigue aquí.
+      var antes = document.querySelector("[data-empezar]");
+      if (antes) antes.addEventListener("submit", function () { window.open(antes.getAttribute("data-enlace"), "_blank", "noopener"); });
+      // Si sí lo logró, dónde te frenaste es opcional.
+      var form = document.querySelector("[data-formulario-prueba]");
+      if (!form) return;
+      var freno = form.querySelector("[data-freno]");
+      var pista = form.querySelector("[data-pista-freno]");
+      var original = pista.textContent;
+      var ajustar = function () {
+        var si = form.querySelector('input[name="logrado"][value="si"]').checked;
+        freno.required = !si;
+        pista.textContent = si ? "Opcional, porque sí lo lograste." : original;
+      };
+      form.addEventListener("change", function (e) { if (e.target.name === "logrado") ajustar(); });
+      ajustar();
+    })();
+  </script>
+</LayoutV2>

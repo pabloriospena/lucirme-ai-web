@@ -7,7 +7,7 @@
 // Voz de la web: español neutro, tuteando, sin dos puntos, comillas, paréntesis ni guiones largos en los textos.
 
 export type Opcion =
-  | "resolver" | "como" | "cuanto" | "equipo"
+  | "resolver" | "como" | "cuanto" | "equipo" | "puntos"
   | "pres" | "info" | "claude" | "evid" | "carrera" | "otra"
   | "sesiones" | "pablo" | "gratis"
   | "ejemplo" | "planes" | "arranque" | "charla"
@@ -50,12 +50,15 @@ export const SALUDO_PERSONAS = [
 ];
 
 export const OPCIONES_INICIO: Opcion[] = ["resolver", "como", "cuanto", "equipo"];
+/** Con algún proyecto abierto se suma el botón de Gana puntos. */
+export const opcionesInicio = (ganaPuntos: boolean): Opcion[] => (ganaPuntos ? [...OPCIONES_INICIO, "puntos"] : OPCIONES_INICIO);
 
 export const etiquetas = (d: DatosChat): Record<Opcion, string> => ({
   resolver: "Tengo algo que resolver ya",
   como: "¿Cómo funciona?",
   cuanto: "¿Cuánto cuesta?",
   equipo: "Es para mi equipo",
+  puntos: "Gana puntos",
   pres: "Preparar presentaciones",
   info: "Resumir y ordenar información",
   claude: "Aprender a usar Claude",
@@ -110,6 +113,14 @@ export const nodos = (d: DatosChat): Record<Opcion, Nodo> => {
         { texto: "Si te trabas, llevas tu caso a una sesión en vivo con Pablo." },
       ],
       opciones: ["resolver", "cuanto", "pablo"],
+      publico: "personas",
+    },
+    puntos: {
+      mensajes: [
+        { texto: "Pruebas un proyecto, cuentas cómo te fue y ganas 100 puntos. Sirven para abrir guías y Premium, junto con los que ganas invitando." },
+        { tarjeta: "enlace", boton: "Ver proyectos para probar", href: "/gana-puntos", clave: "ver-gana-puntos" },
+      ],
+      opciones: ["resolver", "cuanto"],
       publico: "personas",
     },
     cuanto: {

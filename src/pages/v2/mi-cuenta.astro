@@ -31,6 +31,7 @@ import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
 import { textoPrecio } from "../../data/precios.ts";
 import { codigoDe } from "../../lib/invitaciones.ts";
 import { canjeDisponible, misCanjes, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
+import { hayEntradas, siguienteDesbloqueo } from "../../lib/pruebas.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { CORREOS, leerPreferencias, NOMBRE_AL_INVITAR, REDES } from "../../lib/cuenta-datos.ts";
 import {
@@ -79,6 +80,9 @@ if (!pedidaMuestra && hayBaseDeDatos()) {
   } catch {}
 }
 const sinCompras = estado === "sin-acceso";
+// Gana puntos, junto a los puntos y lo que falta para lo siguiente.
+const ganaPuntos = await hayEntradas();
+const desbloqueo = siguienteDesbloqueo(saldo);
 
 const evento = (destino: string) =>
   `if (window.posthog) { window.posthog.capture('cuenta_click', { destino: '${destino}', estado: '${estado}' }); }`;
@@ -393,7 +397,7 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
         <h2 id="t-invitaciones" class={h2}>Mis puntos</h2>
         <ContadorPuntos puntos={saldo.total} />
         <p class="text-sm leading-5 text-v2-cuerpo">
-          Por invitar {saldo.invitacion}. Por aprender {saldo.aprendizaje}. Por redes {saldo.redes}.
+          Por invitar {saldo.invitacion}.{(ganaPuntos || saldo.pruebas > 0) && ` Por probar ${saldo.pruebas}.`} Por aprender {saldo.aprendizaje}. Por redes {saldo.redes}.
           {saldo.invitados === 1 ? " 1 persona creó su cuenta con tu enlace y ya hizo su primer paso." : ` ${saldo.invitados} personas crearon su cuenta con tu enlace y ya hicieron su primer paso.`}
           {saldo.congelados > 0 && ` Hay ${saldo.congelados} puntos en revisión.`}
         </p>
@@ -401,6 +405,13 @@ const etiqueta = "text-xs font-bold uppercase tracking-[0.6px] text-v2-suave";
           Sumas {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace y hace su primer paso.
           {!canjeDisponible() && " Canjear todavía no está activo."}
         </p>
+        {ganaPuntos && (
+          <div class="flex flex-col items-start gap-2 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4">
+            <p class="text-sm font-semibold leading-5 text-v2-texto">{desbloqueo.linea}</p>
+            {desbloqueo.invitados && <p class="text-sm leading-5 text-v2-cuerpo">{desbloqueo.invitados}</p>}
+            <a href="/gana-puntos" class={secundario} onclick={evento("gana-puntos")}>Gana puntos probando</a>
+          </div>
+        )}
         {canjes.length > 0 && (
           <ul class="flex flex-col">
             {canjes.map((c) => <li><a href={`/v2/contenido/${c.slug}`} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">{c.titulo}</a></li>)}

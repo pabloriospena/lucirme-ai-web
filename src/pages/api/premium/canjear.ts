@@ -23,7 +23,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     if (r.resultado === "canjeado" && "reparto" in r && r.reparto) {
       await capturar("suscripcion_canjeada", id, {
         producto: "personas", meses: 1, puntos: PUNTOS_MES_PREMIUM,
-        puntos_invitacion: r.reparto.invitacion, puntos_aprendizaje: r.reparto.aprendizaje, puntos_redes: r.reparto.redes,
+        puntos_invitacion: r.reparto.invitacion, puntos_aprendizaje: r.reparto.aprendizaje, puntos_redes: r.reparto.redes, puntos_pruebas: r.reparto.pruebas,
       }, persona.email);
     }
     return redirect(`${VOLVER}?canje=${r.resultado}#puntos`, 303);

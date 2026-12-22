@@ -13,7 +13,9 @@ export type EventoMedicion =
   // Sesiones de Premium (corte C, 18 dic 2026): entrar a la sesión en vivo y mandar un caso.
   | "sesion_entrada" | "caso_enviado"
   // Sugerencias con progreso (Plan con IA, cortes 3 y 4, 19 dic 2026). sugerencia_mostrada se mide en el navegador.
-  | "sugerencia_agregada" | "sugerencia_descartada" | "sugerencia_avance" | "sugerencia_hecha";
+  | "sugerencia_agregada" | "sugerencia_descartada" | "sugerencia_avance" | "sugerencia_hecha"
+  // Gana puntos (21 dic 2026). prueba_vista se mide en el navegador.
+  | "prueba_empezada" | "prueba_enviada" | "prueba_validada" | "prueba_anulada";
 
 const CLAVE_PUBLICA = "phc_kSyqfd9vkMePJjoH95yV9oPupWgV3de8zftzZLPtzzM7";
 const DESTINO = "https://us.i.posthog.com/capture/";

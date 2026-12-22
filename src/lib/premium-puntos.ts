@@ -1,5 +1,6 @@
 // Premium con puntos (Reglas LuciRMe sección 3). Un mes cuesta 1.200 puntos, 1,5 veces los 8 USD (Pablo, 17 dic 2026),
-// con el mismo reparto de todo canje: aprender y redes hasta el 20 % cada uno, invitados al menos el 60 %.
+// con el mismo reparto de todo canje: aprender y redes hasta el 20 % cada uno y el resto de invitar y probar proyectos,
+// con al menos 4 personas invitadas (Pablo, 21 dic 2026).
 // El mes por 16 invitados en un mes calendario se quitó (Pablo, 20 dic 2026): 12 invitados ya dan los 1.200 puntos.
 // El canje suma un mes por adelantado, como un pago en pesos: desde hoy, o al final del periodo que ya está pagado.
 // Con Polar activa no se canjea: Polar ya cobra cada mes.
@@ -56,15 +57,15 @@ export const leerPuntosPremium = async (db: Db, usuario: { id: string; clerkUser
 
 /** Suma un mes por adelantado desde el último día pagado, o desde hoy. Devuelve el nuevo último día, o null si el pago ya estaba. */
 const sumarMes = async (
-  db: Db, usuarioId: string, pago: { id: string; proveedor: "puntos"; monto: number; invitacion: number; aprendizaje: number; redes: number },
+  db: Db, usuarioId: string, pago: { id: string; proveedor: "puntos"; monto: number; invitacion: number; aprendizaje: number; redes: number; pruebas: number },
   vigente: string | undefined, hoy: string,
 ) => {
   const pagadoHasta = sumarDias(sumarMeses(vigente ? sumarDias(vigente, 1) : hoy, 1), -1);
   const nuevo = await db`
     insert into premium_pagos (id, usuario_id, proveedor, meses, monto, moneda, referencia, pagado_hasta,
-      puntos_invitacion, puntos_aprendizaje, puntos_redes)
+      puntos_invitacion, puntos_aprendizaje, puntos_redes, puntos_pruebas)
     values (${pago.id}, ${usuarioId}, ${pago.proveedor}, 1, ${pago.monto}, 'PTS', ${pago.proveedor}, ${pagadoHasta}::date,
-      ${pago.invitacion}, ${pago.aprendizaje}, ${pago.redes})
+      ${pago.invitacion}, ${pago.aprendizaje}, ${pago.redes}, ${pago.pruebas})
     on conflict (id) do nothing returning id`;
   if (!nuevo.length) return null;
   await db`
@@ -94,7 +95,7 @@ export const canjearMesPremium = async (db: Db, usuario: { id: string; clerkUser
   if (!reparto) return { resultado: "puntos-insuficientes" as ResultadoMesPremium };
   const hasta = await sumarMes(db, usuario.id, {
     id: `puntos:${usuario.id}:${n + 1}`, proveedor: "puntos", monto: PUNTOS_MES_PREMIUM,
-    invitacion: reparto.invitacion, aprendizaje: reparto.aprendizaje, redes: reparto.redes,
+    invitacion: reparto.invitacion, aprendizaje: reparto.aprendizaje, redes: reparto.redes, pruebas: reparto.pruebas,
   }, persona.vigente, hoy);
   if (hasta) return { resultado: "canjeado" as ResultadoMesPremium, hasta, reparto };
   return { resultado: (vistos !== undefined ? "ya-canjeado" : "reintentar") as ResultadoMesPremium };
