@@ -1,6 +1,9 @@
 ---
 // Crear o cambiar un proyecto para probar. Las preguntas fijas no se cambian aquí.
-import { CUPO_SUGERIDO, TIPOS_PRUEBA, type Prueba } from "../../data/pruebas.ts";
+import {
+  CUPO_SUGERIDO, FORMAS_PREMIO, MAX_PREGUNTAS, MAX_PREGUNTAS_MARCA, PATROCINIO, REDES, TIPOS_PRUEBA, type Prueba,
+} from "../../data/pruebas.ts";
+import EditorPreguntas from "../EditorPreguntas.astro";
 import { campo, principal } from "../../lib/portal-vista.ts";
 interface Props { prueba?: Partial<Prueba>; escrito?: FormData; boton: string; desactivado?: boolean }
 const { prueba = {}, escrito, boton, desactivado = false } = Astro.props;
@@ -10,6 +13,8 @@ const etiqueta = "flex flex-col gap-1.5 text-sm font-semibold";
 const tipo = v("tipo", prueba.tipo ?? "tuyo");
 const estado = v("estado", prueba.estado ?? "borrador");
 const comision = escrito ? escrito.get("comision") === "si" : Boolean(prueba.comision);
+const propio = v("formulario", prueba.formulario ?? "completo") === "propio";
+const forma = v("premioForma", prueba.premioForma ?? "primeras");
 ---
 
 <form method="post" class="flex flex-col gap-3.5">
@@ -42,9 +47,32 @@ const comision = escrito ? escrito.get("comision") === "si" : Boolean(prueba.com
     <label class={etiqueta}>Código que muestra la marca<input class={campo} name="codigo" maxlength="60" value={v("codigo", prueba.codigo)} /></label>
   </div>
   <label class={etiqueta}>Imagen para compartir, enlace https de 1200 por 630. Sin ella sale la del sitio<input class={campo} name="imagen" type="url" maxlength="500" placeholder="https://" value={v("imagen", prueba.imagen)} /></label>
+  <fieldset class="flex flex-col gap-3.5">
+    <legend class="mb-1 text-sm font-semibold">Solo si es patrocinado</legend>
+    <label class={etiqueta}>Formulario
+      <select class={campo} name="formulario">
+        <option value="completo" selected={!propio}>Preguntas fijas más las de abajo</option>
+        <option value="propio" selected={propio}>El de la marca, con si lo logró, la nota y las de abajo</option>
+      </select>
+    </label>
+    <div class="grid gap-3.5 sm:grid-cols-3">
+      <label class={etiqueta}>Premio en USD<input class={campo} name="premioUsd" type="number" min="0" step="0.5" value={v("premioUsd", prueba.premioUsd || "")} /></label>
+      <label class={etiqueta}>Ganan<input class={campo} name="premioGanadores" type="number" min="0" max={PATROCINIO.maxGanadores} value={v("premioGanadores", prueba.premioGanadores || "")} /></label>
+      <label class={etiqueta}>Cómo se eligen
+        <select class={campo} name="premioForma">
+          {Object.entries(FORMAS_PREMIO).map(([k, t]) => <option value={k} selected={forma === k}>{t}</option>)}
+        </select>
+      </label>
+    </div>
+    <div class="grid gap-3.5 sm:grid-cols-3">
+      {Object.entries(REDES).map(([k, t]) => (
+        <label class={etiqueta}>{t}<input class={campo} name={k} maxlength="300" value={v(k, prueba.redes?.[k as keyof typeof REDES])} /></label>
+      ))}
+    </div>
+  </fieldset>
   <fieldset class="flex flex-col gap-2">
-    <legend class="mb-1 text-sm font-semibold">Preguntas propias, hasta 3, además de las fijas</legend>
-    {[0, 1, 2].map((i) => <input class={campo} name={`pregunta${i}`} maxlength="200" aria-label={`Pregunta propia ${i + 1}`} value={v(`pregunta${i}`, prueba.preguntas?.[i])} />)}
+    <legend class="mb-1 text-sm font-semibold">Preguntas propias, hasta {MAX_PREGUNTAS}. Un patrocinado permite {MAX_PREGUNTAS_MARCA}</legend>
+    <EditorPreguntas preguntas={prueba.preguntas} escrito={escrito} maximo={MAX_PREGUNTAS_MARCA} campo={campo} boton="Agregar pregunta" />
   </fieldset>
   <div><button type="submit" class={principal} disabled={desactivado}>{boton}</button></div>
 </form>

@@ -19,6 +19,41 @@ export const MAX_CARACTERES = 1500;
 export const TIPOS_PRUEBA = { tuyo: "De LuciRMe AI", recomendado: "Recomendado por Pablo", patrocinado: "Patrocinado" } as const;
 export type TipoPrueba = keyof typeof TIPOS_PRUEBA;
 
+// Preguntas que se arman por proyecto: las propias de un proyecto y el formulario de un patrocinador.
+export const TIPOS_PREGUNTA = {
+  larga: "Respuesta larga", corta: "Respuesta corta", unica: "Selección única", multiple: "Selección múltiple",
+  escala: "Escala de 1 a 5", sino: "Sí o no",
+} as const;
+export type TipoPregunta = keyof typeof TIPOS_PREGUNTA;
+export interface Pregunta { tipo: TipoPregunta; texto: string; opciones?: string[]; imagen?: string }
+/** Preguntas propias de un proyecto con el formulario completo. */
+export const MAX_PREGUNTAS = 3;
+/** Preguntas del formulario de un patrocinador. */
+export const MAX_PREGUNTAS_MARCA = 8;
+export const MAX_OPCIONES = 8;
+export const MAX_CORTA = 200;
+/** Las preguntas guardadas como texto solo, de antes, son de respuesta larga. */
+export const normalizarPregunta = (p: unknown): Pregunta => (typeof p === "string" ? { tipo: "larga", texto: p } : (p as Pregunta));
+
+// Patrocinio de pago único (Reglas sección 3, 22 dic 2026, aprobado para vista previa). Las primeras empresas entran sin cobro.
+export const PATROCINIO = { minimoUsd: 10, cupoPago: 10, cupoPiloto: 30, premioSugerido: 5, maxGanadores: 5 } as const;
+export const RUTA_PATROCINAR = "/descubre/patrocinar";
+/** Sin sorteo: un premio por azar pide permiso de Coljuegos. */
+export const FORMAS_PREMIO = {
+  primeras: "Las primeras respuestas válidas",
+  elige: "La marca elige las respuestas más útiles, sin ver nombres",
+} as const;
+export type FormaPremio = keyof typeof FORMAS_PREMIO;
+export const REDES = { instagram: "Instagram", tiktok: "TikTok", web: "Web o WhatsApp" } as const;
+export type Redes = Partial<Record<keyof typeof REDES, string>>;
+
+/** Lo que recibe cada persona ganadora, o nada si el proyecto no tiene premio. */
+export const textoPremio = (p: { premioUsd: number; premioGanadores: number }) => {
+  if (!(p.premioUsd > 0 && p.premioGanadores > 0)) return "";
+  const cada = (p.premioUsd / p.premioGanadores).toLocaleString("es-CO", { maximumFractionDigits: 2 });
+  return p.premioGanadores === 1 ? `1 persona recibe ${cada} USD` : `${p.premioGanadores} personas reciben ${cada} USD cada una`;
+};
+
 export const PREGUNTA_ANTES = "¿Cuándo fue la última vez que necesitaste esto y cómo lo resolviste?";
 
 export const LOGRADO = { si: "Sí", "a-medias": "A medias", no: "No" } as const;
@@ -71,7 +106,12 @@ export interface Prueba {
   marca: string | null;
   porQue: string | null;
   comision: boolean;
-  preguntas: string[];
+  preguntas: Pregunta[];
+  formulario: "completo" | "propio";
+  premioUsd: number;
+  premioGanadores: number;
+  premioForma: FormaPremio;
+  redes: Redes;
   codigo: string | null;
   imagen: string | null;
   notas: number;
@@ -81,7 +121,8 @@ export interface Prueba {
 // Proyectos de ejemplo. Solo se ven en vista previa y en desarrollo, nunca en lucirme.com, y no guardan nada.
 const ejemplo = (p: Partial<Prueba> & Pick<Prueba, "slug" | "nombre" | "linea" | "tipo">): Prueba => ({
   id: p.slug, enlace: "https://lucirme.com/recursos", pasos: [], minutos: 5, puntos: PUNTOS_POR_PRUEBA, cupo: CUPO_SUGERIDO, tomados: 0,
-  cierra: null, estado: "abierto", marca: null, porQue: null, comision: false, preguntas: [], codigo: null, imagen: null, notas: 0, promedio: null, ...p,
+  cierra: null, estado: "abierto", marca: null, porQue: null, comision: false, preguntas: [], formulario: "completo", premioUsd: 0, premioGanadores: 0, premioForma: "primeras",
+  redes: {}, codigo: null, imagen: null, notas: 0, promedio: null, ...p,
 });
 
 export const PRUEBAS_EJEMPLO: Prueba[] = [
@@ -100,7 +141,14 @@ export const PRUEBAS_EJEMPLO: Prueba[] = [
     slug: "ejemplo-marca", nombre: "Producto de una marca de ejemplo", tipo: "patrocinado", marca: "Marca de ejemplo",
     linea: "Muestra cómo se ve un proyecto patrocinado.",
     pasos: ["Crea tu primer tablero.", "Copia el código que aparece al terminar."], minutos: 8, codigo: "EJEMPLO", tomados: 1,
-    preguntas: ["¿Qué herramienta usas hoy para esto?"],
+    formulario: "propio", premioUsd: 5, premioGanadores: 5, cupo: 10,
+    redes: { instagram: "https://www.instagram.com/lucirmeai/", web: "https://lucirme.com" },
+    preguntas: [
+      { tipo: "corta", texto: "¿Cómo lo describirías en pocas palabras?" },
+      { tipo: "multiple", texto: "¿Qué usas hoy para esto?", opciones: ["Una hoja de cálculo", "Una app", "Papel", "Nada"] },
+      { tipo: "unica", texto: "¿Qué te dice esta imagen?", opciones: ["Orden", "Confusión", "Nada en especial"], imagen: "/plantilla-notion-creada.png" },
+      { tipo: "larga", texto: "¿Qué cambiarías primero?" },
+    ],
   }),
 ];
 

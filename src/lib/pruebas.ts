@@ -9,14 +9,19 @@ import { hoyBogota } from "./pagos-teams.ts";
 import {
   AFECTA, CUPO_SUGERIDO, LOGRADO, MAX_CARACTERES, MIN_CARACTERES, MIN_NOTAS, MIN_SEGUNDOS, PREGUNTAS, PREGUNTA_ANTES,
   hayEjemplos, PUNTOS_POR_PRUEBA, TIPOS_PRUEBA, type Prueba, type TipoPrueba,
+  FORMAS_PREMIO, MAX_CORTA, MAX_PREGUNTAS, MAX_PREGUNTAS_MARCA, normalizarPregunta, PATROCINIO, REDES,
+  type FormaPremio, type Pregunta, type Redes,
 } from "../data/pruebas.ts";
+import { enlaceDeRed, leerPreguntas } from "./preguntas.ts";
 
 export { hayPruebas };
 
 const aPrueba = (f: any): Prueba => ({
   id: f.id, slug: f.slug, nombre: f.nombre, linea: f.linea, enlace: f.enlace, pasos: f.pasos ?? [], minutos: f.minutos,
   puntos: f.puntos, cupo: f.cupo, tomados: f.tomados, cierra: f.cierra ?? null, estado: f.estado, tipo: f.tipo, marca: f.marca,
-  porQue: f.por_que, comision: f.comision, preguntas: f.preguntas ?? [], codigo: f.codigo, imagen: f.imagen ?? null, notas: f.notas ?? 0,
+  porQue: f.por_que, comision: f.comision, preguntas: (f.preguntas ?? []).map(normalizarPregunta),
+  formulario: f.formulario ?? "completo", premioUsd: Number(f.premio_usd ?? 0), premioGanadores: f.premio_ganadores ?? 0,
+  premioForma: f.premio_forma ?? "primeras", redes: f.redes ?? {}, codigo: f.codigo, imagen: f.imagen ?? null, notas: f.notas ?? 0,
   // El promedio solo sale desde la quinta nota.
   promedio: (f.notas ?? 0) >= MIN_NOTAS ? Number(f.promedio) : null,
 });
@@ -30,6 +35,9 @@ export const listarPruebas = async (db: Db): Promise<Prueba[]> => {
   const filas = await db`
     select p.id, p.slug, p.nombre, p.linea, p.enlace, p.pasos, p.minutos, p.puntos, p.cupo, p.tomados,
       to_char(p.cierra, 'YYYY-MM-DD') as cierra, p.estado, p.tipo, p.marca, p.por_que, p.comision, p.preguntas, p.codigo, p.imagen,
+      to_jsonb(p)->>'formulario' as formulario, to_jsonb(p)->>'premio_usd' as premio_usd,
+      (to_jsonb(p)->>'premio_ganadores')::int as premio_ganadores, to_jsonb(p)->>'premio_forma' as premio_forma,
+      to_jsonb(p)->'redes' as redes,
       n.notas, n.promedio
     from pruebas p
     left join lateral (
@@ -68,30 +76,56 @@ export const leerMia = async (db: Db, pruebaId: string, usuarioId: string): Prom
   };
 };
 
+/** Una opción, un texto o, en selección múltiple, varias opciones. */
+export type Propia = string | string[];
+
 export interface Respuestas {
   paraQue: string;
   logrado: keyof typeof LOGRADO;
   freno: string;
   esperabas: string;
-  afecta: keyof typeof AFECTA;
+  /** Vacío cuando el formulario es el de la marca. */
+  afecta: keyof typeof AFECTA | "";
   cinco: string;
   /** Respuestas a las preguntas propias del proyecto, en su orden. */
-  propias: string[];
+  propias: Propia[];
 }
 
 export type Errores = Record<string, string>;
-type Campos = { get(nombre: string): unknown };
+type Campos = { get(nombre: string): unknown; getAll?(nombre: string): unknown[] };
 
-const texto = (f: Campos, n: string) => String(f.get(n) ?? "").trim().slice(0, MAX_CARACTERES);
+const texto = (f: Campos, n: string, max = MAX_CARACTERES) => String(f.get(n) ?? "").trim().slice(0, max);
 export const errorTexto = (v: string) =>
   v.length >= MIN_CARACTERES ? "" : `Escribe al menos ${MIN_CARACTERES} caracteres. Llevas ${v.length}.`;
 
 export const leerAntes = (f: Campos) => texto(f, "antes");
 
+/** La respuesta a una pregunta propia según su tipo, con su error si falta o no vale. */
+const leerPropia = (f: Campos, n: string, q: Pregunta): { valor: Propia; error: string } => {
+  if (q.tipo === "larga") {
+    const valor = texto(f, n);
+    return { valor, error: errorTexto(valor) };
+  }
+  if (q.tipo === "corta") {
+    const valor = texto(f, n, MAX_CORTA);
+    return { valor, error: valor ? "" : "Escribe tu respuesta." };
+  }
+  const validas = q.tipo === "escala" ? ["1", "2", "3", "4", "5"] : q.tipo === "sino" ? ["Sí", "No"] : q.opciones ?? [];
+  if (q.tipo === "multiple") {
+    const marcadas = (f.getAll ? f.getAll(n) : [f.get(n)]).map(String);
+    const valor = validas.filter((o) => marcadas.includes(o));
+    return { valor, error: valor.length ? "" : "Marca al menos una opción." };
+  }
+  const valor = String(f.get(n) ?? "");
+  return { valor, error: validas.includes(valor) ? "" : "Elige una opción." };
+};
+
 /** Lee el formulario de después de probar. El código del patrocinador se compara aquí. */
-export const leerRespuestas = (f: Campos, prueba: Pick<Prueba, "preguntas" | "tipo" | "codigo">) => {
+export const leerRespuestas = (f: Campos, prueba: Pick<Prueba, "preguntas" | "tipo" | "codigo"> & Partial<Pick<Prueba, "formulario">>) => {
   const errores: Errores = {};
+  const completo = prueba.formulario !== "propio";
   const abierta = (n: string) => {
+    if (!completo) return "";
     const v = texto(f, n);
     const e = errorTexto(v);
     if (e) errores[n] = e;
@@ -107,11 +141,15 @@ export const leerRespuestas = (f: Campos, prueba: Pick<Prueba, "preguntas" | "ti
     paraQue: abierta("paraQue"),
     logrado,
     // Si sí lo logró, dónde se frenó es opcional.
-    freno: logrado === "si" ? texto(f, "freno") : abierta("freno"),
+    freno: !completo ? "" : logrado === "si" ? texto(f, "freno") : abierta("freno"),
     esperabas: abierta("esperabas"),
-    afecta: opcion("afecta", AFECTA),
+    afecta: completo ? opcion<keyof typeof AFECTA>("afecta", AFECTA) : "",
     cinco: abierta("cinco"),
-    propias: prueba.preguntas.map((_, i) => abierta(`propia${i}`)),
+    propias: prueba.preguntas.map((q, i) => {
+      const r = leerPropia(f, `propia${i}`, normalizarPregunta(q));
+      if (r.error) errores[`propia${i}`] = r.error;
+      return r.valor;
+    }),
   };
   const nota = Number(f.get("nota"));
   if (!Number.isInteger(nota) || nota < 1 || nota > 5) errores.nota = "Elige una nota.";
@@ -121,8 +159,14 @@ export const leerRespuestas = (f: Campos, prueba: Pick<Prueba, "preguntas" | "ti
   return { respuestas, nota, errores, bien: Object.keys(errores).length === 0 };
 };
 
+export const textoDe = (v: Propia | undefined) => (Array.isArray(v) ? v.join(", ") : v ?? "");
+
 export const huellaDe = (t: string) => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
-const abiertas = (r: Respuestas) => [r.paraQue, r.freno, r.esperabas, r.cinco, ...r.propias];
+// Solo los textos largos sirven para detectar copias: una palabra suelta u opción marcada se repite sin trampa.
+const abiertas = (r: Respuestas, preguntas: Pregunta[]) => [
+  r.paraQue, r.freno, r.esperabas, r.cinco,
+  ...r.propias.filter((_, i) => normalizarPregunta(preguntas[i] ?? "").tipo === "larga").map(textoDe),
+];
 
 /** Guarda la respuesta de antes y la hora en que tocó Probar. La primera vez es la que vale. */
 export const empezar = async (db: Db, pruebaId: string, usuarioId: string, antes: string) => {
@@ -157,7 +201,7 @@ const revisar = async (db: Db, id: string, usuarioId: string, huellas: string[],
 export const enviar = async (db: Db, e: Envio): Promise<ResultadoEnvio> => {
   const { prueba, usuarioId } = e;
   const mia = await leerMia(db, prueba.id, usuarioId);
-  const huellas = abiertas(e.respuestas).map(huellaDe).filter(Boolean);
+  const huellas = abiertas(e.respuestas, prueba.preguntas).map(huellaDe).filter(Boolean);
   const datos = JSON.stringify(e.respuestas);
   const resultado = (puntos: number, congelada: boolean): ResultadoEnvio =>
     puntos === 0 ? (e.esAdmin ? "sin-puntos" : "sin-cupo") : congelada ? "en-revision" : "ganados";
@@ -241,20 +285,25 @@ export const sinEnviar = async (db: Db, pruebaId: string) =>
     and not exists (select 1 from portal_admins a where lower(a.email) = lower(u.email))
     and not exists (select 1 from prueba_respuestas r where r.prueba_id = i.prueba_id and r.usuario_id = i.usuario_id)`)[0].n as number;
 
+/** Las preguntas y respuestas de una persona, en orden y sin las que no contestó. */
+export const detalleDe = (prueba: Pick<Prueba, "preguntas">, r: Pick<RespuestaAdmin, "antes" | "respuestas" | "nota">) => {
+  const x = r.respuestas;
+  return ([
+    [PREGUNTA_ANTES, r.antes], [PREGUNTAS.paraQue, x.paraQue], [PREGUNTAS.logrado, LOGRADO[x.logrado]],
+    [PREGUNTAS.freno, x.freno], [PREGUNTAS.esperabas, x.esperabas], [PREGUNTAS.afecta, x.afecta ? AFECTA[x.afecta] : ""],
+    [PREGUNTAS.nota, `${r.nota} de 5`], [PREGUNTAS.cinco, x.cinco],
+    ...prueba.preguntas.map((q, i) => [normalizarPregunta(q).texto, textoDe(x.propias[i])]),
+  ] as [string, string][]).filter(([, a]) => a);
+};
+
 /** Las respuestas como texto para copiar, sin nombres ni correos, para poder compartirlas. */
 export const comoTexto = (prueba: Pick<Prueba, "nombre" | "preguntas">, lista: RespuestaAdmin[]) =>
-  [prueba.nombre, ...lista.filter(cuentaRespuesta).map((r, i) => [
-    `\nRespuesta ${i + 1}`,
-    `${PREGUNTA_ANTES} ${r.antes}`,
-    `${PREGUNTAS.paraQue} ${r.respuestas.paraQue}`,
-    `${PREGUNTAS.logrado} ${LOGRADO[r.respuestas.logrado]}`,
-    `${PREGUNTAS.freno} ${r.respuestas.freno}`,
-    `${PREGUNTAS.esperabas} ${r.respuestas.esperabas}`,
-    `${PREGUNTAS.afecta} ${AFECTA[r.respuestas.afecta]}`,
-    `Nota ${r.nota} de 5`,
-    `${PREGUNTAS.cinco} ${r.respuestas.cinco}`,
-    ...prueba.preguntas.map((p, j) => `${p} ${r.respuestas.propias[j] ?? ""}`),
-  ].join("\n"))].join("\n");
+  [prueba.nombre, ...lista.filter(cuentaRespuesta).map((r, i) =>
+    [`\nRespuesta ${i + 1}`, ...detalleDe(prueba, r).map(([q, a]) => `${q} ${a}`)].join("\n"))].join("\n");
+
+/** Con premio para las primeras: las respuestas válidas más antiguas. */
+export const primerasGanadoras = (lista: RespuestaAdmin[], cuantas: number) =>
+  lista.filter(cuentaRespuesta).sort((a, b) => Date.parse(a.enviadaEn) - Date.parse(b.enviadaEn)).slice(0, cuantas);
 
 export const slugDe = (nombre: string) => huellaDe(nombre).replace(/ /g, "-").slice(0, 60) || "proyecto";
 
@@ -266,7 +315,19 @@ export const guardarPrueba = async (db: Db, f: Campos, id?: string): Promise<{ o
   const linea = corto("linea", 160);
   const enlace = corto("enlace", 500);
   const pasos = corto("pasos", 800).split("\n").map((p) => p.trim()).filter(Boolean);
-  const preguntas = [0, 1, 2].map((i) => corto(`pregunta${i}`)).filter(Boolean);
+  const propio = f.get("formulario") === "propio" && corto("tipo") === "patrocinado";
+  const armadas = leerPreguntas(f, corto("tipo") === "patrocinado" ? MAX_PREGUNTAS_MARCA : MAX_PREGUNTAS);
+  const preguntas = armadas.preguntas;
+  const formulario = propio ? "propio" : "completo";
+  const conPremio = corto("tipo") === "patrocinado";
+  const premioUsd = conPremio ? Math.round(Number(f.get("premioUsd") || 0) * 100) / 100 : 0;
+  const premioGanadores = conPremio && premioUsd > 0 ? numero("premioGanadores") : 0;
+  const premioForma = (corto("premioForma") || "primeras") as FormaPremio;
+  const redes: Redes = {};
+  for (const red of Object.keys(REDES) as (keyof typeof REDES)[]) {
+    const url = enlaceDeRed(red, corto(red, 300));
+    if (url) redes[red] = url;
+  }
   const minutos = numero("minutos");
   const cupo = numero("cupo") || CUPO_SUGERIDO;
   const cierra = corto("cierra", 10) || null;
@@ -289,6 +350,10 @@ export const guardarPrueba = async (db: Db, f: Campos, id?: string): Promise<{ o
     : tipo === "recomendado" && !porQue ? "Un recomendado lleva tu línea de por qué."
     : tipo === "patrocinado" && (!marca || !codigo) ? "Un patrocinado necesita la marca y su código."
     : imagen && !/^https:\/\/[^\s]+\.[^\s]+$/.test(imagen) ? "El enlace de la imagen debe empezar por https."
+    : armadas.error ? armadas.error
+    : propio && !preguntas.length ? "El formulario de la marca necesita al menos una pregunta."
+    : !Number.isFinite(premioUsd) || premioUsd < 0 || !Object.hasOwn(FORMAS_PREMIO, premioForma) ? "Revisa el premio."
+    : premioUsd > 0 && !(premioGanadores >= 1 && premioGanadores <= PATROCINIO.maxGanadores) ? `El premio es para 1 a ${PATROCINIO.maxGanadores} personas.`
     : "";
   if (error) return { ok: false, error };
 
@@ -296,17 +361,22 @@ export const guardarPrueba = async (db: Db, f: Campos, id?: string): Promise<{ o
     const [x] = await db`
       update pruebas set nombre = ${nombre}, linea = ${linea}, enlace = ${enlace}, pasos = ${JSON.stringify(pasos)}::jsonb, minutos = ${minutos},
         cupo = ${cupo}, cierra = ${cierra}::date, estado = ${estado}, tipo = ${tipo}, marca = ${marca}, por_que = ${porQue}, comision = ${comision},
-        preguntas = ${JSON.stringify(preguntas)}::jsonb, codigo = ${codigo}, imagen = ${imagen}, updated_at = now()
+        preguntas = ${JSON.stringify(preguntas)}::jsonb, codigo = ${codigo}, imagen = ${imagen}, formulario = ${formulario},
+        premio_usd = ${premioUsd}, premio_ganadores = ${premioGanadores}, premio_forma = ${premioForma},
+        redes = ${JSON.stringify(redes)}::jsonb, updated_at = now()
       where id = ${id} returning id`;
     return x ? { ok: true, id } : { ok: false, error: "Ese proyecto no existe." };
   }
   const base = slugDe(nombre);
   for (let n = 1; n <= 20; n++) {
-    const slug = n === 1 ? base : `${base}-${n}`;
+    // /descubre/patrocinar es una página: ningún proyecto puede quedar con esa dirección.
+    const slug = n === 1 && base !== "patrocinar" ? base : `${base}-${n + (base === "patrocinar" ? 1 : 0)}`;
     const [x] = await db`
-      insert into pruebas (slug, nombre, linea, enlace, pasos, minutos, puntos, cupo, cierra, estado, tipo, marca, por_que, comision, preguntas, codigo, imagen)
+      insert into pruebas (slug, nombre, linea, enlace, pasos, minutos, puntos, cupo, cierra, estado, tipo, marca, por_que, comision, preguntas, codigo, imagen,
+        formulario, premio_usd, premio_ganadores, premio_forma, redes)
       values (${slug}, ${nombre}, ${linea}, ${enlace}, ${JSON.stringify(pasos)}::jsonb, ${minutos}, ${PUNTOS_POR_PRUEBA}, ${cupo}, ${cierra}::date, ${estado},
-        ${tipo}, ${marca}, ${porQue}, ${comision}, ${JSON.stringify(preguntas)}::jsonb, ${codigo}, ${imagen})
+        ${tipo}, ${marca}, ${porQue}, ${comision}, ${JSON.stringify(preguntas)}::jsonb, ${codigo}, ${imagen},
+        ${formulario}, ${premioUsd}, ${premioGanadores}, ${premioForma}, ${JSON.stringify(redes)}::jsonb)
       on conflict (slug) do nothing returning id`;
     if (x) return { ok: true, id: x.id as string };
   }
@@ -358,7 +428,7 @@ export const siguienteDesbloqueo = (saldo: Saldo) => {
 };
 
 /** Informe para una empresa: solo cifras juntas, sin nombres, correos ni respuestas sueltas. Las trabas las resume Pablo. */
-export const informeDeEmpresa = (prueba: Pick<Prueba, "nombre">, lista: RespuestaAdmin[], sinEnviarlas: number) => {
+export const informeDeEmpresa = (prueba: Pick<Prueba, "nombre"> & Partial<Pick<Prueba, "preguntas">>, lista: RespuestaAdmin[], sinEnviarlas: number) => {
   const validas = lista.filter(cuentaRespuesta);
   const enviadas = lista.filter((r) => !r.deAdmin);
   const cuantas = <T extends string>(nombres: Record<T, string>, de: (r: RespuestaAdmin) => T) =>
@@ -369,7 +439,15 @@ export const informeDeEmpresa = (prueba: Pick<Prueba, "nombre">, lista: Respuest
     `Empezaron ${enviadas.length + sinEnviarlas}. Enviaron ${enviadas.length}. Respuestas válidas ${validas.length}.`,
     `Nota promedio de 1 a 5: ${validas.length >= MIN_NOTAS ? promedio : `se muestra desde ${MIN_NOTAS} respuestas`}.`,
     `${PREGUNTAS.logrado} ${cuantas(LOGRADO, (r) => r.respuestas.logrado)}.`,
-    `${PREGUNTAS.afecta} ${cuantas(AFECTA, (r) => r.respuestas.afecta)}.`,
+    ...(validas.some((r) => r.respuestas.afecta) || !prueba.preguntas
+      ? [`${PREGUNTAS.afecta} ${cuantas(AFECTA, (r) => r.respuestas.afecta as keyof typeof AFECTA)}.`] : []),
+    // Las preguntas de opciones, contadas. Los textos se entregan aparte, sin nombres.
+    ...(prueba.preguntas ?? []).map(normalizarPregunta).flatMap((q, i) => {
+      const opciones = q.tipo === "escala" ? ["1", "2", "3", "4", "5"] : q.tipo === "sino" ? ["Sí", "No"] : q.opciones ?? [];
+      if (!opciones.length) return [];
+      const n = (o: string) => validas.filter((r) => ([] as string[]).concat(r.respuestas.propias[i] ?? []).includes(o)).length;
+      return [`${q.texto} ${opciones.map((o) => `${o} ${n(o)}`).join(", ")}.`];
+    }),
     "Principales trabas, resumidas sin nombres:",
     "",
   ].join("\n");

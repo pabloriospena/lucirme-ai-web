@@ -6,7 +6,8 @@ import EtiquetaPrueba from "../../components/v2/EtiquetaPrueba.astro";
 import NotaPrueba from "../../components/v2/NotaPrueba.astro";
 import FormularioPrueba from "../../components/v2/FormularioPrueba.astro";
 import {
-  enlaceDeProyecto, hayEjemplos, MAX_CARACTERES, MIN_CARACTERES, NOMBRE_SECCION, PREGUNTA_ANTES, PRUEBAS_EJEMPLO, RUTA_DESCUBRE, type Prueba,
+  enlaceDeProyecto, FORMAS_PREMIO, hayEjemplos, MAX_CARACTERES, MIN_CARACTERES, NOMBRE_SECCION, PREGUNTA_ANTES, PRUEBAS_EJEMPLO, REDES,
+  RUTA_DESCUBRE, textoPremio, type Prueba,
 } from "../../data/pruebas.ts";
 import { AUTORIZACION } from "../../data/autorizacion.ts";
 import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
@@ -160,6 +161,14 @@ const valores = (n: string) => {
   const propia = /^propia(\d)$/.exec(n);
   return String((propia ? respuesta!.respuestas.propias[Number(propia[1])] : r[n]) ?? "");
 };
+// Las opciones marcadas de una pregunta de selección múltiple.
+const marcadas = (n: string): string[] => {
+  if (escrito) return escrito.getAll(n).map(String);
+  const i = /^propia(\d)$/.exec(n);
+  return corregir && i ? ([] as string[]).concat(respuesta!.respuestas.propias[Number(i[1])] ?? []) : [];
+};
+const premio = textoPremio(prueba);
+const redes = (Object.keys(REDES) as (keyof typeof REDES)[]).filter((k) => prueba!.redes[k]);
 
 const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6";
 const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
@@ -195,6 +204,23 @@ const fallos = Object.keys(errores);
         </ol>
         <p class="text-sm leading-5 text-v2-cuerpo">El proyecto se abre en otra pestaña y puede pedirte sus propios datos.</p>
       </section>
+
+      {premio && (
+        <section aria-labelledby="t-premio" class={tarjeta}>
+          <h2 id="t-premio" class={h2}>Premio</h2>
+          <p class="text-base leading-6 text-v2-texto">{premio}, en saldo o código, no en efectivo.</p>
+          <p class="text-sm leading-5 text-v2-cuerpo">{FORMAS_PREMIO[prueba.premioForma]}, sea buena o mala tu opinión.</p>
+        </section>
+      )}
+
+      {redes.length > 0 && (
+        <section aria-labelledby="t-redes" class="flex flex-col gap-2">
+          <h2 id="t-redes" class="text-base font-bold text-v2-texto">Conoce más de {prueba.marca}</h2>
+          <ul class="flex flex-wrap gap-2">
+            {redes.map((k) => <li><a href={prueba!.redes[k]} target="_blank" rel="noopener nofollow sponsored" class={secundario}>{REDES[k]}</a></li>)}
+          </ul>
+        </section>
+      )}
 
       <div id="prueba" class="flex scroll-mt-6 flex-col gap-4">
         {aviso && <p role="alert" class="text-base font-semibold text-v2-error">{aviso}</p>}
@@ -236,7 +262,7 @@ const fallos = Object.keys(errores);
             <h2 id="t-responder" class={h2}>{paso === "corregir" ? "Corrige tu respuesta" : "Cuéntame cómo te fue"}</h2>
             {paso === "corregir" && <p role="alert" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-3.5 text-sm leading-5 text-v2-texto">Quitamos los puntos de esta respuesta. {respuesta!.motivo} Puedes corregirla una vez.</p>}
             <a href={salida} target="_blank" rel="noopener" class={secundario} data-abrir>Abrir el proyecto</a>
-            <FormularioPrueba prueba={prueba} valores={valores} errores={errores} boton={paso === "corregir" ? "Enviar la corrección" : sinCupo ? "Enviar" : "Enviar y ganar puntos"} />
+            <FormularioPrueba prueba={prueba} valores={valores} marcadas={marcadas} errores={errores} boton={paso === "corregir" ? "Enviar la corrección" : sinCupo ? "Enviar" : "Enviar y ganar puntos"} />
           </section>
         )}
 

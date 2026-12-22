@@ -1,0 +1,67 @@
+---
+// Arma las preguntas de un proyecto: texto, tipo, opciones e imagen. Lo usan el panel y la página para patrocinar.
+// Sin JavaScript se ven todas las filas. Con él, solo las llenas y un botón para agregar.
+import { MAX_OPCIONES, TIPOS_PREGUNTA, type Pregunta } from "../data/pruebas.ts";
+interface Props { preguntas?: Pregunta[]; escrito?: FormData; maximo: number; campo: string; boton: string; inicial?: number }
+const { preguntas = [], escrito, maximo, campo, boton, inicial = 1 } = Astro.props;
+const v = (i: number, n: "texto" | "tipo" | "opciones" | "imagen", actual: string) =>
+  escrito ? String(escrito.get(`q${i}_${n}`) ?? "") : actual;
+const filas = Array.from({ length: maximo }, (_, i) => {
+  const q = preguntas[i];
+  return {
+    i,
+    texto: v(i, "texto", q?.texto ?? ""),
+    tipo: v(i, "tipo", q?.tipo ?? "larga") || "larga",
+    opciones: v(i, "opciones", q?.opciones?.join("\n") ?? ""),
+    imagen: v(i, "imagen", q?.imagen ?? ""),
+  };
+});
+const etiqueta = "flex min-w-0 flex-col gap-1.5 text-sm font-semibold text-v2-texto";
+---
+
+<div class="flex flex-col gap-3" data-editor data-inicial={inicial}>
+  {filas.map((f) => (
+    <fieldset class="flex flex-col gap-3 rounded-2xl border-[0.8px] border-v2-borde p-3.5" data-fila>
+      <legend class="px-1 text-sm font-bold text-v2-texto">Pregunta {f.i + 1}</legend>
+      <label class={etiqueta}>Texto<input class={campo} name={`q${f.i}_texto`} maxlength="200" value={f.texto} /></label>
+      <label class={etiqueta}>Tipo de respuesta
+        <select class={campo} name={`q${f.i}_tipo`} data-tipo>
+          {Object.entries(TIPOS_PREGUNTA).map(([k, t]) => <option value={k} selected={f.tipo === k}>{t}</option>)}
+        </select>
+      </label>
+      <label class={etiqueta} data-opciones>Opciones, de 2 a {MAX_OPCIONES}, una por línea. Solo para selección
+        <textarea class={campo} name={`q${f.i}_opciones`} rows="3">{f.opciones}</textarea>
+      </label>
+      <label class={etiqueta}>Enlace de una imagen para mostrar con la pregunta, opcional<input class={campo} name={`q${f.i}_imagen`} type="url" maxlength="500" placeholder="https://" value={f.imagen} /></label>
+    </fieldset>
+  ))}
+  <button type="button" class="inline-flex min-h-11 cursor-pointer items-center self-start rounded-full border-[0.8px] border-v2-control px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip" data-agregar hidden>{boton}</button>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-editor]").forEach((editor) => {
+    const filas = [...editor.querySelectorAll<HTMLElement>("[data-fila]")];
+    const agregar = editor.querySelector<HTMLButtonElement>("[data-agregar]")!;
+    const llena = (f: HTMLElement) => [...f.querySelectorAll<HTMLInputElement>("input, textarea")].some((c) => c.value.trim());
+    const ultima = filas.reduce((n, f, i) => (llena(f) ? i + 1 : n), 0);
+    let visibles = Math.max(ultima, Number(editor.dataset.inicial) || 1);
+    const pintar = () => {
+      filas.forEach((f, i) => { f.hidden = i >= visibles; });
+      agregar.hidden = visibles >= filas.length;
+    };
+    agregar.addEventListener("click", () => {
+      visibles++;
+      pintar();
+      filas[visibles - 1].querySelector("input")?.focus();
+    });
+    // Las opciones solo se piden en las preguntas de selección.
+    filas.forEach((f) => {
+      const tipo = f.querySelector<HTMLSelectElement>("[data-tipo]")!;
+      const opciones = f.querySelector<HTMLElement>("[data-opciones]")!;
+      const ajustar = () => { opciones.hidden = tipo.value !== "unica" && tipo.value !== "multiple"; };
+      tipo.addEventListener("change", ajustar);
+      ajustar();
+    });
+    pintar();
+  });
+</script>
