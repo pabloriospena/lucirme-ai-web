@@ -44,6 +44,9 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
     // Sesiones en vivo con pago en la web (Pablo, 22 dic 2026). Página /sesion-1-a-1. Falta crear sus productos en Polar.
     "sesion-1a1": { slug: "sesion-1a1", tipo: "clase" },
     "sesiones-pack-4": { slug: "sesiones-pack-4", tipo: "clase" },
+    // Borradores nuevos (22 dic 2026). Sus páginas no existen en producción. Sin precio cargado no hay botón de pago.
+    "proyectos-listos": { slug: "proyectos-listos", tipo: "guia" },
+    "cifras-con-ia": { slug: "cifras-con-ia", tipo: "guia" },
   },
 };
 

@@ -1,0 +1,67 @@
+---
+// Guía gratis nueva (22 dic 2026), sin revisar. Solo existe fuera de producción hasta probar los pasos de Make.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import PlantillaGuiaGratis from "../../components/v2/PlantillaGuiaGratis.astro";
+import PromptCopiable from "../../components/v2/PromptCopiable.astro";
+
+if (process.env.VERCEL_ENV === "production") return new Response(null, { status: 404 });
+
+const prompt = "Eres el asistente de NOMBRE DEL NEGOCIO O TEMA. Respondes en español, en máximo cinco líneas y con trato amable. Usa solo estos datos. DATOS CLAVE. Si preguntan algo que no está en esos datos, di que no lo sabes y que PERSONA responderá. No inventes precios, horarios ni información. Mensaje del usuario";
+const h2 = "mt-4 text-[26px] font-bold tracking-[-0.5px] text-v2-texto";
+const texto = "text-base leading-7 text-v2-cuerpo";
+const lista = "flex list-decimal flex-col gap-1.5 pl-6 text-base leading-7 text-v2-cuerpo";
+---
+
+<LayoutV2 title="Tu primer asistente en Telegram sin programar | LuciRMe AI" description="Arma un bot de Telegram que responde con tus datos, sin escribir código." noindex>
+  <PlantillaGuiaGratis
+    slug="asistente-telegram"
+    titulo="Tu primer asistente en Telegram sin programar"
+    descripcion="Vas a dejar un bot que contesta preguntas sobre tu negocio o tu tema con los datos que tú le des."
+    tema="Automatización"
+    aprendes={[
+      "Cómo crear un bot en Telegram.",
+      "Cómo conectarlo con una IA en Make.",
+      "Cómo probar que reconoce cuando no sabe.",
+    ]}
+    relacionados={[
+      { titulo: "Guía de NotebookLM", tipo: "Guía", url: "/recursos/guia-notebooklm" },
+      { titulo: "Prompteador", tipo: "Herramienta", url: "/recursos/prompteador" },
+    ]}
+  >
+    <p class="w-fit rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto">Borrador sin probar</p>
+    <p class={texto}>Necesitas Telegram y una cuenta de Make.</p>
+
+    <h2 class={h2}>Crea el bot</h2>
+    <p class={texto}>En Telegram busca BotFather, el que tiene la marca de verificado. Escribe /newbot, elige un nombre y un usuario que termine en bot. Te entrega un código llamado token. Cuídalo como una contraseña.</p>
+
+    <h2 class={h2}>Conéctalo en Make</h2>
+    <ol class={lista}>
+      <li>Crea un escenario y agrega el módulo Watch Updates de Telegram Bot. La conexión se hace con el token.</li>
+      <li>Agrega un módulo de IA, Simple Text Prompt de Anthropic Claude o Simple text prompt de OpenAI. Con la conexión de Make no necesitas tu propia clave y el uso se descuenta de tus créditos.</li>
+      <li>Pega las instrucciones de abajo. En la última línea inserta la variable Text del mensaje de Telegram.</li>
+    </ol>
+    <PromptCopiable texto={prompt} />
+    <ol class={lista} start="4">
+      <li>Agrega el módulo Send a Text Message or a Reply de Telegram Bot. En Chat ID escoge el ID que está dentro de Chat, en Message. En Text escoge la respuesta de la IA y deja Parse Mode vacío.</li>
+    </ol>
+
+    <h2 class={h2}>Pruébalo tres veces</h2>
+    <p class={texto}>Haz una pregunta normal, una que no tenga nada que ver y una cuyo dato no le diste. En las dos últimas debe reconocer que no sabe. Cuando las tres salgan bien, activa el escenario.</p>
+    <p class={texto}>Antes de dejarlo encendido revisa en la página de Make cuántos créditos trae tu plan. No pongas datos de clientes en las instrucciones y avisa a quien escriba que responde un asistente automático.</p>
+  </PlantillaGuiaGratis>
+</LayoutV2>
+
+<script is:inline>
+  document.addEventListener('click', async function (e) {
+    var boton = e.target.closest && e.target.closest('[data-copiar]');
+    if (!boton) return;
+    var texto = boton.parentElement.querySelector('[data-prompt]').textContent;
+    try {
+      await navigator.clipboard.writeText(texto);
+      boton.textContent = 'Copiado';
+    } catch (err) {
+      boton.textContent = 'Selecciona el texto y cópialo';
+    }
+    setTimeout(function () { boton.textContent = 'Copiar prompt'; }, 2000);
+  });
+</script>
