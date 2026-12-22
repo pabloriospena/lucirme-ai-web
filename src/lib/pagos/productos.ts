@@ -41,6 +41,9 @@ export const PRODUCTOS: Record<string, Record<string, Producto>> = {
     // su producto, con el id arriba y el enlace en POLAR_ENLACES.
     "kit-evidencia": { slug: "kit-evidencia", tipo: "guia" },
     "plan-carrera-8-semanas": { slug: "plan-carrera-8-semanas", tipo: "guia" },
+    // Sesiones en vivo con pago en la web (Pablo, 22 dic 2026). Página /sesion-1-a-1. Falta crear sus productos en Polar.
+    "sesion-1a1": { slug: "sesion-1a1", tipo: "clase" },
+    "sesiones-pack-4": { slug: "sesiones-pack-4", tipo: "clase" },
   },
 };
 

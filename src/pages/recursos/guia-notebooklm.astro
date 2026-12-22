@@ -11,6 +11,8 @@ import AvisoCompra from "../../components/v2/AvisoCompra.astro";
 import { entregable } from "../../data/en-venta.ts";
 import { caminoPagoDe } from "../../data/caminos-pago.ts";
 import { textoPrecio } from "../../data/precios.ts";
+import { idClerk } from "../../lib/cuenta-v2.ts";
+import { leerTramo } from "../../lib/tramo-pago.ts";
 
 const trabajo = [
   { titulo: "Para notas de reuniones", texto: "Extrae solo acuerdos, responsables y fechas límite. Omite conversaciones laterales. Formato: tabla." },
@@ -40,7 +42,14 @@ const indice = [
 const oferta = caminoPagoDe("informacion-y-sintesis");
 const conPlan = !entregable("plan-carrera-8-semanas");
 const gratis = ["problema", "primeros-pasos", "trabajo"];
-const visibles = indice.filter(([id]) => (oferta ? gratis.includes(id) : id !== "carrera" || conPlan));
+// Quien ya pagó el camino ve la guía completa aquí. En una vista previa se puede revisar con ?muestra=desbloqueada.
+Astro.response.headers.set("Cache-Control", "private, no-store");
+let clerkId: string | undefined;
+try { clerkId = idClerk(Astro.locals); } catch {}
+const esMuestra = process.env.VERCEL_ENV === "preview" && Astro.url.searchParams.get("muestra") === "desbloqueada";
+const conAcceso = Boolean(oferta) && (esMuestra || (clerkId ? (await leerTramo(clerkId, "guia-notebooklm")).desbloqueado : false));
+const cerrada = Boolean(oferta) && !conAcceso;
+const visibles = indice.filter(([id]) => (cerrada ? gratis.includes(id) : id !== "carrera" || conPlan));
 const h2 = "mt-6 scroll-mt-24 text-[26px] font-bold tracking-[-0.5px] text-v2-texto";
 const nota = "flex flex-col gap-1 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5";
 const enlace = "font-bold text-v2-accion underline underline-offset-2";
@@ -53,9 +62,9 @@ const enlace = "font-bold text-v2-accion underline underline-offset-2";
   <PlantillaGuiaGratis
     slug="guia-notebooklm"
     titulo="NotebookLM, de notas sueltas a reportes y estudio"
-    descripcion={oferta ? "Convierte horas de grabaciones, PDFs y apuntes en decisiones claras. Los primeros pasos y tres prompts de trabajo son gratis." : "Convierte horas de grabaciones, PDFs y apuntes en decisiones claras. Una sola guía con los pasos, los prompts y los planes para trabajar y aprender con tus propias fuentes."}
+    descripcion={cerrada ? "Convierte horas de grabaciones, PDFs y apuntes en decisiones claras. Los primeros pasos y tres prompts de trabajo son gratis." : "Convierte horas de grabaciones, PDFs y apuntes en decisiones claras. Una sola guía con los pasos, los prompts y los planes para trabajar y aprender con tus propias fuentes."}
     tema="NotebookLM"
-    aprendes={oferta ? [
+    aprendes={cerrada ? [
       "Cómo preparar un cuaderno de NotebookLM con las fuentes correctas.",
       "Tres prompts de trabajo para notas de reuniones, reportes y presentaciones.",
       "La guía completa, con veinte prompts y el plan de estudio, se abre con el pago del camino.",
@@ -138,7 +147,7 @@ const enlace = "font-bold text-v2-accion underline underline-offset-2";
       </div>
     </section>
 
-    {oferta ? (
+    {cerrada && oferta ? (
       <section id="completa" class="flex flex-col gap-4">
         <h2 class={h2}>La guía completa</h2>
         <p class="text-v2-cuerpo">Veinte prompts por objetivo, resúmenes, autoevaluación y planes de estudio. El mismo pago abre los Atajos de IA.</p>
@@ -210,6 +219,10 @@ const enlace = "font-bold text-v2-accion underline underline-offset-2";
         <p class="text-v2-cuerpo"><b class="text-v2-texto">El audio no sustituye la lectura.</b> Audio Overview, las guías de estudio, las preguntas frecuentes y las líneas de tiempo son herramientas nativas. El podcast sirve como refuerzo pasivo mientras caminas o vas al trabajo, pero depender solo de él crea una falsa ilusión de competencia.</p>
         <p class="text-v2-cuerpo"><b class="text-v2-texto">Flashcards con criterio.</b> Evita pedir definiciones de diccionario. Pide algo así, genera 20 flashcards enfocadas en relaciones causa y efecto y aplicaciones prácticas, no en definiciones literales.</p>
       </section>
+
+      {conAcceso && (
+        <p class="text-v2-cuerpo">Con tu compra también tienes <a class={enlace} href={`/v2/contenido/guia-notebooklm${esMuestra ? "?muestra=desbloqueada" : ""}`}>Un cuaderno de punta a punta</a>.</p>
+      )}
       </>
     )}
 
@@ -219,7 +232,7 @@ const enlace = "font-bold text-v2-accion underline underline-offset-2";
         <li>1. Abre NotebookLM, toma 30 segundos.</li>
         <li>2. Crea un cuaderno con un solo tema pendiente.</li>
         <li>3. Busca fuentes con la fórmula de la sección Primeros pasos.</li>
-        <li>4. {oferta ? "Usa el primer prompt de la sección Prompts para el trabajo." : "Usa el primer prompt de la sección Resumir."}</li>
+        <li>4. {cerrada ? "Usa el primer prompt de la sección Prompts para el trabajo." : "Usa el primer prompt de la sección Resumir."}</li>
       </ol>
       <p class="text-v2-cuerpo">Si quieres ver cómo aplicarlo a tu trabajo, agenda un Café de Estrategia. Es gratis, sin compromiso, y si no encaja cerramos igual.</p>
       <a href={LINKS.calendly} target="_blank" rel="noopener noreferrer" class={enlace}>Agendar un Café de Estrategia</a>
