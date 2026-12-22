@@ -1,0 +1,113 @@
+---
+// Condiciones del patrocinio de Descubre y sus devoluciones. Va en página aparte para no cruzarse con los cambios de
+// /terminos que tienen otras ramas sin publicar. Lo marcado con propuesta es una decisión de negocio sin confirmar:
+// la etiqueta solo se ve en vista previa. El texto no lo ha revisado un asesor legal.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { hayEjemplos, NOMBRE_SECCION, PATROCINIO, RUTA_DESCUBRE, RUTA_PATROCINAR } from "../../data/pruebas.ts";
+import { enPesos } from "../../lib/patrocinios.ts";
+
+type Punto = string | { propuesta: string };
+const secciones: { id: string; titulo: string; puntos: Punto[] }[] = [
+  {
+    id: "como-funciona", titulo: "Cómo funciona",
+    puntos: [
+      "Envías tu solicitud. En ese momento no pagas nada.",
+      "La revisamos y podemos aceptarla o no.",
+      `Si la aceptamos, te enviamos un enlace con el valor en pesos colombianos. Es un solo pago con Wompi, desde ${enPesos(PATROCINIO.minimoCop)}.`,
+      `Tu proyecto se abre en ${NOMBRE_SECCION} cuando Wompi confirma el pago.`,
+    ],
+  },
+  {
+    id: "incluye", titulo: "Qué incluye",
+    puntos: [
+      `Tu proyecto en ${NOMBRE_SECCION}, marcado como patrocinado y con tus redes.`,
+      `Las primeras ${PATROCINIO.cupoPago} respuestas válidas ganan puntos. Después se puede seguir respondiendo sin puntos.`,
+      "Una historia semanal de LuciRMe con quienes patrocinan y mención en el próximo en vivo gratis.",
+      "Los resultados en conjunto y los comentarios sin nombres. La nota promedio desde 5 respuestas.",
+    ],
+  },
+  {
+    id: "no-incluye", titulo: "Qué no incluye",
+    puntos: [
+      "No garantizamos un número de respuestas ni una buena calificación.",
+      "No recibes nombres, correos ni datos de contacto de quienes responden.",
+    ],
+  },
+  {
+    id: "tu-proyecto", titulo: "Tu proyecto y tu código",
+    puntos: [
+      "Tu producto y tus preguntas deben cumplir la ley y no pedir contraseñas, datos de pago ni datos sensibles.",
+      "Debes tener derecho a usar las imágenes y los textos que envías.",
+      "Muestra tu código donde la gente termina la tarea. Sin él no pueden enviar su respuesta.",
+      "Podemos pausar o cerrar un proyecto que no cumpla estas condiciones.",
+    ],
+  },
+  {
+    id: "premio", titulo: "Premio",
+    puntos: [
+      "Sale de tu aporte y puede ser hasta la mitad. Se entrega como saldo o código, nunca en efectivo y sin sorteo.",
+      { propuesta: "Si llegan menos respuestas válidas que premios, te devolvemos la parte que no se entregó." },
+    ],
+  },
+  {
+    id: "duracion", titulo: "Cuánto dura",
+    puntos: [
+      { propuesta: "El proyecto queda abierto 30 días desde que se confirma el pago." },
+      { propuesta: `Si en esos 30 días no llegan ${PATROCINIO.cupoPago} respuestas válidas, lo dejamos abierto 30 días más sin costo.` },
+    ],
+  },
+  {
+    id: "devoluciones", titulo: "Devoluciones",
+    puntos: [
+      { propuesta: "Te devolvemos todo el pago si no publicamos tu proyecto." },
+      { propuesta: "Te devolvemos todo el pago si cancelas antes de la primera respuesta." },
+      { propuesta: "Después de la primera respuesta no hay devolución, salvo la del premio que no se entregó." },
+      { propuesta: "Si cerramos tu proyecto porque no cumple estas condiciones, no hay devolución." },
+      { propuesta: "Devolvemos por el mismo medio de pago o por transferencia, en máximo 15 días hábiles." },
+    ],
+  },
+];
+const vistaPrevia = hayEjemplos();
+---
+
+<LayoutV2
+  title={`Condiciones del patrocinio en LuciRMe ${NOMBRE_SECCION}`}
+  description="Qué incluye un patrocinio, cuánto dura y cuándo se devuelve el pago."
+>
+  <main class="mx-auto max-w-4xl space-y-10 px-6 py-16">
+    <header class="space-y-4 border-b border-v2-borde pb-8">
+      <a href={RUTA_DESCUBRE} class="inline-flex min-h-11 items-center text-base font-semibold text-v2-accion">‹ {NOMBRE_SECCION}</a>
+      <h1 class="text-3xl font-black tracking-tight text-v2-texto sm:text-4xl">Condiciones del patrocinio</h1>
+      <p class="text-base leading-relaxed text-v2-cuerpo">
+        Aplican cuando una empresa paga para que las personas prueben su producto en {NOMBRE_SECCION}. LuciRMe AI, lucirme.com, lo opera Pablo Rios Peña.
+      </p>
+      <p class="text-sm text-v2-suave">Actualizado el 22 de diciembre de 2026</p>
+      {vistaPrevia && <p role="note" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 text-sm font-semibold text-v2-texto">Vista previa. Lo que dice Propuesta está por decidir y esa etiqueta no sale publicada.</p>}
+    </header>
+
+    <div class="space-y-10 text-base leading-relaxed text-v2-cuerpo">
+      {secciones.map((s, i) => (
+        <section id={s.id} class="space-y-3">
+          <h2 class="text-xl font-bold tracking-tight text-v2-texto">{i + 1}. {s.titulo}</h2>
+          <ul class="list-disc space-y-2 pl-5">
+            {s.puntos.map((p) => (
+              typeof p === "string" ? <li>{p}</li> : (
+                <li>
+                  {p.propuesta}
+                  {vistaPrevia && <span class="ml-2 inline-flex rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-2.5 py-0.5 text-xs font-bold text-v2-pago-texto">Propuesta</span>}
+                </li>
+              )
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      <section id="contacto" class="space-y-3">
+        <h2 class="text-xl font-bold tracking-tight text-v2-texto">{secciones.length + 1}. Cambios y contacto</h2>
+        <p>Valen las condiciones publicadas el día en que pagaste. También aplican los <a href="/terminos" class="text-v2-accion underline underline-offset-2">términos del sitio</a> y la <a href="/privacidad" class="text-v2-accion underline underline-offset-2">política de privacidad</a>.</p>
+        <p>Para cualquier pregunta o para pedir una devolución, escribe a <strong>pablo@lucirme.com</strong>.</p>
+        <p><a href={RUTA_PATROCINAR} class="text-v2-accion underline underline-offset-2">Pedir un patrocinio</a></p>
+      </section>
+    </div>
+  </main>
+</LayoutV2>
