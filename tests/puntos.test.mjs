@@ -122,7 +122,9 @@ test("dos canjes a la vez no gastan dos veces", async () => {
   await invitar(a, 5);
   const r = await Promise.all([canjear(db, a, "atajos-ia"), canjear(db, a, "atajos-visuales")]);
   assert.equal(r.filter((x) => x === "canjeado").length, 1, r.join(","));
-  assert.equal((await db`select 1 from derechos where usuario_id = ${a.id}`).length, 1);
+  // Un solo canje: solo uno de los dos productos quedó abierto. Atajos de IA abre además la guía de su camino.
+  assert.equal((await db`select 1 from derechos where usuario_id = ${a.id} and contenido_slug in ('atajos-ia', 'atajos-visuales')`).length, 1);
+  assert.equal((await db`select 1 from canjes where usuario_id = ${a.id}`).length, 1);
 });
 
 test("no cobra puntos por contenido sin publicar", async () => {

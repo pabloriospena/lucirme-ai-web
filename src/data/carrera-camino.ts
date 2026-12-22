@@ -1,6 +1,7 @@
 // Camino Carrera profesional, 8 pasos. Fuente: Notion, Camino completo. Carrera profesional, 8 pasos corregido (9 dic 2026).
 // Los Pasos 2 y 4 son las herramientas CV con IA y Prompt para buscar vacantes, que ya existen y se conservan.
 // Aquí van los Pasos 1, 3, 5, 6 y 7. El Paso 8 es de pago y vive en la guía de NotebookLM. El precio sale de precios.ts.
+import { entregable } from "./en-venta.ts";
 import type { PasoGuiadoDatos } from "./paso-guiado.ts";
 
 export const CARRERA_PORTADA = {
@@ -9,7 +10,7 @@ export const CARRERA_PORTADA = {
 };
 
 export const urlPasoCarrera = (n: number) =>
-  ({ 2: "/recursos/cv-con-ia", 4: "/recursos/job-prompt-ai", 8: "/recursos/guia-notebooklm#carrera" } as Record<number, string>)[n] ??
+  ({ 2: "/recursos/cv-con-ia", 4: "/recursos/job-prompt-ai", 8: entregable(SLUG_PLAN_CARRERA) ? "/camino/carrera-profesional#camino-completo" : "/recursos/guia-notebooklm#carrera" } as Record<number, string>)[n] ??
   `/camino/carrera-profesional/paso-${n}`;
 
 export const SLUG_PLAN_CARRERA = "plan-carrera-8-semanas";

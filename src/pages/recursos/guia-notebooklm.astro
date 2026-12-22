@@ -6,6 +6,10 @@ import PlantillaGuiaGratis from "../../components/v2/PlantillaGuiaGratis.astro";
 import PromptDetalle from "../../components/v2/PromptDetalle.astro";
 import { LINKS } from "../../lib/constants.js";
 import { RESUMIR, PLANES, EXAMENES, VEINTE } from "../../data/guia-notebooklm.ts";
+import AvisoCompra from "../../components/v2/AvisoCompra.astro";
+import { entregable } from "../../data/en-venta.ts";
+import { caminoPagoDe } from "../../data/caminos-pago.ts";
+import { textoPrecio } from "../../data/precios.ts";
 
 const trabajo = [
   { titulo: "Para notas de reuniones", texto: "Extrae solo acuerdos, responsables y fechas límite. Omite conversaciones laterales. Formato: tabla." },
@@ -30,6 +34,12 @@ const indice = [
   ["carrera", "Plan de carrera de 8 semanas"],
   ["guardar", "Guardar notas, podcast y opciones nativas"],
 ];
+// Camino completo (Reglas sección 3): cuando está en venta, aquí quedan gratis los primeros pasos y los 3 prompts de trabajo
+// y el resto se abre con el pago. El plan de carrera sale cuando se vende aparte. Lo que no es gratis no llega al navegador.
+const oferta = caminoPagoDe("informacion-y-sintesis");
+const conPlan = !entregable("plan-carrera-8-semanas");
+const gratis = ["problema", "primeros-pasos", "trabajo"];
+const visibles = indice.filter(([id]) => (oferta ? gratis.includes(id) : id !== "carrera" || conPlan));
 const h2 = "mt-6 scroll-mt-24 text-[26px] font-bold tracking-[-0.5px] text-v2-texto";
 const nota = "flex flex-col gap-1 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5";
 const enlace = "font-bold text-v2-accion underline underline-offset-2";
@@ -37,7 +47,7 @@ const enlace = "font-bold text-v2-accion underline underline-offset-2";
 
 <LayoutV2
   title="Guía de NotebookLM, de notas sueltas a reportes y estudio | LuciRMe AI"
-  description="Todo lo que necesitas para trabajar y estudiar con NotebookLM en una sola guía. Pasos, prompts listos para copiar, exámenes, planes de estudio y plan de carrera."
+  description="Todo lo que necesitas para trabajar y estudiar con NotebookLM en una sola guía. Pasos, prompts listos para copiar, exámenes y planes de estudio."
 >
   <PlantillaGuiaGratis
     slug="guia-notebooklm"
@@ -47,7 +57,7 @@ const enlace = "font-bold text-v2-accion underline underline-offset-2";
     aprendes={[
       "Cómo preparar un cuaderno de NotebookLM con las fuentes correctas.",
       "Prompts listos para resumir, evaluarte y convertir notas en reportes y presentaciones.",
-      "Un plan de estudio de 7 o 14 días y un plan de carrera de 8 semanas.",
+      conPlan ? "Un plan de estudio de 7 o 14 días y un plan de carrera de 8 semanas." : "Un plan de estudio de 7 o 14 días.",
       "Veinte prompts agrupados por lo que quieres lograr.",
     ]}
     claveLocal="guia_notebooklm_unlocked"
@@ -60,7 +70,7 @@ const enlace = "font-bold text-v2-accion underline underline-offset-2";
     <nav aria-label="En esta guía" class="flex flex-col gap-2 rounded-2xl border-[0.8px] border-v2-borde bg-v2-superficie p-5">
       <h2 class="text-sm font-bold uppercase tracking-[0.6px] text-v2-suave">En esta guía</h2>
       <ol class="grid gap-x-6 gap-y-1.5 text-base sm:grid-cols-2">
-        {indice.map(([id, t], i) => (
+        {visibles.map(([id, t], i) => (
           <li><a class="text-v2-accion hover:underline" href={`#${id}`}>{i + 1}. {t}</a></li>
         ))}
       </ol>
@@ -123,68 +133,80 @@ const enlace = "font-bold text-v2-accion underline underline-offset-2";
       </div>
     </section>
 
-    <section id="veinte" class="flex flex-col gap-4">
-      <h2 class={h2}>Veinte prompts por objetivo</h2>
-      <p class="text-v2-cuerpo">Copia el prompt, pégalo en tu cuaderno y ajústalo a tus fuentes.</p>
-      {VEINTE.map((g) => (
+    {oferta ? (
+      <section id="completa" class="flex flex-col gap-4">
+        <h2 class={h2}>La guía completa</h2>
+        <p class="text-v2-cuerpo">Veinte prompts por objetivo, resúmenes, autoevaluación y planes de estudio. El mismo pago abre los Atajos de IA.</p>
+        <AvisoCompra precio={textoPrecio(oferta.producto)} hrefPago="" recurso={oferta.producto} esCamino />
+      </section>
+    ) : (
+      <>
+      <section id="veinte" class="flex flex-col gap-4">
+        <h2 class={h2}>Veinte prompts por objetivo</h2>
+        <p class="text-v2-cuerpo">Copia el prompt, pégalo en tu cuaderno y ajústalo a tus fuentes.</p>
+        {VEINTE.map((g) => (
+          <div class="flex flex-col gap-3">
+            <h3 class="mt-2 text-xl font-bold text-v2-texto">{g.seccion}</h3>
+            {g.items.map((p) => <PromptDetalle n={p.n} titulo={p.titulo} texto={p.texto} />)}
+          </div>
+        ))}
+      </section>
+
+      <section id="resumir" class="flex flex-col gap-4">
+        <h2 class={h2}>Resumir</h2>
+        <p class="text-v2-cuerpo">Si escribes solo resúmeme el PDF, obtienes una respuesta genérica y olvidas el 80% en dos días. Estos prompts piden el resultado en Markdown, con títulos, bullets y negritas, para que lo copies directo a Notion, Obsidian o tu herramienta favorita.</p>
         <div class="flex flex-col gap-3">
-          <h3 class="mt-2 text-xl font-bold text-v2-texto">{g.seccion}</h3>
-          {g.items.map((p) => <PromptDetalle n={p.n} titulo={p.titulo} texto={p.texto} />)}
+          {RESUMIR.map((p) => <PromptDetalle titulo={p.titulo} texto={p.texto} />)}
         </div>
-      ))}
-    </section>
+      </section>
 
-    <section id="resumir" class="flex flex-col gap-4">
-      <h2 class={h2}>Resumir</h2>
-      <p class="text-v2-cuerpo">Si escribes solo resúmeme el PDF, obtienes una respuesta genérica y olvidas el 80% en dos días. Estos prompts piden el resultado en Markdown, con títulos, bullets y negritas, para que lo copies directo a Notion, Obsidian o tu herramienta favorita.</p>
-      <div class="flex flex-col gap-3">
-        {RESUMIR.map((p) => <PromptDetalle titulo={p.titulo} texto={p.texto} />)}
-      </div>
-    </section>
+      <section id="evaluar" class="flex flex-col gap-4">
+        <h2 class={h2}>Evaluarte</h2>
+        <p class="text-v2-cuerpo">Leer no es aprender, recuperar información de tu cabeza sí. Estos prompts generan exámenes basados en tus fuentes, con respuestas y explicaciones. Pide el examen, respóndelo tú primero y luego pídele a NotebookLM que te califique. No mires las respuestas antes.</p>
+        <div class="flex flex-col gap-3">
+          {EXAMENES.map((p) => <PromptDetalle titulo={p.titulo} texto={p.texto} />)}
+        </div>
+        <div class={nota}>
+          <b class="text-v2-texto">Por qué funciona</b>
+          <p class="text-v2-cuerpo">Cada vez que obligas a tu cerebro a recordar algo sin mirarlo, fortaleces esa conexión. Un examen de 20 minutos vale más que dos horas de relectura. NotebookLM te da el examen y tú pones el esfuerzo de recordar.</p>
+        </div>
+      </section>
 
-    <section id="evaluar" class="flex flex-col gap-4">
-      <h2 class={h2}>Evaluarte</h2>
-      <p class="text-v2-cuerpo">Leer no es aprender, recuperar información de tu cabeza sí. Estos prompts generan exámenes basados en tus fuentes, con respuestas y explicaciones. Pide el examen, respóndelo tú primero y luego pídele a NotebookLM que te califique. No mires las respuestas antes.</p>
-      <div class="flex flex-col gap-3">
-        {EXAMENES.map((p) => <PromptDetalle titulo={p.titulo} texto={p.texto} />)}
-      </div>
-      <div class={nota}>
-        <b class="text-v2-texto">Por qué funciona</b>
-        <p class="text-v2-cuerpo">Cada vez que obligas a tu cerebro a recordar algo sin mirarlo, fortaleces esa conexión. Un examen de 20 minutos vale más que dos horas de relectura. NotebookLM te da el examen y tú pones el esfuerzo de recordar.</p>
-      </div>
-    </section>
+      <section id="plan-estudio" class="flex flex-col gap-4">
+        <h2 class={h2}>Plan de estudio</h2>
+        <p class="text-v2-cuerpo">No necesitas cuatro horas diarias, necesitas una hora bien usada todos los días durante una o dos semanas. Copia el prompt y NotebookLM arma el plan con tus fuentes, en sesiones de 60 minutos con objetivos y checkpoints.</p>
+        <div class="flex flex-col gap-3">
+          {PLANES.map((p) => <PromptDetalle titulo={p.titulo} texto={p.texto} />)}
+        </div>
+        <div class={nota}>
+          <b class="text-v2-texto">La verdad sobre volverse experto</b>
+          <p class="text-v2-cuerpo">Catorce días de una hora te dan una base sólida y operativa, no maestría. La maestría llega con la práctica real en tu trabajo. Este plan te quita el no sé por dónde empezar y te pone en movimiento.</p>
+        </div>
+      </section>
 
-    <section id="plan-estudio" class="flex flex-col gap-4">
-      <h2 class={h2}>Plan de estudio</h2>
-      <p class="text-v2-cuerpo">No necesitas cuatro horas diarias, necesitas una hora bien usada todos los días durante una o dos semanas. Copia el prompt y NotebookLM arma el plan con tus fuentes, en sesiones de 60 minutos con objetivos y checkpoints.</p>
-      <div class="flex flex-col gap-3">
-        {PLANES.map((p) => <PromptDetalle titulo={p.titulo} texto={p.texto} />)}
-      </div>
-      <div class={nota}>
-        <b class="text-v2-texto">La verdad sobre volverse experto</b>
-        <p class="text-v2-cuerpo">Catorce días de una hora te dan una base sólida y operativa, no maestría. La maestría llega con la práctica real en tu trabajo. Este plan te quita el no sé por dónde empezar y te pone en movimiento.</p>
-      </div>
-    </section>
+        {conPlan && (
+        <section id="carrera" class="flex flex-col gap-4">
+          <h2 class={h2}>Plan de carrera de 8 semanas</h2>
+          <p class="text-v2-cuerpo">Para explorar caminos profesionales con tus datos reales. Si no tienes tu hoja de vida al día, créala en 5 minutos con <a class={enlace} href="/recursos/cv-con-ia">Tu CV con IA</a> antes de empezar.</p>
+          <ol class="flex flex-col gap-2 text-v2-cuerpo">
+            <li><b class="text-v2-texto">1. Crea tu base de conocimiento.</b> Agrega una nota con tus intereses, tu hoja de vida, enlaces de roles que te llamen la atención y tu historial formativo. No necesitas orden perfecto, solo contexto real.</li>
+            <li><b class="text-v2-texto">2. Explora con preguntas.</b> Reemplaza [tu área] por tu contexto, como product management, automatización o IA aplicada.</li>
+            <li><b class="text-v2-texto">3. Pide el plan.</b> Exporta el resultado a Google Docs o Notion y compártelo con un mentor si quieres feedback.</li>
+          </ol>
+          <div class="flex flex-col gap-3">
+            {carrera.map((p) => <PromptDetalle titulo={p.titulo} texto={p.texto} />)}
+          </div>
+        </section>
+        )}
 
-    <section id="carrera" class="flex flex-col gap-4">
-      <h2 class={h2}>Plan de carrera de 8 semanas</h2>
-      <p class="text-v2-cuerpo">Para explorar caminos profesionales con tus datos reales. Si no tienes tu hoja de vida al día, créala en 5 minutos con <a class={enlace} href="/recursos/cv-con-ia">Tu CV con IA</a> antes de empezar.</p>
-      <ol class="flex flex-col gap-2 text-v2-cuerpo">
-        <li><b class="text-v2-texto">1. Crea tu base de conocimiento.</b> Agrega una nota con tus intereses, tu hoja de vida, enlaces de roles que te llamen la atención y tu historial formativo. No necesitas orden perfecto, solo contexto real.</li>
-        <li><b class="text-v2-texto">2. Explora con preguntas.</b> Reemplaza [tu área] por tu contexto, como product management, automatización o IA aplicada.</li>
-        <li><b class="text-v2-texto">3. Pide el plan.</b> Exporta el resultado a Google Docs o Notion y compártelo con un mentor si quieres feedback.</li>
-      </ol>
-      <div class="flex flex-col gap-3">
-        {carrera.map((p) => <PromptDetalle titulo={p.titulo} texto={p.texto} />)}
-      </div>
-    </section>
-
-    <section id="guardar" class="flex flex-col gap-4">
-      <h2 class={h2}>Guardar notas, podcast y opciones nativas</h2>
-      <p class="text-v2-cuerpo"><b class="text-v2-texto">Guarda con criterio.</b> Cuando la IA te entregue una respuesta valiosa, usa la chincheta para guardarla como nota. No guardes todo, si almacenas decenas de notas no repasarás ninguna. NotebookLM no es tu base de conocimiento a largo plazo, así que exporta lo importante a Notion, Obsidian o Anki.</p>
-      <p class="text-v2-cuerpo"><b class="text-v2-texto">El audio no sustituye la lectura.</b> Audio Overview, las guías de estudio, las preguntas frecuentes y las líneas de tiempo son herramientas nativas. El podcast sirve como refuerzo pasivo mientras caminas o vas al trabajo, pero depender solo de él crea una falsa ilusión de competencia.</p>
-      <p class="text-v2-cuerpo"><b class="text-v2-texto">Flashcards con criterio.</b> Evita pedir definiciones de diccionario. Pide algo así, genera 20 flashcards enfocadas en relaciones causa y efecto y aplicaciones prácticas, no en definiciones literales.</p>
-    </section>
+      <section id="guardar" class="flex flex-col gap-4">
+        <h2 class={h2}>Guardar notas, podcast y opciones nativas</h2>
+        <p class="text-v2-cuerpo"><b class="text-v2-texto">Guarda con criterio.</b> Cuando la IA te entregue una respuesta valiosa, usa la chincheta para guardarla como nota. No guardes todo, si almacenas decenas de notas no repasarás ninguna. NotebookLM no es tu base de conocimiento a largo plazo, así que exporta lo importante a Notion, Obsidian o Anki.</p>
+        <p class="text-v2-cuerpo"><b class="text-v2-texto">El audio no sustituye la lectura.</b> Audio Overview, las guías de estudio, las preguntas frecuentes y las líneas de tiempo son herramientas nativas. El podcast sirve como refuerzo pasivo mientras caminas o vas al trabajo, pero depender solo de él crea una falsa ilusión de competencia.</p>
+        <p class="text-v2-cuerpo"><b class="text-v2-texto">Flashcards con criterio.</b> Evita pedir definiciones de diccionario. Pide algo así, genera 20 flashcards enfocadas en relaciones causa y efecto y aplicaciones prácticas, no en definiciones literales.</p>
+      </section>
+      </>
+    )}
 
     <section class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-6 sm:p-8">
       <h2 class="text-[26px] font-bold tracking-[-0.5px] text-v2-texto">Ahora pruébalo</h2>
@@ -192,7 +214,7 @@ const enlace = "font-bold text-v2-accion underline underline-offset-2";
         <li>1. Abre NotebookLM, toma 30 segundos.</li>
         <li>2. Crea un cuaderno con un solo tema pendiente.</li>
         <li>3. Busca fuentes con la fórmula de la sección Primeros pasos.</li>
-        <li>4. Usa el primer prompt de la sección Resumir.</li>
+        <li>4. {oferta ? "Usa el primer prompt de la sección Prompts para el trabajo." : "Usa el primer prompt de la sección Resumir."}</li>
       </ol>
       <p class="text-v2-cuerpo">Si quieres ver cómo aplicarlo a tu trabajo, agenda un Café de Estrategia. Es gratis, sin compromiso, y si no encaja cerramos igual.</p>
       <a href={LINKS.calendly} target="_blank" rel="noopener noreferrer" class={enlace}>Agendar un Café de Estrategia</a>

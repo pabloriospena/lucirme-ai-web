@@ -13,6 +13,8 @@ import DatoConFuente from "./DatoConFuente.astro";
 import InvitaPuntos from "./InvitaPuntos.astro";
 import BarraContinuar from "./BarraContinuar.astro";
 import MapaCamino from "./MapaCamino.astro";
+import OfertaCamino from "./OfertaCamino.astro";
+import { caminoPagoDe } from "../../data/caminos-pago.ts";
 import { CAMINOS_VISIBLES } from "../../data/caminos-con-ejemplos.ts";
 import { CAMINOS, conteoCamino, esGratis, esPago, pasosGratis, resumenPasos, urlCamino, type Camino, type PasoCamino } from "../../data/caminos.ts";
 import { codigoDe } from "../../lib/invitaciones.ts";
@@ -40,7 +42,9 @@ const secuencia: EstadoPaso[] = ["aplicada", "leida", "abierta", "desbloqueada"]
 // Claude, Evidencia y Web conservan la vista anterior.
 const mapa = CAMINOS.some((c) => c.slug === camino.slug);
 const pasos = mapa ? pasosGratis(camino) : camino.pasos;
-const aparte = mapa ? camino.pasos.filter((p) => !esGratis(p)) : [];
+// Si el camino completo está en venta, sus piezas salen de Aparte y se ofrecen juntas en un solo pago.
+const oferta = caminoPagoDe(camino.slug);
+const aparte = mapa ? camino.pasos.filter((p) => !esGratis(p) && !oferta?.incluye.some((i) => i.slug === p.slug)) : [];
 const base = camino.base ?? 1;
 const conEtiquetas = camino.slug === "claude" || camino.slug === "evidencia";
 const gratisDe = (p: PasoCamino) => conEtiquetas && !esPago(p);
@@ -176,11 +180,12 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
               <section aria-label="Tus pasos">
                 <MapaCamino camino={camino.slug} titulo={camino.titulo} pasos={pasos} aplicado={pasos.map((_, i) => aplicadaI(i))} actual={terminado ? -1 : actual} conCuenta={conCuenta} bloquea={conCuenta && !camino.sinBloqueo} continuar={hayContinuar ? hrefActual : undefined} />
               </section>
+              {oferta && <OfertaCamino oferta={oferta} />}
               {aparte.length > 0 && (
                 <section aria-labelledby="t-aparte" class="flex flex-col gap-3">
                   <h2 id="t-aparte" class="text-[22px] font-bold text-v2-texto">Aparte del camino gratis</h2>
                   {aparte.map((p) => <TarjetaPaso paso={{ ...p, principal: false }} camino={camino.slug} />)}
-                  {aparte.some(esPago) && <p class="text-base leading-6 text-v2-cuerpo">El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo.</p>}
+                  {aparte.some((p) => p.hrefPago) && <p class="text-base leading-6 text-v2-cuerpo">El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo.</p>}
                 </section>
               )}
             </>

@@ -1,0 +1,23 @@
+---
+// Camino completo en pago único (Reglas sección 3, 21 dic 2026): un solo pago abre todo lo de pago del camino, y también
+// entra en Premium. Lo que incluye sale de caminos-pago.ts y el pago, el canje y la línea de Premium del aviso de compra.
+import AvisoCompra from "./AvisoCompra.astro";
+import { textoPrecio } from "../../data/precios.ts";
+import type { CaminoPago } from "../../data/caminos-pago.ts";
+
+interface Props { oferta: CaminoPago }
+const { oferta } = Astro.props;
+---
+
+<section id="camino-completo" aria-labelledby="t-camino-completo" class="flex scroll-mt-6 flex-col gap-3">
+  <h2 id="t-camino-completo" class="text-[22px] font-bold text-v2-texto">El camino completo</h2>
+  <p class="text-base leading-6 text-v2-cuerpo">Un solo pago abre todo lo de pago de este camino.</p>
+  <ul class="flex flex-col">
+    {oferta.incluye.map((i) => (
+      <li class="border-t-[0.8px] border-v2-borde">
+        <a href={i.url} class="flex min-h-12 items-center justify-between gap-3 text-base font-semibold text-v2-accion">{i.titulo}<span aria-hidden="true" class="text-v2-suave">›</span></a>
+      </li>
+    ))}
+  </ul>
+  <AvisoCompra precio={textoPrecio(oferta.producto)} hrefPago="" recurso={oferta.producto} esCamino secundario />
+</section>
