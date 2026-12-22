@@ -125,3 +125,48 @@ test("descartar una solicitud la saca de la lista, y ningún proyecto queda en /
   assert.equal(r.ok, true, r.error);
   assert.notEqual((await P.listarPruebas(db))[0].slug, "patrocinar");
 });
+
+test("el pago aprobado por el valor exacto abre el proyecto una sola vez, y anulado lo cierra", async () => {
+  const { db } = await base();
+  const id = await S.guardarSolicitud(db, S.leerSolicitud(formulario()));
+  assert.equal(S.valorCop(10), 35000);
+  assert.equal(S.valorCop(9), 35000);
+  assert.equal(S.valorCop(20), 70000);
+  assert.equal((await S.crearBorrador(db, id, false, 34999)).ok, false);
+  assert.equal((await S.crearBorrador(db, id, false, 35000)).ok, true);
+  let c = await S.leerCobro(db, id);
+  assert.deepEqual([c.montoCop, c.estado, c.proyecto.abierto], [35000, "pendiente", false]);
+  assert.equal(await S.leerCobro(db, "no-es-un-id"), null);
+
+  const tx = (extra = {}) => ({ id: "t1", reference: S.referenciaPatrocinio(id), status: "APPROVED", currency: "COP", amount_in_cents: 3500000, ...extra });
+  assert.equal(await S.aplicarPagoPatrocinio(db, tx({ reference: "lp_otro" })), "referencia-ajena");
+  assert.equal(await S.aplicarPagoPatrocinio(db, tx({ status: "DECLINED" })), "sin-aprobar");
+  assert.equal(await S.aplicarPagoPatrocinio(db, tx({ amount_in_cents: 100 })), "sin-cambio");
+  assert.equal(await S.aplicarPagoPatrocinio(db, tx({ currency: "USD" })), "monto-distinto");
+  assert.equal((await P.listarPruebas(db))[0].estado, "borrador");
+  assert.equal(await S.aplicarPagoPatrocinio(db, tx()), "pagado-y-abierto");
+  assert.equal(await S.aplicarPagoPatrocinio(db, tx()), "sin-cambio");
+  c = await S.leerCobro(db, id);
+  assert.deepEqual([c.estado, c.proyecto.abierto], ["pagado", true]);
+  assert.equal((await S.cobrosPatrocinio(db)).length, 1);
+  assert.equal(await S.aplicarPagoPatrocinio(db, tx({ id: "otra", status: "VOIDED" })), "sin-cambio");
+  assert.equal(await S.aplicarPagoPatrocinio(db, tx({ status: "VOIDED" })), "anulado");
+  assert.equal((await S.leerCobro(db, id)).estado, "anulado");
+  assert.equal((await P.listarPruebas(db))[0].estado, "cerrado");
+});
+
+test("sin cobro no hay enlace de pago, y sin llaves de Wompi no hay botón", async () => {
+  const { db } = await base();
+  const id = await S.guardarSolicitud(db, S.leerSolicitud(formulario()));
+  await S.crearBorrador(db, id, true);
+  assert.equal(await S.leerCobro(db, id), null);
+  delete process.env.WOMPI_LLAVE_PUBLICA;
+  assert.equal(S.urlPagoPatrocinio({ id, montoCop: 35000, correo: "a@b.co" }, "https://lucirme.com/x"), null);
+  process.env.WOMPI_LLAVE_PUBLICA = "pub_test_x";
+  process.env.WOMPI_SECRETO_INTEGRIDAD = "secreto";
+  const u = new URL(S.urlPagoPatrocinio({ id, montoCop: 35000, correo: "a@b.co" }, "https://lucirme.com/x"));
+  assert.deepEqual([u.host, u.searchParams.get("amount-in-cents"), u.searchParams.get("currency")], ["checkout.wompi.co", "3500000", "COP"]);
+  assert.match(u.searchParams.get("reference"), new RegExp(`^pt_${id}_`));
+  delete process.env.WOMPI_LLAVE_PUBLICA;
+  delete process.env.WOMPI_SECRETO_INTEGRIDAD;
+});
