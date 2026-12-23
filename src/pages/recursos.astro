@@ -1,47 +1,30 @@
 ---
-// Índice de contenido (Web LuciRMe v2). Se arma desde src/data/recursos.ts y src/data/biblioteca.js.
-// Las bandas vacías no se muestran. Sin precios ni fechas.
+// Índice de contenido, propuesta A (Notion, Web v2 · /recursos que se elija fácil, 23 dic 2026; elegida por Pablo ese día).
+// Una sola decisión, qué quiero resolver. Ocho filas, una por camino: en celular se abren en su sitio, en computador
+// la respuesta va a la derecha. Debajo, /empezar, Gratis y Premium, las guías sueltas plegadas y lo demás.
 import LayoutV2 from "../layouts/LayoutV2.astro";
-import { RECURSOS, recursosDeBanda } from "../data/recursos.ts";
-import TarjetaGuia from "../components/v2/TarjetaGuia.astro";
-import TarjetaRuta from "../components/v2/TarjetaRuta.astro";
-import TarjetaCamino from "../components/v2/TarjetaCamino.astro";
-import { CAMINOS } from "../data/caminos.ts";
-import { CAMINO_CLAUDE, CAMINO_EVIDENCIA, CAMINO_WEB } from "../data/caminos-con-ejemplos.ts";
-import ColeccionDocumentos from "../components/v2/ColeccionDocumentos.astro";
+import ComoGanarPuntos from "../components/v2/ComoGanarPuntos.astro";
 import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
+import { RECURSOS, recursosDeBanda } from "../data/recursos.ts";
+import { CAMINOS_VISIBLES } from "../data/caminos-con-ejemplos.ts";
 import { publicados } from "../data/biblioteca.js";
 import { claseAbierta } from "../data/clase-abierta.ts";
+import { leerSesion } from "../lib/cuenta-v2.ts";
+import { filasDeRecursos } from "../lib/recursos-elegir.ts";
+import { monedaDe, textoPremium } from "../lib/premium.ts";
 
-// Caminos con ejemplos (Notion, Copies corregidos, 10 dic 2026). El texto de cada tarjeta es el trayecto de su camino.
-const RUTAS: Record<string, string> = {
-  "ruta-claude": CAMINO_CLAUDE.trayecto,
-  "ruta-evidencia": CAMINO_EVIDENCIA.trayecto,
-};
-const rutas = recursosDeBanda("paso-a-paso").filter((r) => !r.secundaria && RUTAS[r.slug]);
-const guias = recursosDeBanda("guias-herramientas").filter((r) => !r.secundaria);
-const chips = [
-  { nombre: "Caminos", href: "#banda-paso-a-paso" },
-  { nombre: "Caminos con ejemplos", href: "#banda-rutas" },
-  { nombre: "Guías sueltas", href: "#banda-guias-herramientas" },
+const sesion = await leerSesion(Astro);
+const filas = filasDeRecursos(sesion.conSesion ? sesion.estados : undefined);
+const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"), Astro.url.searchParams.get("moneda"));
+
+// Guías sueltas: las que no son paso de ningún camino, más las tres de documentos.
+const pasos = CAMINOS_VISIBLES.flatMap((c) => c.pasos);
+const sueltas = [
+  { url: "/recursos/leer-pdfs", titulo: "Lee los PDF de una carpeta con IA" },
+  { url: "/recursos/leer-planos", titulo: "Lee planos de construcción con IA" },
+  { url: "/recursos/capacitar-talentos", titulo: "Capacita a tus nuevos talentos con Gemini Notebook" },
+  ...recursosDeBanda("guias-herramientas").filter((r) => !r.secundaria && !pasos.some((p) => p.slug === r.slug || p.url === r.url)),
 ];
-// Filtro por camino (tablero 4B). Una guía es de un camino si es uno de sus pasos o si es de Product Management.
-// Las guías de Claude, Evidencia y Web dicen su camino en recursos.ts (campo camino, 11 dic 2026).
-const caminoDe = (r: { slug: string; area?: string; camino?: string }) =>
-  r.camino ?? CAMINOS.find((c) => c.pasos.some((p) => p.slug === r.slug))?.slug ?? (r.area === "Product Management" ? "product-management" : "sin-camino");
-const caminoFiltros = [
-  { valor: "todos", nombre: "Todos" },
-  ...CAMINOS.map((c) => ({ valor: c.slug, nombre: c.titulo })),
-  ...[CAMINO_CLAUDE, CAMINO_EVIDENCIA].map((c) => ({ valor: c.slug, nombre: c.titulo })),
-  { valor: "sin-camino", nombre: "Sin camino" },
-];
-const filtro = "cursor-pointer border-v2-control bg-v2-fondo text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-accion aria-pressed:text-v2-accion-texto";
-const accesoFiltros = [
-  { valor: "todos", nombre: "Gratis y de pago" },
-  { valor: "gratis", nombre: "Gratis" },
-  { valor: "pago", nombre: "De pago" },
-];
-const chip = "inline-flex min-h-11 items-center rounded-full border-[0.8px] px-4 text-sm font-semibold";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -57,211 +40,173 @@ const jsonLd = {
 };
 const hayBiblioteca = publicados().length > 0;
 const clase = claseAbierta();
+const demas = [
+  clase
+    ? { href: "/clases", texto: `Próxima clase gratis. ${clase.titulo}. ${clase.cuando}`, destino: "clases" }
+    : { href: "/clases", texto: "Clases en vivo gratis con Pablo", destino: "clases" },
+  { href: "/recursos/prompts", texto: "Prompts", destino: "prompts" },
+  ...(hayBiblioteca ? [{ href: "/biblioteca", texto: "Biblioteca", destino: "biblioteca" }] : []),
+  { href: "/descubre?desde=recursos", texto: "Descubre", destino: "descubre" },
+];
+const tarjeta = "flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const accion = "inline-flex min-h-12 w-fit items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
 ---
 
 <LayoutV2
   title="Contenido para aplicar IA a tu trabajo | LuciRMe AI"
   description="Caminos, guías, herramientas y prompts para aplicar la inteligencia artificial a tu trabajo real."
   jsonLd={jsonLd}
+  sesion={sesion}
 >
-  <div class="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pb-4 pt-2 sm:px-6">
+  <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pb-24 pt-2 sm:px-6 lg:pb-8">
     <section class="flex flex-col gap-2 pt-2">
-      <span class="text-sm font-semibold text-v2-accion">Contenido</span>
-      <h1 class="text-[32px] font-extrabold leading-[1.14] tracking-[-0.8px] text-v2-texto sm:text-[40px] sm:tracking-[-1px]">Encuentra qué aprender</h1>
-      <p class="max-w-2xl text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">
-        Tres formas de avanzar.
-      </p>
+      <h1 class="text-[32px] font-extrabold leading-[1.14] tracking-[-0.8px] text-v2-texto sm:text-[40px] sm:tracking-[-1px]">¿Qué quieres resolver?</h1>
+      <p class="max-w-2xl text-base leading-6 text-v2-cuerpo sm:text-lg sm:leading-7">Elige una y te digo por dónde empezar. Empezar es gratis.</p>
     </section>
 
-    <nav aria-label="Secciones" class="flex flex-wrap gap-2">
-      {
-        chips.map((c, i) => (
-          <a
-            href={c.href}
-            data-chip-banda
-            aria-current={i === 0 ? "location" : undefined}
-            class:list={[chip, "data-[activo=true]:border-v2-accion data-[activo=true]:bg-v2-accion data-[activo=true]:text-v2-accion-texto", "border-v2-control bg-v2-fondo text-v2-texto"]}
-            data-activo={i === 0 ? "true" : "false"}
-            onclick={`if (window.posthog) { window.posthog.capture('recursos_chip_banda', { banda: '${c.nombre}' }); }`}
+    <div id="banda-paso-a-paso" class="flex scroll-mt-4 flex-col gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:grid-rows-[repeat(8,auto)_1fr] lg:gap-x-6">
+      {filas.map((f) => (
+        <>
+          <h2 id={f.slug === "claude" ? "banda-rutas" : undefined} class="scroll-mt-4 lg:col-start-1">
+            <button
+              type="button"
+              id={`fila-${f.slug}`}
+              data-fila={f.slug}
+              aria-expanded="true"
+              aria-controls={`panel-${f.slug}`}
+              class="group flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-[16px] border-[1.5px] border-v2-borde bg-v2-fondo px-4 py-2 text-left hover:border-v2-control aria-expanded:border-v2-accion aria-expanded:bg-v2-marca-tinte"
+            >
+              <span class="flex flex-col">
+                <span class="text-base font-bold leading-6 text-v2-texto">{f.etiqueta}</span>
+                {f.estado === "en-curso" && f.paso && <span class="text-sm font-semibold text-v2-accion">Vas en el paso {f.paso.numero}</span>}
+                {f.estado === "terminado" && <span class="text-sm text-v2-cuerpo">Terminaste lo gratis</span>}
+              </span>
+              <span aria-hidden="true" class="flex-none text-v2-accion group-aria-expanded:rotate-90 lg:group-aria-expanded:rotate-0">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+              </span>
+            </button>
+          </h2>
+          <div
+            id={`panel-${f.slug}`}
+            role="region"
+            aria-labelledby={`fila-${f.slug}`}
+            class="mb-2 flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:col-start-2 lg:row-start-1 lg:row-end-10 lg:mb-0 lg:self-start lg:p-6"
           >
-            {c.nombre}
-          </a>
-        ))
-      }
-    </nav>
-
-    <section id="banda-paso-a-paso" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-paso-a-paso">
-      <div>
-        <h2 id="titulo-paso-a-paso" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Caminos</h2>
-        <p class="mt-1 text-base text-v2-cuerpo">Vas del problema al resultado y se guarda tu avance.</p>
-      </div>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {CAMINOS.map((c) => <TarjetaCamino camino={c} />)}
-        <TarjetaCamino camino={CAMINO_WEB} />
-      </div>
-    </section>
-
-    {
-      rutas.length > 0 && (
-        <section id="banda-rutas" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-rutas">
-          <div>
-            <h2 id="titulo-rutas" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Caminos con ejemplos</h2>
-            <p class="mt-1 text-base text-v2-cuerpo">Para aprender una herramienta a tu ritmo, con un ejemplo que avanza en cada paso. Con tu cuenta guardas tu avance.</p>
+            <p class="hidden text-[24px] font-extrabold leading-tight tracking-[-0.5px] text-v2-texto lg:block">{f.etiqueta}</p>
+            <p class="text-base leading-6 text-v2-cuerpo">{f.paraQuien}</p>
+            {f.paso && (
+              <>
+                <p class="flex flex-col">
+                  <span class="text-sm text-v2-suave">{f.estado === "en-curso" ? "Sigues con" : "Empiezas con"}</span>
+                  <span class="text-lg font-bold leading-6 text-v2-texto">{f.paso.titulo}</span>
+                </p>
+                <a href={f.paso.url} class={accion} data-empezar data-camino={f.slug} data-paso={f.paso.numero}>
+                  {f.estado === "en-curso" ? "Continuar" : `Empezar el paso ${f.paso.numero}`}
+                </a>
+              </>
+            )}
+            <div class="flex flex-col gap-1 text-sm leading-5 text-v2-cuerpo">
+              <p class="font-bold text-v2-texto">{f.gratis}</p>
+              {f.pago.length ? f.pago.map((l) => <p>De pago. {l}</p>) : <p>Este camino no tiene pasos de pago.</p>}
+            </div>
+            <a href={f.urlCamino} class="inline-flex min-h-12 w-fit items-center text-sm font-bold text-v2-accion">Ver todos los pasos ›</a>
           </div>
-          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {rutas.map((r) => <TarjetaRuta slug={r.slug} url={r.url} titulo={r.titulo} texto={RUTAS[r.slug]} />)}
-          </div>
-        </section>
-      )
-    }
+        </>
+      ))}
+    </div>
 
-    <section id="banda-documentos" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-documentos">
-      <div>
-        <h2 id="titulo-documentos" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Trabaja con tus documentos</h2>
-        <p class="mt-1 text-base text-v2-cuerpo">Cuatro guías gratis para que la IA lea tus archivos y te diga de dónde sale cada dato.</p>
-      </div>
-      <ColeccionDocumentos />
-      <a href="/recursos/trabaja-con-tus-documentos" class="inline-flex min-h-11 w-fit items-center text-sm font-bold text-v2-accion">Abrir la colección ›</a>
-    </section>
-
-    <section id="banda-guias-herramientas" class="flex scroll-mt-4 flex-col gap-3" aria-labelledby="titulo-guias">
-      <div>
-        <h2 id="titulo-guias" class="text-2xl font-bold tracking-[-0.5px] text-v2-texto sm:text-[28px]">Guías sueltas</h2>
-        <p class="mt-1 text-base text-v2-cuerpo">Una necesidad puntual, una sola página.</p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por camino">
-        {caminoFiltros.map((f, i) => (
-          <button type="button" data-filtro-camino={f.valor} aria-pressed={i === 0 ? "true" : "false"} class:list={[chip, filtro]}>{f.nombre}</button>
-        ))}
-      </div>
-      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por acceso">
-        {accesoFiltros.map((f, i) => (
-          <button type="button" data-filtro-acceso={f.valor} aria-pressed={i === 0 ? "true" : "false"} class:list={[chip, filtro]}>{f.nombre}</button>
-        ))}
-      </div>
-      <p role="status" id="conteo-guias" class="text-xs font-bold text-v2-suave">
-        {guias.length} {guias.length === 1 ? "recurso" : "recursos"}
-      </p>
-      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {
-          guias.map((r) => (
-            <li data-item data-camino={caminoDe(r)} data-acceso={r.acceso === "de-pago" || r.acceso === "o-con-invitaciones" ? "pago" : "gratis"}>
-              <TarjetaGuia recurso={r} banda="guias-herramientas" />
-            </li>
-          ))
+    <script is:inline>
+      (function () {
+        var filas = Array.prototype.slice.call(document.querySelectorAll("button[data-fila]"));
+        var ancho = window.matchMedia("(min-width: 1024px)");
+        var medir = function (e, p) { if (window.posthog) window.posthog.capture(e, p || {}); };
+        // Sin JavaScript todo queda abierto. Aquí se cierra y en computador queda elegida la primera.
+        function abrir(elegida) {
+          filas.forEach(function (b) {
+            b.setAttribute("aria-expanded", b === elegida ? "true" : "false");
+            document.getElementById(b.getAttribute("aria-controls")).hidden = b !== elegida;
+          });
         }
-      </ul>
-      <div id="sin-resultados" class="hidden flex flex-col items-start gap-3 py-6">
-        <p class="text-base text-v2-cuerpo">No hay recursos con esos dos filtros.</p>
-        <button type="button" id="quitar-filtros" class:list={[chip, filtro]}>Quitar filtros</button>
+        function inicial() {
+          var pedida = location.hash === "#banda-rutas" ? document.querySelector('button[data-fila="claude"]') : null;
+          abrir(pedida || (ancho.matches ? filas[0] : null));
+        }
+        inicial();
+        ancho.addEventListener("change", function () {
+          if (ancho.matches && !filas.some(function (b) { return b.getAttribute("aria-expanded") === "true"; })) abrir(filas[0]);
+        });
+        filas.forEach(function (b) {
+          b.addEventListener("click", function () {
+            var abierta = b.getAttribute("aria-expanded") === "true";
+            if (abierta && !ancho.matches) return abrir(null);
+            if (abierta) return;
+            abrir(b);
+            medir("recursos_opcion", { camino: b.getAttribute("data-fila") });
+            // Al cerrarse la fila de arriba la elegida puede quedar fuera de la pantalla.
+            if (!ancho.matches && b.getBoundingClientRect().top < 0) b.scrollIntoView({ block: "start" });
+          });
+        });
+        document.querySelectorAll("a[data-empezar]").forEach(function (a) {
+          a.addEventListener("click", function () {
+            medir("recursos_empezar_click", { camino: a.getAttribute("data-camino"), paso: Number(a.getAttribute("data-paso")) });
+          });
+        });
+      })();
+    </script>
+
+    <a href="/empezar" class="inline-flex min-h-12 w-fit items-center text-base font-bold text-v2-accion" onclick="if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'empezar' }); }">
+      ¿No sabes cuál? Responde cinco preguntas ›
+    </a>
+
+    <section class="grid gap-4 md:grid-cols-2" aria-label="Gratis y Premium">
+      <div class={tarjeta}>
+        <h2 class="text-xl font-bold text-v2-texto">Gratis</h2>
+        <p class="text-base leading-6 text-v2-cuerpo">Los pasos gratis de todos los caminos y las sesiones gratis en vivo no cuestan nada.</p>
+      </div>
+      <div class={tarjeta}>
+        <h2 class="text-xl font-bold text-v2-texto">Premium, {textoPremium(moneda)}</h2>
+        <p class="text-base leading-6 text-v2-cuerpo">Todo el contenido de pago de los caminos, la sesión en vivo de cada semana y sus grabaciones.</p>
+        <p class="text-base font-bold text-v2-texto">Lo pagas o lo canjeas con puntos.</p>
+        <div class="flex flex-wrap gap-2">
+          <a href="/premium?desde=recursos" class="inline-flex min-h-12 items-center justify-center rounded-full border-[0.8px] border-v2-control px-5 text-base font-bold text-v2-accion">Ver Premium</a>
+          <ComoGanarPuntos sesion={sesion} />
+        </div>
       </div>
     </section>
 
-    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Más formas de aprender">
-      <a
-        href="/clases"
-        class:list={["flex flex-col gap-2 rounded-[20px] border-[0.8px] p-5", clase ? "border-v2-borde bg-v2-fondo" : "border-dashed border-v2-control bg-v2-superficie"]}
-        onclick="if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'clases' }); }"
-      >
-        <span class="flex items-center justify-between gap-2">
-          <span class="text-xl font-bold text-v2-texto">Clases en vivo</span>
-          {!clase && <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>}
-        </span>
-        {clase ? (
-          <>
-            <span class="text-sm leading-5 text-v2-cuerpo">Clase gratis. {clase.titulo}. {clase.cuando} La clase en vivo es gratis y la repetición es para Premium.</span>
-            <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Anotarme a la clase ›</span>
-          </>
-        ) : (
-          <>
-            <span class="text-sm leading-5 text-v2-cuerpo">Clases en vivo con Pablo y gratis. Deja tu correo y te avisamos.</span>
-            <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Ir a la lista de espera ›</span>
-          </>
-        )}
-      </a>
-      <a
-        href="/descubre?desde=recursos"
-        class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5"
-        onclick="if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'descubre' }); }"
-      >
-        <span class="text-xl font-bold text-v2-texto">Descubre</span>
-        <span class="text-sm leading-5 text-v2-cuerpo">Prueba proyectos, cuenta cómo te fue y gana puntos.</span>
-        <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Ir a Descubre ›</span>
-      </a>
-      <a
-        href="/recursos/prompts"
-        class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5"
-        onclick="if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'prompts' }); }"
-      >
-        <span class="text-xl font-bold text-v2-texto">Prompts</span>
-        <span class="text-sm leading-5 text-v2-cuerpo">Muchos prompts listos para copiar, filtrados por tema.</span>
-        <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Ver los prompts ›</span>
-      </a>
-      {
-        hayBiblioteca ? (
-          <a
-            href="/biblioteca"
-            class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5"
-            onclick="if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'biblioteca' }); }"
-          >
-            <span class="text-xl font-bold text-v2-texto">Biblioteca</span>
-            <span class="text-sm leading-5 text-v2-cuerpo">Artículos que responden una pregunta concreta sobre IA aplicada.</span>
-            <span class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Ver la biblioteca ›</span>
-          </a>
-        ) : (
-          <div class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-dashed border-v2-control bg-v2-superficie p-5">
-            <span class="text-xl font-bold text-v2-texto">Biblioteca</span>
-            <span class="text-sm leading-5 text-v2-cuerpo">Artículos que responden una pregunta concreta sobre IA aplicada.</span>
-            <span class="inline-flex w-fit items-center rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>
-          </div>
-        )
-      }
-    </section>
+    <details id="banda-guias-herramientas" class="scroll-mt-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-5">
+      <summary class="flex min-h-14 cursor-pointer items-center text-lg font-bold text-v2-texto">Guías sueltas, {sueltas.length}</summary>
+      <ul class="grid pb-3 sm:grid-cols-2 sm:gap-x-6">
+        {sueltas.map((g) => (
+          <li class="border-t-[0.8px] border-v2-borde">
+            <a href={g.url} class="flex min-h-12 items-center justify-between gap-3 py-2 text-base text-v2-texto hover:text-v2-accion">
+              {g.titulo}
+              <span aria-hidden="true" class="flex-none text-v2-accion">›</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+    <script is:inline>
+      (function () {
+        var guias = document.getElementById("banda-guias-herramientas");
+        var porAncla = function () { if (location.hash === "#banda-guias-herramientas") guias.open = true; };
+        porAncla();
+        window.addEventListener("hashchange", porAncla);
+        guias.addEventListener("toggle", function () {
+          if (guias.open && window.posthog) window.posthog.capture("recursos_sueltas_abrir", {});
+        });
+      })();
+    </script>
+
+    <nav aria-label="Más formas de aprender" class="flex flex-wrap gap-x-5">
+      {demas.map((d) => (
+        <a href={d.href} class="inline-flex min-h-12 items-center text-sm font-bold text-v2-accion" onclick={`if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: '${d.destino}' }); }`}>
+          {d.texto} ›
+        </a>
+      ))}
+    </nav>
 
     <SigueEnRedes posicion="recursos" />
   </div>
-
-  <script is:inline>
-    (function () {
-      var botones = document.querySelectorAll("button[data-filtro-acceso], button[data-filtro-camino]");
-      var items = document.querySelectorAll("li[data-item]");
-      var conteo = document.getElementById("conteo-guias");
-      var vacio = document.getElementById("sin-resultados");
-      var elegido = { acceso: "todos", camino: "todos" };
-      function aplicar() {
-        var n = 0;
-        items.forEach(function (li) {
-          var ver = ["acceso", "camino"].every(function (k) { return elegido[k] === "todos" || li.getAttribute("data-" + k) === elegido[k]; });
-          li.classList.toggle("hidden", !ver);
-          if (ver) n++;
-        });
-        conteo.textContent = n + (n === 1 ? " recurso" : " recursos");
-        vacio.classList.toggle("hidden", n > 0);
-        botones.forEach(function (b) {
-          var k = b.hasAttribute("data-filtro-camino") ? "camino" : "acceso";
-          b.setAttribute("aria-pressed", b.getAttribute("data-filtro-" + k) === elegido[k] ? "true" : "false");
-        });
-      }
-      botones.forEach(function (b) {
-        b.addEventListener("click", function () {
-          var k = b.hasAttribute("data-filtro-camino") ? "camino" : "acceso";
-          elegido[k] = b.getAttribute("data-filtro-" + k);
-          aplicar();
-          if (window.posthog) window.posthog.capture("recursos_filtro", { filtro: k, valor: elegido[k] });
-        });
-      });
-      document.getElementById("quitar-filtros").addEventListener("click", function () {
-        elegido = { acceso: "todos", camino: "todos" };
-        aplicar();
-      });
-      var chips = document.querySelectorAll("a[data-chip-banda]");
-      chips.forEach(function (c) {
-        c.addEventListener("click", function () {
-          if (c.getAttribute("href").charAt(0) !== "#") return;
-          chips.forEach(function (o) { o.setAttribute("data-activo", o === c ? "true" : "false"); o.removeAttribute("aria-current"); });
-          c.setAttribute("aria-current", "location");
-        });
-      });
-    })();
-  </script>
 </LayoutV2>

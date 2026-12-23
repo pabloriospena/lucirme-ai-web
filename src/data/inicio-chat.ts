@@ -55,17 +55,22 @@ export const OPCIONES_INICIO: Opcion[] = ["resolver", "como", "cuanto", "equipo"
 /** Con algún proyecto abierto se suma el botón de Descubre. */
 export const opcionesInicio = (conDescubre: boolean): Opcion[] => (conDescubre ? [...OPCIONES_INICIO, "puntos"] : OPCIONES_INICIO);
 
+/** Los cinco problemas con los que se elige camino. Los usa también /recursos. */
+export const ETIQUETAS_CAMINO = {
+  pres: "Preparar presentaciones",
+  info: "Resumir y ordenar información",
+  claude: "Aprender a usar Claude",
+  evid: "Decidir con lo que dicen tus clientes",
+  carrera: "Buscar trabajo",
+};
+
 export const etiquetas = (d: DatosChat): Record<Opcion, string> => ({
   resolver: "Tengo algo que resolver ya",
   como: "¿Cómo funciona?",
   cuanto: "¿Cuánto cuesta?",
   equipo: "Es para mi equipo",
   puntos: "Prueba, invita y redime",
-  pres: "Preparar presentaciones",
-  info: "Resumir y ordenar información",
-  claude: "Aprender a usar Claude",
-  evid: "Decidir con lo que dicen tus clientes",
-  carrera: "Buscar trabajo",
+  ...ETIQUETAS_CAMINO,
   otra: "Otra cosa",
   sesiones: "¿Hay sesiones en vivo?",
   pablo: "¿Quién es Pablo?",

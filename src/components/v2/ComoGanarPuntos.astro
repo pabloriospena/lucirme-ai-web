@@ -1,0 +1,124 @@
+---
+// Botón Cómo ganar puntos y su ventana (pedido de Pablo, 23 dic 2026). En celular sale desde abajo.
+// Valores de Reglas LuciRMe sección 3, leídos de puntos.ts, premium-puntos.ts, pruebas.ts y avance.ts.
+// Redes no aparece porque ganar puntos por redes todavía no está construido.
+import { PUNTOS } from "../../lib/avance.ts";
+import { condicionInvitados, faltan, minimoInvitacion, PUNTOS_POR_INVITADO, TOPE_APRENDIZAJE } from "../../lib/puntos.ts";
+import { PUNTOS_MES_PREMIUM } from "../../lib/premium-puntos.ts";
+import { PUNTOS_POR_PRUEBA } from "../../data/pruebas.ts";
+import { hayEntradas } from "../../lib/pruebas.ts";
+import { codigoDe } from "../../lib/invitaciones.ts";
+import { hayBaseDeDatos } from "../../lib/db.ts";
+import { RUTA_ENTRAR, type SesionV2 } from "../../lib/cuenta-v2.ts";
+
+interface Props { sesion: SesionV2; class?: string }
+const { sesion, class: clase } = Astro.props;
+
+const miles = (n: number) => n.toLocaleString("es-CO");
+const conDescubre = await hayEntradas();
+let enlace = "";
+if (sesion.conSesion && hayBaseDeDatos()) {
+  try {
+    const u = await Astro.locals.currentUser?.();
+    const email = u?.primaryEmailAddress?.emailAddress ?? u?.emailAddresses?.[0]?.emailAddress;
+    const auth = typeof Astro.locals.auth === "function" ? Astro.locals.auth() : Astro.locals.auth;
+    if (auth?.userId && email) enlace = `${Astro.url.origin}/?ref=${await codigoDe({ clerkUserId: auth.userId, email })}`;
+  } catch {}
+}
+const llevas = sesion.conSesion ? sesion.saldo.total : 0;
+const falta = sesion.conSesion ? faltan(PUNTOS_MES_PREMIUM, sesion.saldo) : PUNTOS_MES_PREMIUM;
+const volver = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(`${Astro.url.pathname}?puntos=1`)}`;
+// El ejemplo: el mínimo de invitados y lo demás probando proyectos.
+const invitados = minimoInvitacion(PUNTOS_MES_PREMIUM) / PUNTOS_POR_INVITADO;
+const proyectos = Math.ceil((PUNTOS_MES_PREMIUM - invitados * PUNTOS_POR_INVITADO) / PUNTOS_POR_PRUEBA);
+
+const grande = "inline-flex min-h-14 w-full items-center justify-center rounded-full px-6 text-lg font-bold";
+const primario = `${grande} cursor-pointer bg-v2-accion text-v2-accion-texto hover:bg-v2-accion-hover`;
+const secundario = `${grande} cursor-pointer border-[1.5px] border-v2-accion bg-v2-fondo text-v2-accion`;
+---
+
+<button type="button" data-puntos-abrir aria-haspopup="dialog" aria-controls="como-ganar-puntos" class:list={["inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion", clase]}>
+  Cómo ganar puntos
+</button>
+
+<dialog
+  id="como-ganar-puntos"
+  aria-labelledby="t-puntos"
+  class="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[24px] border-[0.8px] border-v2-borde bg-v2-fondo p-0 text-v2-texto backdrop:bg-[#0f172b]/50 sm:inset-0 sm:m-auto sm:h-fit sm:w-[min(560px,calc(100vw-32px))] sm:rounded-[24px]"
+>
+  <div class="flex flex-col gap-4 p-5 pb-[calc(20px+env(safe-area-inset-bottom,0px))] text-left font-normal sm:p-6">
+    <div class="flex items-start justify-between gap-3">
+      <h2 id="t-puntos" class="text-2xl font-extrabold tracking-[-0.5px]">Cómo ganar puntos</h2>
+      <button type="button" data-puntos-cerrar class="-mr-2 -mt-2 inline-flex min-h-12 flex-none cursor-pointer items-center px-3 text-base font-bold text-v2-accion">Cerrar</button>
+    </div>
+    <p class="text-base leading-6 text-v2-cuerpo">Un mes de Premium cuesta {miles(PUNTOS_MES_PREMIUM)} puntos. Lo pagas o lo canjeas.</p>
+    {sesion.conSesion && (
+      <p class="rounded-[14px] bg-v2-marca-tinte p-3 text-base font-bold">
+        Llevas {miles(llevas)} {llevas === 1 ? "punto" : "puntos"}. {falta ? `Te faltan ${miles(falta)} para un mes.` : "Ya te alcanza para un mes."}
+      </p>
+    )}
+
+    <div class="flex flex-col gap-2">
+      {!sesion.conSesion ? (
+        <a href={volver} class={primario} data-puntos-accion="invitar">Invitar</a>
+      ) : enlace ? (
+        <button type="button" class={primario} data-puntos-accion="invitar" data-copiar-enlace data-enlace={enlace}>Invitar</button>
+      ) : (
+        <a href="/v2/mi-cuenta" class={primario} data-puntos-accion="invitar">Invitar</a>
+      )}
+      <p class="text-sm leading-5 text-v2-cuerpo">
+        {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace y hace su primer paso.
+        {!sesion.conSesion && " Entras y te doy tu enlace."}
+        {enlace && " Al tocar Invitar se copia tu enlace."}
+      </p>
+      <p class="hidden break-all text-sm font-bold" role="status" data-puntos-copiado></p>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      {conDescubre ? (
+        <a href="/descubre?desde=puntos" class={secundario} data-puntos-accion="probar">Probar proyectos</a>
+      ) : (
+        <button type="button" disabled class={`${grande} border-[1.5px] border-v2-borde bg-v2-superficie text-v2-suave`}>Pronto</button>
+      )}
+      <p class="text-sm leading-5 text-v2-cuerpo">{PUNTOS_POR_PRUEBA} puntos por cada proyecto que pruebas y calificas en Descubre.</p>
+    </div>
+
+    <div class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde pt-4 text-base leading-6">
+      <p class="font-bold">{condicionInvitados(PUNTOS_MES_PREMIUM)}</p>
+      <p class="text-v2-cuerpo">Por ejemplo, {invitados} invitados y {proyectos} proyectos suman {miles(PUNTOS_MES_PREMIUM)} puntos.</p>
+      <p class="text-v2-cuerpo">
+        Aprender suma máximo {TOPE_APRENDIZAJE * 100}% del mes, que son {miles(PUNTOS_MES_PREMIUM * TOPE_APRENDIZAJE)} puntos.
+        Un camino completo da {PUNTOS.camino}, cada paso aplicado {PUNTOS.paso} y el prompt del día {PUNTOS.prompt}.
+      </p>
+      {sesion.conSesion && <a href="/v2/mi-cuenta/premium" class="inline-flex min-h-12 w-fit items-center font-bold text-v2-accion">Canjear en Mi suscripción ›</a>}
+    </div>
+  </div>
+</dialog>
+
+<script is:inline>
+  (function () {
+    var ventana = document.getElementById("como-ganar-puntos");
+    var medir = function (e, p) { if (window.posthog) window.posthog.capture(e, p || {}); };
+    var abrir = function () {
+      if (!ventana.open) ventana.showModal();
+      medir("puntos_ventana_abrir", { pagina: location.pathname });
+    };
+    document.querySelector("[data-puntos-abrir]").addEventListener("click", abrir);
+    ventana.querySelector("[data-puntos-cerrar]").addEventListener("click", function () { ventana.close(); });
+    // Tocar fuera cierra.
+    ventana.addEventListener("click", function (e) { if (e.target === ventana) ventana.close(); });
+    ventana.querySelectorAll("[data-puntos-accion]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        medir("puntos_ventana_accion", { accion: b.getAttribute("data-puntos-accion"), pagina: location.pathname });
+        var t = b.getAttribute("data-enlace");
+        if (!t) return;
+        var aviso = ventana.querySelector("[data-puntos-copiado]");
+        var decir = function (texto) { aviso.textContent = texto; aviso.classList.remove("hidden"); };
+        if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { decir("Enlace copiado. Compártelo con quien quieras invitar."); }, function () { decir(t); });
+        else decir(t);
+      });
+    });
+    // Al volver de Entrar.
+    if (new URLSearchParams(location.search).get("puntos") === "1") abrir();
+  })();
+</script>
