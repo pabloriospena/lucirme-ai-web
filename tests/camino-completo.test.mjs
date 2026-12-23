@@ -31,10 +31,11 @@ test("en producción solo sale a la venta lo que tiene contenido y en vista prev
   enEntorno("production", () => {
     assert.equal(entregable("kit-evidencia"), true);
     assert.equal(entregable("bot-presentaciones"), true);
-    assert.equal(entregable("plan-carrera-8-semanas"), false);
-    assert.equal(soloPremium("curso-presentaciones"), true, "el curso es solo de Premium aunque no tenga contenido");
+    assert.equal(entregable("plan-carrera-8-semanas"), true);
+    assert.equal(entregable("proyectos-listos"), false);
+    assert.equal(soloPremium("curso-presentaciones"), true, "el curso se abre solo con Premium");
     const enVenta = CAMINOS_PAGO.filter((c) => caminoPagoDe(c.camino)).map((c) => c.camino).sort();
-    assert.deepEqual(enVenta, ["imagenes-y-videos", "presentaciones"]);
+    assert.deepEqual(enVenta, ["carrera-profesional", "imagenes-y-videos", "presentaciones", "product-management"]);
   });
   enEntorno("preview", () => {
     assert.equal(soloPremium("curso-presentaciones"), true);

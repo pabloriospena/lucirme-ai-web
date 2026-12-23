@@ -32,7 +32,7 @@ test("lo de pago que está a la venta muestra su precio", () => {
   if (antes === undefined) delete process.env.VERCEL_ENV;
   assert.match(pago["imagenes-y-videos"], /5 USD/);
   assert.match(pago.presentaciones, /Bot de presentaciones, 5 USD/);
-  assert.equal(pago["carrera-profesional"], "", "el plan de carrera sigue dentro de la guía gratis");
+  assert.match(pago["carrera-profesional"], /5 USD/, "el plan de carrera salió de la guía gratis y se vende");
   assert.match(pago.claude, /5 USD/);
   assert.match(pago.presentaciones, /solo en Premium/);
   assert.equal(pago.web, "3 pasos más, solo en Premium.");
