@@ -3,10 +3,10 @@
 // Valores de Reglas LuciRMe sección 3, leídos de puntos.ts, premium-puntos.ts, pruebas.ts y avance.ts.
 // Redes no aparece porque ganar puntos por redes todavía no está construido.
 import { PUNTOS } from "../../lib/avance.ts";
-import { condicionInvitados, faltan, minimoInvitacion, PUNTOS_POR_INVITADO, TOPE_APRENDIZAJE } from "../../lib/puntos.ts";
-import { PUNTOS_MES_PREMIUM } from "../../lib/premium-puntos.ts";
+import { condicionInvitados, faltan, PUNTOS_POR_INVITADO, TOPE_APRENDIZAJE } from "../../lib/puntos.ts";
+import { ejemploMesPremium, PUNTOS_MES_PREMIUM } from "../../lib/premium-puntos.ts";
 import { PUNTOS_POR_PRUEBA } from "../../data/pruebas.ts";
-import { hayEntradas } from "../../lib/pruebas.ts";
+import { hayEntradas, puntosPorProbar } from "../../lib/pruebas.ts";
 import { codigoDe } from "../../lib/invitaciones.ts";
 import { hayBaseDeDatos } from "../../lib/db.ts";
 import { RUTA_ENTRAR, type SesionV2 } from "../../lib/cuenta-v2.ts";
@@ -28,9 +28,8 @@ if (sesion.conSesion && hayBaseDeDatos()) {
 const llevas = sesion.conSesion ? sesion.saldo.total : 0;
 const falta = sesion.conSesion ? faltan(PUNTOS_MES_PREMIUM, sesion.saldo) : PUNTOS_MES_PREMIUM;
 const volver = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(`${Astro.url.pathname}?puntos=1`)}`;
-// El ejemplo: el mínimo de invitados y lo demás probando proyectos.
-const invitados = minimoInvitacion(PUNTOS_MES_PREMIUM) / PUNTOS_POR_INVITADO;
-const proyectos = Math.ceil((PUNTOS_MES_PREMIUM - invitados * PUNTOS_POR_INVITADO) / PUNTOS_POR_PRUEBA);
+// El ejemplo sale de los proyectos abiertos hoy en Descubre, para que no se desactualice.
+const { invitados, proyectos } = ejemploMesPremium(await puntosPorProbar());
 
 const grande = "inline-flex min-h-14 w-full items-center justify-center rounded-full px-6 text-lg font-bold";
 const primario = `${grande} cursor-pointer bg-v2-accion text-v2-accion-texto hover:bg-v2-accion-hover`;
@@ -85,7 +84,7 @@ const secundario = `${grande} cursor-pointer border-[1.5px] border-v2-accion bg-
 
     <div class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde pt-4 text-base leading-6">
       <p class="font-bold">{condicionInvitados(PUNTOS_MES_PREMIUM)}</p>
-      <p class="text-v2-cuerpo">Por ejemplo, {invitados} invitados y {proyectos} proyectos suman {miles(PUNTOS_MES_PREMIUM)} puntos.</p>
+      <p class="text-v2-cuerpo">Por ejemplo, {invitados} invitados{proyectos > 0 && ` y ${proyectos} ${proyectos === 1 ? "proyecto" : "proyectos"}`} suman {miles(PUNTOS_MES_PREMIUM)} puntos.</p>
       <p class="text-v2-cuerpo">
         Aprender suma máximo {TOPE_APRENDIZAJE * 100}% del mes, que son {miles(PUNTOS_MES_PREMIUM * TOPE_APRENDIZAJE)} puntos.
         Un camino completo da {PUNTOS.camino}, cada paso aplicado {PUNTOS.paso} y el prompt del día {PUNTOS.prompt}.
