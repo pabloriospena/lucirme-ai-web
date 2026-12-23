@@ -34,7 +34,7 @@ test("lo de pago que está a la venta muestra su precio", () => {
   assert.equal(pago["carrera-profesional"], "", "el plan de carrera sigue dentro de la guía gratis");
   assert.match(pago.claude, /5 USD/);
   assert.match(pago.presentaciones, /solo en Premium/);
-  assert.equal(pago.web, "");
+  assert.equal(pago.web, "3 pasos más, solo en Premium.");
 });
 
 test("el ejemplo de la ventana alcanza para un mes y con menos invitados no", () => {

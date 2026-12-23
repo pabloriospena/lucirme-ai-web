@@ -1,5 +1,6 @@
 // Laboratorios interactivos por camino (Notion, Laboratorios interactivos por camino v2 y Configuración de los 6
-// laboratorios, 9 dic 2026). Aquí va lo que ve la persona. Las instrucciones de la IA viven en la base
+// laboratorios, 9 dic 2026). Aquí va lo que ve la persona. El camino Web suma dos
+// (Notion, Configuración de los 6 laboratorios, secciones 7 y 8, 23 dic 2026). Las instrucciones de la IA viven en la base
 // (laboratorio_instrucciones) porque este repo es público. Textos en tú y con los signos de Reglas sección 1.
 
 export type SlugLab =
@@ -8,7 +9,9 @@ export type SlugLab =
   | "encaje-vacante"
   | "hallazgos-con-cita"
   | "sintesis-de-fuentes"
-  | "video-30-segundos";
+  | "video-30-segundos"
+  | "textos-pagina"
+  | "revisa-pagina";
 
 export type Entrada =
   | { clave: string; tipo: "texto" | "parrafo"; etiqueta: string; max: number; ayuda?: string; opcional?: boolean }
@@ -26,8 +29,13 @@ export interface Laboratorio {
   tipo: TipoResultado;
   entradas: Entrada[];
   gratis: string;
+  /** Todo el laboratorio es de Premium. No tiene parte gratis ni se vende suelto. */
+  soloPremium?: boolean;
   /** Parte que se abre con el producto del camino o con Premium. Sin ella todo es gratis. */
-  avanzada?: { producto: string; productoTitulo: string; url: string; texto: string; accion?: string; minimo?: number };
+  avanzada?: {
+    /** Producto del camino que también la abre, comprado o con puntos. Sin él solo la abre Premium. */
+    producto?: string; productoTitulo?: string; url?: string; texto: string; accion?: string; minimo?: number;
+  };
   /** Dónde se usa dentro del camino, para volver a la guía de uso. */
   guia: { titulo: string; url: string };
   descargas: ("md" | "docx" | "pptx" | "csv" | "pdf")[];
@@ -62,6 +70,7 @@ export const LABORATORIOS: Laboratorio[] = [
       { clave: "notas", tipo: "parrafo", etiqueta: "Pega tus notas", max: 8000, ayuda: "Sin datos personales ni información confidencial." },
     ],
     gratis: "Estructura, preguntas difíciles y descarga para PowerPoint, Google Slides o Canva.",
+    avanzada: { texto: "Las notas de lo que dices en cada diapositiva, respuestas cortas a las preguntas difíciles y un resumen de una página para enviar." },
     guia: { titulo: "La estructura y el laboratorio", url: "/camino/presentaciones/paso-3" },
     descargas: ["pptx", "md"],
   },
@@ -186,7 +195,43 @@ export const LABORATORIOS: Laboratorio[] = [
     guia: { titulo: "Laboratorio Guion y prompts para tu video", url: "/camino/imagenes-y-videos/paso-6" },
     descargas: ["md", "pdf"],
   },
+  {
+    slug: "textos-pagina",
+    nombre: "Textos de tu página",
+    camino: "web",
+    caminoTitulo: "Web",
+    promesa: "Pega tus cinco líneas y salen todos los textos de tu página, del título al botón.",
+    tipo: "bloques",
+    entradas: [
+      { clave: "lineas", tipo: "parrafo", etiqueta: "Pega tus cinco líneas del paso 1", max: 1500, ayuda: "Sin datos personales ni información confidencial." },
+      { clave: "accion", tipo: "texto", etiqueta: "Qué debe hacer quien visita tu página", max: 200 },
+    ],
+    gratis: "Todos los textos y descarga en un archivo .md.",
+    guia: { titulo: "Laboratorio Textos de tu página", url: "/ruta-web/paso-2" },
+    descargas: ["md"],
+  },
+  {
+    slug: "revisa-pagina",
+    nombre: "Revisa tu página publicada",
+    camino: "web",
+    caminoTitulo: "Web",
+    promesa: "Pega el texto de tu página y sale qué entiende quien llega, los tres cambios que más ayudan y un prompt para aplicarlos.",
+    tipo: "bloques",
+    entradas: [
+      { clave: "texto", tipo: "parrafo", etiqueta: "Pega todo el texto que se ve en tu página publicada", max: 8000, ayuda: "Sin datos personales ni información confidencial." },
+      { clave: "para", tipo: "texto", etiqueta: "Para quién es y qué debe hacer quien la visita", max: 300 },
+      { clave: "celular", tipo: "parrafo", etiqueta: "Qué viste raro al abrirla en el celular", max: 500, opcional: true },
+    ],
+    gratis: "La revisión, los textos nuevos y el prompt, con descarga en un archivo .md.",
+    soloPremium: true,
+    guia: { titulo: "Laboratorio Revisa tu página publicada", url: "/ruta-web/paso-6" },
+    descargas: ["md"],
+  },
 ];
+
+/** Lo que promete la parte avanzada. El comando de Atajos visuales solo se ofrece cuando su lista ya está cargada. */
+export const textoAvanzadoDe = (lab: Laboratorio, hayComandos: boolean) =>
+  lab.slug === "video-30-segundos" && !hayComandos ? "Un prompt de video con movimiento de cámara para cada bloque." : lab.avanzada?.texto;
 
 export const labDe = (slug: string | undefined) => LABORATORIOS.find((l) => l.slug === slug);
 /** El paso de un camino nombra su laboratorio por el nombre que ve la persona. */

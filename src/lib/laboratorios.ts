@@ -50,6 +50,8 @@ export const mensajeDe = (lab: Laboratorio, entradas: Entradas, extra = "") => {
 // Forma que debe tener la respuesta. No es contenido de pago: las instrucciones de cada laboratorio están en la base.
 const FORMATOS = {
   diapositivas: `{"mensajes":["","",""],"diapositivas":[{"titulo":"","ideas":[""],"dato":""}],"preguntas":["","",""],"aviso":""}`,
+  // Presentaciones con la parte avanzada. respuestas va en el mismo orden que preguntas.
+  diapositivasCompletas: `{"mensajes":["","",""],"diapositivas":[{"titulo":"","ideas":[""],"dato":"","nota":""}],"preguntas":["","",""],"respuestas":["","",""],"resumen":"","aviso":""}`,
   bloques: `{"bloques":[{"titulo":"","texto":""}],"aviso":""}`,
   hallazgos: `{"hallazgos":[{"hallazgo":"","cita":"","tema":""}],"aviso":""}`,
   vacante: `{"encaje":3,"porque":"","mejor":"","prueba":"","faltan":[""],"mensaje":"","preguntas":["","","","",""],"aviso":""}`,
@@ -83,10 +85,15 @@ export const soloAvanzada = async (db: Db, lab: string): Promise<string | undefi
   return [filas.find((f) => f.lab === "comun")?.texto, extra].filter(Boolean).join("\n\n");
 };
 
+/** Un laboratorio solo Premium no se usa sin Premium. Los demás los usa cualquiera con cuenta. */
+export const puedeAbrir = async (db: Db, usuarioId: string | undefined, lab: Laboratorio) =>
+  !lab.soloPremium || Boolean(usuarioId && (await esPremium(db, usuarioId)));
+
 /** Quién tiene la parte avanzada: Premium o el producto que el camino ya vende, comprado o canjeado. */
 export const tieneAvanzada = async (db: Db, usuarioId: string, lab: Laboratorio) => {
   if (!lab.avanzada) return false;
   if (await esPremium(db, usuarioId)) return true;
+  if (!lab.avanzada.producto) return false;
   const [d] = await db`select 1 from derechos where usuario_id = ${usuarioId} and contenido_slug = ${lab.avanzada.producto} and (hasta is null or hasta > now()) limit 1`;
   return Boolean(d);
 };
@@ -154,8 +161,11 @@ export const normalizar = (formato: Formato, crudo: any, entradas: Entradas = {}
     return bloques.length ? { bloques, aviso } : null;
   }
   if (formato === "diapositivas") {
-    const diapositivas = lista(crudo.diapositivas, (d) => ({ titulo: t(d?.titulo, 200), ideas: textos(d?.ideas, 3), dato: t(d?.dato, 400) || "Falta dato" }), 8).filter((d) => d.titulo);
-    return diapositivas.length ? { mensajes: textos(crudo.mensajes, 3), diapositivas, preguntas: textos(crudo.preguntas, 3), aviso } : null;
+    const diapositivas = lista(crudo.diapositivas, (d) => ({
+      titulo: t(d?.titulo, 200), ideas: textos(d?.ideas, 3), dato: t(d?.dato, 400) || "Falta dato", ...(avanzada ? { nota: t(d?.nota, 600) } : {}),
+    }), 8).filter((d) => d.titulo);
+    const completa = avanzada ? { respuestas: textos(crudo.respuestas, 3), resumen: t(crudo.resumen, 4000) } : {};
+    return diapositivas.length ? { mensajes: textos(crudo.mensajes, 3), diapositivas, preguntas: textos(crudo.preguntas, 3), ...completa, aviso } : null;
   }
   if (formato === "hallazgos") {
     const codigo = String(entradas.codigo ?? "");

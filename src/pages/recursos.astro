@@ -9,6 +9,7 @@ import { RECURSOS, recursosDeBanda } from "../data/recursos.ts";
 import { CAMINOS_VISIBLES } from "../data/caminos-con-ejemplos.ts";
 import { publicados } from "../data/biblioteca.js";
 import { claseAbierta } from "../data/clase-abierta.ts";
+import { LABORATORIOS, labVisible } from "../data/laboratorios.ts";
 import { leerSesion } from "../lib/cuenta-v2.ts";
 import { filasDeRecursos } from "../lib/recursos-elegir.ts";
 import { monedaDe, textoPremium } from "../lib/premium.ts";
@@ -38,6 +39,7 @@ const jsonLd = {
     url: `https://lucirme.com${r.url}`,
   })),
 };
+const laboratorios = LABORATORIOS.filter((l) => labVisible(l.slug));
 const hayBiblioteca = publicados().length > 0;
 const clase = claseAbierta();
 const demas = [
@@ -158,6 +160,26 @@ const accion = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
       ¿No sabes cuál? Responde cinco preguntas ›
     </a>
 
+    {laboratorios.length > 0 && (
+      <section id="laboratorios" class={tarjeta} aria-labelledby="t-laboratorios">
+        <h2 id="t-laboratorios" class="text-xl font-bold text-v2-texto">Laboratorios</h2>
+        <p class="text-base leading-6 text-v2-cuerpo">Pones tus datos y sales con algo tuyo. Lo básico es gratis con tu cuenta y la parte avanzada se abre con Premium.</p>
+        <ul class="grid sm:grid-cols-2 sm:gap-x-6">
+          {laboratorios.map((l) => (
+            <li class="border-t-[0.8px] border-v2-borde">
+              <a href={`/laboratorios/${l.slug}`} class="flex min-h-12 items-center justify-between gap-3 py-2 text-base text-v2-texto hover:text-v2-accion" onclick={`if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'laboratorio-${l.slug}' }); }`}>
+                <span class="flex flex-col">
+                  <span class="font-semibold">{l.nombre}</span>
+                  <span class="text-sm text-v2-suave">{l.caminoTitulo}{l.soloPremium ? ", solo en Premium" : ""}</span>
+                </span>
+                <span aria-hidden="true" class="flex-none text-v2-accion">›</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
     <section class="grid gap-4 md:grid-cols-2" aria-label="Gratis y Premium">
       <div class={tarjeta}>
         <h2 class="text-xl font-bold text-v2-texto">Gratis</h2>
@@ -165,7 +187,7 @@ const accion = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
       </div>
       <div class={tarjeta}>
         <h2 class="text-xl font-bold text-v2-texto">Premium, {textoPremium(moneda)}</h2>
-        <p class="text-base leading-6 text-v2-cuerpo">Todo el contenido de pago de los caminos, la sesión en vivo de cada semana y sus grabaciones.</p>
+        <p class="text-base leading-6 text-v2-cuerpo">Todo el contenido de pago de los caminos, la parte avanzada de los laboratorios, la sesión en vivo de cada semana y sus grabaciones.</p>
         <p class="text-base font-bold text-v2-texto">Lo pagas o lo canjeas con puntos.</p>
         <div class="flex flex-wrap gap-2">
           <a href="/premium?desde=recursos" class="inline-flex min-h-12 items-center justify-center rounded-full border-[0.8px] border-v2-control px-5 text-base font-bold text-v2-accion">Ver Premium</a>

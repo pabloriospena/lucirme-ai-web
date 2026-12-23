@@ -3,10 +3,10 @@
 // Entra con cuenta. En vista previa se puede probar sin cuenta, con la parte avanzada abierta (?bloqueado=1 muestra el candado).
 import { idClerk } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
-import { hayLaboratorios, resultadosDe, tieneAvanzada, usosHoy } from "../../lib/laboratorios.ts";
+import { hayLaboratorios, puedeAbrir, resultadosDe, tieneAvanzada, usosHoy } from "../../lib/laboratorios.ts";
 import { entregable, enVistaPrevia } from "../../data/en-venta.ts";
 import { canjeDisponible, condicionInvitados, costoDe } from "../../lib/puntos.ts";
-import { PUNTOS_PRIMER_USO, USOS_POR_DIA, type Laboratorio } from "../../data/laboratorios.ts";
+import { PUNTOS_PRIMER_USO, USOS_POR_DIA, textoAvanzadoDe, type Laboratorio } from "../../data/laboratorios.ts";
 
 interface Props {
   lab: Laboratorio;
@@ -20,6 +20,8 @@ try { clerkId = idClerk(Astro.locals); } catch {}
 const previa = enVistaPrevia();
 let lista = false;
 let desbloqueada = previa && Astro.url.searchParams.get("bloqueado") !== "1";
+// Solo Premium: sin Premium no hay formulario. En vista previa se abre, y con ?bloqueado=1 se ve el candado.
+let cerrado = Boolean(lab.soloPremium) && !desbloqueada;
 let guardados: { id: string; titulo: string; resultado: unknown }[] = [];
 let quedan: number | undefined;
 if (hayBaseDeDatos()) {
@@ -29,7 +31,10 @@ if (hayBaseDeDatos()) {
     if (lista && clerkId) {
       const [u] = await db`select id from usuarios where clerk_user_id = ${clerkId}`;
       if (u) {
-        if (!previa) desbloqueada = await tieneAvanzada(db, u.id, lab);
+        if (!previa) {
+          desbloqueada = await tieneAvanzada(db, u.id, lab);
+          cerrado = !(await puedeAbrir(db, u.id, lab));
+        }
         guardados = (await resultadosDe(db, u.id, lab.slug)).map((f) => ({ id: f.id, titulo: f.titulo, resultado: f.resultado }));
         quedan = Math.max(0, USOS_POR_DIA - (await usosHoy(db, u.id, lab.slug)));
       }
@@ -40,8 +45,10 @@ if (hayBaseDeDatos()) {
 }
 const puedeUsar = lista && (previa || Boolean(clerkId));
 // El comando de Atajos visuales sale de su lista, que solo existe cuando ese contenido ya está cargado.
-const textoAvanzado = lab.tipo === "video" && !entregable("atajos-visuales") ? "Un prompt de video con movimiento de cámara para cada bloque." : lab.avanzada?.texto;
-const costo = lab.avanzada && canjeDisponible(lab.avanzada.producto) ? costoDe(lab.avanzada.producto) : undefined;
+const textoAvanzado = textoAvanzadoDe(lab, entregable("atajos-visuales"));
+const producto = lab.avanzada?.producto;
+const seVende = Boolean(producto && entregable(producto));
+const costo = producto && seVende && canjeDisponible(producto) ? costoDe(producto) : undefined;
 const datos = {
   slug: lab.slug, nombre: lab.nombre, camino: lab.camino, tipo: lab.tipo, descargas: lab.descargas,
   entradas: lab.entradas.map((e) => ({ clave: e.clave, tipo: e.tipo, etiqueta: e.etiqueta, opcional: e.tipo !== "fuentes" && e.opcional })),
@@ -59,13 +66,19 @@ const entrar = `/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)
     <span class="text-xs font-bold uppercase tracking-widest text-v2-suave">Laboratorio</span>
     <h2 id={`t-lab-${lab.slug}`} class="text-[22px] font-bold text-v2-texto">{lab.nombre}</h2>
     <p class="text-base leading-6 text-v2-cuerpo">{lab.promesa}</p>
-    <p class="text-sm leading-5 text-v2-cuerpo">Gratis. {lab.gratis} Tienes {USOS_POR_DIA} intentos al día y el primero te suma {PUNTOS_PRIMER_USO} puntos.</p>
+    <p class="text-sm leading-5 text-v2-cuerpo">{lab.soloPremium ? "Solo en Premium." : "Gratis."} {lab.gratis} Tienes {USOS_POR_DIA} intentos al día y el primero te suma {PUNTOS_PRIMER_USO} puntos.</p>
   </div>
 
   <script type="application/json" data-lab-datos set:html={json} />
 
   {!lista ? (
     <p class="text-base font-bold text-v2-suave">El laboratorio abre pronto.</p>
+  ) : cerrado ? (
+    <div class="flex flex-col gap-3 rounded-2xl bg-v2-marca-tinte p-4">
+      <p class="text-base font-bold text-v2-texto">Este laboratorio es de Premium</p>
+      <a href={`/premium?desde=laboratorio-${lab.slug}`} data-lab-desbloqueo class={`inline-flex min-h-[52px] items-center justify-center rounded-full px-7 text-base font-bold ${boton}`}>Ver qué incluye Premium</a>
+      {!clerkId && <a href={entrar} class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">Ya tengo Premium, entrar</a>}
+    </div>
   ) : !puedeUsar ? (
     <div class="flex flex-col gap-3">
       <p class="text-base leading-6 text-v2-texto">Entra con tu cuenta para usarlo. Es gratis y tu resultado queda guardado.</p>
@@ -131,9 +144,9 @@ const entrar = `/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)
       <p data-lab-estado role="status" class="text-sm font-semibold text-v2-cuerpo"></p>
       <div data-lab-salida class="flex flex-col gap-4"></div>
 
-      {lab.avanzada && (desbloqueada ? (
+      {lab.avanzada && desbloqueada && (
         <div class="flex flex-col gap-3 rounded-2xl bg-v2-marca-tinte p-4">
-          <p class="text-sm font-bold text-v2-texto">Tienes la parte completa. {textoAvanzado}</p>
+          <p class="text-sm font-bold text-v2-texto">Tienes la parte avanzada. {textoAvanzado}</p>
           {lab.avanzada.accion && (
             <>
               <p class="text-sm text-v2-cuerpo">Necesitas al menos {lab.avanzada.minimo} resultados guardados.</p>
@@ -142,20 +155,17 @@ const entrar = `/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)
             </>
           )}
         </div>
-      ) : (
-        <div class="flex flex-col gap-2 rounded-2xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4">
-          <p class="text-sm font-bold text-v2-pago-texto">Parte completa</p>
-          <p class="text-sm leading-5 text-v2-texto">{textoAvanzado}</p>
-          {entregable(lab.avanzada.producto) ? (
-            <a href={lab.avanzada.url} data-lab-desbloqueo class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">Se abre con {lab.avanzada.productoTitulo}</a>
-          ) : (
-            <p class="text-sm text-v2-cuerpo">Se abre con {lab.avanzada.productoTitulo}, que todavía no está a la venta en la web.</p>
-          )}
-          {costo && <p class="text-xs leading-5 text-v2-cuerpo">También con {costo} puntos. {condicionInvitados(costo)}</p>}
-          <a href={`/premium?desde=laboratorio-${lab.slug}`} data-lab-desbloqueo class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">También entra en Premium</a>
-        </div>
-      ))}
+      )}
     </>
+  )}
+  {lista && !cerrado && lab.avanzada && !desbloqueada && (
+    <div data-lab-avanzada class="flex flex-col gap-2 rounded-2xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4">
+      <p class="text-sm font-bold text-v2-pago-texto">Parte avanzada, bloqueada</p>
+      <p class="text-sm leading-5 text-v2-texto">{textoAvanzado}</p>
+      <a href={`/premium?desde=laboratorio-${lab.slug}`} data-lab-desbloqueo class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">Se abre con Premium</a>
+      {seVende && <a href={lab.avanzada.url} data-lab-desbloqueo class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">También con {lab.avanzada.productoTitulo}</a>}
+      {costo && <p class="text-xs leading-5 text-v2-cuerpo">O con {costo} puntos. {condicionInvitados(costo)}</p>}
+    </div>
   )}
   {Astro.url.pathname !== lab.guia.url && <p class="text-sm text-v2-cuerpo">Guía de uso. <a href={lab.guia.url} class="font-semibold text-v2-accion underline">{lab.guia.titulo}</a></p>}
 </section>
