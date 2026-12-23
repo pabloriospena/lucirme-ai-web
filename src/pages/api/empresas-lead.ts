@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { fetchMailerLite, NO_SE_GUARDO, registrarFormulario } from '../../lib/funnel.ts';
 import { isLikelySpam } from '../../lib/spam-filter';
 import { registrarAutorizacion } from '../../lib/autorizaciones';
+import { leerBriefAliado } from '../../lib/brief-aliado.ts';
 
 // Leads de las landings /empresas/claude-m y /empresas/claude-l, y de LuciRMe Teams en /empresas.
 // Se guardan en MailerLite en el grupo "Empresas · Landing Claude" (204054484403357208), que se puede
@@ -14,6 +15,8 @@ const LANDINGS: Record<string, string> = {
   // LuciRMe Teams en /empresas (14 dic 2026): flujo Empezar de 4 pasos y cotización de formación puntual.
   'teams': 'LuciRMe Teams /empresas · Empezar',
   'teams-formacion': 'LuciRMe Teams /empresas · Formación puntual',
+  // Brief de una empresa enviado por un aliado comercial desde /aliados (23 dic 2026).
+  'aliados': 'Aliados comerciales /aliados · Brief',
 };
 
 const json = (body: unknown, status = 200) =>
@@ -43,6 +46,11 @@ export const POST: APIRoute = async (ctx) => {
     if (!LANDINGS[landing]) {
       return json({ error: 'No pudimos identificar la página de origen.' }, 400);
     }
+    // El brief de aliados pide otros datos y quien queda registrado es el aliado.
+    const brief = landing === 'aliados' ? leerBriefAliado(data) : null;
+    if (brief?.errores) {
+      return json({ error: brief.errores }, 400);
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return json({ error: 'Escribe un correo electrónico válido.' }, 400);
     }
@@ -52,7 +60,7 @@ export const POST: APIRoute = async (ctx) => {
     if (!empresa) {
       return json({ error: 'Escribe el nombre de tu empresa.' }, 400);
     }
-    if (!proceso) {
+    if (!brief && !proceso) {
       return json({ error: 'Cuéntame brevemente qué proceso o tarea les pesa más.' }, 400);
     }
 
@@ -70,7 +78,7 @@ export const POST: APIRoute = async (ctx) => {
     const groupId = (process.env.MAILERLITE_EMPRESAS_LANDING_GROUP_ID || '204054484403357208').trim();
 
     const fuente = ref ? `${LANDINGS[landing]} · ref: ${ref}` : LANDINGS[landing];
-    const contexto = [
+    const contexto = brief ? brief.resumen : [
       proceso,
       rol ? `Rol: ${rol}` : '',
       tamano ? `Tamaño del equipo: ${tamano}` : '',
@@ -91,8 +99,10 @@ export const POST: APIRoute = async (ctx) => {
     const hayToken = Boolean(apiToken && apiToken.length > 15 && apiToken !== 'undefined');
 
     const registro = await registrarFormulario(ctx, {
-      email, nombre: name, whatsapp, empresa, tipo: 'pedido_empresa', frente: 'empresas', formulario: `empresas-${landing}`,
-      detalle: { proceso, rol, tamano, ref },
+      email, nombre: name, whatsapp, tipo: 'pedido_empresa', frente: 'empresas', formulario: `empresas-${landing}`,
+      // La empresa del brief no es la del aliado, así que no se anota en su contacto.
+      empresa: brief ? undefined : empresa,
+      detalle: brief ? { ...brief.detalle, ref } : { proceso, rol, tamano, ref },
       mailerlite: hayToken ? cuerpo : undefined,
     });
     if (registro.estado === 'fallo') return json({ error: NO_SE_GUARDO }, 503);
@@ -124,6 +134,7 @@ export const POST: APIRoute = async (ctx) => {
     }
 
     if (landing === 'teams-formacion') await registrarAutorizacion(email, 'cotizacion');
+    if (brief) await registrarAutorizacion(email, 'briefAliado');
 
     return json({ success: true, mailerliteSaved });
   } catch (error) {

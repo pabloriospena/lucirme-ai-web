@@ -20,6 +20,8 @@ export const AUTORIZACION_VERSION = "2026-12-23";
 
 // clasesCorreo (23 dic 2026): la clase pedida desde el inicio, donde solo se deja el correo. Sin revisión del asesor legal todavía.
 
+// briefAliado (23 dic 2026): brief de una empresa enviado por un aliado desde /aliados, sin revisión del asesor legal todavía.
+
 // avisoContenido (22 dic 2026): texto nuevo para Avísame de un contenido sin venta, sin revisión del asesor legal todavía.
 
 export const AUTORIZACION = {
@@ -35,6 +37,7 @@ export const AUTORIZACION = {
   avisoPruebas: "Quiero recibir por correo el aviso de nuevos proyectos para probar.",
   patrocinio: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi negocio para revisar esta solicitud y escribirme sobre ella. Confirmo que puedo usar las imágenes que envío. Puedo pedir que borren mis datos cuando quiera.",
   cotizacion: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi empresa para preparar la cotización y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
+  briefAliado: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de esta empresa para preparar la cotización y escribirme sobre ella. Confirmo que la empresa sabe que comparto sus datos. Puedo pedir que borren mis datos cuando quiera.",
   avisoContenido: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando este contenido esté a la venta. Puedo darme de baja cuando quiera.",
   avisoPremium: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando este curso se pueda abrir. Puedo darme de baja cuando quiera.",
   avisoClaude:"Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",
