@@ -2,12 +2,13 @@
 import RutaProductLayout from "../../../layouts/RutaProductLayout.astro";
 import { caminoPagoDe } from "../../../data/caminos-pago.ts";
 import { textoPrecio } from "../../../data/precios.ts";
+import AvisoContenido from "../../../components/v2/AvisoContenido.astro";
 
-const HOTMART_URL = "https://pay.hotmart.com/R108077233J?off=uc6vfm93";
-// Camino completo de Product (Reglas sección 3): con la plantilla cargada en la web, se compra junto al ebook en un solo pago.
+// Camino completo de Product (Reglas sección 3): se compra junto al ebook en un solo pago, en la web.
+// Mientras la plantilla no esté a la venta, los botones llevan a Avísame.
 const camino = caminoPagoDe("product-management");
-const compraUrl = camino ? "/recursos/ebook-pm" : HOTMART_URL;
-const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "data-hotmart-cta": true };
+const compraUrl = camino ? "/recursos/ebook-pm" : "#avisame";
+const textoBoton = camino ? "Quiero la plantilla" : "Avísame cuando abra";
 ---
 
 <RutaProductLayout
@@ -39,11 +40,10 @@ const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "dat
       <div class="pt-2">
         <a
           href={compraUrl}
-          {...fuera}
           data-ubicacion="hero"
           class="inline-flex items-center justify-center gap-2 bg-v2-barra-relleno hover:bg-v2-accion-hover text-white font-bold py-3.5 px-7 rounded-[20px] transition text-sm sm:text-base"
         >
-          <span>Quiero la plantilla</span>
+          <span>{textoBoton}</span>
           <span class="text-base leading-none">→</span>
         </a>
       </div>
@@ -60,30 +60,24 @@ const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "dat
           </p>
         </div>
       ) : (
-        <>
-          <div class="flex flex-wrap items-baseline gap-4">
-            <span class="text-v2-suave line-through text-xl">17 USD</span>
-            <span class="text-4xl sm:text-5xl font-black text-v2-exito">8 USD</span>
-            <span class="text-xs bg-v2-exito-fondo text-v2-exito px-3 py-1 rounded-full border border-v2-exito-borde/30 font-semibold">Oferta Lanzamiento</span>
-          </div>
-
-          <p class="text-xs sm:text-sm text-v2-cuerpo leading-relaxed">
-            Precio de lanzamiento por ahora. El precio normal es 17 USD.
-          </p>
-        </>
+        <div id="avisame" class="scroll-mt-6 space-y-3">
+          <p class="text-xs sm:text-sm text-v2-cuerpo leading-relaxed">Se vende junto con el Ebook de Product Management, un solo pago de {textoPrecio("ebook-pm")}.</p>
+          <AvisoContenido recurso="ruta-product-paso-0" />
+        </div>
       )}
 
+      {camino && (
       <div class="pt-2">
         <a
           href={compraUrl}
-          {...fuera}
           data-ubicacion="precio"
           class="inline-flex items-center justify-center gap-2 w-full sm:w-auto bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto font-extrabold py-4 px-8 rounded-[20px] transition text-base active:scale-[0.99]"
         >
-          <span>Quiero la plantilla</span>
+          <span>{textoBoton}</span>
           <span class="text-lg leading-none">→</span>
         </a>
       </div>
+      )}
     </div>
 
     <!-- Vista previa de la plantilla -->
@@ -104,7 +98,7 @@ const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "dat
         // Qué es
       </h2>
       <p class="text-base text-v2-cuerpo leading-relaxed">
-        Una plantilla de Notion, los prompts para Claude y una guía de 15 minutos para conectar las cuatro herramientas en tu cuenta. Sin armar nada desde cero.
+        Los prompts para Claude y una guía paso a paso para conectar las cuatro herramientas en tu cuenta. El primer prompt crea tu página de entrevistas en Notion.
       </p>
     </section>
 
@@ -117,7 +111,7 @@ const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "dat
         <li class="flex flex-col sm:flex-row sm:items-start gap-4">
           <div class="flex items-start gap-3">
             <span class="text-v2-accion font-bold mt-1">✓</span>
-            <span><strong>Plantilla de Notion</strong> para notas de entrevista, con los cuatro bloques listos.</span>
+            <span><strong>Tu página de entrevistas en Notion</strong>, que Claude crea con el primer prompt y sus cuatro bloques.</span>
           </div>
         </li>
       </ul>
@@ -139,7 +133,7 @@ const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "dat
         </li>
         <li class="flex items-start gap-3">
           <span class="text-v2-accion font-bold mt-1">✓</span>
-          <span><strong>Guía de conexión paso a paso</strong>, diseñada para completarse en 15 minutos.</span>
+          <span><strong>Guía de conexión paso a paso</strong>. La primera vez cuéntale cerca de una hora.</span>
         </li>
       </ul>
     </section>
@@ -165,17 +159,6 @@ const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "dat
       </div>
     </div>
 
-    {!camino && (
-      <section data-evento="contenido_paso_0_garantia_vista" class="bg-v2-fondo rounded-[20px] border border-v2-borde p-8 sm:p-10 space-y-4 max-w-3xl">
-        <h2 class="text-xl font-bold text-v2-texto tracking-tight">
-          Garantía de 7 días
-        </h2>
-        <p class="text-base text-v2-cuerpo leading-relaxed">
-          Garantía de 7 días. Si al revisar la guía sientes que no te sirve para conectar tus herramientas, escríbenos a pablo@lucirme.com dentro de los 7 días siguientes a tu compra. Te devolvemos el importe completo, sin preguntas.
-        </p>
-      </section>
-    )}
-
     <!-- Preguntas frecuentes -->
     <section class="bg-v2-fondo rounded-[20px] border border-v2-borde p-8 sm:p-10 space-y-6 max-w-3xl">
       <h2 class="text-xl font-bold text-v2-texto tracking-tight uppercase text-xs text-v2-accion">
@@ -193,14 +176,6 @@ const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "dat
           <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">Funciona con las versiones actuales. Si tienes dudas, escríbeme antes de comprar.</p>
         </div>
 
-        {!camino && (
-          <div class="pt-4 space-y-2">
-            <h3 class="text-base font-bold text-v2-texto">¿Qué pasa si no me funciona?</h3>
-            <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed">
-              Garantía de 7 días. Si al revisar la guía sientes que no te sirve para conectar tus herramientas, escríbenos a pablo@lucirme.com dentro de los 7 días siguientes a tu compra. Te devolvemos el importe completo, sin preguntas.
-            </p>
-          </div>
-        )}
       </div>
     </section>
 
@@ -208,11 +183,10 @@ const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "dat
     <div class="max-w-3xl">
       <a
         href={compraUrl}
-        {...fuera}
         data-ubicacion="final"
         class="inline-flex items-center justify-center gap-2 w-full bg-v2-accion hover:bg-v2-accion-hover text-v2-accion-texto font-extrabold py-4 px-8 rounded-[20px] transition text-base"
       >
-        <span>Quiero la plantilla ahora</span>
+        <span>{textoBoton}</span>
         <span class="text-lg leading-none">→</span>
       </a>
     </div>
@@ -224,32 +198,4 @@ const fuera = camino ? {} : { target: "_blank", rel: "noopener noreferrer", "dat
   if (window.posthog) {
     window.posthog.capture('contenido_paso_0_visto', { contenido: 'plantilla-conexion' });
   }
-
-  document.querySelectorAll('[data-hotmart-cta]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      try {
-        window.posthog?.capture('contenido_paso_0_hotmart_click', {
-          ubicacion: btn.dataset.ubicacion,
-          precio_mostrado: 8,
-          oferta: 'uc6vfm93',
-          url_destino: 'pay.hotmart.com',
-        });
-      } catch (_) {}
-    });
-  });
-
-  const vistos = new Set();
-  const observer = new IntersectionObserver((entradas) => {
-    entradas.forEach((e) => {
-      const nombre = e.target.dataset.evento;
-      if (e.isIntersecting && !vistos.has(nombre)) {
-        vistos.add(nombre);
-        try {
-          window.posthog?.capture(nombre, { precio_mostrado: 8, precio_original: 17 });
-        } catch (_) {}
-        observer.unobserve(e.target);
-      }
-    });
-  }, { threshold: 0.5 });
-  document.querySelectorAll('[data-evento]').forEach((el) => observer.observe(el));
 </script>

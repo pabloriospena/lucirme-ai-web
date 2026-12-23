@@ -28,6 +28,9 @@ export const PRECIOS: Record<string, Precio> = {
   "bot-presentaciones": { valor: entregable("bot-presentaciones") ? 5 : 8, moneda: "USD", fuente: "Reglas sección 3" },
   "curso-presentaciones": { valor: 35, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   "ebook-pm": { valor: 17, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
+  // Guías nuevas, 5 USD cada una (Pablo, 22 dic 2026). Sus páginas todavía no existen en producción.
+  "proyectos-listos": { valor: 5, moneda: "USD", fuente: "Reglas sección 3" },
+  "cifras-con-ia": { valor: 5, moneda: "USD", fuente: "Reglas sección 3" },
 };
 
 export const textoPrecio = (clave?: string) => {

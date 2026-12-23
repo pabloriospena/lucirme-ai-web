@@ -76,10 +76,10 @@ test("quien paga antes de crear su cuenta recibe también el camino completo", a
 
 test("Polar no se ofrece para un producto sin id, porque cobraría sin abrir nada", () => {
   const antes = process.env.POLAR_ENLACES;
-  process.env.POLAR_ENLACES = JSON.stringify({ "kit-evidencia": "https://buy.polar.sh/x", "atajos-ia": "https://buy.polar.sh/y" });
+  process.env.POLAR_ENLACES = JSON.stringify({ "guia-notebooklm": "https://buy.polar.sh/x", "kit-evidencia": "https://buy.polar.sh/y" });
   try {
-    assert.deepEqual(opcionesDeCobro("kit-evidencia"), []);
-    assert.deepEqual(opcionesDeCobro("atajos-ia").map((o) => o.id), ["polar"]);
+    assert.deepEqual(opcionesDeCobro("guia-notebooklm"), []);
+    assert.deepEqual(opcionesDeCobro("kit-evidencia").map((o) => o.id), ["polar"]);
   } finally {
     if (antes === undefined) delete process.env.POLAR_ENLACES; else process.env.POLAR_ENLACES = antes;
   }
