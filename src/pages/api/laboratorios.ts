@@ -9,7 +9,7 @@ import { capturar } from "../../lib/medicion.ts";
 import { enVistaPrevia } from "../../data/en-venta.ts";
 import { labDe, labVisible, USOS_POR_DIA, type Laboratorio } from "../../data/laboratorios.ts";
 import {
-  actualizarResultado, avanzadaAlGenerar, devolverUso, guardarResultado, hayLaboratorios, instruccionesDe, leerEntradas, mensajeDe, normalizar,
+  actualizarResultado, avanzadaAlGenerar, devolverUso, formatoDe, guardarResultado, hayLaboratorios, instruccionesDe, leerEntradas, mensajeDe, normalizar,
   premiarPrimerUso, puedeAbrir, reservarUso, resultadosDe, sistemaDe, soloAvanzada, tieneAvanzada, tituloDe, usosHoy,
   type Formato,
 } from "../../lib/laboratorios.ts";
@@ -69,7 +69,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     entradas = leidas.entradas;
     const instrucciones = await instruccionesDe(db, lab.slug, avanzadaAlGenerar(lab, avanzada));
     if (!instrucciones) return falla("no-disponible", 503);
-    formato = lab.tipo;
+    formato = formatoDe(lab);
     sistema = sistemaDe(instrucciones, formato === "diapositivas" && avanzadaAlGenerar(lab, avanzada) ? "diapositivasCompletas" : formato);
     mensaje = mensajeDe(lab, entradas, await extraDe(db, lab, cuerpo, avanzada, previa));
   } else return falla("no-valido", 400);

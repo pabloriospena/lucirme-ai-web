@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { labDe, LABORATORIOS, labPorNombre, LABS_PUBLICADOS } from "../src/data/laboratorios.ts";
 import {
-  avanzadaAlGenerar, citaEstaEn, devolverUso, guardarResultado, actualizarResultado, instruccionesDe, leerEntradas, mensajeDe, normalizar,
+  avanzadaAlGenerar, citaEstaEn, devolverUso, formatoDe, guardarResultado, actualizarResultado, instruccionesDe, leerEntradas, mensajeDe, normalizar,
   premiarPrimerUso, puedeAbrir, reservarUso, resultadosDe, sistemaDe, soloAvanzada, tieneAvanzada, usosHoy,
 } from "../src/lib/laboratorios.ts";
 import { leerSaldo } from "../src/lib/puntos.ts";
@@ -156,4 +156,12 @@ test("lo guardado es de cada persona, se exporta y se borra con la cuenta", asyn
   assert.equal((await exportarDatos(db, "ana", [])).laboratorios.length, 1);
   await borrarDatosDeCuenta(db, "ana");
   assert.equal((await db`select count(*)::int as n from laboratorio_resultados`)[0].n, 0);
+});
+
+test("los laboratorios Web arman sus bloques desde campos con nombre", () => {
+  const textos = normalizar(formatoDe(labDe("textos-pagina")), { titulo: "T", subtitulo: "S", beneficios: ["a", "b", "c"], pasos: ["1"], sobreMi: "yo", preguntas: [{ pregunta: "¿P?", respuesta: "" }], boton: "B" });
+  assert.deepEqual(textos.bloques.map((b) => b.titulo), ["Título", "Subtítulo", "Tres beneficios", "Cómo funciona", "Sobre mí", "Preguntas frecuentes", "Texto del botón"]);
+  assert.equal(textos.bloques[5].texto, "¿P?\nPor confirmar");
+  assert.equal(normalizar("textosPagina", { titulo: "T" }), null);
+  assert.equal(formatoDe(labDe("mi-contexto")), "bloques");
 });
