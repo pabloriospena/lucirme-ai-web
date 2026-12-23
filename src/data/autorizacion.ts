@@ -18,10 +18,13 @@ export const AUTORIZACION_VERSION = "2026-12-23";
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
 
+// clasesCorreo (23 dic 2026): la clase pedida desde el inicio, donde solo se deja el correo. Sin revisión del asesor legal todavía.
+
 // avisoContenido (22 dic 2026): texto nuevo para Avísame de un contenido sin venta, sin revisión del asesor legal todavía.
 
 export const AUTORIZACION = {
   clases: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los temas que elijo o propongo, y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
+  clasesCorreo: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
   inscripcionCuenta: "Al inscribirte autorizas a LuciRMe AI a guardar tu correo y los temas que elijas o propongas, y a escribirte sobre este evento y las próximas clases. Puedes darte de baja cuando quieras.",
   rutaWeb: "Autorizo a LuciRMe AI a guardar mi correo y la opción que elijo, y a escribirme cuando abra el Camino Web. Puedo darme de baja cuando quiera.",
   comentario: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y mi comentario para decidir qué enseñar.",

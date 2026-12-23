@@ -1,0 +1,28 @@
+---
+// Inscripción a la clase gratis con solo el correo, en el inicio (chat y bloque de debajo). El envío lo hace el script
+// de ChatInicio, que también atiende las copias que el chat crea. La casilla dice solo lo que se pide aquí.
+import { claseAbierta } from "../../data/clase-abierta.ts";
+import CasillaAutorizacion from "./CasillaAutorizacion.astro";
+
+interface Props { id: string; lugar: string; estatico?: boolean }
+const { id, lugar, estatico = false } = Astro.props;
+const clase = claseAbierta();
+const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
+const boton = "inline-flex min-h-11 cursor-pointer items-center justify-center self-start rounded-full bg-v2-accion px-5 text-[15px] font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-wait disabled:opacity-70";
+---
+
+<div class="flex flex-col gap-3" data-sesion-estatico={estatico ? "" : undefined}>
+  <form novalidate class="flex flex-col gap-3" data-sesion-form data-clase={clase?.slug ?? ""} data-lugar={lugar}>
+    <div class="flex flex-col gap-1.5">
+      <label for={`${id}-correo`} data-para="correo" class="text-sm font-semibold text-v2-texto">Tu correo</label>
+      <input id={`${id}-correo`} data-id="correo" type="email" name="email" autocomplete="email" placeholder="tu@correo.com" aria-describedby={`${id}-correo-error`} class={campo} />
+      <p id={`${id}-correo-error`} data-id="correo-error" class="hidden text-sm text-v2-error">Escribe un correo válido.</p>
+    </div>
+    <CasillaAutorizacion id={`${id}-autorizo`} clave="clasesCorreo" />
+    <button type="submit" class={boton}>{clase ? "Anotarme" : "Avisarme"}</button>
+    <p data-id="fallo" class="hidden text-sm text-v2-error" role="alert"></p>
+  </form>
+  <p hidden role="status" class="text-[15px] font-semibold text-v2-texto" data-sesion-listo>
+    {clase ? "Listo, quedaste en la lista. Antes de la clase te escribimos con el enlace." : "Listo, te avisamos cuando abramos la próxima clase."}
+  </p>
+</div>

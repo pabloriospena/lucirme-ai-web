@@ -5,8 +5,11 @@
 import { PRECIO_PREMIUM } from "../../lib/premium.ts";
 import { formato } from "../../lib/pagos-teams.ts";
 import { claseAbierta } from "../../data/clase-abierta.ts";
+import { primeraSesionPremium } from "../../data/sesion-premium.ts";
+import FormularioClaseCorreo from "./FormularioClaseCorreo.astro";
 
 const clase = claseAbierta();
+const estreno = primeraSesionPremium();
 const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
 const pasos = [
   { t: "Eliges qué resolver", d: "Respondes cinco preguntas y te mostramos por dónde empezar." },
@@ -14,7 +17,7 @@ const pasos = [
   { t: "Lo resuelves en vivo", d: "En las sesiones con Pablo llevas tu caso y sales con el siguiente paso." },
 ];
 const gratis = ["Los pasos gratis de todos los caminos.", "Las sesiones gratis en vivo.", "Prompts y guías."];
-const premium = ["Todo el contenido de pago de los caminos.", "Una sesión en vivo con Pablo cada semana, solo para Premium.", "Las grabaciones de todas las sesiones."];
+const premium = ["Todo el contenido de pago de los caminos, también el que salga después.", "Una sesión en vivo con Pablo cada semana, solo para Premium.", "Las grabaciones de todas las sesiones."];
 const contenedor = "mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 py-12 sm:px-6 sm:py-14";
 const h2 = "text-2xl font-extrabold tracking-[-0.6px] text-v2-texto sm:text-[28px]";
 const boton = "inline-flex min-h-11 items-center justify-center self-start rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
@@ -53,6 +56,7 @@ const evento = (b: string) => `if (window.posthog) { window.posthog.capture('cta
         <ul class="list-disc pl-5 text-[15px] leading-[26px] text-v2-texto">
           {premium.map((g) => <li>{g}</li>)}
         </ul>
+        <p class="text-sm leading-5 text-v2-texto">La cancelas cuando quieras desde Mi suscripción y sigues hasta el final de lo que pagaste. En dólares se renueva sola cada mes. En pesos pagas por adelantado y no se renueva sola.</p>
         <p class="text-sm leading-5 text-v2-texto">También puedes abrir un mes con los puntos que ganas invitando a otras personas.</p>
         <a
           href="/premium?desde=inicio"
@@ -69,15 +73,11 @@ const evento = (b: string) => `if (window.posthog) { window.posthog.capture('cta
     <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">{clase ? "Próxima sesión gratis en vivo" : "Sesiones en vivo"}</span>
     <h2 id="t-proxima-sesion" class={h2}>{clase ? clase.titulo : "Aprende en vivo con Pablo"}</h2>
     <p class="text-base leading-6 text-v2-cuerpo">
-      {clase ? `${clase.cuando} Ven con una tarea que repites cada semana.` : "Clases cortas para aplicar IA a tu trabajo. En vivo son gratis."} Las sesiones Premium son todos los miércoles a las 7 p. m. hora de Colombia.
+      {clase ? `${clase.cuando} Ven con una tarea que repites cada semana.` : "Clases cortas para aplicar IA a tu trabajo. En vivo son gratis."} Las sesiones Premium son todos los miércoles a las 7 p. m. hora de Colombia.{estreno && ` ${estreno}`}
     </p>
-    <a
-      href="/clases"
-      class="inline-flex min-h-11 items-center justify-center self-start rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion hover:bg-v2-marca-tinte"
-      onclick={evento(clase ? "anotarme-clase" : "avisarme")}
-    >
-      {clase ? "Anotarme" : "Avisarme"}<span class="sr-only">&nbsp;{clase ? `a la clase ${clase.titulo}` : "de la próxima clase"}</span>
-    </a>
+    <div class="w-full max-w-[460px]">
+      <FormularioClaseCorreo id="inicio-clase" lugar="inicio-debajo-del-chat" estatico />
+    </div>
   </div>
 </section>
 

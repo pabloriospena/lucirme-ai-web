@@ -21,6 +21,8 @@ export interface TarjetaCaminoChat {
   paso: string;
   href: string;
   slug: string;
+  /** El primer paso es una guía que pide el correo antes de abrirse. */
+  pideCorreo?: boolean;
 }
 
 export interface PlanChat { nombre: string; precio: string; linea: string; destacado?: boolean }

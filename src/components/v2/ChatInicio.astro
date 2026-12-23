@@ -1,7 +1,7 @@
 ---
 // Inicio en chat para quien llega sin sesión (Notion, Propuesta · Landing clara, sección 8, corte C1 con las ramas del prototipo).
-// Chat guiado con botones: las respuestas están en src/data/inicio-chat.ts y no gastan IA. La caja de texto abre a Lucki,
-// la burbuja de siempre, que responde con el contenido de la web. Sin JavaScript se ven el saludo y los botones como enlaces.
+// Chat guiado con botones: las respuestas están en src/data/inicio-chat.ts y no gastan IA. La caja de texto la responde Lucki
+// en esta misma conversación, con el contenido de la web. El inicio sin sesión no lleva la burbuja flotante. Sin JavaScript se ven el saludo y los botones como enlaces.
 // Las tarjetas toman sus datos de las fuentes de siempre: caminos, premium.ts, pagos-teams.ts, empresas-teams.ts y clase-abierta.ts.
 import { CAMINOS, pasosGratis, textoPasosGratis, urlCamino, type Camino } from "../../data/caminos.ts";
 import { CAMINO_CLAUDE, CAMINO_EVIDENCIA } from "../../data/caminos-con-ejemplos.ts";
@@ -10,7 +10,9 @@ import { PLANES } from "../../data/empresas-teams.ts";
 import { claseAbierta } from "../../data/clase-abierta.ts";
 import { PRECIO_PREMIUM, monedaDe } from "../../lib/premium.ts";
 import { formato, PRECIO_PLAN } from "../../lib/pagos-teams.ts";
-import CasillaAutorizacion from "./CasillaAutorizacion.astro";
+import FormularioClaseCorreo from "./FormularioClaseCorreo.astro";
+import { RECURSOS } from "../../data/recursos.ts";
+import { primeraSesionPremium } from "../../data/sesion-premium.ts";
 import { hayEntradas } from "../../lib/pruebas.ts";
 import { etiquetas, nodos, opcionesInicio, SALUDO_PERSONAS, type DatosChat, type TarjetaCaminoChat } from "../../data/inicio-chat.ts";
 
@@ -25,6 +27,7 @@ const tarjeta = (c: Camino): TarjetaCaminoChat => {
     numero: c.base ?? 1,
     paso: primero?.titulo ?? "",
     href: primero?.url || urlCamino(c),
+    pideCorreo: RECURSOS.some((r) => r.url === primero?.url && r.acceso === "gratis-correo"),
   };
 };
 const segmento = (clave: string) => SEGMENTOS.find((s) => s.clave === clave)!.texto;
@@ -54,15 +57,15 @@ const planes = PLANES.map((p) => ({
 const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
 // Sin JavaScript los botones del saludo llevan a la página que responde lo mismo.
 const sinJs: Record<string, string> = { resolver: "/empezar", como: "/empezar", cuanto: "/premium", equipo: "/empresas", puntos: "/descubre?desde=inicio" };
+const estreno = primeraSesionPremium();
 const chip =
   "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-4 text-[15px] font-semibold text-v2-accion transition-colors duration-150 hover:border-v2-accion hover:bg-v2-marca-tinte";
 const boton =
   "inline-flex min-h-11 items-center justify-center self-start rounded-full bg-v2-accion px-5 text-[15px] font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
 const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-v2-fondo px-4 py-3 text-base leading-6 text-v2-texto";
-const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
 ---
 
-<section id="caminos" aria-labelledby="t-inicio" class="scroll-mt-6 border-b-[0.8px] border-v2-borde bg-v2-superficie" data-accion-principal>
+<section id="caminos" aria-labelledby="t-inicio" class="scroll-mt-6 border-b-[0.8px] border-v2-borde bg-v2-superficie">
   <div class="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 pb-10 pt-10 sm:px-6 sm:pt-12">
     <h1 id="t-inicio" class="text-center text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px] sm:tracking-[-1px]" data-chat-titulo>
       Aprende a usar la IA en el trabajo que ya haces.
@@ -110,7 +113,7 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
         class="min-h-11 min-w-0 flex-1 rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-[18px] text-base text-v2-texto"
         data-chat-campo
       />
-      <button type="submit" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-v2-accion px-5 text-[15px] font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Enviar</button>
+      <button type="submit" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-v2-accion px-5 text-[15px] font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-wait disabled:opacity-70">Enviar</button>
     </form>
     <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
       <button type="button" hidden class="inline-flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-v2-cuerpo hover:text-v2-texto" data-chat-reiniciar>Volver a empezar</button>
@@ -150,7 +153,8 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
     <div class="flex w-full min-w-0 flex-col gap-2 rounded-2xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-[18px] sm:min-w-[300px]">
       <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-pago-texto">Premium</span>
       <span class="text-[22px] font-extrabold text-v2-texto">{precioPremium}</span>
-      <span class="text-[15px] text-v2-texto">Todo el contenido de pago, una sesión en vivo con Pablo cada semana y todas las grabaciones.</span>
+      <span class="text-[15px] text-v2-texto">Abre todo el contenido de pago, una sesión en vivo con Pablo cada semana y todas las grabaciones.{estreno && ` ${estreno.replace("La primera es", "La primera sesión es")}`}</span>
+      <span class="text-[13px] text-v2-texto">La cancelas cuando quieras desde Mi suscripción y sigues hasta el final de lo que pagaste.</span>
       <a href="/premium?desde=inicio-chat" class="mt-1 inline-flex min-h-11 items-center justify-center self-start rounded-full bg-v2-pago-boton px-5 text-[15px] font-bold text-v2-pago-boton-texto" data-final="ver-premium">Ver Premium</a>
     </div>
   </template>
@@ -174,20 +178,8 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
       <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">{clase ? "Próxima sesión gratis en vivo" : "Sesiones gratis en vivo"}</span>
       {clase && <span class="text-xl font-extrabold text-v2-texto">{clase.titulo}</span>}
       <span class="text-[15px] text-v2-cuerpo">{clase ? `${clase.cuando} Ven con una tarea que repites cada semana.` : "Clases cortas con Pablo para aplicar IA a tu trabajo."}</span>
-      <form novalidate class="flex flex-col gap-3" data-sesion-form data-clase={clase?.slug ?? ""}>
-        <div class="flex flex-col gap-1.5">
-          <label data-para="correo" class="text-sm font-semibold text-v2-texto">Tu correo</label>
-          <input data-id="correo" type="email" name="email" autocomplete="email" placeholder="tu@correo.com" class={campo} />
-          <p data-id="correo-error" class="hidden text-sm text-v2-error">Escribe un correo válido.</p>
-        </div>
-        <CasillaAutorizacion id="inicio-sesion-autorizo" clave="clases" />
-        <button type="submit" class={`${boton} cursor-pointer disabled:cursor-wait disabled:opacity-70`}>{clase ? "Anotarme" : "Avisarme"}</button>
-        <p data-id="fallo" class="hidden text-sm text-v2-error" role="alert"></p>
-      </form>
-      <p hidden role="status" class="text-[15px] font-semibold text-v2-texto" data-sesion-listo>
-        {clase ? "Listo, quedaste en la lista. Antes de la clase te escribimos con el enlace." : "Listo, te avisamos cuando abramos la próxima clase."}
-      </p>
-      <span class="text-[13px] text-v2-cuerpo">Las sesiones Premium son todos los miércoles a las 7 p. m. hora de Colombia.</span>
+      <FormularioClaseCorreo id="inicio-sesion" lugar="inicio-chat" />
+      <span class="text-[13px] text-v2-cuerpo">Las sesiones Premium son todos los miércoles a las 7 p. m. hora de Colombia.{estreno && ` ${estreno}`}</span>
     </div>
   </template>
 </section>
@@ -237,7 +229,7 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
         if (k.paso) p.textContent = "Paso " + k.numero + ". " + k.paso; else p.remove();
         var a = c.querySelector("[data-boton]");
         a.href = k.href;
-        a.textContent = "Empezar el paso " + k.numero + " gratis";
+        a.textContent = k.pideCorreo ? "Recibir la guía" : "Empezar el paso " + k.numero + " gratis";
         a.setAttribute("data-final", "empezar-paso");
         a.setAttribute("data-camino", k.slug);
         return c;
@@ -297,12 +289,15 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
         fetch("/api/lista-espera-clases", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: valor, temas: [], autorizo: true }),
+          body: JSON.stringify({ email: valor, temas: [], autorizo: true, soloCorreo: true, evento: form.getAttribute("data-clase") || "" }),
         })
           .then(function (r) { return r.json().catch(function () { return {}; }); })
           .then(function (d) {
             if (d && d.ok) {
-              ph("avisarme_clase", { temas: "sin_tema", clase: form.getAttribute("data-clase") || "ninguna", lugar: "inicio-chat" });
+              var clase = form.getAttribute("data-clase");
+              var lugar = form.getAttribute("data-lugar");
+              ph("avisarme_clase", { temas: "sin_tema", clase: clase || "ninguna", lugar: lugar });
+              if (clase) ph("evento_inscripcion", { producto: "personas", evento: clase, con_tema: false, lugar: lugar });
               form.hidden = true;
               listo.hidden = false;
               listo.setAttribute("tabindex", "-1");
@@ -379,20 +374,124 @@ const campo = "min-h-11 w-full rounded-xl border-[0.8px] border-v2-control bg-v2
     document.querySelector("[data-chat-todos]").addEventListener("click", function () {
       ph("cta_click", { boton: "ver-todos-los-caminos", pagina: "inicio", lugar: "chat" });
     });
-    // La caja abre a Lucki, la burbuja de siempre, con lo que la persona escribió.
+    // El mismo formulario debajo del chat, que se pinta después de este script.
+    document.addEventListener("DOMContentLoaded", function () {
+      document.querySelectorAll("[data-sesion-estatico]").forEach(activarSesion);
+    });
+
+    // La caja responde en esta misma conversación con /api/chat, sin abrir otra ventana.
+    var historial = [];
+    var respondiendo = false;
+    var tanda = 0; // sube al volver a empezar, para ignorar respuestas de la conversación anterior
+    var enviarTexto = caja.querySelector('button[type="submit"]');
+    var bajar = function (el) {
+      var quieto = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "nearest", behavior: quieto ? "auto" : "smooth" });
+    };
+    var ruta = function (url) { try { return new URL(url, location.origin).pathname; } catch (e) { return url; } };
+    var enlazar = function (href, texto, tipo) {
+      var a = document.createElement("a");
+      a.href = href;
+      a.textContent = texto;
+      a.className = "font-semibold text-v2-accion underline underline-offset-2";
+      a.addEventListener("click", function () { ph("chat_enlace_click", { destino: ruta(a.href), tipo: tipo, lugar: "inicio-chat" }); });
+      return a;
+    };
+    // Convierte [texto](/ruta) en enlaces. Solo rutas internas y sin innerHTML.
+    var pintarRespuesta = function (el, texto) {
+      var re = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
+      var ult = 0, m;
+      while ((m = re.exec(texto))) {
+        el.appendChild(document.createTextNode(texto.slice(ult, m.index)));
+        el.appendChild(enlazar(m[2], m[1], "en-linea"));
+        ult = m.index + m[0].length;
+      }
+      el.appendChild(document.createTextNode(texto.slice(ult)));
+    };
+    var relacionado = function (fuentes) {
+      var bloque = molde("texto");
+      var titulo = document.createElement("span");
+      titulo.className = "block text-xs font-bold text-v2-suave";
+      titulo.textContent = "Contenido relacionado";
+      bloque.appendChild(titulo);
+      fuentes.forEach(function (f) {
+        var fila = document.createElement("span");
+        fila.className = "block py-1.5";
+        fila.appendChild(enlazar(f.url, f.titulo, "fila"));
+        bloque.appendChild(fila);
+      });
+      return bloque;
+    };
+    var ocupar = function (valor) {
+      respondiendo = valor;
+      enviarTexto.disabled = valor;
+    };
+    var textoError = function (estado, d) {
+      if (estado === 429) return "Hiciste muchas preguntas seguidas. Espera un momento y vuelve a intentarlo.";
+      if (estado === 503) return "Lucki no está disponible ahora. Intenta más tarde o mira la sección Recursos.";
+      if (estado === 400 && d && d.error) return String(d.error);
+      if (estado === "red") return "No pude conectarme. Revisa tu internet e intenta de nuevo.";
+      return "No pude responder esta vez. Intenta de nuevo en un momento.";
+    };
+    function preguntar(texto) {
+      var mia = tanda;
+      var yo = molde("burbuja-persona");
+      yo.querySelector("[data-texto]").textContent = texto;
+      log.appendChild(yo);
+      var espera = molde("texto");
+      espera.textContent = "Escribiendo la respuesta";
+      burbujaLucki(espera);
+      var fila = log.lastElementChild;
+      reiniciar.hidden = false;
+      bajar(fila);
+      ocupar(true);
+      var fallar = function (estado, d) {
+        fila.remove();
+        ph("chat_error", { estado: estado, lugar: "inicio-chat" });
+        var aviso = molde("texto");
+        aviso.textContent = textoError(estado, d);
+        burbujaLucki(aviso);
+        bajar(log.lastElementChild);
+        campo.value = texto;
+      };
+      fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mensaje: texto, historial: historial.slice(-4) }),
+      })
+        .then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            if (mia !== tanda) return;
+            if (!r.ok || !d.respuesta) { fallar(r.status, d); return; }
+            fila.remove();
+            var p = molde("texto");
+            pintarRespuesta(p, d.respuesta);
+            burbujaLucki(p);
+            var primera = log.lastElementChild;
+            var fuentes = Array.isArray(d.fuentes) ? d.fuentes : [];
+            if (fuentes.length) burbujaLucki(relacionado(fuentes));
+            historial.push({ rol: "usuario", texto: texto }, { rol: "asistente", texto: d.respuesta });
+            bajar(primera);
+          });
+        })
+        .catch(function () { if (mia === tanda) fallar("red", null); })
+        .then(function () { if (mia === tanda) ocupar(false); });
+    }
+    reiniciar.addEventListener("click", function () {
+      tanda += 1;
+      historial.length = 0;
+      ocupar(false);
+    });
     caja.addEventListener("submit", function (ev) {
       ev.preventDefault();
       var texto = campo.value.trim();
-      if (!texto) { campo.focus(); return; }
+      if (respondiendo) return;
+      // La API pide al menos 3 caracteres.
+      if (texto.length < 3) { campo.focus(); return; }
       ph("cta_click", { boton: "preguntar-a-lucki", pagina: "inicio", lugar: "chat", publico: publico });
-      var abrir = document.querySelector(".chat-c__abrir");
-      var entrada = document.getElementById("chat-c-entrada");
-      if (!abrir || !entrada || !entrada.form) return;
-      if (abrir.getAttribute("aria-expanded") !== "true") abrir.click();
-      entrada.value = texto;
-      entrada.dispatchEvent(new Event("input", { bubbles: true }));
-      entrada.form.requestSubmit();
+      ph("chat_enviar", { origen: "campo", lugar: "inicio-chat" });
       campo.value = "";
+      preguntar(texto);
     });
   })();
 </script>

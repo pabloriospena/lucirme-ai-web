@@ -66,7 +66,8 @@ export const POST: APIRoute = async (ctx) => {
       return json({ ok: false, error: NO_SE_GUARDO }, 503);
     }
     const listo = async () => {
-      await registrarAutorizacion(email, persona ? 'inscripcionCuenta' : 'clases');
+      // Desde el inicio solo se pide el correo, y la casilla que se muestra es otra.
+      await registrarAutorizacion(email, persona ? 'inscripcionCuenta' : body.soloCorreo === true ? 'clasesCorreo' : 'clases');
       return json({ ok: true, evento: evento?.slug }, 200);
     };
 
