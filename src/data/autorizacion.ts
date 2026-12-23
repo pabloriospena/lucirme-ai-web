@@ -14,7 +14,8 @@
 // 22 dic 2026, LuciRMe Descubre: se suman prueba y avisoPruebas. Pablo dio por aprobadas las revisiones legales el
 // 21 dic 2026 (Notion, Definición · Descubre, sección 7). Los anteriores no cambian.
 // 22 dic 2026 (embudo): clases suma el nombre y el tema propuesto, y se agrega inscripcionCuenta. Sin revisión del asesor legal.
-export const AUTORIZACION_VERSION = "2026-12-22b";
+export const AUTORIZACION_VERSION = "2026-12-23";
+// avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
 
 // avisoContenido (22 dic 2026): texto nuevo para Avísame de un contenido sin venta, sin revisión del asesor legal todavía.
@@ -32,7 +33,8 @@ export const AUTORIZACION = {
   patrocinio: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi negocio para revisar esta solicitud y escribirme sobre ella. Confirmo que puedo usar las imágenes que envío. Puedo pedir que borren mis datos cuando quiera.",
   cotizacion: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi empresa para preparar la cotización y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
   avisoContenido: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando este contenido esté a la venta. Puedo darme de baja cuando quiera.",
-  avisoClaude: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",
+  avisoPremium: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando este curso se pueda abrir. Puedo darme de baja cuando quiera.",
+  avisoClaude:"Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",
 } as const;
 
 export type ClaveAutorizacion = keyof typeof AUTORIZACION;

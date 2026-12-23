@@ -2,6 +2,7 @@
 // La lista se lee en la tabla autorizaciones, formulario aviso:slug.
 import type { APIRoute } from "astro";
 import { AUTORIZACION, AUTORIZACION_VERSION } from "../../data/autorizacion.ts";
+import { soloPremium } from "../../data/en-venta.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { contar } from "../../lib/limite.ts";
 import { PRODUCTOS } from "../../lib/pagos/productos.ts";
@@ -23,7 +24,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   try {
     const db = sql();
     await db`insert into autorizaciones (email, formulario, version, texto)
-      values (${email}, ${`aviso:${recurso}`}, ${AUTORIZACION_VERSION}, ${AUTORIZACION.avisoContenido})`;
+      values (${email}, ${`aviso:${recurso}`}, ${AUTORIZACION_VERSION}, ${AUTORIZACION[soloPremium(recurso) ? "avisoPremium" : "avisoContenido"]})`;
   } catch (e) {
     console.error("[aviso-contenido] No se guardó", e);
     return json({ ok: false, error: "No pudimos guardar tu correo. Intenta de nuevo." }, 502);
