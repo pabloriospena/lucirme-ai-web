@@ -126,12 +126,22 @@ export const PASOS_IMAGENES: PasoGuiadoDatos[] = [
     secciones: [
       {
         titulo: "Paso a paso, la voz",
+        // TTSMaker, sección 6 de sus condiciones: uso comercial sin costo (comprobado el 23 dic 2026).
+        // El plan gratis de ElevenLabs no da licencia comercial.
+        parrafos: ["TTSMaker es gratis y sus condiciones permiten usar el audio en videos de tu negocio."],
         lista: [
-          "Entra a elevenlabs.io con una cuenta gratis.",
-          "Abre Text to Speech.",
-          "Elige una voz en español que suene a alguien de tu público. Usa siempre la misma.",
+          "Entra a ttsmaker.com/es.",
+          "En Elige un idioma, deja Español.",
+          "Elige una voz que suene a alguien de tu público, por ejemplo de Colombia o México. Usa siempre la misma.",
           "Pega el guion. Escribe los números como se dicen.",
-          "Genera, escucha y descarga el audio.",
+          "Escribe el código de la imagen y toca Iniciar la conversión.",
+          "Escucha y descarga el audio enseguida, porque se borra a los 30 minutos.",
+        ],
+      },
+      {
+        titulo: "Otras formas de poner la voz",
+        parrafos: [
+          "También puedes grabar tu propia voz con el celular. Si usas otra herramienta, revisa que su plan permita vender. El plan gratis de ElevenLabs no lo permite.",
         ],
       },
       {
