@@ -2,6 +2,8 @@
 import type { APIRoute } from "astro";
 import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
 import { esAdminVerificado } from "../../../lib/admin-verificado.ts";
+import { hayBaseDeDatos } from "../../../lib/db.ts";
+import { usuarioId } from "../../../lib/progreso-db.ts";
 import { COBRO_DIRECTO_ACTIVO, urlDeCobro } from "../../../lib/pagos/cobro.ts";
 import { PRODUCTOS, SLUG_SUSCRIPCION } from "../../../lib/pagos/productos.ts";
 import { entregable, soloPremium } from "../../../data/en-venta.ts";
@@ -23,6 +25,16 @@ export const GET: APIRoute = async ({ url, locals }) => {
 
   // Lo que todavía no está en venta solo lo puede comprar el administrador, para hacer la compra de prueba antes de abrirlo.
   if (slug !== SLUG_SUSCRIPCION && !(vistaPrevia || entregable(slug)) && !(await esAdminVerificado(persona))) return json({ error: "no-disponible" }, 404);
+
+  // La cuenta tiene que estar en la base antes de pagar: el aviso del pago busca ahí el correo para abrir el acceso.
+  // Si la base falla, el pago sigue y queda guardado hasta que la cuenta se cree.
+  if (hayBaseDeDatos()) {
+    try {
+      await usuarioId({ clerkUserId: persona.clerkUserId, email: persona.email });
+    } catch (e) {
+      console.warn("[pagos] No se pudo crear la cuenta antes de pagar", e);
+    }
+  }
 
   const destino = urlDeCobro(url.searchParams.get("con") ?? "", slug, persona.email, new URL(volver, url.origin).href);
   if (!destino) return json({ error: "no-disponible" }, 404);
