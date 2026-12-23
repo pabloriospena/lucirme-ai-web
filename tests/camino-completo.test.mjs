@@ -31,7 +31,7 @@ test("en producción no sale a la venta nada sin contenido y en vista previa se 
   enEntorno("production", () => {
     assert.equal(entregable("kit-evidencia"), true);
     assert.equal(entregable("bot-presentaciones"), false);
-    assert.equal(soloPremium("curso-presentaciones"), false, "sin contenido el curso se sigue vendiendo como hoy");
+    assert.equal(soloPremium("curso-presentaciones"), true, "el curso es solo de Premium aunque no tenga contenido");
     for (const c of CAMINOS_PAGO) assert.equal(caminoPagoDe(c.camino), undefined, c.camino);
   });
   enEntorno("preview", () => {

@@ -11,5 +11,5 @@ export const enVistaPrevia = () => typeof process !== "undefined" && process.env
 export const entregable = (slug: string) => enVistaPrevia() || CON_CONTENIDO.includes(slug);
 
 export const SLUG_CURSO = "curso-presentaciones";
-/** El curso de presentaciones queda solo en Premium (Reglas sección 3, 21 dic 2026) cuando su contenido ya se puede leer en la web. */
-export const soloPremium = (slug: string) => slug === SLUG_CURSO && entregable(SLUG_CURSO);
+/** El curso de presentaciones es solo de Premium (Reglas sección 3, 21 dic 2026), esté o no cargado su contenido. */
+export const soloPremium = (slug: string) => slug === SLUG_CURSO;

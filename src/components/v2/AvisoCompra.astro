@@ -10,7 +10,7 @@ import { canjeDisponible, condicionInvitados, costoDe, faltan, pruebasSinUso } f
 import AvisoContenido from "./AvisoContenido.astro";
 import { cobrosDe } from "../../lib/pagos/formas.ts";
 import { ARCHIVOS_PAGO, archivoListo } from "../../lib/pagos/archivos-pago.ts";
-import { entregable, soloPremium } from "../../data/en-venta.ts";
+import { CON_CONTENIDO, entregable, soloPremium } from "../../data/en-venta.ts";
 import { leerTramo } from "../../lib/tramo-pago.ts";
 import { idClerk } from "../../lib/cuenta-v2.ts";
 interface Props {
@@ -57,10 +57,15 @@ const falta = costo && saldo ? faltan(costo, saldo) : undefined;
       <p class="text-base font-bold text-v2-texto">{esCamino || esCurso ? "Ya es tuyo." : "Ya es tuya."}</p>
       <a href={volver} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">{esArchivo ? "Descargar el PDF" : "Abrir el contenido"}</a>
     </>
-  ) : enPremium ? (
+  ) : enPremium && CON_CONTENIDO.includes(recurso) ? (
     <>
       <p class="text-base leading-6 text-v2-texto">Este curso se abre con Premium. No se vende suelto.</p>
       <a href={`/premium?desde=${recurso}`} data-accion-principal class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Ver qué incluye Premium</a>
+    </>
+  ) : enPremium ? (
+    <>
+      <p class="text-base font-bold text-v2-texto">Solo en Premium. No se vende suelto.</p>
+      <AvisoContenido recurso={recurso} texto="Todavía no se puede abrir en la web. Deja tu correo y te aviso el día que abra." />
     </>
   ) : cobrosWeb.length > 0 ? (
     <>

@@ -2,12 +2,12 @@
 // Avísame para un contenido que todavía no se puede pagar en la web. Guarda el correo con su autorización
 // en la tabla autorizaciones, con el formulario aviso:slug (src/pages/api/aviso-contenido.ts).
 import CasillaAutorizacion from "./CasillaAutorizacion.astro";
-interface Props { recurso: string }
-const { recurso } = Astro.props;
+interface Props { recurso: string; texto?: string }
+const { recurso, texto = "Todavía no está a la venta. Deja tu correo y te aviso el día que abra." } = Astro.props;
 const id = `aviso-${recurso}-${Math.random().toString(36).slice(2, 8)}`;
 ---
 <form class="flex flex-col gap-2.5" data-aviso-contenido={recurso}>
-  <p class="text-base leading-6 text-v2-texto">Todavía no está a la venta. Deja tu correo y te aviso el día que abra.</p>
+  <p class="text-base leading-6 text-v2-texto">{texto}</p>
   <label class="text-sm font-semibold text-v2-cuerpo" for={id}>Correo electrónico</label>
   <input id={id} type="email" name="email" required autocomplete="email" class="min-h-[52px] w-full rounded-xl border-[0.8px] border-v2-control bg-v2-superficie px-4 text-base text-v2-texto" />
   <CasillaAutorizacion id={`${id}-ok`} clave="avisoContenido" />
