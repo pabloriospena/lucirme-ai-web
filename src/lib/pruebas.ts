@@ -400,6 +400,17 @@ const loAbierto = async () => {
   recuerdo = { abiertos: abiertas.length > 0, conPuntos: abiertas.some((p) => cuposLibres(p) > 0), hasta: Date.now() + 60_000 };
   return recuerdo;
 };
+/** Los puntos que hoy se pueden ganar probando, sumando los proyectos abiertos que todavía tienen cupo. */
+export const puntosPorProbar = async () => {
+  if (!hayBaseDeDatos()) return 0;
+  try {
+    return (await listarPruebas(sql())).filter((p) => estaAbierta(p) && cuposLibres(p) > 0).reduce((n, p) => n + p.puntos, 0);
+  } catch (e) {
+    console.warn("[pruebas] No se pudieron sumar los puntos abiertos", e);
+    return 0;
+  }
+};
+
 /** Hay algún proyecto que se puede probar, con o sin puntos. */
 export const hayEntradas = async () => (await loAbierto()).abiertos;
 /** Hay algún proyecto abierto que todavía da puntos. */

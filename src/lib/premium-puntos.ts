@@ -7,11 +7,23 @@
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import type { Db } from "./cuenta-datos.ts";
 import { revisarPersona } from "./atipicos.ts";
-import { faltan, leerSaldo, repartir, type Saldo } from "./puntos.ts";
+import { faltan, leerSaldo, minimoInvitacion, PUNTOS_POR_INVITADO, repartir, type Saldo } from "./puntos.ts";
+import { PUNTOS_POR_PRUEBA } from "../data/pruebas.ts";
 import { GRACIA_PREMIUM, abrirHasta, estadoPremium, type ProveedorPremium } from "./premium.ts";
 import { hoyBogota, sumarDias, sumarMeses } from "./pagos-teams.ts";
 
 export const PUNTOS_MES_PREMIUM = 1200;
+
+/**
+ * El ejemplo de cómo juntar un mes con los proyectos que hay abiertos para probar. Primero los proyectos,
+ * hasta donde deja el mínimo de invitados, y lo demás invitando.
+ */
+export const ejemploMesPremium = (puntosAbiertos: number) => {
+  const minimo = minimoInvitacion(PUNTOS_MES_PREMIUM);
+  const proyectos = Math.min(Math.floor(puntosAbiertos / PUNTOS_POR_PRUEBA), Math.floor((PUNTOS_MES_PREMIUM - minimo) / PUNTOS_POR_PRUEBA));
+  const invitados = Math.ceil((PUNTOS_MES_PREMIUM - proyectos * PUNTOS_POR_PRUEBA) / PUNTOS_POR_INVITADO);
+  return { invitados, proyectos };
+};
 
 export interface PuntosPremium {
   saldo: Saldo;
