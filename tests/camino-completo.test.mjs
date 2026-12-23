@@ -27,12 +27,15 @@ const base = async () => {
 const abiertos = async (db, id) =>
   (await db`select contenido_slug from derechos where usuario_id = ${id} and (hasta is null or hasta > now()) order by contenido_slug`).map((f) => f.contenido_slug);
 
-test("en producción no sale a la venta nada sin contenido y en vista previa se ve todo", () => {
+test("en producción solo sale a la venta lo que tiene contenido y en vista previa se ve todo", () => {
   enEntorno("production", () => {
     assert.equal(entregable("kit-evidencia"), true);
-    assert.equal(entregable("bot-presentaciones"), false);
-    assert.equal(soloPremium("curso-presentaciones"), true, "el curso es solo de Premium aunque no tenga contenido");
-    for (const c of CAMINOS_PAGO) assert.equal(caminoPagoDe(c.camino), undefined, c.camino);
+    assert.equal(entregable("bot-presentaciones"), true);
+    assert.equal(entregable("proyectos-listos"), false);
+    assert.equal(soloPremium("curso-presentaciones"), true, "el curso se abre solo con Premium");
+    // La guía de Gemini Notebook completa no está cargada, así que ese camino no se vende junto y la guía sigue gratis.
+    assert.equal(caminoPagoDe("informacion-y-sintesis"), undefined);
+    assert.ok(caminoPagoDe("product-management"));
   });
   enEntorno("preview", () => {
     assert.equal(soloPremium("curso-presentaciones"), true);

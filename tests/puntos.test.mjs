@@ -52,20 +52,21 @@ test("los precios de Reglas dan los puntos de Reglas, a precio completo", () => 
   assert.equal(puntosDe(5), 500);
   assert.equal(costoDe("atajos-ia"), 500);
   assert.equal(costoDe("ruta-claude-tramo-pago"), 500);
-  assert.equal(costoDe("bot-presentaciones"), 800);
+  assert.equal(costoDe("bot-presentaciones"), 500, "a la venta vale 5 USD, Reglas sección 3");
   assert.equal(costoDe("ebook-pm"), 1700);
   assert.equal(costoDe("curso-presentaciones"), 3500);
   assert.equal(costoDe("ruta-product-paso-0"), undefined, "no está entre los canjeables de Reglas");
   assert.equal(costoDe("kit-evidencia"), 500);
 });
 
-test("en producción el canje solo está encendido para los Pasos 5 a 7 de Claude y el Kit de Evidencia", () => {
+test("en producción el canje solo está encendido para lo que ya se puede entregar", () => {
   const antes = process.env.VERCEL_ENV;
   process.env.VERCEL_ENV = "production";
   try {
     assert.equal(canjeDisponible("ruta-claude-tramo-pago"), true);
     assert.equal(canjeDisponible("kit-evidencia"), true);
-    assert.equal(canjeDisponible("atajos-ia"), false, "sin contenido cargado no se ofrece");
+    assert.equal(canjeDisponible("atajos-ia"), true);
+    assert.equal(canjeDisponible("proyectos-listos"), false, "sin contenido cargado no se ofrece");
     assert.equal(canjeDisponible("curso-presentaciones"), false);
   } finally {
     if (antes === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = antes;
