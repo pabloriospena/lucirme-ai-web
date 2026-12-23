@@ -2,9 +2,9 @@
 // Acompañamiento completo en vivo, la página que se comparte con las empresas interesadas (23 dic 2026).
 // Se llega por enlace. Sin indexar y fuera del menú y del sitemap. Sin precios, todo se cotiza.
 // Sale de Reglas LuciRMe sección 3 y del Catálogo de servicios. Sin números fijos de sesiones ni cifras de casos.
+// Diseño compacto en columnas, ancho de 1120 px como /empresas. Sin carrusel.
 // El formulario envía a /api/empresas-lead con landing acompanamiento.
 import CasillaAutorizacion from "../components/v2/CasillaAutorizacion.astro";
-import CitasClientes from "../components/v2/CitasClientes.astro";
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import { CASOS } from "../data/empresas-teams.ts";
 
@@ -17,6 +17,12 @@ const senales = [
   "Van a abrir un negocio y no saben qué herramientas contratar.",
 ];
 
+// Casos sin frase del cliente. Nombres autorizados por Pablo el 8 dic 2026, se cuenta solo lo que se hizo.
+const enCurso = [
+  { nombre: "Sasa Consultoría", detalle: "Consultoría tecnológica.", texto: "Talleres para que el equipo use sus documentos de Drive como base de conocimiento, con Gemini y NotebookLM, y escriba mejores instrucciones." },
+  { nombre: "CM Seguros", detalle: "Corredor de seguros.", texto: "Sesiones de autonomía con el equipo. Ya trabajaron el manejo de correos con NotebookLM." },
+];
+
 const pasos = [
   ["Conversamos", "Nos cuentas qué le quita tiempo al equipo y qué herramientas usan. Hacemos una reunión de diagnóstico."],
   ["Recibes una propuesta", "Con el alcance, el calendario y el precio para tu empresa."],
@@ -26,10 +32,10 @@ const pasos = [
 ];
 
 const recibe = [
-  ["Prioridades claras", "Un informe con las oportunidades de tu empresa y por cuál empezar."],
-  ["Trabajo montado", "Flujos con IA sobre tus tareas reales y en tus herramientas, dentro del alcance acordado."],
-  ["Guías propias", "Documentación para que el equipo repita y ajuste lo que se construyó."],
-  ["Plataforma para el equipo", "Durante el ciclo, el plan, las tareas y el avance quedan en un solo lugar."],
+  ["Prioridades claras", "Un informe con las oportunidades de tu empresa y por cuál empezar.", '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'],
+  ["Trabajo montado", "Flujos con IA sobre tus tareas reales y en tus herramientas, dentro del alcance acordado.", '<path d="M4 7h6v4H4zM14 13h6v4h-6zM10 9h4v4"/>'],
+  ["Guías propias", "Documentación para que el equipo repita y ajuste lo que se construyó.", '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h5M9 13h5"/>'],
+  ["Plataforma para el equipo", "Durante el ciclo, el plan, las tareas y el avance quedan en un solo lugar.", '<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>'],
 ];
 
 const preguntas = [
@@ -43,9 +49,12 @@ const preguntas = [
 
 const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
 const h2 = "text-[22px] font-bold text-v2-texto sm:text-[28px]";
-const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
+const campo = "min-h-[48px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
 const rotulo = "flex flex-col gap-1.5 text-sm font-bold text-v2-texto";
 const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const secundario = "inline-flex min-h-11 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-texto";
+const casoTarjeta = `${tarjeta} m-0 flex flex-col justify-between gap-3`;
+const servicioCaso = "text-[13px] font-semibold text-v2-accion";
 ---
 
 <LayoutV2
@@ -55,31 +64,40 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
   sinAvance
   sinChat
 >
-  <div class="mx-auto flex w-full max-w-[896px] flex-col gap-12 px-4 py-8">
-    <header class="flex flex-col items-start gap-4 rounded-[32px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-6 sm:p-10">
-      <p class="text-sm font-semibold text-v2-cuerpo">LuciRMe AI para empresas</p>
-      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto sm:text-5xl">Acompañamiento completo en vivo</h1>
-      <p class="text-lg leading-7 text-v2-texto">Montamos con tu equipo la IA sobre su trabajo real, hasta que la sepan usar y mantener por su cuenta.</p>
-      <p class="text-base leading-6 text-v2-cuerpo">Elegimos las herramientas, las conectamos con la información que ya tienen y construimos con ellos los reportes, avisos y flujos que necesitan.</p>
-      <a href="#cotizar" class={primario}>Pedir cotización</a>
+  <div class="mx-auto flex w-full max-w-[1120px] flex-col gap-10 px-4 py-6 sm:px-8">
+    <header class="grid gap-6 rounded-[32px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-8 lg:grid-cols-[1.15fr_1fr] lg:items-center">
+      <div class="flex flex-col items-start gap-4">
+        <p class="text-sm font-semibold text-v2-cuerpo">LuciRMe AI para empresas</p>
+        <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto sm:text-[44px]">Acompañamiento completo en vivo</h1>
+        <p class="text-lg leading-7 text-v2-texto">Montamos con tu equipo la IA sobre su trabajo real, hasta que la sepan usar y mantener por su cuenta.</p>
+        <p class="text-base leading-6 text-v2-cuerpo">Elegimos las herramientas, las conectamos con la información que ya tienen y construimos con ellos los reportes, avisos y flujos que necesitan.</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="#cotizar" class={primario}>Pedir cotización</a>
+          <a href="#como" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion underline underline-offset-4">Ver cómo funciona</a>
+        </div>
+      </div>
+      <section aria-labelledby="t-para" class={`${tarjeta} flex flex-col gap-3`}>
+        <h2 id="t-para" class="text-lg font-bold text-v2-texto">Es para tu empresa si</h2>
+        <ul class="flex flex-col gap-2.5">
+          {senales.map((s) => (
+            <li class="flex items-start gap-2.5 text-[15px] leading-6 text-v2-texto">
+              <svg class="mt-0.5 h-5 w-5 shrink-0 text-v2-accion" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 12.5l3.5 3.5 7.5-8" /></svg>
+              <span>{s}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </header>
 
-    <section aria-labelledby="t-para" class="flex flex-col gap-4">
-      <h2 id="t-para" class={h2}>Es para tu empresa si</h2>
-      <ul class="grid gap-3 sm:grid-cols-2">
-        {senales.map((s) => <li class={`${tarjeta} text-base leading-6 text-v2-texto`}>{s}</li>)}
-      </ul>
-    </section>
-
-    <section aria-labelledby="t-como" class="flex flex-col gap-4">
+    <section id="como" aria-labelledby="t-como" class="flex scroll-mt-24 flex-col gap-4">
       <h2 id="t-como" class={h2}>Cómo funciona</h2>
-      <ol class="flex flex-col gap-3">
+      <ol class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {pasos.map(([nombre, texto], i) => (
-          <li class={`${tarjeta} flex items-start gap-4`}>
-            <span aria-hidden="true" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-v2-marca-tinte text-base font-bold text-v2-accion">{i + 1}</span>
+          <li class={`${tarjeta} flex items-start gap-3 !p-4 lg:flex-col`}>
+            <span aria-hidden="true" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-v2-marca-tinte text-base font-bold text-v2-accion">{i + 1}</span>
             <div class="flex flex-col gap-1">
-              <h3 class="text-lg font-bold text-v2-texto">{nombre}</h3>
-              <p class="text-base leading-6 text-v2-cuerpo">{texto}</p>
+              <h3 class="text-base font-bold text-v2-texto">{nombre}</h3>
+              <p class="text-sm leading-5 text-v2-cuerpo">{texto}</p>
             </div>
           </li>
         ))}
@@ -88,50 +106,86 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
 
     <section aria-labelledby="t-recibe" class="flex flex-col gap-4">
       <h2 id="t-recibe" class={h2}>Qué recibe tu empresa</h2>
-      <div class="grid gap-4 sm:grid-cols-2">
-        {recibe.map(([nombre, texto]) => (
-          <article class={`${tarjeta} flex flex-col gap-2`}>
-            <h3 class="text-lg font-bold text-v2-texto">{nombre}</h3>
-            <p class="text-base leading-6 text-v2-cuerpo">{texto}</p>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {recibe.map(([nombre, texto, icono]) => (
+          <article class={`${tarjeta} flex flex-col gap-2 !p-4`}>
+            <svg class="h-7 w-7 text-v2-accion" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icono} />
+            <h3 class="text-base font-bold text-v2-texto">{nombre}</h3>
+            <p class="text-sm leading-5 text-v2-cuerpo">{texto}</p>
           </article>
         ))}
       </div>
     </section>
 
-    <CitasClientes id="t-casos" antetitulo="Casos reales" titulo="Equipos que ya trabajaron con LuciRMe AI" citas={CASOS} />
-
-    <section aria-labelledby="t-preguntas" class="flex flex-col gap-4">
-      <h2 id="t-preguntas" class={h2}>Preguntas frecuentes</h2>
-      <div class="flex flex-col gap-3">
-        {preguntas.map(([p, r]) => (
-          <details class={tarjeta}>
-            <summary class="flex min-h-11 cursor-pointer items-center text-base font-bold text-v2-texto">{p}</summary>
-            <p class="pt-2 text-base leading-6 text-v2-cuerpo">{r}</p>
-          </details>
+    <section aria-labelledby="t-casos" class="flex flex-col gap-4">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Casos reales</p>
+        <h2 id="t-casos" class={h2}>Equipos que han trabajado con LuciRMe AI</h2>
+      </div>
+      <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {CASOS.map((c) => (
+          <figure class={casoTarjeta}>
+            <blockquote class="m-0 text-[15px] leading-6 text-v2-texto">{c.texto}</blockquote>
+            <figcaption class="flex flex-col gap-0.5">
+              <span class="text-[15px] font-bold text-v2-texto">{c.nombre}</span>
+              <span class="text-[13px] text-v2-cuerpo">{c.detalle}</span>
+              <span class={servicioCaso}>{c.servicio}</span>
+            </figcaption>
+          </figure>
         ))}
+        {enCurso.map((c) => (
+          <article class={casoTarjeta}>
+            <p class="text-[15px] leading-6 text-v2-texto">{c.texto}</p>
+            <div class="flex flex-col gap-0.5">
+              <h3 class="text-[15px] font-bold text-v2-texto">{c.nombre}</h3>
+              <span class="text-[13px] text-v2-cuerpo">{c.detalle}</span>
+              <span class={servicioCaso}>Trabajo en curso</span>
+            </div>
+          </article>
+        ))}
+        <div class="flex flex-col items-start justify-center gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+          <p class="text-lg font-bold leading-6 text-v2-texto">¿Quieres ver cómo se haría en tu empresa?</p>
+          <a href="#cotizar" class={secundario}>Cuéntanos tu caso</a>
+        </div>
       </div>
     </section>
 
-    <section id="cotizar" class="flex scroll-mt-24 flex-col gap-4">
-      <h2 class={h2}>Pide tu cotización</h2>
-      <p class="text-base leading-6 text-v2-cuerpo">Cuéntanos lo básico y te escribimos para la reunión de diagnóstico. No incluyas claves ni información confidencial.</p>
-      <form id="cotizacion" class={`${tarjeta} flex flex-col gap-4`} novalidate>
-        <label class={rotulo}>Nombre de la empresa<input class={campo} name="empresa" maxlength="160" autocomplete="organization" required /></label>
-        <label class={rotulo}>Tu nombre<input class={campo} name="name" maxlength="120" autocomplete="name" required /></label>
-        <label class={rotulo}>Correo del trabajo<input class={campo} name="email" type="email" maxlength="160" autocomplete="email" required /></label>
-        <label class={rotulo}>WhatsApp, opcional<input class={campo} name="whatsapp" type="tel" maxlength="40" autocomplete="tel" /></label>
-        <label class={rotulo}>Cuántas personas, opcional<input class={campo} name="personas" type="number" min="1" inputmode="numeric" /></label>
-        <label class={rotulo}>¿Qué tarea o proceso les pesa más?<textarea class={`${campo} min-h-[96px] py-3`} name="proceso" maxlength="800" required></textarea></label>
-        <CasillaAutorizacion id="cot-autorizo" clave="cotizacion" />
-        <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
-        <p id="cot-error" class="hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert"></p>
-        <button type="submit" class={`${primario} self-start`}>Pedir cotización</button>
-      </form>
-      <div id="cot-hecho" class={`${tarjeta} hidden flex-col gap-2`} tabindex="-1">
-        <p class="text-lg font-bold text-v2-texto">Listo, recibimos tu solicitud.</p>
-        <p class="text-base leading-6 text-v2-cuerpo">Te escribimos al correo que dejaste para cuadrar la reunión de diagnóstico.</p>
-      </div>
-    </section>
+    <div class="grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-start">
+      <section aria-labelledby="t-preguntas" class="order-2 flex flex-col gap-4 lg:order-1">
+        <h2 id="t-preguntas" class={h2}>Preguntas frecuentes</h2>
+        <div class="flex flex-col divide-y divide-v2-borde rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-5">
+          {preguntas.map(([p, r]) => (
+            <details class="py-2">
+              <summary class="flex min-h-11 cursor-pointer items-center text-base font-bold text-v2-texto">{p}</summary>
+              <p class="pb-2 text-[15px] leading-6 text-v2-cuerpo">{r}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section id="cotizar" class="order-1 flex scroll-mt-24 flex-col gap-4 lg:order-2">
+        <h2 class={h2}>Pide tu cotización</h2>
+        <p class="text-base leading-6 text-v2-cuerpo">Cuéntanos lo básico y te escribimos para la reunión de diagnóstico. No incluyas claves ni información confidencial.</p>
+        <form id="cotizacion" class={`${tarjeta} flex flex-col gap-4`} novalidate>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class={rotulo}>Nombre de la empresa<input class={campo} name="empresa" maxlength="160" autocomplete="organization" required /></label>
+            <label class={rotulo}>Tu nombre<input class={campo} name="name" maxlength="120" autocomplete="name" required /></label>
+            <label class={`${rotulo} sm:col-span-2`}>Correo del trabajo<input class={campo} name="email" type="email" maxlength="160" autocomplete="email" required /></label>
+            <label class={rotulo}>WhatsApp, opcional<input class={campo} name="whatsapp" type="tel" maxlength="40" autocomplete="tel" /></label>
+            <label class={rotulo}>Cuántas personas, opcional<input class={campo} name="personas" type="number" min="1" inputmode="numeric" /></label>
+            <label class={`${rotulo} sm:col-span-2`}>¿Qué tarea o proceso les pesa más?<textarea class={`${campo} min-h-[88px] py-3`} name="proceso" maxlength="800" required></textarea></label>
+          </div>
+          <CasillaAutorizacion id="cot-autorizo" clave="cotizacion" />
+          <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+          <p id="cot-error" class="hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert"></p>
+          <button type="submit" class={`${primario} self-start`}>Pedir cotización</button>
+        </form>
+        <div id="cot-hecho" class={`${tarjeta} hidden flex-col gap-2`} tabindex="-1">
+          <p class="text-lg font-bold text-v2-texto">Listo, recibimos tu solicitud.</p>
+          <p class="text-base leading-6 text-v2-cuerpo">Te escribimos al correo que dejaste para cuadrar la reunión de diagnóstico.</p>
+        </div>
+      </section>
+    </div>
   </div>
 
   <script>
