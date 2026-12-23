@@ -10,7 +10,7 @@ import { canjeDisponible, condicionInvitados, costoDe, faltan, pruebasSinUso } f
 import AvisoContenido from "./AvisoContenido.astro";
 import { cobrosDe } from "../../lib/pagos/formas.ts";
 import { ARCHIVOS_PAGO, archivoListo } from "../../lib/pagos/archivos-pago.ts";
-import { soloPremium } from "../../data/en-venta.ts";
+import { entregable, soloPremium } from "../../data/en-venta.ts";
 import { leerTramo } from "../../lib/tramo-pago.ts";
 import { idClerk } from "../../lib/cuenta-v2.ts";
 interface Props {
@@ -95,5 +95,5 @@ const falta = costo && saldo ? faltan(costo, saldo) : undefined;
       )}
     </div>
   )}
-  {!yaEsTuyo && !enPremium && <LineaPremium desde={recurso} />}
+  {!yaEsTuyo && !enPremium && entregable(recurso) && <LineaPremium desde={recurso} />}
 </aside>
