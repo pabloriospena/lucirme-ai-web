@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { labDe, LABORATORIOS, labPorNombre, LABS_PUBLICADOS } from "../src/data/laboratorios.ts";
 import {
-  citaEstaEn, devolverUso, guardarResultado, actualizarResultado, instruccionesDe, leerEntradas, mensajeDe, normalizar,
+  avanzadaAlGenerar, citaEstaEn, devolverUso, guardarResultado, actualizarResultado, instruccionesDe, leerEntradas, mensajeDe, normalizar,
   premiarPrimerUso, reservarUso, resultadosDe, sistemaDe, soloAvanzada, tieneAvanzada, usosHoy,
 } from "../src/lib/laboratorios.ts";
 import { leerSaldo } from "../src/lib/puntos.ts";
@@ -75,6 +75,13 @@ test("las instrucciones salen de la base, con la parte avanzada solo para quien 
   assert.equal(await instruccionesDe(db, "mi-contexto", true), "C\n\nG\n\nA");
   assert.equal(await soloAvanzada(db, "mi-contexto"), "C\n\nA");
   assert.equal(await soloAvanzada(db, "presentaciones"), undefined);
+});
+
+test("en los labs con tablero o plan, la parte avanzada no entra al generar", () => {
+  assert.equal(avanzadaAlGenerar(labDe("hallazgos-con-cita"), true), false);
+  assert.equal(avanzadaAlGenerar(labDe("encaje-vacante"), true), false);
+  assert.equal(avanzadaAlGenerar(labDe("mi-contexto"), true), true);
+  assert.equal(avanzadaAlGenerar(labDe("mi-contexto"), false), false);
 });
 
 test("tres usos al día, y uno fallido se devuelve", async () => {

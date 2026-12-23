@@ -9,7 +9,7 @@ import { capturar } from "../../lib/medicion.ts";
 import { enVistaPrevia } from "../../data/en-venta.ts";
 import { labDe, labVisible, USOS_POR_DIA, type Laboratorio } from "../../data/laboratorios.ts";
 import {
-  actualizarResultado, devolverUso, guardarResultado, hayLaboratorios, instruccionesDe, leerEntradas, mensajeDe, normalizar,
+  actualizarResultado, avanzadaAlGenerar, devolverUso, guardarResultado, hayLaboratorios, instruccionesDe, leerEntradas, mensajeDe, normalizar,
   premiarPrimerUso, reservarUso, resultadosDe, sistemaDe, soloAvanzada, tieneAvanzada, tituloDe, usosHoy,
   type Formato,
 } from "../../lib/laboratorios.ts";
@@ -66,7 +66,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     const leidas = leerEntradas(lab, cuerpo.entradas, avanzada);
     if ("falta" in leidas) return falla("falta", 400, { campo: leidas.falta });
     entradas = leidas.entradas;
-    const instrucciones = await instruccionesDe(db, lab.slug, avanzada);
+    const instrucciones = await instruccionesDe(db, lab.slug, avanzadaAlGenerar(lab, avanzada));
     if (!instrucciones) return falla("no-disponible", 503);
     formato = lab.tipo;
     sistema = sistemaDe(instrucciones, formato);

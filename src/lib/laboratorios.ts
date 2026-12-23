@@ -69,10 +69,12 @@ export const instruccionesDe = async (db: Db, lab: string, avanzada: boolean): P
   const de = (l: string, p: Parte) => filas.find((f) => f.lab === l && f.parte === p)?.texto as string | undefined;
   const gratis = de(lab, "gratis");
   const extra = avanzada ? de(lab, "avanzada") : undefined;
-  // El tablero y el plan usan solo la parte avanzada.
   if (!gratis && !extra) return undefined;
   return [de("comun", "comun"), gratis, extra].filter(Boolean).join("\n\n");
 };
+
+/** En los labs con tablero o plan, la parte avanzada trabaja sobre lo guardado y no entra al generar. */
+export const avanzadaAlGenerar = (lab: Laboratorio, avanzada: boolean) => avanzada && !lab.avanzada?.minimo;
 
 export const soloAvanzada = async (db: Db, lab: string): Promise<string | undefined> => {
   const filas = await db`select lab, parte, texto from laboratorio_instrucciones where (lab = ${lab} and parte = 'avanzada') or lab = 'comun'`;
