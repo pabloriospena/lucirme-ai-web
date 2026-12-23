@@ -3,7 +3,7 @@
 // dio su sí para venderlo. Mientras no esté, la web no lo vende y pide el correo para avisar. Nada se vende por Hotmart
 // (Reglas LuciRMe sección 3). En vista previa todo se ve como en venta, para revisar las pantallas. El administrador
 // puede comprarlo en producción por el enlace directo de /api/pagos/comprar, para la compra de prueba.
-export const CON_CONTENIDO = ["ruta-claude-tramo-pago", "kit-evidencia", "ebook-pm", "atajos-ia", "atajos-visuales", "bot-presentaciones"];
+export const CON_CONTENIDO = ["ruta-claude-tramo-pago", "kit-evidencia", "ebook-pm", "atajos-ia", "atajos-visuales", "bot-presentaciones", "plan-carrera-8-semanas", "ruta-product-paso-0", "curso-presentaciones"];
 
 export const enVistaPrevia = () => typeof process !== "undefined" && process.env.VERCEL_ENV === "preview";
 
