@@ -59,13 +59,14 @@ test("los precios de Reglas dan los puntos de Reglas, a precio completo", () => 
   assert.equal(costoDe("kit-evidencia"), 500);
 });
 
-test("en producción el canje solo está encendido para los Pasos 5 a 7 de Claude y el Kit de Evidencia", () => {
+test("en producción el canje solo está encendido para lo que está a la venta", () => {
   const antes = process.env.VERCEL_ENV;
   process.env.VERCEL_ENV = "production";
   try {
     assert.equal(canjeDisponible("ruta-claude-tramo-pago"), true);
     assert.equal(canjeDisponible("kit-evidencia"), true);
-    assert.equal(canjeDisponible("atajos-ia"), false, "sin contenido cargado no se ofrece");
+    assert.equal(canjeDisponible("atajos-ia"), true, "a la venta desde el 23 dic 2026");
+    assert.equal(canjeDisponible("atajos-visuales"), false, "sin poner a la venta no se ofrece");
     assert.equal(canjeDisponible("curso-presentaciones"), false);
   } finally {
     if (antes === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = antes;

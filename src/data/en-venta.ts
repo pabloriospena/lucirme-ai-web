@@ -4,7 +4,7 @@
 // (Reglas LuciRMe sección 3). En vista previa todo se ve como en venta, para revisar las pantallas. El administrador
 // puede comprarlo en producción por el enlace directo de /api/pagos/comprar, para la compra de prueba.
 // bot-presentaciones además necesita que Polar y WOMPI_PRECIOS ya cobren 5 USD antes de entrar.
-export const CON_CONTENIDO = ["ruta-claude-tramo-pago", "kit-evidencia", "ebook-pm"];
+export const CON_CONTENIDO = ["ruta-claude-tramo-pago", "kit-evidencia", "ebook-pm", "atajos-ia"];
 
 export const enVistaPrevia = () => typeof process !== "undefined" && process.env.VERCEL_ENV === "preview";
 
