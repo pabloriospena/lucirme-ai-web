@@ -17,6 +17,8 @@ const LANDINGS: Record<string, string> = {
   'teams-formacion': 'LuciRMe Teams /empresas · Formación puntual',
   // Brief de una empresa enviado por un aliado comercial desde /aliados (23 dic 2026).
   'aliados': 'Aliados comerciales /aliados · Brief',
+  // Página del servicio que se comparte con empresas (23 dic 2026).
+  'acompanamiento': 'Acompañamiento en vivo /acompanamiento',
 };
 
 const json = (body: unknown, status = 200) =>
@@ -65,7 +67,8 @@ export const POST: APIRoute = async (ctx) => {
     }
 
     // La cotización pide la casilla de datos (Ley 1581 de 2012). Texto en src/data/autorizacion.ts.
-    if (landing === 'teams-formacion' && data.autorizo !== true) {
+    const pideCotizacion = landing === 'teams-formacion' || landing === 'acompanamiento';
+    if (pideCotizacion && data.autorizo !== true) {
       return json({ error: 'Marca la casilla para que podamos escribirte.' }, 400);
     }
 
@@ -133,7 +136,7 @@ export const POST: APIRoute = async (ctx) => {
       console.warn('[MailerLite Notice]: MAILERLITE_API_KEY missing or invalid. empresas-lead processed locally.');
     }
 
-    if (landing === 'teams-formacion') await registrarAutorizacion(email, 'cotizacion');
+    if (pideCotizacion) await registrarAutorizacion(email, 'cotizacion');
     if (brief) await registrarAutorizacion(email, 'briefAliado');
 
     return json({ success: true, mailerliteSaved });
