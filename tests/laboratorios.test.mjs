@@ -20,13 +20,13 @@ const base = async () => {
   return { db, usuario };
 };
 
-test("cada paso con laboratorio de los cinco caminos tiene el suyo, y ninguno está encendido en producción", async () => {
+test("cada paso con laboratorio de los cinco caminos tiene el suyo, y los seis están encendidos en producción", async () => {
   const pasos = await Promise.all(["presentaciones", "carrera", "imagenes", "informacion"].map((c) => import(`../src/data/${c}-camino.ts`)));
   const nombres = pasos.flatMap((m) => Object.values(m).filter(Array.isArray).flat()).map((p) => p?.laboratorio).filter(Boolean);
   assert.equal(nombres.length, 4);
   for (const n of nombres) assert.ok(labPorNombre(n), n);
   assert.equal(LABORATORIOS.length, 6);
-  assert.deepEqual(LABS_PUBLICADOS, []);
+  assert.deepEqual([...LABS_PUBLICADOS].sort(), LABORATORIOS.map((l) => l.slug).sort());
 });
 
 test("las entradas se recortan y lo obligatorio se pide", () => {

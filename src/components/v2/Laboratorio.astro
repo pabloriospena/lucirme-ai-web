@@ -39,6 +39,8 @@ if (hayBaseDeDatos()) {
   }
 }
 const puedeUsar = lista && (previa || Boolean(clerkId));
+// El comando de Atajos visuales sale de su lista, que solo existe cuando ese contenido ya está cargado.
+const textoAvanzado = lab.tipo === "video" && !entregable("atajos-visuales") ? "Un prompt de video con movimiento de cámara para cada bloque." : lab.avanzada?.texto;
 const costo = lab.avanzada && canjeDisponible(lab.avanzada.producto) ? costoDe(lab.avanzada.producto) : undefined;
 const datos = {
   slug: lab.slug, nombre: lab.nombre, camino: lab.camino, tipo: lab.tipo, descargas: lab.descargas,
@@ -131,7 +133,7 @@ const entrar = `/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)
 
       {lab.avanzada && (desbloqueada ? (
         <div class="flex flex-col gap-3 rounded-2xl bg-v2-marca-tinte p-4">
-          <p class="text-sm font-bold text-v2-texto">Tienes la parte completa. {lab.avanzada.texto}</p>
+          <p class="text-sm font-bold text-v2-texto">Tienes la parte completa. {textoAvanzado}</p>
           {lab.avanzada.accion && (
             <>
               <p class="text-sm text-v2-cuerpo">Necesitas al menos {lab.avanzada.minimo} resultados guardados.</p>
@@ -143,7 +145,7 @@ const entrar = `/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)
       ) : (
         <div class="flex flex-col gap-2 rounded-2xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4">
           <p class="text-sm font-bold text-v2-pago-texto">Parte completa</p>
-          <p class="text-sm leading-5 text-v2-texto">{lab.avanzada.texto}</p>
+          <p class="text-sm leading-5 text-v2-texto">{textoAvanzado}</p>
           {entregable(lab.avanzada.producto) ? (
             <a href={lab.avanzada.url} data-lab-desbloqueo class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">Se abre con {lab.avanzada.productoTitulo}</a>
           ) : (

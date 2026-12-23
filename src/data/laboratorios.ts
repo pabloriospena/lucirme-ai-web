@@ -37,7 +37,9 @@ export const USOS_POR_DIA = 3;
 export const PUNTOS_PRIMER_USO = 50;
 
 /** Laboratorios encendidos en producción. Cada uno entra solo con el sí de Pablo. En vista previa se ven todos. */
-export const LABS_PUBLICADOS: SlugLab[] = [];
+export const LABS_PUBLICADOS: SlugLab[] = [
+  "presentaciones", "mi-contexto", "encaje-vacante", "hallazgos-con-cita", "sintesis-de-fuentes", "video-30-segundos",
+];
 
 export const labVisible = (slug: SlugLab) =>
   (typeof process !== "undefined" && process.env.VERCEL_ENV === "preview") || LABS_PUBLICADOS.includes(slug);
