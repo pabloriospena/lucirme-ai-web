@@ -24,17 +24,18 @@ const puertas = [
 const menu = puerta === "empresas"
   ? [
       { href: "/empresas#como-funciona", texto: "Cómo funciona", clave: "como-funciona" },
-      { href: "/empresas#conectores", texto: "Conectores", clave: "conectores" },
-      { href: "/empresas#onboarding", texto: "Onboarding", clave: "onboarding" },
+      { href: "/empresas#conectores", texto: "Herramientas", clave: "conectores" },
+      { href: "/empresas#onboarding", texto: "Primeros pasos", clave: "onboarding" },
       { href: "/empresas#planes", texto: "Planes", clave: "planes" },
     ]
   : [
       { href: "/recursos#banda-paso-a-paso", texto: "Caminos", clave: "caminos" },
       { href: "/recursos", texto: "Recursos", clave: "recursos" },
       { href: "/clases", texto: "Clases", clave: "clases" },
+      { href: "/premium?desde=menu", texto: "Premium", clave: "premium" },
       ...(conDescubre ? [{ href: "/descubre?desde=menu", texto: "Descubre", clave: "descubre" }] : []),
     ];
-const activo = (clave: string) => (clave === "caminos" ? enRuta("/camino") : clave === "recursos" ? enRuta("/recursos") : clave === "clases" ? enRuta("/clases") : clave === "descubre" ? enRuta("/descubre") : false);
+const activo = (clave: string) => (clave === "caminos" ? enRuta("/camino") : clave === "recursos" ? enRuta("/recursos") : clave === "clases" ? enRuta("/clases") : clave === "premium" ? enRuta("/premium") : clave === "descubre" ? enRuta("/descubre") : false);
 const color = puerta === "empresas"
   ? sesion.conSesion
     ? { texto: "Ir a mi equipo", href: "/v2/destino?puerta=empresas", clave: "ir-a-mi-equipo" }
@@ -60,14 +61,14 @@ const botonRedondo = "h-11 w-11 shrink-0 cursor-pointer items-center justify-cen
     </a>
 
     <!-- Escritorio -->
-    <nav class="hidden items-center gap-1 lg:flex" aria-label="Elige tu puerta">
+    <nav class="hidden items-center gap-1 xl:flex" aria-label="Elige tu puerta">
       {puertas.map((p) => (
         <a href={p.href} class:list={[segmento, puerta === p.clave ? segmentoActivo : segmentoNormal]} aria-current={puerta === p.clave ? "true" : undefined} onclick={evento(`puerta-${p.clave}`, "cabecera")}>
           {p.texto}
         </a>
       ))}
     </nav>
-    <nav class="hidden items-center lg:flex" aria-label="Menú">
+    <nav class="hidden items-center xl:flex" aria-label="Menú">
       {menu.map((i) => (
         <a href={i.href} class:list={[enlace, activo(i.clave) ? "text-v2-accion" : "text-v2-cuerpo hover:text-v2-texto"]} aria-current={activo(i.clave) ? "page" : undefined} onclick={evento(i.clave, "cabecera")}>
           {i.texto}
@@ -105,7 +106,7 @@ const botonRedondo = "h-11 w-11 shrink-0 cursor-pointer items-center justify-cen
     <!-- Móvil -->
     <button
       type="button"
-      class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto lg:hidden"
+      class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto xl:hidden"
       aria-label="Abrir menú"
       aria-expanded="false"
       aria-controls="menu-movil"
@@ -121,7 +122,7 @@ const botonRedondo = "h-11 w-11 shrink-0 cursor-pointer items-center justify-cen
     </div>
   </div>
 
-  <div id="menu-movil" hidden class="mx-auto max-w-[1200px] pb-4 lg:hidden" data-menu-movil>
+  <div id="menu-movil" hidden class="mx-auto max-w-[1200px] pb-4 xl:hidden" data-menu-movil>
     <div class="rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo px-4 pb-4 pt-3">
       <nav aria-label="Elige tu puerta" class="flex gap-1">
         {puertas.map((p) => (
@@ -139,7 +140,7 @@ const botonRedondo = "h-11 w-11 shrink-0 cursor-pointer items-center justify-cen
       </nav>
       <a
         href={cuenta.href}
-        class="flex min-h-[52px] items-center text-base font-semibold text-v2-texto"
+        class="flex min-h-[52px] items-center text-base font-semibold text-v2-texto lg:hidden"
         aria-current={path === cuenta.href ? "page" : undefined}
         onclick={evento(cuenta.clave, "cabecera-movil")}
         data-cuenta-fila
@@ -148,7 +149,7 @@ const botonRedondo = "h-11 w-11 shrink-0 cursor-pointer items-center justify-cen
       </a>
       <a
         href={color.href}
-        class:list={["mt-2 flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover", secundarioSiHayAccion]}
+        class:list={["mt-2 flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover lg:hidden", secundarioSiHayAccion]}
         onclick={evento(color.clave, "cabecera-movil")}
         data-boton-color
       >
