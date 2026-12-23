@@ -35,6 +35,8 @@ import { codigoDe } from "../../lib/invitaciones.ts";
 import { canjeDisponible, misCanjes, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
 import { hayEntradas, siguienteDesbloqueo } from "../../lib/pruebas.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { hayLaboratorios } from "../../lib/laboratorios.ts";
+import { labDe, labVisible } from "../../data/laboratorios.ts";
 import { AVISOS_PRUEBAS, CORREOS, leerPreferencias, NOMBRE_AL_INVITAR, REDES } from "../../lib/cuenta-datos.ts";
 import {
   aplicadosEn,
@@ -67,6 +69,21 @@ const persona = {
 };
 
 const { progreso, accesos, saldo } = sesion;
+// Lo guardado en los laboratorios, para volver a abrirlo.
+let misLaboratorios: { id: string; lab: string; titulo: string }[] = [];
+const clerkLab = pedidaMuestra ? undefined : idClerk(Astro.locals);
+if (clerkLab && hayBaseDeDatos()) {
+  try {
+    const db = sql();
+    if (await hayLaboratorios(db)) {
+      const filas = await db`select r.id, r.lab, r.titulo from laboratorio_resultados r join usuarios u on u.id = r.usuario_id
+        where u.clerk_user_id = ${clerkLab} order by r.creado_at desc limit 20`;
+      misLaboratorios = filas.filter((f) => labDe(f.lab) && labVisible(labDe(f.lab)!.slug)) as typeof misLaboratorios;
+    }
+  } catch (e) {
+    console.warn("No se pudieron leer los laboratorios", e);
+  }
+}
 const leidos = sesion.leidos;
 const hayAvance = hayProgreso(progreso) || hayLeidos(leidos);
 const sigue = siguientePaso(progreso, sesion.estados);
@@ -334,6 +351,22 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
             })
         }
       </section>
+
+      {misLaboratorios.length > 0 && (
+        <section aria-labelledby="t-laboratorios" class={tarjeta}>
+          <h2 id="t-laboratorios" class={h2}>Mis laboratorios</h2>
+          <ul class="flex flex-col">
+            {misLaboratorios.map((r) => (
+              <li class="border-t-[0.8px] border-v2-borde">
+                <a href={`/laboratorios/${r.lab}?r=${r.id}`} class="flex min-h-12 flex-col justify-center py-1">
+                  <span class="text-xs font-bold text-v2-suave">{labDe(r.lab)!.nombre}</span>
+                  <span class="text-base font-semibold text-v2-accion">{r.titulo}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="t-accesos" class={tarjeta}>
         <h2 id="t-accesos" class={h2}>Mis accesos</h2>

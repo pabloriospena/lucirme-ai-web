@@ -1,0 +1,19 @@
+---
+// Página de un laboratorio. La usan los caminos sin un paso propio para él y los enlaces de Mi cuenta.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import Laboratorio from "../../components/v2/Laboratorio.astro";
+import { leerSesion } from "../../lib/cuenta-v2.ts";
+import { labDe, labVisible } from "../../data/laboratorios.ts";
+
+const lab = labDe(Astro.params.lab);
+if (!lab || !labVisible(lab.slug)) return new Response(null, { status: 404 });
+const sesion = await leerSesion(Astro);
+---
+
+<LayoutV2 title={`${lab.nombre} | LuciRMe AI`} description={lab.promesa} sesion={sesion}>
+  <div class="mx-auto w-full max-w-[760px] space-y-6 px-4 py-6 pb-16 sm:px-6">
+    <a href={lab.guia.url} class="inline-flex min-h-11 items-center text-base font-semibold text-v2-accion">‹ {lab.caminoTitulo}</a>
+    <h1 class="sr-only">{lab.nombre}</h1>
+    <Laboratorio lab={lab} />
+  </div>
+</LayoutV2>

@@ -1,0 +1,165 @@
+---
+// Laboratorio interactivo de un camino. La persona pone sus datos, la IA arma algo propio, lo ajusta y lo descarga.
+// Entra con cuenta. En vista previa se puede probar sin cuenta, con la parte avanzada abierta (?bloqueado=1 muestra el candado).
+import { idClerk } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { hayLaboratorios, resultadosDe, tieneAvanzada, usosHoy } from "../../lib/laboratorios.ts";
+import { entregable, enVistaPrevia } from "../../data/en-venta.ts";
+import { canjeDisponible, condicionInvitados, costoDe } from "../../lib/puntos.ts";
+import { PUNTOS_PRIMER_USO, USOS_POR_DIA, type Laboratorio } from "../../data/laboratorios.ts";
+
+interface Props {
+  lab: Laboratorio;
+  /** false dentro de un paso, donde el botón de color es el del paso que sigue. */
+  principal?: boolean;
+}
+const { lab, principal = true } = Astro.props;
+
+let clerkId: string | undefined;
+try { clerkId = idClerk(Astro.locals); } catch {}
+const previa = enVistaPrevia();
+let lista = false;
+let desbloqueada = previa && Astro.url.searchParams.get("bloqueado") !== "1";
+let guardados: { id: string; titulo: string; resultado: unknown }[] = [];
+let quedan: number | undefined;
+if (hayBaseDeDatos()) {
+  try {
+    const db = sql();
+    lista = await hayLaboratorios(db);
+    if (lista && clerkId) {
+      const [u] = await db`select id from usuarios where clerk_user_id = ${clerkId}`;
+      if (u) {
+        if (!previa) desbloqueada = await tieneAvanzada(db, u.id, lab);
+        guardados = (await resultadosDe(db, u.id, lab.slug)).map((f) => ({ id: f.id, titulo: f.titulo, resultado: f.resultado }));
+        quedan = Math.max(0, USOS_POR_DIA - (await usosHoy(db, u.id, lab.slug)));
+      }
+    }
+  } catch (e) {
+    console.warn("No se pudo leer el laboratorio", e);
+  }
+}
+const puedeUsar = lista && (previa || Boolean(clerkId));
+// El comando de Atajos visuales sale de su lista, que solo existe cuando ese contenido ya está cargado.
+const textoAvanzado = lab.tipo === "video" && !entregable("atajos-visuales") ? "Un prompt de video con movimiento de cámara para cada bloque." : lab.avanzada?.texto;
+const costo = lab.avanzada && canjeDisponible(lab.avanzada.producto) ? costoDe(lab.avanzada.producto) : undefined;
+const datos = {
+  slug: lab.slug, nombre: lab.nombre, camino: lab.camino, tipo: lab.tipo, descargas: lab.descargas,
+  entradas: lab.entradas.map((e) => ({ clave: e.clave, tipo: e.tipo, etiqueta: e.etiqueta, opcional: e.tipo !== "fuentes" && e.opcional })),
+  guardados,
+};
+const json = JSON.stringify(datos).replace(/</g, "\\u003c");
+const campo = "w-full rounded-xl border-[0.8px] border-v2-control bg-v2-fondo px-4 py-3 text-base text-v2-texto";
+const etiqueta = "text-sm font-semibold text-v2-texto";
+const boton = principal ? "border-[0.8px] border-transparent bg-v2-accion text-v2-accion-texto hover:bg-v2-accion-hover" : "border-[0.8px] border-v2-accion bg-v2-fondo text-v2-accion";
+const entrar = `/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)}`;
+---
+
+<section data-lab={lab.slug} id="laboratorio" class="flex flex-col gap-5 rounded-[24px] border-[0.8px] border-v2-marca-borde bg-v2-fondo p-5 sm:p-7" aria-labelledby={`t-lab-${lab.slug}`}>
+  <div class="flex flex-col gap-2">
+    <span class="text-xs font-bold uppercase tracking-widest text-v2-suave">Laboratorio</span>
+    <h2 id={`t-lab-${lab.slug}`} class="text-[22px] font-bold text-v2-texto">{lab.nombre}</h2>
+    <p class="text-base leading-6 text-v2-cuerpo">{lab.promesa}</p>
+    <p class="text-sm leading-5 text-v2-cuerpo">Gratis. {lab.gratis} Tienes {USOS_POR_DIA} intentos al día y el primero te suma {PUNTOS_PRIMER_USO} puntos.</p>
+  </div>
+
+  <script type="application/json" data-lab-datos set:html={json} />
+
+  {!lista ? (
+    <p class="text-base font-bold text-v2-suave">El laboratorio abre pronto.</p>
+  ) : !puedeUsar ? (
+    <div class="flex flex-col gap-3">
+      <p class="text-base leading-6 text-v2-texto">Entra con tu cuenta para usarlo. Es gratis y tu resultado queda guardado.</p>
+      <a href={entrar} class={`inline-flex min-h-[52px] items-center justify-center rounded-full px-7 text-base font-bold ${boton}`}>Crear mi cuenta gratis</a>
+    </div>
+  ) : (
+    <>
+      {previa && !clerkId && <p class="rounded-xl bg-v2-superficie p-3 text-sm text-v2-cuerpo">Vista previa. Puedes probarlo sin cuenta y nada queda guardado.</p>}
+      {guardados.length > 0 && (
+        <details class="rounded-2xl border-[0.8px] border-v2-borde p-4">
+          <summary class="cursor-pointer text-sm font-bold text-v2-texto">Tus resultados guardados, {guardados.length}</summary>
+          <ul class="mt-2 flex flex-col">
+            {guardados.map((g) => <li><button type="button" data-lab-abrir={g.id} class="min-h-11 cursor-pointer text-left text-sm font-semibold text-v2-accion underline">{g.titulo}</button></li>)}
+          </ul>
+        </details>
+      )}
+      <form data-lab-form novalidate class="flex flex-col gap-4">
+        {lab.entradas.map((e) => {
+          const id = `${lab.slug}-${e.clave}`;
+          if (e.tipo === "varias") {
+            return (
+              <fieldset class="flex flex-col gap-2">
+                <legend class={`mb-1 ${etiqueta}`}>{e.etiqueta}</legend>
+                <div class="flex flex-wrap gap-x-4">
+                  {e.opciones.map((o) => <label class="flex min-h-11 items-center gap-2 text-sm text-v2-texto"><input type="checkbox" name={e.clave} value={o} />{o}</label>)}
+                </div>
+              </fieldset>
+            );
+          }
+          if (e.tipo === "fuentes") {
+            const total = desbloqueada ? e.avanzada : e.gratis;
+            return (
+              <div class="flex flex-col gap-3">
+                {Array.from({ length: total }, (_, i) => (
+                  <fieldset data-lab-fuente hidden={i >= e.gratis} class="flex flex-col gap-2 rounded-2xl border-[0.8px] border-v2-borde p-4">
+                    <legend class={etiqueta}>Fuente {i + 1}</legend>
+                    <input type="text" maxlength="120" placeholder="Nombre de la fuente" aria-label={`Nombre de la fuente ${i + 1}`} class={campo} />
+                    <textarea rows="4" maxlength={e.max} placeholder="Pega el texto" aria-label={`Texto de la fuente ${i + 1}`} class={campo} />
+                  </fieldset>
+                ))}
+                {total > e.gratis && <button type="button" data-lab-otra-fuente class="self-start min-h-11 cursor-pointer text-sm font-bold text-v2-accion underline">Agregar otra fuente</button>}
+              </div>
+            );
+          }
+          return (
+            <div class="flex flex-col gap-2">
+              <label for={id} class={etiqueta}>{e.etiqueta}{e.tipo !== "opcion" && e.opcional && <span class="font-normal text-v2-suave"> opcional</span>}</label>
+              {e.tipo === "opcion" ? (
+                <select id={id} name={e.clave} class={campo}>{e.opciones.map((o) => <option>{o}</option>)}</select>
+              ) : e.tipo === "parrafo" ? (
+                <textarea id={id} name={e.clave} rows={e.max > 2000 ? 8 : 3} maxlength={e.max} class={campo} />
+              ) : (
+                <input id={id} name={e.clave} type="text" maxlength={e.max} class={campo} />
+              )}
+              {(e.tipo === "texto" || e.tipo === "parrafo") && e.ayuda && <p class="text-xs text-v2-suave">{e.ayuda}</p>}
+            </div>
+          );
+        })}
+        <button type="submit" class={`inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full px-7 text-base font-bold ${boton}`}>Generar</button>
+        {quedan !== undefined && <p class="text-sm text-v2-suave">Te quedan {quedan} intentos hoy.</p>}
+        <p class="text-xs leading-5 text-v2-suave">Lo que escribes se envía a un proveedor de IA para generar la respuesta. En tu cuenta queda el resultado, no el texto que pegas.</p>
+      </form>
+      <p data-lab-estado role="status" class="text-sm font-semibold text-v2-cuerpo"></p>
+      <div data-lab-salida class="flex flex-col gap-4"></div>
+
+      {lab.avanzada && (desbloqueada ? (
+        <div class="flex flex-col gap-3 rounded-2xl bg-v2-marca-tinte p-4">
+          <p class="text-sm font-bold text-v2-texto">Tienes la parte completa. {textoAvanzado}</p>
+          {lab.avanzada.accion && (
+            <>
+              <p class="text-sm text-v2-cuerpo">Necesitas al menos {lab.avanzada.minimo} resultados guardados.</p>
+              <button type="button" data-lab-tablero class="self-start inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-sm font-bold text-v2-accion">{lab.avanzada.accion}</button>
+              <div data-lab-tablero-salida class="flex flex-col gap-3"></div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div class="flex flex-col gap-2 rounded-2xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4">
+          <p class="text-sm font-bold text-v2-pago-texto">Parte completa</p>
+          <p class="text-sm leading-5 text-v2-texto">{textoAvanzado}</p>
+          {entregable(lab.avanzada.producto) ? (
+            <a href={lab.avanzada.url} data-lab-desbloqueo class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">Se abre con {lab.avanzada.productoTitulo}</a>
+          ) : (
+            <p class="text-sm text-v2-cuerpo">Se abre con {lab.avanzada.productoTitulo}, que todavía no está a la venta en la web.</p>
+          )}
+          {costo && <p class="text-xs leading-5 text-v2-cuerpo">También con {costo} puntos. {condicionInvitados(costo)}</p>}
+          <a href={`/premium?desde=laboratorio-${lab.slug}`} data-lab-desbloqueo class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">También entra en Premium</a>
+        </div>
+      ))}
+    </>
+  )}
+  {Astro.url.pathname !== lab.guia.url && <p class="text-sm text-v2-cuerpo">Guía de uso. <a href={lab.guia.url} class="font-semibold text-v2-accion underline">{lab.guia.titulo}</a></p>}
+</section>
+
+<script>
+  import "../../scripts/laboratorio.ts";
+</script>
