@@ -33,6 +33,7 @@ const PRIVATE_PREFIXES = [
 
 const PRIVATE_EXACT = [
   "/aliados",
+  "/acompanamiento",
   "/propuesta",
   "/portal",
   "/equipo",

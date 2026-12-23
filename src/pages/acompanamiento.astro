@@ -1,0 +1,178 @@
+---
+// Acompañamiento completo en vivo, la página que se comparte con las empresas interesadas (23 dic 2026).
+// Se llega por enlace. Sin indexar y fuera del menú y del sitemap. Sin precios, todo se cotiza.
+// Sale de Reglas LuciRMe sección 3 y del Catálogo de servicios. Sin números fijos de sesiones ni cifras de casos.
+// El formulario envía a /api/empresas-lead con landing acompanamiento.
+import CasillaAutorizacion from "../components/v2/CasillaAutorizacion.astro";
+import CitasClientes from "../components/v2/CitasClientes.astro";
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import { CASOS } from "../data/empresas-teams.ts";
+
+const senales = [
+  "Pagan herramientas de IA y casi nadie las usa.",
+  "La información está regada entre correos, hojas de cálculo, carpetas y chats.",
+  "Los reportes toman horas o días y llegan tarde para decidir.",
+  "Un proceso depende de una sola persona y se frena cuando no está.",
+  "Se les pasan renovaciones, cobros o clientes que dejaron de venir.",
+  "Van a abrir un negocio y no saben qué herramientas contratar.",
+];
+
+const pasos = [
+  ["Conversamos", "Nos cuentas qué le quita tiempo al equipo y qué herramientas usan. Hacemos una reunión de diagnóstico."],
+  ["Recibes una propuesta", "Con el alcance, el calendario y el precio para tu empresa."],
+  ["Taller de inmersión", "El equipo ve qué puede hacer la IA con sus propias tareas. Juntos identificamos y priorizamos los problemas, y al final reciben un informe."],
+  ["Ciclo de autonomía", "Sesiones de trabajo en vivo. Diseñamos la solución, conectamos las herramientas, la probamos con el equipo y la ajustamos. Cuántas sesiones son depende del diagnóstico."],
+  ["Tu equipo sigue solo", "Queda la solución funcionando, con sus guías, y personas que saben usarla, mantenerla y mejorarla."],
+];
+
+const recibe = [
+  ["Prioridades claras", "Un informe con las oportunidades de tu empresa y por cuál empezar."],
+  ["Trabajo montado", "Flujos con IA sobre tus tareas reales y en tus herramientas, dentro del alcance acordado."],
+  ["Guías propias", "Documentación para que el equipo repita y ajuste lo que se construyó."],
+  ["Plataforma para el equipo", "Durante el ciclo, el plan, las tareas y el avance quedan en un solo lugar."],
+];
+
+const preguntas = [
+  ["¿Cuánto cuesta?", "Se cotiza según tu empresa, después de entender qué necesita. Recibes el precio en la propuesta."],
+  ["¿Necesitamos saber de tecnología?", "No. Basta con saber qué le quita tiempo al equipo."],
+  ["¿Con qué IA trabajan?", "Con las cuentas que tu empresa ya usa. Si todavía no tienen, te ayudamos a elegir. Las licencias no van incluidas."],
+  ["¿Es virtual o presencial?", "La base es virtual. Si lo quieres presencial, se revisa y se cotiza."],
+  ["¿Qué pone nuestro equipo?", "Tiempo en las sesiones, decisiones, pruebas y acceso a las herramientas que ya usan."],
+  ["¿Y si manejamos datos sensibles?", "Cuéntanos desde la primera conversación para tenerlo en cuenta en el diseño."],
+];
+
+const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const h2 = "text-[22px] font-bold text-v2-texto sm:text-[28px]";
+const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
+const rotulo = "flex flex-col gap-1.5 text-sm font-bold text-v2-texto";
+const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+---
+
+<LayoutV2
+  title="Acompañamiento completo en vivo para empresas | LuciRMe AI"
+  description="Montamos con tu equipo la IA sobre su trabajo real, en vivo, hasta que la sepan usar y mantener."
+  noindex
+  sinAvance
+  sinChat
+>
+  <div class="mx-auto flex w-full max-w-[896px] flex-col gap-12 px-4 py-8">
+    <header class="flex flex-col items-start gap-4 rounded-[32px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-6 sm:p-10">
+      <p class="text-sm font-semibold text-v2-cuerpo">LuciRMe AI para empresas</p>
+      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto sm:text-5xl">Acompañamiento completo en vivo</h1>
+      <p class="text-lg leading-7 text-v2-texto">Montamos con tu equipo la IA sobre su trabajo real, hasta que la sepan usar y mantener por su cuenta.</p>
+      <p class="text-base leading-6 text-v2-cuerpo">Elegimos las herramientas, las conectamos con la información que ya tienen y construimos con ellos los reportes, avisos y flujos que necesitan.</p>
+      <a href="#cotizar" class={primario}>Pedir cotización</a>
+    </header>
+
+    <section aria-labelledby="t-para" class="flex flex-col gap-4">
+      <h2 id="t-para" class={h2}>Es para tu empresa si</h2>
+      <ul class="grid gap-3 sm:grid-cols-2">
+        {senales.map((s) => <li class={`${tarjeta} text-base leading-6 text-v2-texto`}>{s}</li>)}
+      </ul>
+    </section>
+
+    <section aria-labelledby="t-como" class="flex flex-col gap-4">
+      <h2 id="t-como" class={h2}>Cómo funciona</h2>
+      <ol class="flex flex-col gap-3">
+        {pasos.map(([nombre, texto], i) => (
+          <li class={`${tarjeta} flex items-start gap-4`}>
+            <span aria-hidden="true" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-v2-marca-tinte text-base font-bold text-v2-accion">{i + 1}</span>
+            <div class="flex flex-col gap-1">
+              <h3 class="text-lg font-bold text-v2-texto">{nombre}</h3>
+              <p class="text-base leading-6 text-v2-cuerpo">{texto}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section aria-labelledby="t-recibe" class="flex flex-col gap-4">
+      <h2 id="t-recibe" class={h2}>Qué recibe tu empresa</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {recibe.map(([nombre, texto]) => (
+          <article class={`${tarjeta} flex flex-col gap-2`}>
+            <h3 class="text-lg font-bold text-v2-texto">{nombre}</h3>
+            <p class="text-base leading-6 text-v2-cuerpo">{texto}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <CitasClientes id="t-casos" antetitulo="Casos reales" titulo="Equipos que ya trabajaron con LuciRMe AI" citas={CASOS} />
+
+    <section aria-labelledby="t-preguntas" class="flex flex-col gap-4">
+      <h2 id="t-preguntas" class={h2}>Preguntas frecuentes</h2>
+      <div class="flex flex-col gap-3">
+        {preguntas.map(([p, r]) => (
+          <details class={tarjeta}>
+            <summary class="flex min-h-11 cursor-pointer items-center text-base font-bold text-v2-texto">{p}</summary>
+            <p class="pt-2 text-base leading-6 text-v2-cuerpo">{r}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section id="cotizar" class="flex scroll-mt-24 flex-col gap-4">
+      <h2 class={h2}>Pide tu cotización</h2>
+      <p class="text-base leading-6 text-v2-cuerpo">Cuéntanos lo básico y te escribimos para la reunión de diagnóstico. No incluyas claves ni información confidencial.</p>
+      <form id="cotizacion" class={`${tarjeta} flex flex-col gap-4`} novalidate>
+        <label class={rotulo}>Nombre de la empresa<input class={campo} name="empresa" maxlength="160" autocomplete="organization" required /></label>
+        <label class={rotulo}>Tu nombre<input class={campo} name="name" maxlength="120" autocomplete="name" required /></label>
+        <label class={rotulo}>Correo del trabajo<input class={campo} name="email" type="email" maxlength="160" autocomplete="email" required /></label>
+        <label class={rotulo}>WhatsApp, opcional<input class={campo} name="whatsapp" type="tel" maxlength="40" autocomplete="tel" /></label>
+        <label class={rotulo}>Cuántas personas, opcional<input class={campo} name="personas" type="number" min="1" inputmode="numeric" /></label>
+        <label class={rotulo}>¿Qué tarea o proceso les pesa más?<textarea class={`${campo} min-h-[96px] py-3`} name="proceso" maxlength="800" required></textarea></label>
+        <CasillaAutorizacion id="cot-autorizo" clave="cotizacion" />
+        <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+        <p id="cot-error" class="hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert"></p>
+        <button type="submit" class={`${primario} self-start`}>Pedir cotización</button>
+      </form>
+      <div id="cot-hecho" class={`${tarjeta} hidden flex-col gap-2`} tabindex="-1">
+        <p class="text-lg font-bold text-v2-texto">Listo, recibimos tu solicitud.</p>
+        <p class="text-base leading-6 text-v2-cuerpo">Te escribimos al correo que dejaste para cuadrar la reunión de diagnóstico.</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const form = document.getElementById("cotizacion") as HTMLFormElement;
+    const hecho = document.getElementById("cot-hecho")!;
+    const error = document.getElementById("cot-error")!;
+    const boton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const campo = (nombre: string) => form.elements.namedItem(nombre) as HTMLInputElement;
+    const mostrarError = (t: string) => { error.textContent = t; error.classList.toggle("hidden", !t); };
+    const REQUERIDOS = [
+      ["empresa", "Escribe el nombre de tu empresa."],
+      ["name", "Escribe tu nombre."],
+      ["email", "Escribe un correo electrónico válido."],
+      ["proceso", "Cuéntanos qué tarea o proceso les pesa más."],
+    ];
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const falta = REQUERIDOS.find(([n]) => !campo(n).value.trim() || (n === "email" && !campo(n).validity.valid));
+      if (falta) { mostrarError(falta[1]); campo(falta[0]).focus(); return; }
+      if (!campo("autorizo").checked) { mostrarError("Marca la casilla para que podamos escribirte."); campo("autorizo").focus(); return; }
+      mostrarError("");
+      boton.disabled = true; boton.textContent = "Enviando";
+      try {
+        const { personas, ...datos } = Object.fromEntries(new FormData(form)) as Record<string, string>;
+        const ref = new URLSearchParams(location.search).get("ref") || "";
+        const r = await fetch("/api/empresas-lead", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...datos, ref, tamano: personas ? `${personas} personas` : "", landing: "acompanamiento", autorizo: true }),
+        });
+        const d = await r.json();
+        if (!r.ok || !d.success) { mostrarError(d.error || "No pudimos enviar. Inténtalo de nuevo."); return; }
+        (window as any).posthog?.capture("empresas_lead_submitted", { landing: "acompanamiento", ref: ref || null });
+        form.classList.add("hidden"); form.classList.remove("flex");
+        hecho.classList.remove("hidden"); hecho.classList.add("flex");
+        hecho.focus();
+      } catch {
+        mostrarError("No pudimos enviar. Revisa tu conexión e inténtalo de nuevo.");
+      } finally {
+        boton.disabled = false; boton.textContent = "Pedir cotización";
+      }
+    });
+  </script>
+</LayoutV2>
