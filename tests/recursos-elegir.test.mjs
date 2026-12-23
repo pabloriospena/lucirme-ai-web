@@ -23,13 +23,15 @@ test("el camino empezado sube y sigue por el paso que falta", () => {
   assert.equal(segunda.slug, "presentaciones");
 });
 
-test("lo de pago que no se puede entregar dice Pronto", () => {
+test("lo de pago que está a la venta muestra su precio", () => {
   const antes = process.env.VERCEL_ENV;
   process.env.VERCEL_ENV = "production";
   const pago = Object.fromEntries(filasDeRecursos().map((f) => [f.slug, f.pago.join(" ")]));
   process.env.VERCEL_ENV = antes;
   if (antes === undefined) delete process.env.VERCEL_ENV;
-  assert.match(pago["imagenes-y-videos"], /Pronto/);
+  assert.match(pago["imagenes-y-videos"], /5 USD/);
+  assert.match(pago.presentaciones, /Bot de presentaciones, 5 USD/);
+  assert.equal(pago["carrera-profesional"], "", "el plan de carrera sigue dentro de la guía gratis");
   assert.match(pago.claude, /5 USD/);
   assert.match(pago.presentaciones, /solo en Premium/);
   assert.equal(pago.web, "");

@@ -52,7 +52,7 @@ test("los precios de Reglas dan los puntos de Reglas, a precio completo", () => 
   assert.equal(puntosDe(5), 500);
   assert.equal(costoDe("atajos-ia"), 500);
   assert.equal(costoDe("ruta-claude-tramo-pago"), 500);
-  assert.equal(costoDe("bot-presentaciones"), 800);
+  assert.equal(costoDe("bot-presentaciones"), 500);
   assert.equal(costoDe("ebook-pm"), 1700);
   assert.equal(costoDe("curso-presentaciones"), 3500);
   assert.equal(costoDe("ruta-product-paso-0"), undefined, "no está entre los canjeables de Reglas");
@@ -66,7 +66,8 @@ test("en producción el canje solo está encendido para lo que está a la venta"
     assert.equal(canjeDisponible("ruta-claude-tramo-pago"), true);
     assert.equal(canjeDisponible("kit-evidencia"), true);
     assert.equal(canjeDisponible("atajos-ia"), true, "a la venta desde el 23 dic 2026");
-    assert.equal(canjeDisponible("atajos-visuales"), false, "sin poner a la venta no se ofrece");
+    assert.equal(canjeDisponible("atajos-visuales"), true);
+    assert.equal(canjeDisponible("plan-carrera-8-semanas"), false, "sin poner a la venta no se ofrece");
     assert.equal(canjeDisponible("curso-presentaciones"), false);
   } finally {
     if (antes === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = antes;

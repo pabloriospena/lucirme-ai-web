@@ -27,12 +27,14 @@ const base = async () => {
 const abiertos = async (db, id) =>
   (await db`select contenido_slug from derechos where usuario_id = ${id} and (hasta is null or hasta > now()) order by contenido_slug`).map((f) => f.contenido_slug);
 
-test("en producción no sale a la venta nada sin contenido y en vista previa se ve todo", () => {
+test("en producción solo sale a la venta lo que tiene contenido y en vista previa se ve todo", () => {
   enEntorno("production", () => {
     assert.equal(entregable("kit-evidencia"), true);
-    assert.equal(entregable("bot-presentaciones"), false);
+    assert.equal(entregable("bot-presentaciones"), true);
+    assert.equal(entregable("plan-carrera-8-semanas"), false);
     assert.equal(soloPremium("curso-presentaciones"), true, "el curso es solo de Premium aunque no tenga contenido");
-    for (const c of CAMINOS_PAGO) assert.equal(caminoPagoDe(c.camino), undefined, c.camino);
+    const enVenta = CAMINOS_PAGO.filter((c) => caminoPagoDe(c.camino)).map((c) => c.camino).sort();
+    assert.deepEqual(enVenta, ["imagenes-y-videos", "presentaciones"]);
   });
   enEntorno("preview", () => {
     assert.equal(soloPremium("curso-presentaciones"), true);

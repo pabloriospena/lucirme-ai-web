@@ -25,7 +25,7 @@ export const PRECIOS: Record<string, Precio> = {
   // Plan de carrera de 8 semanas, Paso 8 de Carrera profesional. Notion, Camino completo. Carrera profesional, 9 dic 2026.
   "plan-carrera-8-semanas": { valor: 5, moneda: "USD", fuente: "Notion, Carrera profesional 8 pasos, 9 dic 2026" },
   // 5 USD como camino completo (Reglas sección 3, 21 dic 2026). Hasta que la web lo pueda entregar se sigue vendiendo a 8 en Hotmart.
-  "bot-presentaciones": { valor: entregable("bot-presentaciones") ? 5 : 8, moneda: "USD", fuente: "Reglas sección 3" },
+  "bot-presentaciones": { valor: 5, moneda: "USD", fuente: "Reglas sección 3" },
   "curso-presentaciones": { valor: 35, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   "ebook-pm": { valor: 17, moneda: "USD", fuente: "Decisión de Pablo, 27 nov 2026" },
   // Guías nuevas, 5 USD cada una (Pablo, 22 dic 2026). Sus páginas todavía no existen en producción.
