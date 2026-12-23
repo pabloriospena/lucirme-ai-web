@@ -8,7 +8,7 @@ import { hayBaseDeDatos, sql } from "./db.ts";
 import { hoyBogota } from "./pagos-teams.ts";
 import {
   AFECTA, CUPO_SUGERIDO, LOGRADO, MAX_CARACTERES, MIN_CARACTERES, MIN_NOTAS, MIN_SEGUNDOS, PREGUNTAS, PREGUNTA_ANTES,
-  hayEjemplos, PUNTOS_POR_PRUEBA, TIPOS_PRUEBA, type Prueba, type TipoPrueba,
+  hayEjemplos, PRUEBAS_EJEMPLO, PUNTOS_POR_PRUEBA, TIPOS_PRUEBA, type Prueba, type TipoPrueba,
   FORMAS_PREMIO, MAX_CORTA, MAX_PREGUNTAS, MAX_PREGUNTAS_MARCA, normalizarPregunta, PATROCINIO, REDES,
   type FormaPremio, type Pregunta, type Redes,
 } from "../data/pruebas.ts";
@@ -402,13 +402,17 @@ const loAbierto = async () => {
 };
 /** Los puntos que hoy se pueden ganar probando, sumando los proyectos abiertos que todavía tienen cupo. */
 export const puntosPorProbar = async () => {
-  if (!hayBaseDeDatos()) return 0;
-  try {
-    return (await listarPruebas(sql())).filter((p) => estaAbierta(p) && cuposLibres(p) > 0).reduce((n, p) => n + p.puntos, 0);
-  } catch (e) {
-    console.warn("[pruebas] No se pudieron sumar los puntos abiertos", e);
-    return 0;
+  let abiertas: Prueba[] = [];
+  if (hayBaseDeDatos()) {
+    try {
+      abiertas = (await listarPruebas(sql())).filter((p) => estaAbierta(p));
+    } catch (e) {
+      console.warn("[pruebas] No se pudieron sumar los puntos abiertos", e);
+    }
   }
+  // Fuera de producción y sin proyectos se cuentan los de ejemplo, los mismos que muestra /descubre.
+  if (!abiertas.length && hayEjemplos()) abiertas = PRUEBAS_EJEMPLO;
+  return abiertas.filter((p) => cuposLibres(p) > 0).reduce((n, p) => n + p.puntos, 0);
 };
 
 /** Hay algún proyecto que se puede probar, con o sin puntos. */
