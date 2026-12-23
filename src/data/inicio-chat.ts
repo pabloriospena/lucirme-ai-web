@@ -128,7 +128,7 @@ export const nodos = (d: DatosChat): Record<Opcion, Nodo> => {
     cuanto: {
       mensajes: [
         { texto: "Empezar es gratis. Los pasos gratis de todos los caminos y las sesiones gratis en vivo no cuestan nada." },
-        { texto: "Si quieres todo, está Premium. También lo puedes abrir con puntos que ganas invitando." },
+        { texto: "Si quieres todo, está Premium." },
         { tarjeta: "premium" },
       ],
       opciones: ["gratis", "sesiones", "pablo"],
