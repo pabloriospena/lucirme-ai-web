@@ -20,13 +20,13 @@ const base = async () => {
   return { db, usuario };
 };
 
-test("cada paso con laboratorio de los cinco caminos tiene el suyo, y los dos de Web entran solo con su sí", async () => {
+test("cada paso con laboratorio tiene el suyo y los ocho están publicados", async () => {
   const pasos = await Promise.all(["presentaciones", "carrera", "imagenes", "informacion"].map((c) => import(`../src/data/${c}-camino.ts`)));
   const nombres = pasos.flatMap((m) => Object.values(m).filter(Array.isArray).flat()).map((p) => p?.laboratorio).filter(Boolean);
   assert.equal(nombres.length, 4);
   for (const n of nombres) assert.ok(labPorNombre(n), n);
   assert.equal(LABORATORIOS.length, 8);
-  assert.deepEqual([...LABS_PUBLICADOS].sort(), LABORATORIOS.filter((l) => l.camino !== "web").map((l) => l.slug).sort());
+  assert.deepEqual([...LABS_PUBLICADOS].sort(), LABORATORIOS.map((l) => l.slug).sort());
   const web = await import("../src/data/web-camino.ts");
   for (const p of web.PASOS_WEB.filter((p) => p.laboratorio)) assert.ok(labPorNombre(p.laboratorio), p.laboratorio);
 });
