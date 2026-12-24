@@ -15,12 +15,11 @@
 // 21 dic 2026 (Notion, Definición · Descubre, sección 7). Los anteriores no cambian.
 // 22 dic 2026 (embudo): clases suma el nombre y el tema propuesto, y se agrega inscripcionCuenta. Sin revisión del asesor legal.
 // proyecto (24 dic 2026): ideas de proyectos en /proyectos/nuevo, sin revisión del asesor legal todavía.
-
 export const AUTORIZACION_VERSION = "2026-12-24";
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
 
-// propuesta (24 dic 2026): página de prueba de Propuesta Express, sin revisión del asesor legal todavía.
+// propuesta (24 dic 2026): Propuesta Express genera sola desde las notas o audios, sin revisión del asesor legal todavía.
 // comparador (24 dic 2026): página de prueba del comparador de proveedores, sin revisión del asesor legal todavía.
 
 // clasesCorreo (23 dic 2026): la clase pedida desde el inicio, donde solo se deja el correo. Sin revisión del asesor legal todavía.
@@ -44,7 +43,7 @@ export const AUTORIZACION = {
   cotizacion: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi empresa para preparar la cotización y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
   briefAliado: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de esta empresa para preparar la cotización y escribirme sobre ella. Confirmo que la empresa sabe que comparto sus datos. Puedo pedir que borren mis datos cuando quiera.",
   comparador: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi empresa, a leer con herramientas de inteligencia artificial las cotizaciones que envíe para armar mi comparativo y a escribirme sobre él. Puedo pedir que borren mis datos cuando quiera.",
-  propuesta: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi negocio, a leer con herramientas de inteligencia artificial las notas y audios que envíe para armar mi propuesta y a escribirme sobre ella. Confirmo que puedo compartir lo que envío. Puedo pedir que borren mis datos cuando quiera.",
+  propuesta: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y las propuestas que cree, y a procesar las notas y audios que envíe con herramientas de inteligencia artificial para armarlas. Confirmo que puedo compartir lo que envío. Puedo pedir que borren mis datos cuando quiera.",
   avisoContenido: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando este contenido esté a la venta. Puedo darme de baja cuando quiera.",
   avisoPremium: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando este curso se pueda abrir. Puedo darme de baja cuando quiera.",
   avisoClaude:"Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",

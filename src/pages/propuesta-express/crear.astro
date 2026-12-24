@@ -1,0 +1,377 @@
+---
+// Propuesta Express: la persona pega sus notas o sube un audio y recibe la propuesta. Ve una parte, la abre con un pago
+// en Wompi, con puntos o con el plan del mes, la edita y la descarga en Word con su marca. Sin intervención de nadie.
+import CasillaAutorizacion from "../../components/v2/CasillaAutorizacion.astro";
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { personaDe } from "../../lib/cuenta-peticion.ts";
+import { leerSesion, RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { usuarioId } from "../../lib/progreso-db.ts";
+import { enVistaPrevia } from "../../data/en-venta.ts";
+import { condicionInvitados } from "../../lib/puntos.ts";
+import { estadoCuenta, hayAutoservicio, listarResultados, POR_MES_PLAN } from "../../lib/autoservicio/resultados.ts";
+import { hayCobroServicio, PRECIOS_SERVICIO } from "../../lib/autoservicio/cobro.ts";
+import { CANJE_PROPUESTA, PUNTOS_PROPUESTA } from "../../lib/propuesta-canje.ts";
+import { SERVICIO } from "../../lib/propuesta/propuesta.ts";
+import { normalizarMarca } from "../../lib/propuesta/word.ts";
+
+export const prerender = false;
+
+const pesos = (centavos: number) => `$ ${(centavos / 100).toLocaleString("es-CO")} COP`;
+const PRECIO = pesos(PRECIOS_SERVICIO.propuesta.uno!);
+const PRECIO_MES = pesos(PRECIOS_SERVICIO.propuesta.mes!);
+const PUNTOS = PUNTOS_PROPUESTA.toLocaleString("es-CO", { useGrouping: "always" });
+
+const persona = await personaDe(Astro.locals).catch(() => undefined);
+const sesion = await leerSesion(Astro);
+const previa = enVistaPrevia();
+const entrar = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent("/propuesta-express/crear")}`;
+
+let cuenta: Awaited<ReturnType<typeof estadoCuenta>> | undefined;
+let historial: any[] = [];
+let marca = normalizarMarca({});
+let puntos: Awaited<ReturnType<typeof CANJE_PROPUESTA.leer>>;
+if (persona && hayBaseDeDatos()) {
+  try {
+    const db = sql();
+    const id = await usuarioId({ clerkUserId: persona.clerkUserId, email: persona.email });
+    if (await hayAutoservicio(db)) {
+      cuenta = await estadoCuenta(db, id, SERVICIO);
+      historial = await listarResultados(db, id, SERVICIO);
+      const [m] = await db`select datos from servicio_marca where usuario_id = ${id}`;
+      marca = normalizarMarca(m?.datos);
+    }
+    puntos = await CANJE_PROPUESTA.leer(db, { id, clerkUserId: persona.clerkUserId });
+  } catch (e) {
+    console.warn("[propuesta-express] No se pudo leer la cuenta", e);
+  }
+}
+const puedeCrear = previa || Boolean(persona);
+const cobro = hayCobroServicio();
+const datos = {
+  cuenta: cuenta ? { creditos: cuenta.creditos, plan: Boolean(cuenta.planHasta), quedanPlan: cuenta.quedanPlan } : null,
+  puntos: puntos?.alcanza ?? false,
+  cobro, previa, precio: PRECIO, precioMes: PRECIO_MES, puntosTexto: PUNTOS,
+};
+
+const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const campo = "min-h-[48px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
+const rotulo = "flex flex-col gap-1.5 text-sm font-bold text-v2-texto";
+const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover disabled:cursor-default disabled:opacity-60";
+const secundario = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion";
+---
+
+<LayoutV2 sesion={sesion} title="Crea tu propuesta | Propuesta Express" description="Pega tus notas o sube un audio y recibe tu propuesta comercial." noindex sinAvance sinChat>
+  <div class="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 py-6 sm:px-8">
+    <header class="flex flex-col gap-2">
+      <a href="/propuesta-express" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline underline-offset-4">Propuesta Express</a>
+      <h1 class="text-[28px] font-extrabold leading-tight text-v2-texto sm:text-[36px]">Crea tu propuesta</h1>
+      <p class="text-base leading-6 text-v2-cuerpo">Ves una parte gratis. La propuesta completa se abre por {PRECIO} o {PUNTOS} puntos.</p>
+    </header>
+
+    {cuenta && (cuenta.planHasta || cuenta.creditos > 0) && (
+      <p class={`${tarjeta} text-base font-semibold text-v2-texto`}>
+        {cuenta.planHasta
+          ? `Tienes el plan hasta el ${cuenta.planHasta.toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long" })}. Te quedan ${cuenta.quedanPlan} propuestas.`
+          : `Tienes ${cuenta.creditos} ${cuenta.creditos === 1 ? "pago" : "pagos"} sin usar.`}
+      </p>
+    )}
+
+    {!puedeCrear ? (
+      <div class={`${tarjeta} flex flex-col items-start gap-3`}>
+        <p class="text-base leading-6 text-v2-texto">Entra con tu cuenta para guardar tus propuestas y volver a ellas cuando quieras.</p>
+        <a href={entrar} class={primario}>Entrar y crear mi propuesta</a>
+      </div>
+    ) : (
+      <form id="crear" class={`${tarjeta} flex flex-col gap-4`} novalidate>
+        {!persona && <p class="text-sm leading-5 text-v2-cuerpo">Vista previa sin cuenta. Puedes probar y nada se guarda.</p>}
+        <label class={rotulo}>Tu nombre o el de tu negocio<input class={campo} name="vendedor" maxlength="160" value={marca.nombre || persona?.nombre || ""} /></label>
+        <label class={rotulo}>Tus notas, el chat de WhatsApp o la transcripción<textarea class={`${campo} min-h-[180px] py-3`} name="notas" maxlength="20000" placeholder="Hablé con la dueña de una panadería. Quiere una página con el menú y pedidos por WhatsApp"></textarea></label>
+        <label class={rotulo}>O sube un audio de hasta 4 MB<input class="min-h-11 text-sm text-v2-cuerpo" type="file" name="audio" accept="audio/*,.opus,.m4a,.mp3,.ogg,.wav,.mp4" /></label>
+        <CasillaAutorizacion id="prop-autorizo" clave="propuesta" />
+        <p id="crear-error" class="hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert"></p>
+        <button type="submit" class={`${primario} self-start`}>Crear propuesta</button>
+      </form>
+    )}
+
+    <section id="resultado" class="hidden flex-col gap-4" aria-live="polite" tabindex="-1"></section>
+
+    {persona && cobro && !cuenta?.planHasta && (
+      <div class={`${tarjeta} flex flex-col items-start gap-3`}>
+        <h2 class="text-lg font-bold text-v2-texto">Plan del mes</h2>
+        <p class="text-base leading-6 text-v2-cuerpo">Hasta {POR_MES_PLAN} propuestas completas en un mes por {PRECIO_MES}. Pago único por el mes, sin renovación automática.</p>
+        <a href="/api/propuesta-express/pagar?tipo=mes" class={secundario}>Comprar el mes</a>
+      </div>
+    )}
+    <p class="text-sm leading-5 text-v2-cuerpo">{condicionInvitados(PUNTOS_PROPUESTA)}</p>
+
+    {historial.length > 0 && (
+      <section class="flex flex-col gap-2" aria-labelledby="t-historial">
+        <h2 id="t-historial" class="text-lg font-bold text-v2-texto">Tus propuestas</h2>
+        <ul class="flex flex-col divide-y divide-v2-borde rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-5">
+          {historial.map((h) => (
+            <li class="py-1">
+              <button type="button" data-ver={h.id} class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left text-base text-v2-texto">
+                <span class="font-semibold">{h.titulo}</span>
+                <span class="shrink-0 text-sm text-v2-suave">{h.desbloqueado_por ? "Completa" : "Sin abrir"}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {persona && (
+      <details class={tarjeta}>
+        <summary class="flex min-h-11 cursor-pointer items-center text-base font-bold text-v2-texto">Tu marca en el documento</summary>
+        <form id="marca" class="flex flex-col gap-4 pt-2">
+          <label class={rotulo}>Nombre que aparece<input class={campo} name="nombre" maxlength="160" value={marca.nombre} /></label>
+          <label class={rotulo}>Contacto<input class={campo} name="contacto" maxlength="160" value={marca.contacto} placeholder="Correo, teléfono o página" /></label>
+          <label class={rotulo}>Logo<input class="min-h-11 text-sm text-v2-cuerpo" type="file" name="logo" accept="image/png,image/jpeg,image/webp" /></label>
+          {marca.logo && <img src={marca.logo} alt="Tu logo" class="max-h-20 self-start" />}
+          <button type="submit" class={`${secundario} self-start`}>Guardar mi marca</button>
+          <p id="marca-estado" class="text-sm text-v2-cuerpo" role="status"></p>
+        </form>
+      </details>
+    )}
+  </div>
+
+  <script is:inline type="application/json" id="datos" set:html={JSON.stringify(datos).replace(/</g, "\\u003c")}></script>
+  <script>
+    type P = { titulo: string; cliente: string; resumen: string; incluye: string[]; no_incluye: string[]; cronograma: { etapa: string; que: string }[]; valor: string; condiciones: string; por_confirmar: { tema: string; porque: string }[]; mensaje: string };
+    const datos = JSON.parse(document.getElementById("datos")!.textContent!);
+    let cuenta = datos.cuenta as { creditos: number; plan: boolean; quedanPlan: number } | null;
+    const caja = document.getElementById("resultado")!;
+    const form = document.getElementById("crear") as HTMLFormElement | null;
+    const CLASE_CAMPO = "min-h-[48px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 py-3 text-base text-v2-texto";
+    const TARJETA = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5 flex flex-col gap-4";
+    const PRIMARIO = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto";
+    const SECUNDARIO = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion";
+
+    // Todo lo que viene de la IA entra con textContent, nunca como HTML.
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, clase = "", texto = "") => {
+      const n = document.createElement(tag);
+      if (clase) n.className = clase;
+      if (texto) n.textContent = texto;
+      return n;
+    };
+    const lista = (titulo: string, items: string[], mas = 0) => {
+      const d = el("div", "flex flex-col gap-1");
+      d.append(el("h3", "text-base font-bold text-v2-texto", titulo));
+      const ul = el("ul", "list-disc pl-5 text-sm leading-6 text-v2-cuerpo");
+      items.forEach((t) => ul.append(el("li", "", t)));
+      if (mas > 0) ul.append(el("li", "text-v2-suave", `${mas} más en la propuesta completa`));
+      d.append(ul);
+      return d;
+    };
+    const mostrarError = (id: string, t: string) => {
+      const e = document.getElementById(id);
+      if (!e) return;
+      e.textContent = t;
+      e.classList.toggle("hidden", !t);
+    };
+    const pedir = async (cuerpo: object) => {
+      const r = await fetch("/api/propuesta-express", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "No pudimos completar la acción. Intenta de nuevo.");
+      return d;
+    };
+    const abrir = () => { caja.classList.remove("hidden"); caja.classList.add("flex"); caja.focus(); caja.scrollIntoView({ behavior: "smooth" }); };
+
+    const pintarBloqueada = (id: string, p: any) => {
+      const t = el("article", TARJETA);
+      t.append(el("h2", "text-xl font-bold text-v2-texto", p.titulo));
+      if (p.cliente) t.append(el("p", "text-sm font-semibold text-v2-suave", `Para ${p.cliente}`));
+      if (p.resumen) t.append(el("p", "text-base leading-6 text-v2-texto", p.resumen));
+      t.append(lista("Incluye", p.incluye, p.faltan.incluye));
+      if (p.por_confirmar[0]) t.append(lista("Falta confirmar", p.por_confirmar.map((x: any) => `${x.tema}. ${x.porque}`), p.faltan.por_confirmar));
+      t.append(el("p", "text-sm leading-6 text-v2-cuerpo", "La propuesta completa trae lo que no incluye, el cronograma, el precio con sus condiciones, el mensaje para enviarla y el documento en Word."));
+      const botones = el("div", "flex flex-wrap items-center gap-3");
+      const error = el("p", "hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error");
+      error.id = "abrir-error";
+      error.setAttribute("role", "alert");
+      const canjear = (con: "saldo" | "puntos" | "prueba", texto: string, clase: string) => {
+        const b = el("button", clase, texto);
+        b.type = "button";
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          try {
+            const d = await pedir({ accion: "abrir", id, con });
+            cuenta = d.cuenta ? { creditos: d.cuenta.creditos, plan: Boolean(d.cuenta.planHasta), quedanPlan: d.cuenta.quedanPlan } : cuenta;
+            pintar(d.resultado);
+          } catch (e) {
+            mostrarError("abrir-error", (e as Error).message);
+            b.disabled = false;
+          }
+        });
+        botones.append(b);
+      };
+      if (cuenta && (cuenta.creditos > 0 || (cuenta.plan && cuenta.quedanPlan > 0))) canjear("saldo", cuenta.plan ? "Abrir con mi plan" : "Abrir con mi pago", PRIMARIO);
+      else if (datos.cobro) {
+        const a = el("a", PRIMARIO, `Abrir por ${datos.precio}`);
+        a.href = `/api/propuesta-express/pagar?tipo=uno&id=${encodeURIComponent(id)}`;
+        botones.append(a);
+      }
+      if (datos.puntos) canjear("puntos", `Abrir con ${datos.puntosTexto} puntos`, SECUNDARIO);
+      if (datos.previa) canjear("prueba", "Abrir de prueba, solo en vista previa", SECUNDARIO);
+      if (!botones.childElementCount) botones.append(el("p", "text-sm text-v2-cuerpo", "El pago en pesos no está disponible en este momento."));
+      t.append(botones, error);
+      caja.replaceChildren(t);
+      abrir();
+    };
+
+    const pintarAbierta = (id: string | null, p: P) => {
+      const f = el("form", TARJETA);
+      const campos: Record<string, HTMLInputElement | HTMLTextAreaElement> = {};
+      const campo = (nombre: string, titulo: string, valor: string, filas = 1) => {
+        const l = el("label", "flex flex-col gap-1.5 text-sm font-bold text-v2-texto", titulo);
+        const c = filas > 1 ? el("textarea", CLASE_CAMPO) : el("input", CLASE_CAMPO);
+        if (c instanceof HTMLTextAreaElement) c.rows = filas;
+        c.value = valor;
+        campos[nombre] = c;
+        l.append(c);
+        f.append(l);
+      };
+      f.append(el("p", "text-sm font-semibold text-v2-accion", "Tu propuesta completa. Revísala y cambia lo que quieras antes de enviarla."));
+      if (p.por_confirmar.length) f.append(lista("Antes de enviarla, confirma esto con tu cliente", p.por_confirmar.map((x) => `${x.tema}. ${x.porque}`)));
+      campo("titulo", "Título", p.titulo);
+      campo("cliente", "Cliente", p.cliente);
+      campo("resumen", "Resumen", p.resumen, 3);
+      campo("incluye", "Incluye, una cosa por línea", p.incluye.join("\n"), Math.max(4, p.incluye.length + 1));
+      campo("no_incluye", "No incluye, una cosa por línea", p.no_incluye.join("\n"), Math.max(3, p.no_incluye.length + 1));
+      campo("cronograma", "Cronograma, una etapa por línea", p.cronograma.map((c) => [c.etapa, c.que].filter(Boolean).join(". ")).join("\n"), Math.max(3, p.cronograma.length + 1));
+      campo("valor", "Precio", p.valor);
+      campo("condiciones", "Condiciones", p.condiciones, 2);
+      campo("mensaje", "Mensaje para enviarla", p.mensaje, 5);
+
+      const leer = (): P => {
+        const lineas = (n: string) => campos[n].value.split("\n").map((x) => x.trim()).filter(Boolean);
+        return {
+          titulo: campos.titulo.value, cliente: campos.cliente.value, resumen: campos.resumen.value,
+          incluye: lineas("incluye"), no_incluye: lineas("no_incluye"),
+          cronograma: lineas("cronograma").map((l) => { const i = l.indexOf(". "); return i < 0 ? { etapa: l, que: "" } : { etapa: l.slice(0, i), que: l.slice(i + 2) }; }),
+          valor: campos.valor.value, condiciones: campos.condiciones.value, por_confirmar: p.por_confirmar, mensaje: campos.mensaje.value,
+        };
+      };
+      const estado = el("p", "text-sm text-v2-cuerpo");
+      estado.setAttribute("role", "status");
+      const guardar = async () => { if (id) await pedir({ accion: "guardar", id, propuesta: leer() }); };
+      const botones = el("div", "flex flex-wrap gap-3");
+      const word = el("button", PRIMARIO, "Descargar en Word");
+      word.type = "button";
+      word.addEventListener("click", async () => {
+        word.disabled = true; estado.textContent = "";
+        try {
+          await guardar();
+          const marca = document.getElementById("marca") as HTMLFormElement | null;
+          const r = await fetch("/api/propuesta-express/word", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id, propuesta: leer(), marca: marca ? Object.fromEntries(new FormData(marca)) : { nombre: (form?.elements.namedItem("vendedor") as HTMLInputElement)?.value } }),
+          });
+          if (!r.ok) throw new Error("No pudimos crear el documento. Intenta de nuevo.");
+          const a = el("a");
+          a.href = URL.createObjectURL(await r.blob());
+          a.download = "propuesta.docx";
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+        } catch (e) { estado.textContent = (e as Error).message; }
+        word.disabled = false;
+      });
+      const copiar = el("button", SECUNDARIO, "Copiar el mensaje");
+      copiar.type = "button";
+      copiar.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(campos.mensaje.value); estado.textContent = "Mensaje copiado."; }
+        catch { campos.mensaje.select(); estado.textContent = "Selecciónalo y cópialo."; }
+      });
+      botones.append(word, copiar);
+      if (id) {
+        const g = el("button", SECUNDARIO, "Guardar cambios");
+        g.type = "submit";
+        botones.append(g);
+      }
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try { await guardar(); estado.textContent = "Guardado."; }
+        catch (err) { estado.textContent = (err as Error).message; }
+      });
+      f.append(botones, estado);
+      caja.replaceChildren(f);
+      abrir();
+    };
+
+    const pintar = (r: any) => (r.bloqueada ? pintarBloqueada(r.id, r.parcial) : pintarAbierta(r.id, r.propuesta));
+
+    form?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const boton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      const datosForm = new FormData(form);
+      const audio = datosForm.get("audio") as File;
+      const notas = String(datosForm.get("notas") ?? "").trim();
+      if (!audio?.size && notas.length < 40) return mostrarError("crear-error", "Cuéntanos un poco más. Pega tus notas o sube un audio.");
+      if (audio?.size > 4 * 1024 * 1024) return mostrarError("crear-error", "El audio debe pesar menos de 4 MB. Prueba con una parte más corta o pega el texto.");
+      if (!(form.elements.namedItem("autorizo") as HTMLInputElement).checked) return mostrarError("crear-error", "Marca la casilla para continuar.");
+      mostrarError("crear-error", "");
+      datosForm.set("autorizo", "true");
+      boton.disabled = true; boton.textContent = "Armando tu propuesta";
+      try {
+        const r = await fetch("/api/propuesta-express", { method: "POST", body: datosForm });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || "No pudimos armar la propuesta. Intenta de nuevo.");
+        if (d.cuenta) cuenta = { creditos: d.cuenta.creditos, plan: Boolean(d.cuenta.planHasta), quedanPlan: d.cuenta.quedanPlan };
+        (window as any).posthog?.capture("propuesta_creada", { con_audio: Boolean(audio?.size) });
+        pintar(d.resultado);
+      } catch (err) {
+        mostrarError("crear-error", (err as Error).message);
+      } finally {
+        boton.disabled = false; boton.textContent = "Crear propuesta";
+      }
+    });
+
+    const traer = async (query: string) => {
+      const r = await fetch(`/api/propuesta-express?${query}`);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return d;
+      if (d.cuenta) cuenta = { creditos: d.cuenta.creditos, plan: Boolean(d.cuenta.planHasta), quedanPlan: d.cuenta.quedanPlan };
+      if (d.resultado) pintar(d.resultado);
+      return d;
+    };
+    document.querySelectorAll<HTMLButtonElement>("[data-ver]").forEach((b) => b.addEventListener("click", () => traer(`id=${encodeURIComponent(b.dataset.ver!)}`)));
+
+    // Al volver de Wompi llega ?id= con la transacción.
+    const tx = new URLSearchParams(location.search).get("id");
+    if (tx) {
+      traer(`tx=${encodeURIComponent(tx)}`).then((d) => {
+        const aviso = el("p", "rounded-[14px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-base font-semibold text-v2-texto",
+          d.pago === "aplicado" ? "Recibimos tu pago." : "Tu pago aún no aparece aprobado. Vuelve en unos minutos y abre la propuesta desde tu lista.");
+        caja.before(aviso);
+        history.replaceState(null, "", location.pathname);
+      });
+    }
+
+    // Marca: el logo se reduce en el navegador y se guarda como PNG.
+    const marcaForm = document.getElementById("marca") as HTMLFormElement | null;
+    const reducir = async (f: File) => {
+      const img = await createImageBitmap(f);
+      const escala = Math.min(1, 320 / img.width, 160 / img.height);
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL("image/png");
+    };
+    let logo = marcaForm?.querySelector("img")?.getAttribute("src") ?? "";
+    marcaForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const estado = document.getElementById("marca-estado")!;
+      try {
+        const archivo = (marcaForm.elements.namedItem("logo") as HTMLInputElement).files?.[0];
+        if (archivo) logo = await reducir(archivo);
+        const nombre = (marcaForm.elements.namedItem("nombre") as HTMLInputElement).value;
+        const contacto = (marcaForm.elements.namedItem("contacto") as HTMLInputElement).value;
+        await pedir({ accion: "marca", marca: { nombre, contacto, logo } });
+        estado.textContent = "Guardado. Sale en tus próximos documentos.";
+      } catch (err) {
+        estado.textContent = (err as Error).message || "No pudimos guardar tu marca.";
+      }
+    });
+  </script>
+</LayoutV2>

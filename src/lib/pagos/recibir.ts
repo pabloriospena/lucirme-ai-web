@@ -9,6 +9,7 @@ import { aplicarPagoComparopoliza, esReferenciaComparopoliza } from "./comparopo
 import { aplicarPagoPatrocinio, esReferenciaPatrocinio } from "../patrocinios.ts";
 import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTeams, type AlAplicar } from "../pagos-teams.ts";
 import { capturar, capturarTeams, type EventoTeams } from "../medicion.ts";
+import { aplicarPagoServicio, esReferenciaServicio } from "../autoservicio/cobro.ts";
 import { anotarPolarPremium, aplicarWompiPremium, esAvisoPolarPremium, esReferenciaPremium } from "../premium.ts";
 
 // Eventos de Teams según lo que hizo el aviso. Repetidos o ignorados no se miden.
@@ -39,6 +40,10 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   const tx = (cuerpo as any)?.data?.transaction;
   if (proveedor.id === "wompi" && esReferenciaComparopoliza(String(tx?.reference ?? ""))) {
     return json({ ok: true, comparopoliza: await aplicarPagoComparopoliza(tx) });
+  }
+  // Servicios que funcionan solos (Propuesta Express): referencia sv_. Ver autoservicio/cobro.ts.
+  if (proveedor.id === "wompi" && esReferenciaServicio(String(tx?.reference ?? ""))) {
+    return json({ ok: true, servicio: (await aplicarPagoServicio(sql(), tx)).estado });
   }
   // Patrocinio en Descubre: referencia pt_. Abre el proyecto. Ver patrocinios.ts.
   if (proveedor.id === "wompi" && esReferenciaPatrocinio(String(tx?.reference ?? ""))) {
