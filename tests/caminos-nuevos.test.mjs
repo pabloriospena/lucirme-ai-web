@@ -1,7 +1,7 @@
 // Caminos nuevos: cerrados en producción, sin texto de pago en el repo y con la voz de la web.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAMINOS_NUEVOS, CAMINOS_NUEVOS_PUBLICADOS, nuevoVisible } from "../src/data/caminos-nuevos.ts";
+import { CAMINOS_NUEVOS, CAMINOS_NUEVOS_PUBLICADOS, CAMINOS_NUEVOS_PROBADOS, borradorNuevo, nuevoVisible } from "../src/data/caminos-nuevos.ts";
 import { CAMINOS } from "../src/data/caminos.ts";
 
 const textos = (v, clave = "") => {
@@ -21,10 +21,11 @@ test("en producción no se ve ninguno hasta que entre a la lista de publicados",
   }
 });
 
-test("lo publicado existe y los de la segunda tanda siguen cerrados", () => {
+test("lo publicado existe y lo sin probar sigue marcado como borrador", () => {
   const slugs = CAMINOS_NUEVOS.map((c) => c.slug);
   for (const s of CAMINOS_NUEVOS_PUBLICADOS) assert.ok(slugs.includes(s), s);
-  assert.equal(CAMINOS_NUEVOS_PUBLICADOS.length, 15);
+  assert.equal(new Set(CAMINOS_NUEVOS_PUBLICADOS).size, CAMINOS_NUEVOS_PUBLICADOS.length);
+  for (const s of slugs) assert.equal(borradorNuevo(s), !CAMINOS_NUEVOS_PROBADOS.includes(s), s);
 });
 
 test("los slugs no chocan con los caminos que ya existen", () => {

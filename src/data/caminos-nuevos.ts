@@ -16,6 +16,11 @@ export const CAMINOS_NUEVOS_PUBLICADOS: string[] = [
   "automatizar", "tus-cifras", "ia-con-cuidado", "reuniones", "asistente-documentos",
   "marketing", "consulta-a-propuesta", "empresa-lista", "primera-herramienta", "preparar-clases",
   "agentes-en-el-celular", "gemini-trabajo", "fotos-con-ia", "certificados-gratis", "ingreso-extra",
+  "chatgpt-bien-usado", "claude-duet", "que-ia-usar", "videos-capcut", "voz-musica-avatar", "disenos-canva",
+  "portafolio-ia", "ia-y-tu-cargo", "excel-con-ia", "correo-y-agenda", "escribir-sin-sonar-a-ia",
+  "claude-code", "antigravity", "skills", "agentes-desde-cero", "como-funciona-la-ia",
+  "que-no-te-enganen", "que-sabe-la-ia-de-ti",
+  "estudiar-para-un-examen", "decisiones-diarias", "que-la-ia-te-recomiende",
 ];
 
 /** Caminos cuyos pasos ya se probaron. */
