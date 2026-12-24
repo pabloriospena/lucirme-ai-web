@@ -1,9 +1,10 @@
 ---
-// Al terminar lo gratis de un camino. A quien ya tiene Premium no le sale.
+// Al terminar lo gratis de un camino. A quien ya tiene Premium, o ya lo tiene por su equipo, no le sale.
 import { frasesDe, nudgeDe } from "../../data/nudges.ts";
 import { idClerk } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { esPremium } from "../../lib/sesiones.ts";
+import { abreMiEquipo } from "../../lib/acceso-equipo.ts";
 
 interface Props { camino: string }
 const { camino } = Astro.props;
@@ -18,7 +19,7 @@ if (nudge && hayBaseDeDatos()) {
     if (clerkId) {
       const db = sql();
       const [u] = await db`select id from usuarios where clerk_user_id = ${clerkId}`;
-      yaEsPremium = Boolean(u) && (await esPremium(db, u.id as string));
+      yaEsPremium = (Boolean(u) && (await esPremium(db, u.id as string))) || (await abreMiEquipo(db, Astro.locals, camino));
     }
   } catch {}
 }

@@ -1,0 +1,50 @@
+---
+// Un bloque del mapa de IA del equipo. Abre su hoja, o el formulario para solicitarlo.
+interface Props {
+  tipo: "por-empezar" | "en-curso" | "lleno" | "sugerido" | "hueco" | "solicitado";
+  titulo: string;
+  etiqueta?: string;
+  detalle?: string;
+  abrir?: string;
+  pedir?: { area: string; que: string; tema?: string };
+  avance?: number;
+  nivel?: number;
+  recomendado?: boolean;
+}
+const { tipo, titulo, etiqueta, detalle, abrir, pedir, avance = 0, nivel, recomendado = false } = Astro.props;
+const marco = {
+  "por-empezar": "border-v2-neutro bg-v2-tarjeta [--taco:var(--color-v2-neutro)]",
+  "en-curso": "border-v2-accion bg-v2-tarjeta [--taco:var(--color-v2-accion)]",
+  lleno: "border-v2-accion bg-v2-accion text-v2-accion-texto [--taco:var(--color-v2-accion)]",
+  sugerido: "border-2 border-dashed border-v2-accion bg-v2-marca-tinte",
+  hueco: "border-2 border-dashed border-v2-control bg-v2-tarjeta",
+  solicitado: "border-2 border-dashed border-v2-control bg-v2-tarjeta",
+}[tipo];
+const conTacos = tipo === "por-empezar" || tipo === "en-curso" || tipo === "lleno";
+const suave = tipo === "lleno" ? "" : tipo === "sugerido" ? "text-v2-accion" : "text-v2-cuerpo";
+const Etiqueta = abrir || pedir ? "button" : "div";
+---
+<Etiqueta
+  {...(Etiqueta === "button" ? { type: "button" } : {})}
+  class:list={["relative mt-1.5 flex min-h-24 w-full min-w-0 flex-col gap-1.5 rounded-xl border-[1.5px] p-3 text-left", marco, recomendado && "ring-4 ring-v2-marca-borde", Etiqueta === "button" && "cursor-pointer hover:border-v2-accion"]}
+  data-abrir={abrir}
+  data-pedir={pedir ? "" : undefined}
+  data-area={pedir?.area}
+  data-que={pedir?.que}
+  data-tema={pedir?.tema}
+>
+  {conTacos && (
+    <span class="pointer-events-none absolute -top-[7px] left-3.5 flex gap-2" aria-hidden="true">
+      <i class="h-1.5 w-[22px] rounded-t bg-(--taco)"></i><i class="h-1.5 w-[22px] rounded-t bg-(--taco)"></i>
+    </span>
+  )}
+  {tipo === "en-curso" && <span class="absolute inset-x-0 bottom-0 rounded-b-[10px] bg-v2-marca-tinte" style={`height:${Math.round(avance * 100)}%`} aria-hidden="true"></span>}
+  {etiqueta && <span class={`relative text-xs font-bold ${suave}`}>{etiqueta}</span>}
+  <span class="relative line-clamp-3 break-words text-[15px] font-extrabold leading-tight">{titulo}</span>
+  {detalle && <span class={`relative mt-auto text-xs font-bold ${suave}`}>{detalle}</span>}
+  {nivel !== undefined && (
+    <span class="relative flex gap-[3px]" aria-label={`${nivel} de 4 niveles`}>
+      {[0, 1, 2, 3].map((i) => <i class:list={["h-[5px] flex-1 rounded-sm", i < nivel ? (tipo === "lleno" ? "bg-v2-accion-texto" : "bg-v2-accion") : "bg-v2-neutro"]}></i>)}
+    </span>
+  )}
+</Etiqueta>

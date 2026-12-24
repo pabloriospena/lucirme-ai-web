@@ -10,6 +10,7 @@ import {
 import { PLANTILLA } from "../../lib/equipos-vista.ts";
 import { activarEmpresa, empresasParaAdmin, PLANES_TEAMS } from "../../lib/empresas.ts";
 import { marcarRevisionHecha, revisionesParaAdmin } from "../../lib/equipo-personas.ts";
+import { CADA, cambiarSolicitud, ESTADOS_SOLICITUD, nombreTorre, solicitudesParaAdmin } from "../../lib/mapa-equipo.ts";
 import { formato, marcarFacturado, NOMBRE_PLAN, pagosPorFacturar } from "../../lib/pagos-teams.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
 import { planesPorRevisar } from "../../lib/plan-ajustes.ts";
@@ -31,6 +32,8 @@ const revisiones = (await revisionesParaAdmin(db, persona).catch(() => undefined
 const porFacturar = (await pagosPorFacturar(db, persona).catch(() => undefined)) ?? [];
 // Planes de empresas Asíncrono para dejar ajustes en 72 horas (db/021).
 const planes = (await planesPorRevisar(db, persona).catch(() => undefined)) ?? [];
+// Bloques del mapa que pidieron los equipos (db/036). Sin la tabla, la sección no aparece.
+const bloquesPedidos = (await solicitudesParaAdmin(db, persona).catch(() => undefined)) ?? [];
 const sesiones = new Map(await Promise.all(
   equipos.map(async (x) => [x.id, await verSesiones(db, persona, x.id).catch(() => undefined)] as const),
 ));
@@ -50,6 +53,7 @@ if (Astro.request.method === "POST") {
   else if (accion === "archivar") ok = (await archivarEquipo(db, persona, id)).ok;
   else if (accion === "activar") ok = (await activarEmpresa(db, persona, id, f.get("hasta"), f.get("plan"))).ok;
   else if (accion === "facturado") ok = (await marcarFacturado(db, persona, String(f.get("pago") ?? ""))).ok;
+  else if (accion === "solicitud-bloque") ok = (await cambiarSolicitud(db, persona, f.get("solicitud"), f.get("estado"))).ok;
   else if (accion === "revision-hecha") ok = (await marcarRevisionHecha(db, persona, String(f.get("revision") ?? ""))).ok;
   else if (accion === "sesion") {
     ok = (await guardarSesion(db, persona, id, {
@@ -123,6 +127,28 @@ if (Astro.request.method === "POST") {
           <p class="text-sm"><b>{r.equipo}</b>, {r.nombre}, {dia(r.dia)}.</p>
           <p class="whitespace-pre-line text-sm">{r.pedido}</p>
           <form method="post"><input type="hidden" name="accion" value="revision-hecha" /><input type="hidden" name="revision" value={r.id} /><button class={secundario}>Marcar hecha</button></form>
+        </div>
+      ))}
+    </section>
+  )}
+
+  {bloquesPedidos.length > 0 && (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">Bloques solicitados ({bloquesPedidos.length})</h2>
+      <p class="text-sm text-v2-cuerpo">Lo que los equipos piden desde su mapa de IA. El estado que pongas lo ven en el mapa.</p>
+      {bloquesPedidos.map((s) => (
+        <div class="flex flex-col gap-2 border-b border-v2-borde pb-3">
+          <p class="text-sm"><b>{s.equipo}</b>, {nombreTorre(s.area)}, {dia(s.dia)}{s.cada ? `, ${CADA[s.cada].toLowerCase()}` : ""}.</p>
+          <p class="break-words text-sm">{s.que}</p>
+          <form method="post" class="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="accion" value="solicitud-bloque" /><input type="hidden" name="solicitud" value={s.id} />
+            <label class="text-sm font-semibold">Estado
+              <select name="estado" class={campo}>
+                {Object.entries(ESTADOS_SOLICITUD).map(([v, t]) => <option value={v} selected={v === s.estado}>{t}</option>)}
+              </select>
+            </label>
+            <button class={secundario}>Guardar</button>
+          </form>
         </div>
       ))}
     </section>

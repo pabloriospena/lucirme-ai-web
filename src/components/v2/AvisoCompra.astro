@@ -12,6 +12,8 @@ import { cobrosDe } from "../../lib/pagos/formas.ts";
 import { ARCHIVOS_PAGO, archivoListo } from "../../lib/pagos/archivos-pago.ts";
 import { CON_CONTENIDO, entregable, soloPremium } from "../../data/en-venta.ts";
 import { leerTramo } from "../../lib/tramo-pago.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { abreMiEquipo } from "../../lib/acceso-equipo.ts";
 import { idClerk } from "../../lib/cuenta-v2.ts";
 interface Props {
   precio?: string;
@@ -37,7 +39,10 @@ let clerkId: string | undefined;
 try { clerkId = idClerk(Astro.locals); } catch {}
 const sesion = costo || clerkId ? await leerSesion(Astro) : undefined;
 // Quien ya lo compró o lo canjeó llega aquí desde Mi cuenta: se le da la entrada, no otro botón de pago.
-const yaEsTuyo = clerkId ? (await leerTramo(clerkId, recurso)).desbloqueado : false;
+const comprado = clerkId ? (await leerTramo(clerkId, recurso)).desbloqueado : false;
+// El curso también lo abre el equipo que tiene Presentaciones en su mapa.
+const porEquipo = !comprado && Boolean(clerkId) && enPremium && hayBaseDeDatos() && (await abreMiEquipo(sql(), Astro.locals, "presentaciones"));
+const yaEsTuyo = comprado || porEquipo;
 const saldo = sesion?.conSesion ? sesion.saldo : undefined;
 const falta = costo && saldo ? faltan(costo, saldo) : undefined;
 ---
@@ -54,7 +59,7 @@ const falta = costo && saldo ? faltan(costo, saldo) : undefined;
   )}
   {yaEsTuyo ? (
     <>
-      <p class="text-base font-bold text-v2-texto">{esCamino || esCurso ? "Ya es tuyo." : "Ya es tuya."}</p>
+      <p class="text-base font-bold text-v2-texto">{porEquipo ? "Lo incluye el plan de tu equipo." : esCamino || esCurso ? "Ya es tuyo." : "Ya es tuya."}</p>
       <a href={volver} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">{esArchivo ? "Descargar el PDF" : "Abrir el contenido"}</a>
     </>
   ) : enPremium && CON_CONTENIDO.includes(recurso) ? (

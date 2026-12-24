@@ -2,6 +2,9 @@
 // Lo usan las páginas reales del equipo cuando el equipo es "demo-rediseno", solo en vistas previas y en local:
 // en producción esas páginas no lo leen. Nombres, textos y cifras son de ejemplo, no de un cliente.
 import { hoyBogota, lunesDe, sumarDias } from "../lib/equipo-tareas.ts";
+import { armarMapa, esTorre, NIVELES, type Torre } from "../lib/mapa-equipo.ts";
+import type { Area } from "./empresas-teams.ts";
+import type { Tema } from "./mapa-bloques.ts";
 
 export const DEMO_EQUIPO = "demo-rediseno";
 export const esDemo = (equipo: string) => equipo === DEMO_EQUIPO && process.env.VERCEL_ENV !== "production";
@@ -101,4 +104,77 @@ export const demoLectura = {
   quietas: [{ id: "m4", nombre: "Tomás Vela", motivo: "sin-evidencia" as const }],
   porArea: [],
   accion: { tipo: "revisar", texto: "Revisa las 3 evidencias que esperan tu validación." },
+};
+
+// Mapa de IA de ejemplo (/equipo/demo-rediseno/mapa). Lo que la empresa contó, su plan y el avance son inventados. Lo que
+// quien prueba agrega, aparta o pide vive en una cookie de su navegador, no en la base.
+export const DEMO_MAPA_COOKIE = "lucirme-demo-mapa";
+export interface GuardadoDemo {
+  en: [string, Torre][];
+  no: string[];
+  sol: { id: string; area: Torre; que: string; cada: "dia" | "semana" | "mes" | null; tema: Tema | null }[];
+}
+export const leerMapaDemo = (valor?: string): GuardadoDemo => {
+  try {
+    const v = JSON.parse(valor ?? "{}");
+    return {
+      en: Array.isArray(v.en) ? v.en.filter((x: any) => Array.isArray(x) && typeof x[0] === "string" && esTorre(x[1])).slice(-12) : [],
+      no: Array.isArray(v.no) ? v.no.filter((x: unknown) => typeof x === "string").slice(-20) : [],
+      sol: Array.isArray(v.sol) ? v.sol.filter((x: any) => typeof x?.id === "string" && typeof x?.que === "string" && esTorre(x?.area)).slice(-4) : [],
+    };
+  } catch {
+    return { en: [], no: [], sol: [] };
+  }
+};
+
+// Avance inventado por bloque: cuántos de los 4 niveles lleva.
+const NIVEL_DEMO: Record<string, number> = { "ia-con-cuidado": 4, "consulta-a-propuesta": 2, reuniones: 3, "asistente-documentos": 1 };
+
+export const demoMapa = (rol: RolDemo, g: GuardadoDemo) => {
+  const equipo = demoEquipo(rol);
+  const area = (AREAS_DEMO[YO[rol]] ?? undefined) as Area | undefined;
+  const mapa = armarMapa({
+    tareas: {
+      ventas: "Armar cotizaciones, seguir correos de clientes y contestar WhatsApp",
+      operaciones: "Hacer actas de reunión, buscar en documentos y repetir la misma tarea cada semana",
+      marketing: "Planear publicaciones y diseñar piezas",
+    },
+    ia: "claude",
+    iniciativas: [
+      { area: "ventas", titulo: "Cotizaciones con una plantilla de IA", tarea: "" },
+      { area: "operaciones", titulo: "Actas de reunión con tareas y responsables", tarea: "" },
+      { area: "operaciones", titulo: "Un asistente que responde con sus documentos", tarea: "" },
+      { area: "marketing", titulo: "Calendario de contenido con la IA", tarea: "" },
+    ],
+    proyectos: [{ slug: "base-y-contexto-claude", titulo: "Base y contexto", listas: 2, total: 6 }],
+    guardados: [
+      { bloque: "ia-con-cuidado", area: "base", estado: "en-mapa", cambiadoAt: new Date() },
+      ...g.en.map(([bloque, a]) => ({ bloque, area: a, estado: "en-mapa" as const, cambiadoAt: new Date() })),
+      ...g.no.map((bloque) => ({ bloque, area: "base" as const, estado: "descartado" as const, cambiadoAt: new Date() })),
+    ],
+    solicitudes: g.sol.map((s) => ({ ...s, estado: "pedido" as const, puedoRetirar: true })),
+    areasMiembros: ["ventas", "operaciones", "marketing"],
+    alcance: { rol, area, vencido: false },
+    ahora: new Date(),
+  });
+  for (const x of [mapa.base, ...mapa.torres].flatMap((c) => c.enMapa)) {
+    const n = NIVEL_DEMO[x.bloque.slug];
+    if (n === undefined) continue;
+    Object.assign(x, {
+      nivel: n, avance: n / 4, estado: n >= 4 ? "lleno" : n > 0 ? "en-curso" : "por-empezar",
+      detalle: n >= 4 ? "Bloque lleno" : `Sigue ${NIVELES[n]}`,
+    });
+  }
+  const visibles = [mapa.base, ...mapa.torres].flatMap((c) => c.enMapa);
+  mapa.llenos = visibles.filter((x) => x.estado === "lleno").length;
+  const propios = visibles.filter((x) => x.area === "base" || !area || x.area === area);
+  mapa.siguiente = propios.find((x) => x.estado === "en-curso") ?? propios.find((x) => x.estado === "por-empezar");
+  return {
+    equipo,
+    alcance: { rol, area, vencido: false },
+    personas: equipo.miembros.map((m) => ({ id: m.id, nombre: m.nombre, area: (AREAS_DEMO[m.id] ?? undefined) as Area | undefined })),
+    mapa,
+    incluye: true,
+    guarda: true,
+  };
 };
