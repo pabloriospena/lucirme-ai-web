@@ -28,4 +28,8 @@ export interface PasoGuiadoDatos {
   comprobacion?: string;
   /** Nombre del laboratorio de este paso. Se construye en la tarea de laboratorios, hasta entonces se avisa que abre pronto. */
   laboratorio?: string;
+  /** Paso que solo abre Premium. */
+  soloPremium?: boolean;
+  /** Lo que ve quien no tiene Premium, en vez del texto del paso, que vive en la base. */
+  adelanto?: string[];
 }

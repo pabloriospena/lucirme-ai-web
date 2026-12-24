@@ -1,7 +1,12 @@
 ---
 // Pasos del camino Web (Web v2). Texto en src/data/web-camino.ts, tomado de Notion (9 dic 2026).
 import PasoGuiado from "../../components/v2/PasoGuiado.astro";
-import { leerSesion } from "../../lib/cuenta-v2.ts";
+import SeccionDePago from "../../components/v2/SeccionDePago.astro";
+import { idClerk, leerSesion } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { esPremium } from "../../lib/sesiones.ts";
+import { enVistaPrevia } from "../../data/en-venta.ts";
+import type { SeccionPago } from "../../lib/contenido-md.ts";
 import { pasoWeb, urlPasoWeb, WEB_PORTADA, PASOS_WEB } from "../../data/web-camino.ts";
 
 const numero = Number(/^paso-(\d)$/.exec(Astro.params.paso ?? "")?.[1]);
@@ -11,12 +16,69 @@ if (!paso) return new Response(null, { status: 404 });
 const sesion = await leerSesion(Astro);
 const ultimo = PASOS_WEB.length;
 const siguiente = numero < ultimo ? { numero: numero + 1, href: urlPasoWeb(numero + 1) } : undefined;
+
+// Pasos de Premium escritos (7 y 8): su texto sale de la base y solo se envía a quien tiene Premium. El paso 6 es un
+// laboratorio y lo cierra el propio laboratorio. En vista previa se ve abierto, y con ?bloqueado=1 como lo ve el resto.
+const conTexto = paso.soloPremium && !paso.laboratorio;
+const previa = enVistaPrevia();
+let abierto = false;
+let secciones: SeccionPago[] = [];
+if (conTexto) {
+  Astro.response.headers.set("Cache-Control", "private, no-store");
+  abierto = previa && Astro.url.searchParams.get("bloqueado") !== "1";
+  if (hayBaseDeDatos()) {
+    try {
+      const db = sql();
+      let clerkId: string | undefined;
+      try { clerkId = idClerk(Astro.locals); } catch {}
+      if (!previa && clerkId) {
+        const [u] = await db`select id from usuarios where clerk_user_id = ${clerkId}`;
+        abierto = Boolean(u) && (await esPremium(db, u.id as string));
+      }
+      if (abierto) {
+        const [f] = await db`select secciones, publicado from contenido_pago where slug = ${paso.slug}`;
+        if (f && (f.publicado || previa)) secciones = f.secciones as SeccionPago[];
+      }
+    } catch (e) {
+      console.warn("No se pudo leer el paso de Premium", e);
+    }
+  }
+}
 ---
 
 <PasoGuiado paso={paso} caminoTitulo="Web" sesion={sesion} siguiente={siguiente} intro={numero === 1 ? WEB_PORTADA.ejemplo : undefined}>
+  {conTexto && (
+    <div slot="fin" class="space-y-6">
+      {previa && (
+        <p class="rounded-xl bg-v2-superficie p-3 text-sm text-v2-cuerpo">
+          Vista previa. {abierto ? "Así lo ve quien tiene Premium." : "Así lo ve quien no tiene Premium."}{" "}
+          <a href={abierto ? "?bloqueado=1" : Astro.url.pathname} class="font-semibold text-v2-accion underline">{abierto ? "Ver sin Premium" : "Ver con Premium"}</a>
+        </p>
+      )}
+      {abierto ? (
+        secciones.length ? (
+          <div class="space-y-6 px-2">{secciones.map((s, i) => <SeccionDePago id={`s${i + 1}`} seccion={s} />)}</div>
+        ) : (
+          <p class="px-2 text-base text-v2-cuerpo">El texto de este paso todavía no está cargado.</p>
+        )
+      ) : (
+        <>
+          <section class="space-y-3 px-2">
+            <h2 class="text-xl font-bold text-v2-texto tracking-tight">Vista previa del paso</h2>
+            <ul class="list-disc space-y-2 pl-5 text-base leading-7 text-v2-cuerpo">{paso.adelanto?.map((t) => <li>{t}</li>)}</ul>
+          </section>
+          <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-6">
+            <h2 class="text-base font-bold text-v2-texto">Este paso es de Premium</h2>
+            <a href={`/premium?desde=${paso.slug}`} class="inline-flex min-h-[52px] items-center justify-center rounded-full border-[0.8px] border-v2-accion bg-v2-fondo px-7 text-base font-bold text-v2-accion">Ver qué incluye Premium</a>
+            {!sesion.conSesion && <a href={`/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)}`} class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">Ya tengo Premium, entrar</a>}
+          </section>
+        </>
+      )}
+    </div>
+  )}
   {numero === ultimo && (
     <section slot="fin" class="space-y-2 rounded-[20px] border border-v2-marca-borde bg-v2-marca-tinte p-6">
-      <h2 class="text-base font-bold text-v2-texto">Terminaste el camino</h2>
+      <h2 class="text-base font-bold text-v2-texto">{abierto ? "Terminaste el camino" : "Aquí termina el camino"}</h2>
       <a href="/ruta-web" class="inline-flex text-sm font-semibold text-v2-accion hover:text-v2-accion-hover">Volver al camino</a>
     </section>
   )}

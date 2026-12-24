@@ -50,14 +50,23 @@ export const mensajeDe = (lab: Laboratorio, entradas: Entradas, extra = "") => {
 // Forma que debe tener la respuesta. No es contenido de pago: las instrucciones de cada laboratorio están en la base.
 const FORMATOS = {
   diapositivas: `{"mensajes":["","",""],"diapositivas":[{"titulo":"","ideas":[""],"dato":""}],"preguntas":["","",""],"aviso":""}`,
+  // Presentaciones con la parte avanzada. respuestas va en el mismo orden que preguntas.
+  diapositivasCompletas: `{"mensajes":["","",""],"diapositivas":[{"titulo":"","ideas":[""],"dato":"","nota":""}],"preguntas":["","",""],"respuestas":["","",""],"resumen":"","aviso":""}`,
   bloques: `{"bloques":[{"titulo":"","texto":""}],"aviso":""}`,
   hallazgos: `{"hallazgos":[{"hallazgo":"","cita":"","tema":""}],"aviso":""}`,
   vacante: `{"encaje":3,"porque":"","mejor":"","prueba":"","faltan":[""],"mensaje":"","preguntas":["","","","",""],"aviso":""}`,
   video: `{"bloques":[{"guion":"","pantalla":"","promptImagen":"","promptVideo":"","comando":""}],"aviso":""}`,
+  // Laboratorios del camino Web: campos con nombre, que normalizar convierte en bloques.
+  textosPagina: `{"titulo":"","subtitulo":"","beneficios":["","",""],"pasos":["","",""],"sobreMi":"","preguntas":[{"pregunta":"","respuesta":""},{"pregunta":"","respuesta":""},{"pregunta":"","respuesta":""}],"boton":"","aviso":""}`,
+  revisionPagina: `{"cincoSegundos":"","cambios":[{"cambio":"","motivo":""},{"cambio":"","motivo":""},{"cambio":"","motivo":""}],"titulo":"","subtitulo":"","boton":"","celular":[""],"prompt":"","aviso":""}`,
   grupos: `{"grupos":[{"hallazgo":"","citas":[{"cita":"","codigo":""}]}],"decidir":"","porSaber":"","aviso":""}`,
   plan: `{"requisitos":[""],"semanas":[{"meta":"","practicar":"","recurso":"","comprobar":""}],"aviso":""}`,
 } as const;
 export type Formato = keyof typeof FORMATOS;
+
+/** La forma que se le pide a la IA. Casi siempre es el tipo de resultado del laboratorio. */
+export const formatoDe = (lab: Laboratorio): Formato =>
+  lab.slug === "textos-pagina" ? "textosPagina" : lab.slug === "revisa-pagina" ? "revisionPagina" : lab.tipo;
 
 export const sistemaDe = (instrucciones: string, formato: Formato) =>
   `${instrucciones}\n\nDevuelve solo un objeto JSON con esta forma, sin texto antes ni después. El campo aviso es una línea con lo que faltó o queda vacío.\n${FORMATOS[formato]}\n` +
@@ -83,10 +92,15 @@ export const soloAvanzada = async (db: Db, lab: string): Promise<string | undefi
   return [filas.find((f) => f.lab === "comun")?.texto, extra].filter(Boolean).join("\n\n");
 };
 
+/** Un laboratorio solo Premium no se usa sin Premium. Los demás los usa cualquiera con cuenta. */
+export const puedeAbrir = async (db: Db, usuarioId: string | undefined, lab: Laboratorio) =>
+  !lab.soloPremium || Boolean(usuarioId && (await esPremium(db, usuarioId)));
+
 /** Quién tiene la parte avanzada: Premium o el producto que el camino ya vende, comprado o canjeado. */
 export const tieneAvanzada = async (db: Db, usuarioId: string, lab: Laboratorio) => {
   if (!lab.avanzada) return false;
   if (await esPremium(db, usuarioId)) return true;
+  if (!lab.avanzada.producto) return false;
   const [d] = await db`select 1 from derechos where usuario_id = ${usuarioId} and contenido_slug = ${lab.avanzada.producto} and (hasta is null or hasta > now()) limit 1`;
   return Boolean(d);
 };
@@ -153,9 +167,32 @@ export const normalizar = (formato: Formato, crudo: any, entradas: Entradas = {}
     const bloques = lista(crudo.bloques, (b) => ({ titulo: t(b?.titulo, 120), texto: t(b?.texto, 8000) }), 8).filter((b) => b.texto);
     return bloques.length ? { bloques, aviso } : null;
   }
+  if (formato === "textosPagina" || formato === "revisionPagina") {
+    const lineas = (v: unknown, max: number) => textos(v, max).join("\n");
+    const partes: [string, string][] = formato === "textosPagina"
+      ? [
+          ["Título", t(crudo.titulo, 200)], ["Subtítulo", t(crudo.subtitulo, 300)], ["Tres beneficios", lineas(crudo.beneficios, 3)],
+          ["Cómo funciona", lineas(crudo.pasos, 3)], ["Sobre mí", t(crudo.sobreMi, 1500)],
+          ["Preguntas frecuentes", lista(crudo.preguntas, (q) => [t(q?.pregunta, 300), t(q?.respuesta, 600) || "Por confirmar"], 3).filter(([q]) => q).map((q) => q.join("\n")).join("\n\n")],
+          ["Texto del botón", t(crudo.boton, 100)],
+        ]
+      : [
+          ["Lo que se entiende en cinco segundos", t(crudo.cincoSegundos, 1500)],
+          ["Los tres cambios que más ayudan", lista(crudo.cambios, (c) => [t(c?.cambio, 500), t(c?.motivo, 500)], 3).filter(([c]) => c).map((c, i) => `${i + 1}. ${c.filter(Boolean).join("\n")}`).join("\n\n")],
+          ["Título, subtítulo y botón nuevos", [t(crudo.titulo, 200), t(crudo.subtitulo, 300), t(crudo.boton, 100)].filter(Boolean).join("\n")],
+          ["Para revisar en el celular", lineas(crudo.celular, 8)],
+          ["Prompt para Google AI Studio", t(crudo.prompt, 4000)],
+        ];
+    const bloques = partes.filter(([, texto]) => texto).map(([titulo, texto]) => ({ titulo, texto }));
+    // Sin título y algo más, la respuesta no sirve y no gasta un intento.
+    return bloques.length >= 4 ? { bloques, aviso } : null;
+  }
   if (formato === "diapositivas") {
-    const diapositivas = lista(crudo.diapositivas, (d) => ({ titulo: t(d?.titulo, 200), ideas: textos(d?.ideas, 3), dato: t(d?.dato, 400) || "Falta dato" }), 8).filter((d) => d.titulo);
-    return diapositivas.length ? { mensajes: textos(crudo.mensajes, 3), diapositivas, preguntas: textos(crudo.preguntas, 3), aviso } : null;
+    const diapositivas = lista(crudo.diapositivas, (d) => ({
+      titulo: t(d?.titulo, 200), ideas: textos(d?.ideas, 3), dato: t(d?.dato, 400) || "Falta dato", ...(avanzada ? { nota: t(d?.nota, 600) } : {}),
+    }), 8).filter((d) => d.titulo);
+    const completa = avanzada ? { respuestas: textos(crudo.respuestas, 3), resumen: t(crudo.resumen, 4000) } : {};
+    return diapositivas.length ? { mensajes: textos(crudo.mensajes, 3), diapositivas, preguntas: textos(crudo.preguntas, 3), ...completa, aviso } : null;
   }
   if (formato === "hallazgos") {
     const codigo = String(entradas.codigo ?? "");

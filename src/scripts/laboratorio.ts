@@ -62,8 +62,9 @@ const secciones = (tipo: string, r: any): Seccion[] => {
   if (tipo === "bloques") return r.bloques.map((b: any) => ({ titulo: b.titulo, lineas: comoLineas(b.texto) }));
   if (tipo === "diapositivas") {
     return [
-      ...r.diapositivas.map((d: any, i: number) => ({ titulo: `${i + 1}. ${d.titulo}`, lineas: [...d.ideas.map((x: string) => `- ${x}`), `Dato. ${d.dato}`] })),
-      { titulo: "Preguntas difíciles", lineas: r.preguntas },
+      ...r.diapositivas.map((d: any, i: number) => ({ titulo: `${i + 1}. ${d.titulo}`, lineas: [...d.ideas.map((x: string) => `- ${x}`), `Dato. ${d.dato}`, ...(d.nota ? [`Lo que dices. ${d.nota}`] : [])] })),
+      { titulo: "Preguntas difíciles", lineas: r.preguntas.flatMap((q: string, i: number) => (r.respuestas?.[i] ? [q, `Respuesta. ${r.respuestas[i]}`] : [q])) },
+      ...(r.resumen ? [{ titulo: "Resumen para enviar", lineas: comoLineas(r.resumen) }] : []),
     ];
   }
   if (tipo === "video") {
@@ -115,7 +116,7 @@ const powerpoint = async (nombre: string, r: any) => {
     const s = p.addSlide();
     s.addText(d.titulo, { x: 0.5, y: 0.4, w: 9, h: 1.2, fontSize: 28, bold: true, valign: "top" });
     if (d.ideas.length) s.addText(d.ideas.map((t: string) => ({ text: t, options: { bullet: true, breakLine: true } })), { x: 0.5, y: 1.8, w: 9, h: 2.6, fontSize: 18, valign: "top" });
-    s.addNotes(`Dato. ${d.dato}`);
+    s.addNotes([d.nota, `Dato. ${d.dato}`].filter(Boolean).join("\n\n"));
   });
   await p.writeFile({ fileName: nombre });
 };
@@ -253,11 +254,23 @@ const iniciar = (raiz: HTMLElement) => {
       r.diapositivas.forEach((d: any, i: number) => {
         const caja = el("div", CAJA);
         caja.append(el("h4", TITULO, `Diapositiva ${i + 1}`), area(`diapositivas.${i}.titulo`, d.titulo, `Título ${i + 1}`), area(`diapositivas.${i}.ideas`, d.ideas.join("\n"), `Ideas ${i + 1}`), el("p", "text-xs font-bold text-v2-suave", "Dato que la respalda"), area(`diapositivas.${i}.dato`, d.dato, `Dato ${i + 1}`));
+        if (d.nota !== undefined) caja.append(el("p", "text-xs font-bold text-v2-suave", "Lo que dices"), area(`diapositivas.${i}.nota`, d.nota, `Notas ${i + 1}`));
         salida.append(caja);
       });
       const q = el("div", CAJA);
       q.append(el("h4", TITULO, "Las preguntas más difíciles"), area("preguntas", r.preguntas.join("\n"), "Preguntas"));
       salida.append(q);
+      if (r.respuestas?.length) {
+        const c = el("div", CAJA);
+        c.append(el("h4", TITULO, "Respuestas cortas, en el mismo orden"), area("respuestas", r.respuestas.join("\n"), "Respuestas"));
+        salida.append(c);
+      }
+      if (r.resumen !== undefined) {
+        const c = el("div", CAJA);
+        const t = area("resumen", r.resumen, "Resumen para enviar");
+        c.append(el("h4", TITULO, "Resumen para enviar"), t, copiar(() => t.value));
+        salida.append(c);
+      }
     } else if (datos.tipo === "video") {
       let palabras = 0;
       r.bloques.forEach((b: any, i: number) => {

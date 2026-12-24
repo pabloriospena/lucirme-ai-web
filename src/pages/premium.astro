@@ -7,6 +7,8 @@
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import { PREGUNTA_PAGAR_IA } from "../data/pregunta-ia.ts";
 import ComoGanarPuntos from "../components/v2/ComoGanarPuntos.astro";
+import { LABORATORIOS, labVisible, textoAvanzadoDe } from "../data/laboratorios.ts";
+import { entregable } from "../data/en-venta.ts";
 import { HORARIO_PREMIUM, primeraSesionPremium } from "../data/sesion-premium.ts";
 import { idClerk, leerSesion, RUTA_ENTRAR } from "../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../lib/db.ts";
@@ -33,6 +35,7 @@ const nombreMeses = (m: number) => (m === 1 ? "1 mes" : `${m} meses`);
 
 const incluye = [
   "Todo el contenido de pago de los caminos, mientras sigas en Premium.",
+  "La parte avanzada de los laboratorios.",
   "Una sesión en vivo con Pablo cada semana, solo para Premium.",
   "Las grabaciones de todas las sesiones, también las de las sesiones gratis.",
 ];
@@ -53,9 +56,12 @@ const preguntas = [
     p: "¿Puedo pagarlo con puntos?",
     r: "Sí. Un mes cuesta 1.200 puntos y al menos el 60 % sale de invitar y de probar proyectos en Descubre, con mínimo 4 personas invitadas. Lo canjeas desde Mi suscripción.",
   },
-  { p: "¿Puedo seguir comprando cada contenido suelto?", r: "Sí. Cada contenido de pago se sigue pudiendo comprar suelto o abrir con puntos." },
+  { p: "¿Puedo seguir comprando cada contenido suelto?", r: "Sí. Casi todo se puede comprar suelto o abrir con puntos. Lo que dice Solo en Premium, o todavía no está a la venta, se abre con Premium." },
   { p: "¿Qué no incluye por ahora?", r: "La Revisión asíncrona, que sigue aparte con su precio." },
 ];
+// Solo se anuncia lo que hoy abre: los laboratorios encendidos con parte avanzada o que son solo de Premium.
+const laboratorios = LABORATORIOS.filter((l) => labVisible(l.slug) && (l.avanzada || l.soloPremium))
+  .map((l) => ({ slug: l.slug, nombre: l.nombre, camino: l.caminoTitulo, texto: l.soloPremium ? "Todo el laboratorio." : textoAvanzadoDe(l, entregable("atajos-visuales")) }));
 const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
 ---
 
@@ -133,6 +139,21 @@ const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-bor
           </div>
         </div>
       </section>
+
+      {laboratorios.length > 0 && (
+        <section id="laboratorios" class={tarjeta} aria-labelledby="t-laboratorios">
+          <h2 id="t-laboratorios" class="text-[22px] font-bold">Laboratorios con Premium</h2>
+          <p class="text-v2-cuerpo">Pones tus datos y sales con algo tuyo. Lo básico es gratis con tu cuenta. Premium abre la parte avanzada.</p>
+          <ul class="grid gap-x-6 md:grid-cols-2">
+            {laboratorios.map((l) => (
+              <li class="border-t-[0.8px] border-v2-borde py-3">
+                <a href={`/laboratorios/${l.slug}`} class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion">{l.nombre}</a>
+                <p class="text-sm leading-5 text-v2-cuerpo">{l.camino}. {l.texto}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section class="grid gap-6 md:grid-cols-2">
         <div class={tarjeta}>

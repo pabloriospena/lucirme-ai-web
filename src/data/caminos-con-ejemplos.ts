@@ -53,8 +53,7 @@ export const CAMINO_EVIDENCIA: Camino = {
   })),
 };
 
-// Camino Web abierto con 7 pasos (Notion, Camino completo. Web, tu página publicada, 7 pasos, 9 dic 2026). Pablo pidió
-// publicarlo el 11 dic 2026. El Paso 2 es un laboratorio que abre pronto.
+// Camino Web, 5 pasos gratis y 3 de Premium (Pablo, 23 dic 2026). Abierto desde el 11 dic 2026.
 export const CAMINO_WEB: Camino = {
   slug: "web",
   titulo: "Web",
@@ -67,7 +66,8 @@ export const CAMINO_WEB: Camino = {
     titulo: p.titulo,
     descripcion: p.lograr,
     url: urlPasoWeb(p.numero),
-    acceso: "gratis",
+    acceso: p.soloPremium ? "de-pago" : "gratis",
+    soloPremium: p.soloPremium,
   })),
 };
 
