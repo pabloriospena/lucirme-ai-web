@@ -14,8 +14,8 @@ export const CAMINOS_CON_LAB = [
   "que-no-te-enganen", "que-sabe-la-ia-de-ti", "estudiar-para-un-examen", "decisiones-diarias", "que-la-ia-te-recomiende",
 ];
 
-/** Encendidos en producción. Entran solo con el sí de Pablo y con su texto ya cargado en la base de producción. */
-export const LABS_CAMINO_PUBLICADOS: string[] = [];
+/** Encendidos en producción, con su texto ya cargado en la base. */
+export const LABS_CAMINO_PUBLICADOS: string[] = [...CAMINOS_CON_LAB];
 
 export const labCaminoVisible = (camino: string) =>
   CAMINOS_CON_LAB.includes(camino) && (enVistaPrevia() || LABS_CAMINO_PUBLICADOS.includes(camino));
