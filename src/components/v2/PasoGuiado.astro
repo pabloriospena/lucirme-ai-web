@@ -3,6 +3,7 @@
 // el paso que sigue. Lo de pago va en el slot pedidos, con botón secundario.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import Laboratorio from "./Laboratorio.astro";
+import InvitaCanal from "./InvitaCanal.astro";
 import { labPorNombre, labVisible } from "../../data/laboratorios.ts";
 import type { PasoGuiadoDatos } from "../../data/paso-guiado.ts";
 
@@ -13,9 +14,11 @@ interface Props {
   siguiente?: { numero: number; href: string };
   /** Frase bajo el título, por ejemplo el ejemplo que avanza. */
   intro?: string;
+  /** Último paso del camino: muestra la invitación al canal. */
+  fin?: boolean;
   noindex?: boolean;
 }
-const { paso, caminoTitulo, sesion, siguiente, intro, noindex = false } = Astro.props;
+const { paso, caminoTitulo, sesion, siguiente, intro, noindex = false, fin = !siguiente } = Astro.props;
 
 const h2 = "text-xl font-bold text-v2-texto tracking-tight";
 const p = "text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl";
@@ -102,6 +105,8 @@ const secundario =
 
     <slot name="fin" />
     <slot name="pedidos" />
+
+    {fin && <InvitaCanal />}
 
     {siguiente && (
       <section class="space-y-3 px-2">
