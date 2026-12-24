@@ -4,42 +4,14 @@
 // Los pasos de Premium no traen su texto aquí porque este repo es público: vive en contenido_pago (mismo slug del paso).
 // Ninguno se vende suelto todavía: el precio de cada tramo está por decidir. Ejemplos inventados.
 import { enVistaPrevia } from "./en-venta.ts";
-import type { PasoGuiadoDatos, Seccion } from "./paso-guiado.ts";
+import { CAMINOS_DEMANDA } from "./caminos-demanda.ts";
+import { camino, premium, type CaminoNuevo } from "./caminos-nuevos-base.ts";
 
-export interface Enlace {
-  texto: string;
-  url: string;
-}
-
-export interface PasoNuevo extends PasoGuiadoDatos {
-  enlaces?: Enlace[];
-}
-
-export interface CaminoNuevo {
-  slug: string;
-  titulo: string;
-  trayecto: string;
-  enfoque: string;
-  paraQuien: string;
-  necesitas: string;
-  ejemplo: string;
-  /** Enlace que acompaña el último paso, cuando el camino lleva a otra parte. */
-  cierre?: Enlace;
-  pasos: PasoNuevo[];
-}
+export type { CaminoNuevo, Enlace, PasoNuevo } from "./caminos-nuevos-base.ts";
 
 export const CAMINOS_NUEVOS_PUBLICADOS: string[] = [];
 
-/** Arma los pasos de un camino: numera y da a cada uno su slug. */
-const camino = (datos: Omit<CaminoNuevo, "pasos">, pasos: Omit<PasoNuevo, "numero" | "slug">[]): CaminoNuevo => ({
-  ...datos,
-  pasos: pasos.map((p, i) => ({ ...p, numero: i + 1, slug: `${datos.slug}-paso-${i + 1}` })),
-});
-
-/** Paso de Premium: aquí solo va su adelanto. */
-const premium = (titulo: string, lograr: string, adelanto: string[]) => ({ titulo, lograr, adelanto, soloPremium: true, secciones: [] as Seccion[] });
-
-export const CAMINOS_NUEVOS: CaminoNuevo[] = [
+const CAMINOS_DIEZ: CaminoNuevo[] = [
   camino(
     {
       slug: "automatizar",
@@ -775,6 +747,11 @@ export const CAMINOS_NUEVOS: CaminoNuevo[] = [
       ]),
     ],
   ),
+];
+
+export const CAMINOS_NUEVOS: CaminoNuevo[] = [
+  ...CAMINOS_DIEZ.map((c) => ({ grupo: "Con tu trabajo y tu negocio", ...c })),
+  ...CAMINOS_DEMANDA,
 ];
 
 export const caminoNuevoPorSlug = (slug?: string) => CAMINOS_NUEVOS.find((c) => c.slug === slug);
