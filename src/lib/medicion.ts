@@ -16,6 +16,8 @@ export type EventoMedicion =
   | "sugerencia_agregada" | "sugerencia_descartada" | "sugerencia_avance" | "sugerencia_hecha"
   // LuciRMe Descubre (21 dic 2026). prueba_vista, prueba_probar_click, prueba_enlace_click, prueba_compartida y
   // prueba_error_formulario se miden en el navegador.
+  // Comparador de cotizaciones que funciona solo (24 dic 2026).
+  | "comparativo_generado" | "comparativo_abierto"
   | "prueba_empezada" | "prueba_enviada" | "prueba_validada" | "prueba_anulada" | "prueba_aviso_inscrito";
 
 const CLAVE_PUBLICA = "phc_kSyqfd9vkMePJjoH95yV9oPupWgV3de8zftzZLPtzzM7";

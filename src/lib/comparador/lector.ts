@@ -49,7 +49,7 @@ const comoJson = (t: unknown) => {
   }
 };
 
-const conGemini = async (archivos: ArchivoLeido[], compra: string, modelo: string) => {
+const conGemini = async (archivos: ArchivoLeido[], compra: string, modelo: string, plazo: number) => {
   const partes: unknown[] = [{ text: pedido(compra) }];
   archivos.forEach((a, i) => {
     if (a.tipo === "pdf" || a.tipo === "foto") {
@@ -59,7 +59,7 @@ const conGemini = async (archivos: ArchivoLeido[], compra: string, modelo: strin
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(plazo),
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
       contents: [{ role: "user", parts: partes }],
@@ -73,13 +73,13 @@ const conGemini = async (archivos: ArchivoLeido[], compra: string, modelo: strin
   return comoJson((await r.json()).candidates?.[0]?.content?.parts?.[0]?.text);
 };
 
-const conGroq = async (archivos: ArchivoLeido[], compra: string) => {
+const conGroq = async (archivos: ArchivoLeido[], compra: string, plazo: number) => {
   if (archivos.some(sinTexto)) throw new ErrorLectura("Una de las cotizaciones es una foto o un PDF escaneado y ahora no la podemos leer. Sube el PDF, Word o Excel original.");
   const porArchivo = Math.floor(MAX_TEXTO_GROQ / archivos.length);
   const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${env("GROQ_API_KEY")}`, "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(50_000),
+    signal: AbortSignal.timeout(plazo),
     body: JSON.stringify({
       model: MODELO_GROQ,
       ...OPCIONES_GROQ,
@@ -102,18 +102,22 @@ const conGroq = async (archivos: ArchivoLeido[], compra: string) => {
 /** Devuelve el comparativo o lanza ErrorLectura con un mensaje que se puede mostrar. */
 export const compararCotizaciones = async (archivos: Archivo[], compra: string): Promise<Comparativo> => {
   const leidos = await leerArchivos(archivos);
-  const intentos: (() => Promise<unknown>)[] = [];
+  const intentos: ((plazo: number) => Promise<unknown>)[] = [];
   if (env("GEMINI_API_KEY")) {
     const modelos = [env("GEMINI_MODELO") || "gemini-flash-latest", "gemini-flash-lite-latest"];
-    for (const m of modelos) intentos.push(() => conGemini(leidos, compra, m));
+    for (const m of modelos) intentos.push((plazo) => conGemini(leidos, compra, m, plazo));
   }
   // Groq solo lee texto. Con fotos o escaneados y Gemini disponible no se intenta, para no dar un motivo equivocado.
-  if (env("GROQ_API_KEY") && !(env("GEMINI_API_KEY") && leidos.some(sinTexto))) intentos.push(() => conGroq(leidos, compra));
+  if (env("GROQ_API_KEY") && !(env("GEMINI_API_KEY") && leidos.some(sinTexto))) intentos.push((plazo) => conGroq(leidos, compra, plazo));
+  // La función de la web se corta a los 60 segundos. Cada intento usa lo que quede.
+  const fin = Date.now() + 52_000;
   let respondio = false;
   for (const intento of intentos) {
+    const queda = fin - Date.now();
+    if (queda < 8_000) break;
     let leido: unknown = null;
     try {
-      leido = await intento();
+      leido = await intento(Math.min(queda, 38_000));
     } catch (e) {
       if (e instanceof ErrorLectura && !respondio) throw e;
       console.warn("Lectura en comparador", e);
