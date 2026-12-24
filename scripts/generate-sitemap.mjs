@@ -31,6 +31,7 @@ const PAGES = [
   ["/ruta-web/paso-5", "src/data/web-camino.ts"],
   ["/ruta-web/paso-6", "src/data/web-camino.ts"],
   ["/ruta-web/paso-7", "src/data/web-camino.ts"],
+  ["/ruta-web/paso-8", "src/data/web-camino.ts"],
   ["/recursos/primer-conector", "src/data/guias-camino.ts"],
   ["/recursos/grabar-entrevistas", "src/data/guias-camino.ts"],
   ["/recursos/voz-con-ia", "src/data/guias-camino.ts"],
