@@ -1,0 +1,97 @@
+---
+// Paso de un camino nuevo (datos en src/data/caminos-nuevos.ts). Los pasos de Premium toman su texto de la base,
+// en contenido_pago con el mismo slug del paso, y solo se envían a quien tiene Premium.
+// En vista previa se ven abiertos, y con ?bloqueado=1 como los ve el resto.
+import PasoGuiado from "../../../components/v2/PasoGuiado.astro";
+import SeccionDePago from "../../../components/v2/SeccionDePago.astro";
+import { idClerk, leerSesion } from "../../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { esPremium } from "../../../lib/sesiones.ts";
+import { enVistaPrevia } from "../../../data/en-venta.ts";
+import type { SeccionPago } from "../../../lib/contenido-md.ts";
+import { caminoNuevoPorSlug, nuevoVisible, borradorNuevo, urlPasoNuevo } from "../../../data/caminos-nuevos.ts";
+
+const camino = caminoNuevoPorSlug(Astro.params.slug);
+const numero = Number(/^paso-(\d)$/.exec(Astro.params.paso ?? "")?.[1]);
+const paso = camino?.pasos.find((p) => p.numero === numero);
+if (!camino || !paso || !nuevoVisible(camino.slug)) return new Response(null, { status: 404 });
+
+const sesion = await leerSesion(Astro);
+const ultimo = camino.pasos.length;
+const siguiente = numero < ultimo ? { numero: numero + 1, href: urlPasoNuevo(camino.slug, numero + 1) } : undefined;
+
+const conTexto = Boolean(paso.soloPremium);
+const previa = enVistaPrevia();
+let abierto = false;
+let secciones: SeccionPago[] = [];
+if (conTexto) {
+  Astro.response.headers.set("Cache-Control", "private, no-store");
+  abierto = previa && Astro.url.searchParams.get("bloqueado") !== "1";
+  if (hayBaseDeDatos()) {
+    try {
+      const db = sql();
+      let clerkId: string | undefined;
+      try { clerkId = idClerk(Astro.locals); } catch {}
+      if (!previa && clerkId) {
+        const [u] = await db`select id from usuarios where clerk_user_id = ${clerkId}`;
+        abierto = Boolean(u) && (await esPremium(db, u.id as string));
+      }
+      if (abierto) {
+        const [f] = await db`select secciones, publicado from contenido_pago where slug = ${paso.slug}`;
+        if (f && (f.publicado || previa)) secciones = f.secciones as SeccionPago[];
+      }
+    } catch (e) {
+      console.warn("No se pudo leer el paso de Premium", e);
+    }
+  }
+}
+const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-full border-[0.8px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion";
+---
+
+<PasoGuiado noindex={borradorNuevo(camino.slug)} paso={paso} caminoTitulo={camino.titulo} sesion={sesion} siguiente={siguiente} intro={numero === 1 ? camino.ejemplo : undefined}>
+  <div slot="fin" class="space-y-6">
+    {borradorNuevo(camino.slug) && (
+      <p class="mx-2 w-fit rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto">Borrador sin probar</p>
+    )}
+
+    {paso.enlaces && (
+      <div class="flex flex-wrap gap-3 px-2">
+        {paso.enlaces.map((e) => <a href={e.url} class={enlace}>{e.texto}</a>)}
+      </div>
+    )}
+
+    {conTexto && previa && (
+      <p class="rounded-xl bg-v2-superficie p-3 text-sm text-v2-cuerpo">
+        Vista previa. {abierto ? "Así lo ve quien tiene Premium." : "Así lo ve quien no tiene Premium."}{" "}
+        <a href={abierto ? "?bloqueado=1" : Astro.url.pathname} class="font-semibold text-v2-accion underline">{abierto ? "Ver sin Premium" : "Ver con Premium"}</a>
+      </p>
+    )}
+    {conTexto && (abierto ? (
+      secciones.length ? (
+        <div class="space-y-6 px-2">{secciones.map((s, i) => <SeccionDePago id={`s${i + 1}`} seccion={s} />)}</div>
+      ) : (
+        <p class="px-2 text-base text-v2-cuerpo">El texto de este paso todavía no está cargado.</p>
+      )
+    ) : (
+      <>
+        <section class="space-y-3 px-2">
+          <h2 class="text-xl font-bold text-v2-texto tracking-tight">Vista previa del paso</h2>
+          <ul class="list-disc space-y-2 pl-5 text-base leading-7 text-v2-cuerpo">{paso.adelanto?.map((t) => <li>{t}</li>)}</ul>
+        </section>
+        <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-6">
+          <h2 class="text-base font-bold text-v2-texto">Este paso es de Premium</h2>
+          <a href={`/premium?desde=${paso.slug}`} class={enlace}>Ver qué incluye Premium</a>
+          {!sesion.conSesion && <a href={`/v2/entrar?redirect_url=${encodeURIComponent(Astro.url.pathname)}`} class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">Ya tengo Premium, entrar</a>}
+        </section>
+      </>
+    ))}
+
+    {numero === ultimo && (
+      <section class="space-y-2 rounded-[20px] border border-v2-marca-borde bg-v2-marca-tinte p-6">
+        <h2 class="text-base font-bold text-v2-texto">Aquí termina el camino</h2>
+        {camino.cierre && <a href={camino.cierre.url} class={enlace}>{camino.cierre.texto}</a>}
+        <a href={`/camino/${camino.slug}`} class="flex min-h-11 w-fit items-center text-sm font-semibold text-v2-accion hover:text-v2-accion-hover">Volver al camino</a>
+      </section>
+    )}
+  </div>
+</PasoGuiado>
