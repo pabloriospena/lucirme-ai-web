@@ -1,0 +1,365 @@
+---
+// Mapa de IA del equipo, corte 1 (Notion, Definición · Mapa de conocimiento de IA para equipos, 24 dic 2026). Cada área es
+// una torre que se apoya en una base común. Bloques del plan y de los proyectos guiados, sugeridos y solicitados.
+// Con el equipo de ejemplo se ve sin entrar, solo en vistas previas y en local (src/data/equipo-demo.ts).
+import { capturarTeams } from "../../../lib/medicion.ts";
+import LayoutEquipo from "../../../layouts/LayoutEquipo.astro";
+import Entrar from "../../../components/equipo/Entrar.astro";
+import SinAcceso from "../../../components/equipo/SinAcceso.astro";
+import Ladrillo from "../../../components/equipo/Ladrillo.astro";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { personaPortal } from "../../../lib/portal-sesion.ts";
+import {
+  agregarBloque, CADA, descartarBloque, ESTADOS_SOLICITUD, leerMapa, MAX_QUE, MOTIVOS_AHORA_NO, puedeCambiar, quitarBloque,
+  retirarSolicitud, solicitarBloque, type Columna, type EnMapa, type Sugerido,
+} from "../../../lib/mapa-equipo.ts";
+import { DEMO_MAPA_COOKIE, demoMapa, esDemo, leerMapaDemo, leerRolDemo } from "../../../data/equipo-demo.ts";
+import { esTema } from "../../../data/mapa-bloques.ts";
+import { campo, principal, secundario, titulo } from "../../../lib/portal-vista.ts";
+
+const { equipo = "" } = Astro.params;
+const base = `/equipo/${equipo}`;
+const ruta = `${base}/mapa`;
+const demo = esDemo(equipo);
+const rolDemo = leerRolDemo(Astro.url.searchParams.get("rol"));
+const conRol = demo && rolDemo !== "lider" ? `?rol=${rolDemo}` : "";
+const volver = (q: string) => Astro.redirect(`${ruta}${conRol}${conRol ? "&" : "?"}${q}`, 303);
+const persona = demo ? { email: "demo@ejemplo.invalid" } : await personaPortal(Astro.locals);
+if (persona && !demo && !hayBaseDeDatos()) return new Response("Los equipos no están disponibles", { status: 503 });
+const db = persona && !demo ? sql() : undefined;
+
+if (persona && Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const accion = f.get("accion");
+  if (demo) {
+    const g = leerMapaDemo(Astro.cookies.get(DEMO_MAPA_COOKIE)?.value);
+    const slug = String(f.get("bloque") ?? "");
+    const hoy = demoMapa(rolDemo, g).mapa;
+    const sugerido = [hoy.base, ...hoy.torres].flatMap((c) => c.sugeridos).find((x) => x.bloque.slug === slug);
+    let ok = "";
+    if (accion === "agregar" && sugerido) { g.en.push([slug, sugerido.area]); ok = "agregado"; }
+    else if (accion === "descartar" && sugerido) { g.no.push(slug); ok = "apartado"; }
+    else if (accion === "quitar") { g.en = g.en.filter((x) => x[0] !== slug); ok = "quitado"; }
+    else if (accion === "solicitar") {
+      const que = String(f.get("que") ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+      const area = String(f.get("area") ?? "");
+      const cada = String(f.get("cada") ?? "");
+      const tema = f.get("tema");
+      if (que.length >= 3) {
+        g.sol.push({ id: `d${Date.now()}`, area: area as any, que, cada: Object.hasOwn(CADA, cada) ? (cada as keyof typeof CADA) : null, tema: esTema(tema) ? tema : null });
+        ok = "pedido";
+      }
+    } else if (accion === "retirar") { g.sol = g.sol.filter((x) => x.id !== f.get("solicitud")); ok = "retirado"; }
+    // La cookie se vuelve a leer con las mismas reglas, así que lo que no valga se descarta.
+    Astro.cookies.set(DEMO_MAPA_COOKIE, JSON.stringify(leerMapaDemo(JSON.stringify(g))), { path: base, httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 });
+    return volver(ok ? `ok=${ok}` : "error=1");
+  }
+  const slug = f.get("bloque");
+  let ok = "";
+  if (accion === "agregar") {
+    if ((await agregarBloque(db!, persona, equipo, slug)).ok) { ok = "agregado"; await capturarTeams("bloque_agregado", equipo, { bloque: String(slug) }, persona.email); }
+  } else if (accion === "descartar") {
+    if ((await descartarBloque(db!, persona, equipo, slug, f.get("motivo"))).ok) { ok = "apartado"; await capturarTeams("bloque_descartado", equipo, { bloque: String(slug), motivo: String(f.get("motivo")) }, persona.email); }
+  } else if (accion === "quitar") {
+    if ((await quitarBloque(db!, persona, equipo, slug)).ok) ok = "quitado";
+  } else if (accion === "solicitar") {
+    const r = await solicitarBloque(db!, persona, equipo, { que: f.get("que"), area: f.get("area"), cada: f.get("cada"), tema: f.get("tema") });
+    if (r.ok) { ok = "pedido"; await capturarTeams("bloque_solicitado", equipo, {}, persona.email); }
+  } else if (accion === "retirar") {
+    if ((await retirarSolicitud(db!, persona, equipo, f.get("solicitud"))).ok) ok = "retirado";
+  }
+  return volver(ok ? `ok=${ok}` : "error=1");
+}
+
+const datos = demo ? demoMapa(rolDemo, leerMapaDemo(Astro.cookies.get(DEMO_MAPA_COOKIE)?.value))
+  : persona ? await leerMapa(db!, persona, equipo) : undefined;
+
+const AVISOS: Record<string, string> = {
+  agregado: "Listo, el bloque ya está en el mapa.",
+  apartado: "Listo, no lo sugerimos de nuevo en 30 días.",
+  quitado: "Listo, lo quitamos del mapa.",
+  pedido: "Listo, tu bloque quedó pedido. Aquí ves en qué va.",
+  retirado: "Listo, retiramos la solicitud.",
+};
+const aviso = Astro.url.searchParams.get("error") ? "No se pudo guardar. Recarga la página e inténtalo otra vez."
+  : AVISOS[Astro.url.searchParams.get("ok") ?? ""];
+
+const mapa = datos?.mapa;
+const columnas: Columna[] = mapa ? [mapa.base, ...mapa.torres] : [];
+const enMapa: EnMapa[] = columnas.flatMap((c) => c.enMapa);
+const sugeridos: Sugerido[] = columnas.flatMap((c) => c.sugeridos);
+const cambia = Boolean(datos?.guarda && !datos.alcance.vencido);
+const personas = (datos?.personas ?? []).filter((p) => p.area);
+// La torre que se ve primero en el celular: la tuya, o la primera con algo.
+const primera = mapa?.torres.find((t) => t.area === datos?.alcance.area)?.area ?? mapa?.torres[0]?.area;
+const siguiente = mapa?.siguiente;
+const textoSiguiente = siguiente
+  ? siguiente.nivel === 1 ? `Haz el laboratorio de ${siguiente.bloque.titulo}`
+    : siguiente.nivel === 2 ? `Aplica en el trabajo ${siguiente.bloque.titulo}`
+    : siguiente.nivel === 3 ? `Sube la evidencia de ${siguiente.bloque.titulo}`
+    : siguiente.estado === "en-curso" ? `Sigue con ${siguiente.bloque.titulo}` : `Empieza el camino ${siguiente.bloque.titulo}`
+  : "";
+const chip = "min-h-11 flex-none cursor-pointer rounded-full border-[0.8px] border-v2-borde bg-v2-fondo px-3.5 text-sm font-semibold text-v2-cuerpo aria-pressed:border-v2-accion aria-pressed:bg-v2-marca-tinte aria-pressed:text-v2-accion";
+const opcion = "flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[0.8px] border-v2-borde px-3.5 text-sm font-semibold has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte has-[:checked]:text-v2-accion";
+---
+
+{!persona ? <Entrar destino={ruta} /> : !datos || !mapa ? <SinAcceso correo={persona.email} destino={base} /> : (
+  <LayoutEquipo titulo="Mapa de IA" inicio={base} ancho="amplio" datos={datos.equipo as any} actual="mapa">
+    <div class="flex flex-col gap-2">
+      <h1 class={titulo}>Lo que tu equipo sabe hacer con IA</h1>
+      {mapa.total > 0 && (
+        <>
+          <p class="text-v2-cuerpo">{mapa.llenos} de {mapa.total} bloques llenos.</p>
+          <div class="flex max-w-[420px] gap-1" aria-hidden="true">
+            {enMapa.map((x) => <span class="relative h-2.5 flex-1 overflow-hidden rounded-[3px] bg-v2-barra-fondo"><span class="absolute inset-y-0 left-0 bg-v2-barra-relleno" style={`width:${Math.round(x.avance * 100)}%`}></span></span>)}
+          </div>
+        </>
+      )}
+    </div>
+
+    {aviso && <p role="status" class="rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold">{aviso}</p>}
+
+    {siguiente && (
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-3">
+        <div>
+          <p class="text-xs font-bold text-v2-suave">Siguiente paso</p>
+          <p class="text-base font-bold">{textoSiguiente}</p>
+        </div>
+        <button type="button" class={`${principal} cursor-pointer`} data-abrir={`d-${siguiente.bloque.slug}`}>Abrir bloque</button>
+      </div>
+    )}
+
+    {personas.length > 1 && (
+      <div class="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Ver por persona">
+        <button type="button" class={chip} data-persona="" aria-pressed="true">Todo el equipo</button>
+        {personas.map((p) => <button type="button" class={chip} data-persona={p.area} aria-pressed="false">{p.nombre}</button>)}
+      </div>
+    )}
+
+    <div class="flex flex-col gap-4 rounded-[24px] border-[0.8px] border-v2-borde bg-v2-fondo p-3 md:p-5" data-mapa>
+      {mapa.torres.length > 1 && (
+        <div class="flex gap-1.5 overflow-x-auto md:hidden" role="group" aria-label="Elegir área">
+          {mapa.torres.map((t) => (
+            <button type="button" data-torre={t.area} aria-pressed={t.area === primera ? "true" : "false"} class="flex min-h-11 min-w-[76px] flex-1 cursor-pointer flex-col items-center justify-end gap-1 rounded-xl px-1 py-1.5 aria-pressed:bg-v2-marca-tinte">
+              <span class="flex flex-col gap-0.5" aria-hidden="true">
+                {t.sugeridos.map(() => <i class="block h-2 w-7 rounded-sm border border-dashed border-v2-accion"></i>)}
+                {t.enMapa.map((x) => <i class:list={["block h-2 w-7 rounded-sm", x.estado === "lleno" ? "bg-v2-accion" : x.estado === "en-curso" ? "bg-v2-accion opacity-50" : "bg-v2-neutro"]}></i>)}
+              </span>
+              <span class="text-center text-[11px] font-bold leading-tight">{t.nombre}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {mapa.torres.length > 0 && (
+        <div class="grid grid-cols-1 items-end gap-3.5 pt-2 md:grid-flow-col md:grid-cols-none md:auto-cols-[minmax(176px,1fr)] md:overflow-x-auto">
+          {mapa.torres.map((t) => (
+            <section aria-label={t.nombre} data-columna={t.area} class:list={["flex min-w-0 flex-col justify-end gap-2.5", t.area !== primera && "torre-oculta"]}>
+              {cambia && <button type="button" class="min-h-11 cursor-pointer rounded-xl border-2 border-dashed border-v2-neutro px-3 text-sm font-bold text-v2-cuerpo" data-pedir data-area={t.area}>Pedir otro bloque</button>}
+              {t.solicitudes.map((s) => <Ladrillo tipo="solicitado" etiqueta="Solicitado" titulo={s.que} detalle={ESTADOS_SOLICITUD[s.estado]} abrir={`s-${s.id}`} />)}
+              {t.huecos.map((h) => <Ladrillo tipo="hueco" etiqueta={h.etiqueta} titulo={h.titulo} detalle={cambia ? "Solicitar este bloque" : ""} pedir={cambia ? { area: h.area, que: h.titulo, tema: h.tema } : undefined} />)}
+              {t.sugeridos.map((s) => <Ladrillo tipo="sugerido" etiqueta={s.recomendado ? "Recomendado" : "Sugerido"} titulo={s.bloque.titulo} detalle="Toca para ver por qué" abrir={`d-${s.bloque.slug}`} recomendado={s.recomendado} />)}
+              {t.enMapa.map((x) => <Ladrillo tipo={x.estado} titulo={x.bloque.titulo} detalle={x.detalle} abrir={`d-${x.bloque.slug}`} avance={x.avance} nivel={x.nivel} />)}
+              <div class="mt-0.5 flex items-baseline justify-between gap-2 border-t-[3px] border-v2-texto pt-2">
+                <h2 class="text-[15px] font-bold">{t.nombre}</h2>
+                <span class="text-xs font-semibold text-v2-suave">{t.enMapa.length ? `${t.enMapa.filter((x) => x.estado === "lleno").length} de ${t.enMapa.length}` : "Sin bloques"}</span>
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <section aria-label="Base de todo el equipo" data-columna="base" class="flex flex-col gap-3 rounded-2xl bg-v2-chip p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold">Base de todo el equipo</h2>
+          {cambia && <button type="button" class="inline-flex min-h-11 cursor-pointer items-center text-sm font-bold text-v2-accion" data-pedir data-area="base">Pedir otro bloque</button>}
+        </div>
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] items-end gap-3 pt-1">
+          {mapa.base.enMapa.map((x) => <Ladrillo tipo={x.estado} titulo={x.bloque.titulo} detalle={x.detalle} abrir={`d-${x.bloque.slug}`} avance={x.avance} nivel={x.nivel} />)}
+          {mapa.base.sugeridos.map((s) => <Ladrillo tipo="sugerido" etiqueta={s.recomendado ? "Recomendado" : "Sugerido"} titulo={s.bloque.titulo} detalle="Toca para ver por qué" abrir={`d-${s.bloque.slug}`} recomendado={s.recomendado} />)}
+          {mapa.base.huecos.map((h) => <Ladrillo tipo="hueco" etiqueta={h.etiqueta} titulo={h.titulo} detalle={cambia ? "Solicitar este bloque" : ""} pedir={cambia ? { area: h.area, que: h.titulo, tema: h.tema } : undefined} />)}
+          {mapa.base.solicitudes.map((s) => <Ladrillo tipo="solicitado" etiqueta="Solicitado" titulo={s.que} detalle={ESTADOS_SOLICITUD[s.estado]} abrir={`s-${s.id}`} />)}
+        </div>
+      </section>
+    </div>
+
+    <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-v2-suave" aria-label="Qué dice cada color">
+      <li class="flex items-center gap-1.5"><i class="h-3 w-4 rounded-[3px] bg-v2-accion"></i>Lleno</li>
+      <li class="flex items-center gap-1.5"><i class="h-3 w-4 rounded-[3px] border-[1.5px] border-v2-accion bg-v2-marca-tinte"></i>En curso</li>
+      <li class="flex items-center gap-1.5"><i class="h-3 w-4 rounded-[3px] border-[1.5px] border-v2-neutro"></i>Por empezar</li>
+      <li class="flex items-center gap-1.5"><i class="h-3 w-4 rounded-[3px] border-[1.5px] border-dashed border-v2-accion"></i>Sugerido</li>
+      <li class="flex items-center gap-1.5"><i class="h-3 w-4 rounded-[3px] border-[1.5px] border-dashed border-v2-control"></i>Sin bloque o solicitado</li>
+    </ul>
+
+    {[...enMapa.map((x) => ({ b: x.bloque, area: x.area, por: x.por, detalle: x.detalle, mapa: x, sug: undefined })),
+      ...sugeridos.map((s) => ({ b: s.bloque, area: s.area, por: s.por, detalle: "Sugerido", mapa: undefined, sug: s }))].map((d) => (
+      <dialog id={`d-${d.b.slug}`} class="hoja" aria-label={d.b.titulo}>
+        <div class="flex items-start justify-between gap-3 border-b-[0.8px] border-v2-borde px-5 py-4">
+          <div>
+            <p class="text-xs font-bold text-v2-suave">{d.area === "base" ? "Todo el equipo" : columnas.find((c) => c.area === d.area)?.nombre}, {d.detalle.toLowerCase()}</p>
+            <h2 class="text-xl font-extrabold">{d.b.titulo}</h2>
+          </div>
+          <form method="dialog"><button class="grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-full border-[0.8px] border-v2-borde text-xl" aria-label="Cerrar">×</button></form>
+        </div>
+        <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+          <p class="rounded-[14px] bg-v2-marca-tinte px-3.5 py-2.5 text-sm">{d.por}</p>
+          <div class="flex flex-col gap-1.5">
+            <h3 class="font-bold">1. Aprende el camino</h3>
+            <p class="text-sm text-v2-cuerpo">{d.b.resumen}</p>
+            <ol class="flex flex-col">
+              {d.b.pasos.map((p, i) => (
+                <li class="border-b-[0.8px] border-v2-borde last:border-0">
+                  <a href={p.url} target="_blank" rel="noopener" class="flex min-h-11 items-center gap-2.5 text-sm hover:text-v2-accion"><span class="w-4 flex-none text-xs font-extrabold text-v2-suave">{i + 1}</span>{p.titulo}</a>
+                </li>
+              ))}
+            </ol>
+            <a href={d.b.url} target="_blank" rel="noopener" class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Abrir el camino</a>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <h3 class="font-bold">2. Practica en el laboratorio</h3>
+            <p class="text-sm text-v2-cuerpo">Cinco pasos con material inventado y una ficha de lo que hiciste.</p>
+            {d.b.lab && <a href={d.b.lab} target="_blank" rel="noopener" class="inline-flex min-h-11 items-center self-start text-sm font-bold text-v2-accion">Abrir el laboratorio</a>}
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <h3 class="font-bold">3. Aplica en el trabajo</h3>
+            <p class="text-sm text-v2-cuerpo">Repite lo aprendido con un caso de tu trabajo de esta semana, sin nombres ni cifras reservadas.</p>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <h3 class="font-bold">4. Demuestra</h3>
+            <p class="text-sm text-v2-cuerpo">Sube la evidencia con los minutos que ahorra y una nota de 1 a 5. La revisa quien lidera.</p>
+            <a href={`${base}/evidencias`} class="inline-flex min-h-11 items-center self-start text-sm font-bold text-v2-accion">Ir a evidencias</a>
+          </div>
+        </div>
+        {cambia && d.sug && (
+          <div class="flex flex-col gap-2 border-t-[0.8px] border-v2-borde px-5 py-3">
+            <form method="post">
+              <input type="hidden" name="accion" value="agregar" />
+              <input type="hidden" name="bloque" value={d.b.slug} />
+              <button class={`${principal} w-full cursor-pointer`}>Agregar al mapa</button>
+            </form>
+            <form method="post" class="flex flex-wrap items-center gap-2">
+              <input type="hidden" name="accion" value="descartar" />
+              <input type="hidden" name="bloque" value={d.b.slug} />
+              <span class="text-sm font-semibold text-v2-cuerpo">Ahora no</span>
+              {Object.entries(MOTIVOS_AHORA_NO).map(([clave, texto]) => <button name="motivo" value={clave} class={`${secundario} flex-1 cursor-pointer`}>{texto}</button>)}
+            </form>
+          </div>
+        )}
+        {cambia && d.mapa?.origen === "agregado" && puedeCambiar(datos.alcance, d.mapa.area) && (
+          <form method="post" class="border-t-[0.8px] border-v2-borde px-5 py-3">
+            <input type="hidden" name="accion" value="quitar" />
+            <input type="hidden" name="bloque" value={d.b.slug} />
+            <button class={`${secundario} w-full cursor-pointer`}>Quitar del mapa</button>
+          </form>
+        )}
+      </dialog>
+    ))}
+
+    {columnas.flatMap((c) => c.solicitudes).map((s) => (
+      <dialog id={`s-${s.id}`} class="hoja" aria-label="Tu solicitud">
+        <div class="flex items-start justify-between gap-3 border-b-[0.8px] border-v2-borde px-5 py-4">
+          <div>
+            <p class="text-xs font-bold text-v2-suave">Solicitud</p>
+            <h2 class="text-xl font-extrabold">{ESTADOS_SOLICITUD[s.estado]}</h2>
+          </div>
+          <form method="dialog"><button class="grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-full border-[0.8px] border-v2-borde text-xl" aria-label="Cerrar">×</button></form>
+        </div>
+        <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+          <ol class="grid grid-cols-4 gap-1">
+            {Object.entries(ESTADOS_SOLICITUD).map(([clave, texto], i) => (
+              <li aria-current={clave === s.estado ? "step" : undefined} class:list={["border-t-[5px] pt-1.5 text-[11px] font-bold", i <= Object.keys(ESTADOS_SOLICITUD).indexOf(s.estado) ? "border-v2-accion" : "border-v2-barra-fondo text-v2-suave"]}>{texto}</li>
+            ))}
+          </ol>
+          <p class="break-words">{s.que}</p>
+          {s.cada && <p class="text-sm text-v2-cuerpo">{CADA[s.cada]}</p>}
+          <p class="text-sm text-v2-cuerpo">Cuando cambie de estado lo ves aquí.</p>
+        </div>
+        {cambia && s.puedoRetirar && (
+          <form method="post" class="border-t-[0.8px] border-v2-borde px-5 py-3">
+            <input type="hidden" name="accion" value="retirar" />
+            <input type="hidden" name="solicitud" value={s.id} />
+            <button class={`${secundario} w-full cursor-pointer`}>Retirar solicitud</button>
+          </form>
+        )}
+      </dialog>
+    ))}
+
+    {cambia && (
+      <dialog id="pedir" class="hoja" aria-label="Solicitar este bloque">
+        <div class="flex items-start justify-between gap-3 border-b-[0.8px] border-v2-borde px-5 py-4">
+          <div>
+            <p class="text-xs font-bold text-v2-suave">Bloque nuevo</p>
+            <h2 class="text-xl font-extrabold">Solicitar este bloque</h2>
+          </div>
+          <form method="dialog"><button class="grid h-11 w-11 flex-none cursor-pointer place-items-center rounded-full border-[0.8px] border-v2-borde text-xl" aria-label="Cerrar">×</button></form>
+        </div>
+        <form method="post" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+          <input type="hidden" name="accion" value="solicitar" />
+          <input type="hidden" name="tema" value="" />
+          <label class="flex flex-col gap-1.5 text-sm font-bold">¿Qué quieren aprender a hacer?
+            <textarea name="que" required minlength="3" maxlength={demo ? 200 : MAX_QUE} rows="3" class={`${campo} font-normal`} placeholder="Por ejemplo, sacar el reporte de cartera desde nuestro sistema"></textarea>
+          </label>
+          <fieldset class="flex flex-col gap-2">
+            <legend class="mb-2 text-sm font-bold">¿Para quién?</legend>
+            <div class="flex flex-wrap gap-2">
+              {columnas.map((c, i) => <label class={opcion}><input type="radio" name="area" value={c.area} checked={i === 0} class="sr-only" />{c.nombre}</label>)}
+            </div>
+          </fieldset>
+          <fieldset class="flex flex-col gap-2">
+            <legend class="mb-2 text-sm font-bold">¿Cada cuánto hacen esa tarea?</legend>
+            <div class="flex flex-wrap gap-2">
+              {Object.entries(CADA).map(([clave, texto]) => <label class={opcion}><input type="radio" name="cada" value={clave} class="sr-only" />{texto}</label>)}
+            </div>
+          </fieldset>
+          <p class="text-sm text-v2-cuerpo">La revisamos y aquí ves en qué va.</p>
+          <button class={`${principal} cursor-pointer`}>Enviar solicitud</button>
+        </form>
+      </dialog>
+    )}
+  </LayoutEquipo>
+)}
+
+<style is:global>
+  /* La hoja de un bloque: a la derecha en escritorio y desde abajo en el celular. */
+  dialog.hoja {
+    position: fixed; inset: 0 0 0 auto; margin: 0; width: min(480px, 100%); height: 100%; max-height: 100%; max-width: 100%;
+    border: 0; border-left: 0.8px solid var(--color-v2-borde); padding: 0; background: var(--color-v2-fondo); color: var(--color-v2-texto);
+  }
+  dialog.hoja[open] { display: flex; flex-direction: column; }
+  dialog.hoja::backdrop { background: rgb(2 6 23 / 0.5); }
+  @media (max-width: 767px) {
+    dialog.hoja { inset: auto 0 0 0; width: 100%; height: auto; max-height: 92dvh; border-left: 0; border-radius: 22px 22px 0 0; }
+    /* En el celular se ve una torre a la vez. */
+    [data-mapa] .torre-oculta { display: none; }
+  }
+</style>
+
+<script>
+  const abrir = (id: string) => (document.getElementById(id) as HTMLDialogElement | null)?.showModal();
+  document.querySelectorAll<HTMLElement>("[data-abrir]").forEach((b) => b.addEventListener("click", () => abrir(b.dataset.abrir!)));
+  // Tocar fuera de la hoja la cierra.
+  document.querySelectorAll<HTMLDialogElement>("dialog.hoja").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+
+  const pedir = document.getElementById("pedir") as HTMLDialogElement | null;
+  document.querySelectorAll<HTMLElement>("[data-pedir]").forEach((b) => b.addEventListener("click", () => {
+    if (!pedir) return;
+    pedir.querySelector<HTMLTextAreaElement>("textarea[name=que]")!.value = b.dataset.que ?? "";
+    pedir.querySelector<HTMLInputElement>("input[name=tema]")!.value = b.dataset.tema ?? "";
+    pedir.querySelectorAll<HTMLInputElement>("input[name=area]").forEach((r) => { r.checked = r.value === b.dataset.area; });
+    pedir.showModal();
+  }));
+
+  document.querySelectorAll<HTMLButtonElement>("[data-torre]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll<HTMLElement>("[data-torre]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    document.querySelectorAll<HTMLElement>("[data-mapa] section[data-columna]:not([data-columna=base])")
+      .forEach((c) => c.classList.toggle("torre-oculta", c.dataset.columna !== b.dataset.torre));
+  }));
+
+  // Ver por persona: queda a la vista la base y la torre de su área.
+  document.querySelectorAll<HTMLButtonElement>("[data-persona]").forEach((b) => b.addEventListener("click", () => {
+    const area = b.dataset.persona ?? "";
+    document.querySelectorAll<HTMLElement>("[data-persona]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    document.querySelectorAll<HTMLElement>("[data-columna]").forEach((c) => c.classList.toggle("opacity-30", Boolean(area) && c.dataset.columna !== "base" && c.dataset.columna !== area));
+    if (area) document.querySelector<HTMLButtonElement>(`[data-torre="${area}"]`)?.click();
+  }));
+</script>
