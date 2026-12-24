@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { publicados } from "../src/data/biblioteca.js";
+import { CAMINOS_NUEVOS_PUBLICADOS } from "../src/data/caminos-nuevos.ts";
 
 const SITE = "https://lucirme.com";
 
@@ -30,9 +31,15 @@ const PAGES = [
   ["/ruta-web/paso-5", "src/data/web-camino.ts"],
   ["/ruta-web/paso-6", "src/data/web-camino.ts"],
   ["/ruta-web/paso-7", "src/data/web-camino.ts"],
+  ["/ruta-web/paso-8", "src/data/web-camino.ts"],
   ["/recursos/primer-conector", "src/data/guias-camino.ts"],
   ["/recursos/grabar-entrevistas", "src/data/guias-camino.ts"],
   ["/recursos/voz-con-ia", "src/data/guias-camino.ts"],
+  ["/recursos/leer-planos", "src/data/guia-planos.ts"],
+  ["/recursos/leer-pdfs", "src/data/guia-pdfs.ts"],
+  ["/recursos/capacitar-talentos", "src/data/guia-talentos.ts"],
+  ["/recursos/asistente-telegram", "src/pages/recursos/asistente-telegram.astro"],
+  ...CAMINOS_NUEVOS_PUBLICADOS.map((slug) => [`/camino/${slug}`, "src/data/caminos-nuevos.ts"]),
   ["/ruta-claude", "src/pages/ruta-claude/index.astro"],
   ["/ruta-claude/paso-0", "src/pages/ruta-claude/paso-0.astro"],
   ["/ruta-claude/paso-1", "src/pages/ruta-claude/paso-1.astro"],
