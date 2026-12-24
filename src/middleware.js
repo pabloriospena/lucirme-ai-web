@@ -3,6 +3,7 @@ import { esPaginaDeCliente, puedeVerPagina } from "./lib/acceso-clientes.ts";
 import { personaPortal } from "./lib/portal-sesion.ts";
 import { sql, hayBaseDeDatos } from "./lib/db.ts";
 import { COOKIE_UTM, VIDA_COOKIE_UTM, utmACookie, utmDeParametros } from "./lib/utm.ts";
+import { pideCuenta, urlRegistro } from "./lib/registro-paso.ts";
 
 // Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
 // porque en Vercel el middleware responde 404 cuando la ruta no existe.
@@ -86,6 +87,16 @@ const abrirPaginaDeCliente = async (context, next) => {
   return respuesta;
 };
 
+// Pasos gratis desde el 2: sin sesión, primero el registro y de vuelta al mismo paso.
+const pedirCuenta = async (context, next) => {
+  if (!context.locals.auth?.().userId) {
+    return context.redirect(urlRegistro(context.url.pathname.replace(/(.)\/+$/, "$1") + context.url.search), 302);
+  }
+  const respuesta = await next();
+  respuesta.headers.set("Cache-Control", "private, no-store");
+  return respuesta;
+};
+
 const withRobotsHeader = async (pathname, run) => {
   const response = await run();
   if (response && isPrivate(pathname)) {
@@ -119,6 +130,10 @@ export const onRequest = (context, next) => {
     return withRobotsHeader(pathname, () => next());
   }
 
-  const clerk = deCliente ? clerkMiddleware((auth, ctx, sigue) => abrirPaginaDeCliente(ctx, sigue)) : clerkMiddleware();
+  const clerk = deCliente
+    ? clerkMiddleware((auth, ctx, sigue) => abrirPaginaDeCliente(ctx, sigue))
+    : pideCuenta(pathname)
+      ? clerkMiddleware((auth, ctx, sigue) => pedirCuenta(ctx, sigue))
+      : clerkMiddleware();
   return withRobotsHeader(pathname, () => clerk(context, next));
 };
