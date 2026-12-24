@@ -10,6 +10,7 @@ import { CAMINOS_VISIBLES } from "../data/caminos-con-ejemplos.ts";
 import { publicados } from "../data/biblioteca.js";
 import { claseAbierta } from "../data/clase-abierta.ts";
 import { LABORATORIOS, labVisible } from "../data/laboratorios.ts";
+import { nuevosVisibles } from "../data/caminos-nuevos.ts";
 import { leerSesion } from "../lib/cuenta-v2.ts";
 import { filasDeRecursos } from "../lib/recursos-elegir.ts";
 import { monedaDe, textoPremium } from "../lib/premium.ts";
@@ -40,6 +41,8 @@ const jsonLd = {
   })),
 };
 const laboratorios = LABORATORIOS.filter((l) => labVisible(l.slug));
+// Caminos nuevos: en producción solo salen los publicados.
+const nuevos = nuevosVisibles();
 const hayBiblioteca = publicados().length > 0;
 const clase = claseAbierta();
 const demas = [
@@ -159,6 +162,25 @@ const accion = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
     <a href="/empezar" class="inline-flex min-h-12 w-fit items-center text-base font-bold text-v2-accion" onclick="if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'empezar' }); }">
       ¿No sabes cuál? Responde cinco preguntas ›
     </a>
+
+    {nuevos.length > 0 && (
+      <section id="mas-caminos" class={`scroll-mt-4 ${tarjeta}`} aria-labelledby="t-mas-caminos">
+        <h2 id="t-mas-caminos" class="text-xl font-bold text-v2-texto">Más caminos</h2>
+        <ul class="grid sm:grid-cols-2 sm:gap-x-6">
+          {nuevos.map((c) => (
+            <li class="border-t-[0.8px] border-v2-borde">
+              <a href={`/camino/${c.slug}`} class="flex min-h-12 items-center justify-between gap-3 py-2 text-base text-v2-texto hover:text-v2-accion" onclick={`if (window.posthog) { window.posthog.capture('recursos_acceso_click', { destino: 'camino-${c.slug}' }); }`}>
+                <span class="flex flex-col">
+                  <span class="font-semibold">{c.titulo}</span>
+                  <span class="text-sm text-v2-suave">{c.pasos.some((p) => p.soloPremium) ? "Empieza gratis, sigue en Premium" : "Todo gratis"}</span>
+                </span>
+                <span aria-hidden="true" class="flex-none text-v2-accion">›</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
 
     {laboratorios.length > 0 && (
       <section id="laboratorios" class={tarjeta} aria-labelledby="t-laboratorios">
