@@ -1,7 +1,7 @@
 // Ideas de proyectos: lo que valida el formulario de filtro y los borradores de correo. Sin base ni dependencias.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { borradorCorreo, enlaceCorreo, enlaceSeguro, IDEAS_EJEMPLO, leerIdea } from "../src/lib/ideas.ts";
+import { ACUERDO, borradorCorreo, enlaceCorreo, enlaceSeguro, IDEAS_EJEMPLO, leerIdea } from "../src/lib/ideas.ts";
 
 const formulario = (extra = {}) => new Map(Object.entries({
   nombre: "Marta Ruiz", correo: "Marta@Cafe.co", titulo: "Turnos por WhatsApp", problema: "Se cruzan las citas.",
@@ -37,4 +37,11 @@ test("cada estado tiene su borrador y una idea nueva no tiene ninguno", () => {
   assert.equal(borradorCorreo({ ...aprobada, estado: "prototipo" }), undefined);
   assert.match(borradorCorreo({ ...aprobada, estado: "prototipo", prototipo_url: "https://demo.co/" }).cuerpo, /https:\/\/demo\.co\//);
   assert.ok(enlaceCorreo({ ...nueva, estado: "rechazada" }).startsWith("mailto:marta@ejemplo.com?subject="));
+});
+
+test("la aprobación y el prototipo dicen el acuerdo, el rechazo no", () => {
+  const [, aprobada] = IDEAS_EJEMPLO;
+  assert.ok(borradorCorreo(aprobada).cuerpo.includes(ACUERDO));
+  assert.ok(borradorCorreo({ ...aprobada, estado: "prototipo", prototipo_url: "https://demo.co/" }).cuerpo.includes(ACUERDO));
+  assert.equal(borradorCorreo({ ...aprobada, estado: "rechazada" }).cuerpo.includes("10%"), false);
 });

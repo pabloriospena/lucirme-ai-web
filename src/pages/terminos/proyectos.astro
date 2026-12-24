@@ -1,0 +1,49 @@
+---
+// BORRADOR de las condiciones de las ideas de proyectos (24 dic 2026), para que Pablo lo revise. Da 404 en lucirme.com.
+// Solo dice lo que él decidió: prototipo gratis y 10% de las ventas. Lo demás está por definir. Sin asesor legal.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { hayEjemplos } from "../../data/pruebas.ts";
+import { ACUERDO, RUTA_NUEVA_IDEA } from "../../lib/ideas.ts";
+
+if (!hayEjemplos()) return new Response("No encontrado", { status: 404 });
+
+const decidido = [
+  "Enviar tu idea no tiene costo y no se publica.",
+  "LuciRMe AI revisa cada idea y decide si la aprueba o no.",
+  "Si la aprueba, te envía un prototipo gratis.",
+  "La negociación es el 10% de las ventas.",
+];
+const porDefinir = [
+  ["Sobre qué ventas", "Si el 10% es sobre todo lo que venda el proyecto o una parte, y antes o después de impuestos y comisiones."],
+  ["Por cuánto tiempo", "Si se paga mientras el proyecto venda o durante un plazo fijo."],
+  ["Cómo se paga y se comprueba", "Cada cuánto se paga, en qué moneda y qué soporte de las ventas se comparte."],
+  ["De quién es el proyecto", "De quién son la idea, el prototipo, el código, el dominio y los datos de clientes."],
+  ["Qué cubre lo gratis", "Qué incluye el prototipo, cuántos cambios, y quién construye y mantiene la versión final."],
+  ["Gastos de funcionamiento", "Quién paga servidores, inteligencia artificial y otras herramientas."],
+  ["Si no se sigue o no vende", "Qué pasa con el prototipo y si alguna de las partes puede usarlo por su lado."],
+  ["Cómo se firma", "Qué acuerdo firma cada persona antes de vender."],
+];
+---
+
+<LayoutV2 title="Borrador, condiciones de proyectos" description="Borrador para revisión.">
+  <div class="bg-v2-lienzo">
+    <main class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8 sm:px-6">
+      <p role="note" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 text-sm font-semibold text-v2-texto">Borrador para revisión. No está publicado, no es un contrato y no lo ha revisado un asesor legal.</p>
+      <header class="flex flex-col gap-3">
+        <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">Condiciones de los proyectos</h1>
+        <p class="text-lg font-semibold leading-7 text-v2-texto">{ACUERDO}</p>
+      </header>
+      <section aria-labelledby="t-decidido" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+        <h2 id="t-decidido" class="text-[22px] font-bold text-v2-texto">Lo decidido</h2>
+        <ul class="flex list-disc flex-col gap-1.5 pl-5 text-base leading-6 text-v2-texto">{decidido.map((p) => <li>{p}</li>)}</ul>
+      </section>
+      <section aria-labelledby="t-definir" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-pago-borde bg-v2-tarjeta p-5">
+        <h2 id="t-definir" class="text-[22px] font-bold text-v2-texto">Por definir</h2>
+        <dl class="flex flex-col gap-3">
+          {porDefinir.map(([t, x]) => <div><dt class="text-base font-bold text-v2-texto">{t}</dt><dd class="text-base leading-6 text-v2-cuerpo">{x}</dd></div>)}
+        </dl>
+      </section>
+      <a href={RUTA_NUEVA_IDEA} class="inline-flex min-h-11 items-center self-start text-base font-semibold text-v2-accion">‹ Volver al formulario</a>
+    </main>
+  </div>
+</LayoutV2>
