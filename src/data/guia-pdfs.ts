@@ -1,4 +1,4 @@
-// Guía gratis de lectura de PDF de una carpeta (Pablo, 22 dic 2026). Es el caso general de la de planos. Sin probar.
+// Guía gratis de lectura de PDF de una carpeta (Pablo, 22 dic 2026). Es el caso general de la de planos.
 import type { GuiaEnIdioma, Idioma } from "../lib/contenido-md.ts";
 
 const P1 = `Actúa como un arquitecto de prompts especialista en sistemas documentales y proyectos conectados a carpetas de archivos PDF.
@@ -76,7 +76,6 @@ export const GUIA_PDFS: Partial<Record<Idioma, GuiaEnIdioma>> = {
   es: {
     titulo: "Lee los PDF de una carpeta con IA",
     descripcion: "Arma un proyecto que revisa tus documentos, calcula con tus reglas y te dice de qué página salió cada dato.",
-    borrador: "Borrador sin probar",
     aprendes: [
       "Cómo preparar la carpeta de documentos.",
       "Instrucciones para que la IA pregunte qué archivos revisar y cite cada dato.",

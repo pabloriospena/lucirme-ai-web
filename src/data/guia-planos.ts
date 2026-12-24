@@ -1,4 +1,4 @@
-// Guía gratis de lectura de planos (Pablo, 22 dic 2026), en tres idiomas. Borrador sin probar.
+// Guía gratis de lectura de planos (Pablo, 22 dic 2026), en tres idiomas.
 // El japonés no lo ha revisado nadie que lo hable.
 import type { GuiaEnIdioma, Idioma } from "../lib/contenido-md.ts";
 
@@ -215,7 +215,6 @@ export const GUIA_PLANOS: Record<Idioma, GuiaEnIdioma> = {
   es: {
     titulo: "Lee planos de construcción con IA",
     descripcion: "Arma un proyecto que lee tus planos en PDF, calcula con tus reglas y te dice de qué lámina salió cada dato.",
-    borrador: "Borrador sin probar",
     aprendes: [
       "Cómo preparar la carpeta de planos.",
       "Instrucciones para que la IA pregunte qué archivos revisar y cite cada dato.",
@@ -233,7 +232,6 @@ export const GUIA_PLANOS: Record<Idioma, GuiaEnIdioma> = {
   en: {
     titulo: "Read construction drawings with AI",
     descripcion: "Set up a project that reads your PDF drawings, calculates with your rules and tells you which sheet each figure came from.",
-    borrador: "Untested draft",
     tema: "Documents",
     aprendes: [
       "How to prepare the folder of drawings.",
@@ -252,7 +250,6 @@ export const GUIA_PLANOS: Record<Idioma, GuiaEnIdioma> = {
   ja: {
     titulo: "AIで建築図面を読み取る",
     descripcion: "PDFの図面を読み、あなたのルールで計算し、どの図面から取った値かを示すプロジェクトを作ります。",
-    borrador: "未検証の下書き",
     tema: "文書",
     aprendes: [
       "図面フォルダの準備方法。",
