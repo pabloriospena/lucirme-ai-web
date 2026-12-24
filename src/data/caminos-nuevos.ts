@@ -186,7 +186,7 @@ export const CAMINOS_NUEVOS: CaminoNuevo[] = [
       slug: "ia-con-cuidado",
       titulo: "Usa la IA sin meter la pata",
       trayecto: "De preguntar sin pensar a saber qué pegar y qué comprobar",
-      enfoque: "Qué datos no pegar, cuándo conectar una fuente, cómo comprobar una respuesta y por qué se te acaba el plan. Todo gratis.",
+      enfoque: "Qué datos no pegar, cuándo conectar una fuente, cómo comprobar una respuesta y por qué se te acaba el plan. Después, una rutina de revisión y cómo cuidarte de lo que otros escriben.",
       paraQuien: "Para quien está empezando a usar la IA en su trabajo.",
       necesitas: "La IA que ya usas. Sirve el plan gratis.",
       ejemplo: "Camilo trabaja en una oficina y quiere que la IA le ayude a responder correos sin exponer datos de nadie. Es un caso inventado.",
@@ -298,6 +298,16 @@ export const CAMINOS_NUEVOS: CaminoNuevo[] = [
         ],
         comprobacion: "Lee el resumen antes de pegarlo en el chat nuevo. Si falta una decisión, agrégala tú.",
       },
+      premium("Revisa antes de enviar", "Una revisión corta y distinta para cifras, citas, correos y resúmenes.", [
+        "Saber qué mirar en cada tipo de entrega.",
+        "Pedir una segunda revisión en un chat nuevo.",
+        "Dejar tu lista de control en una página.",
+      ]),
+      premium("Cuando la IA lee cosas de otras personas", "Reconocer órdenes escondidas en correos, documentos y páginas antes de que la IA las siga.", [
+        "Probar con un documento que trae una trampa.",
+        "Instrucciones para que avise en vez de obedecer.",
+        "Qué acciones nunca dejarle hacer sola.",
+      ]),
     ],
   ),
   camino(
@@ -547,7 +557,7 @@ export const CAMINOS_NUEVOS: CaminoNuevo[] = [
       slug: "empresa-lista",
       titulo: "Prepara tu empresa para la IA",
       trayecto: "De querer usar IA a saber por dónde empezar",
-      enfoque: "Escoge el primer proceso, escríbelo, haz las preguntas antes de comprar un software y acuerda las reglas del equipo. Todo gratis.",
+      enfoque: "Escoge el primer proceso, escríbelo, haz las preguntas antes de comprar un software y acuerda las reglas del equipo. Después pruébalo en pequeño y decide con datos.",
       paraQuien: "Para dueños y líderes de pequeñas y medianas empresas.",
       necesitas: "Una hora y alguien que conozca el día a día de la operación.",
       ejemplo: "Una veterinaria inventada quiere usar IA y no sabe si empezar por las citas, los recordatorios o las compras.",
@@ -631,6 +641,16 @@ export const CAMINOS_NUEVOS: CaminoNuevo[] = [
           },
         ],
       },
+      premium("Un piloto de dos semanas", "Una prueba pequeña con una medida de antes y otra de después.", [
+        "Medir cómo está el proceso hoy.",
+        "Definir quién prueba, qué revisa y cuándo se detiene.",
+        "Anotar cada fallo sin montar un informe.",
+      ]),
+      premium("Decide si sigue, cambia o se apaga", "Una decisión escrita que el equipo entiende, con lo que cuesta y lo que ahorra.", [
+        "Comparar el antes y el después.",
+        "Contar el tiempo de revisar y corregir.",
+        "Presentar la decisión en una página.",
+      ]),
     ],
   ),
   camino(
