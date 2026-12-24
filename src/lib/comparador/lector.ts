@@ -1,5 +1,5 @@
-// Lee las cotizaciones con IA y devuelve el comparativo. Con llave de Gemini lee los PDF y las fotos tal como son.
-// Sin ella usa Groq sobre el texto, y entonces las fotos y los PDF escaneados no se pueden leer.
+// Lee las cotizaciones con IA y devuelve el comparativo. Groq lee el texto de los archivos. Las fotos y los PDF
+// escaneados los lee Gemini tal como son, así que necesitan su llave.
 import { MODELO_GROQ, OPCIONES_GROQ } from "../ia.ts";
 import { ErrorLectura, leerArchivos, sinTexto, type Archivo, type ArchivoLeido } from "./archivos.ts";
 import { armarComparativo, type Comparativo } from "./comparativo.ts";
@@ -105,13 +105,15 @@ const conGroq = async (archivos: ArchivoLeido[], compra: string, plazo: number) 
 /** Devuelve el comparativo o lanza ErrorLectura con un mensaje que se puede mostrar. */
 export const compararCotizaciones = async (archivos: Archivo[], compra: string): Promise<Comparativo> => {
   const leidos = await leerArchivos(archivos);
+  // Con texto en todos los archivos va primero Groq y Gemini queda de respaldo. Las fotos y los escaneados
+  // solo los lee Gemini.
   const intentos: ((plazo: number) => Promise<unknown>)[] = [];
+  const todoTexto = !leidos.some(sinTexto);
+  if (env("GROQ_API_KEY") && (todoTexto || !env("GEMINI_API_KEY"))) intentos.push((plazo) => conGroq(leidos, compra, plazo));
   if (env("GEMINI_API_KEY")) {
     const modelos = [env("GEMINI_MODELO") || "gemini-flash-latest", "gemini-flash-lite-latest"];
     for (const m of modelos) intentos.push((plazo) => conGemini(leidos, compra, m, plazo));
   }
-  // Groq solo lee texto. Con fotos o escaneados y Gemini disponible no se intenta, para no dar un motivo equivocado.
-  if (env("GROQ_API_KEY") && !(env("GEMINI_API_KEY") && leidos.some(sinTexto))) intentos.push((plazo) => conGroq(leidos, compra, plazo));
   // La función de la web se corta a los 60 segundos. Cada intento usa lo que quede.
   const fin = Date.now() + 52_000;
   let respondio = false;
