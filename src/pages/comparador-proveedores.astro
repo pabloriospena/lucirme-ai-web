@@ -2,13 +2,14 @@
 // Página de prueba del comparador de cotizaciones de proveedores (24 dic 2026). Solo página, ejemplo y formulario.
 // La aplicación se construye si en dos semanas 10 empresas mandan cotizaciones y 3 pagan un comparativo hecho
 // (Notion, Plataforma, comunidad y microsaas). Se llega por enlace, sin indexar y fuera del menú y del sitemap.
-// Sin precios, porque el producto todavía no está en la sección 3 de las Reglas.
+// Precio por comparativo aprobado por Pablo el 23 dic 2026 (Reglas LuciRMe, sección 3). La web no cobra, se acuerda por correo.
 // El formulario envía a /api/empresas-lead con landing comparador. Las cotizaciones llegan por correo.
 // El ejemplo es inventado y lo dice en la página.
 import CasillaAutorizacion from "../components/v2/CasillaAutorizacion.astro";
 import LayoutV2 from "../layouts/LayoutV2.astro";
 
 const CORREO = "pablo@lucirme.com";
+const PRECIO = "$ 40.000 COP";
 const enlaceCorreo = `mailto:${CORREO}?subject=${encodeURIComponent("Cotizaciones para comparar")}`;
 
 const proveedores = ["Proveedor A", "Proveedor B", "Proveedor C"];
@@ -37,7 +38,7 @@ const pasos = [
 ];
 
 const preguntas = [
-  ["¿Cuánto vale?", "Te decimos el valor antes de empezar. Nada se cobra sin que lo aceptes."],
+  ["¿Cuánto vale?", `Cada comparativo vale ${PRECIO}. Te escribimos para confirmar antes de empezar y nada se cobra sin que lo aceptes.`],
   ["¿Quién arma el comparativo?", "Se arma con apoyo de inteligencia artificial y una persona lo revisa antes de enviarlo."],
   ["¿Qué pasa con mis cotizaciones?", "Se usan para armar tu comparativo y no se publican. Puedes pedir que las borremos cuando quieras."],
   ["¿Qué puedo quitar antes de enviarlas?", "Puedes tapar cuentas bancarias, firmas y datos de personas. Para comparar no hacen falta."],
@@ -67,7 +68,7 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
         <a href="#pedir" class={primario}>Pedir mi comparativo</a>
         <a href="#ejemplo" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion underline underline-offset-4">Ver un ejemplo</a>
       </div>
-      <p class="text-sm leading-5 text-v2-cuerpo">Es un servicio en prueba. Todavía no es una aplicación.</p>
+      <p class="text-sm leading-5 text-v2-cuerpo">Cada comparativo vale {PRECIO}. Es un servicio en prueba y todavía no es una aplicación.</p>
     </header>
 
     <section id="ejemplo" aria-labelledby="t-ejemplo" class="flex scroll-mt-24 flex-col gap-4">
@@ -149,7 +150,7 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
           <p class="text-lg font-bold text-v2-texto">Listo, recibimos tus datos.</p>
           <p class="text-base leading-6 text-v2-cuerpo">Ahora envía las cotizaciones a <span class="font-bold text-v2-texto">{CORREO}</span> desde el correo que dejaste. Si todavía las estás pidiendo, envíalas cuando las tengas.</p>
           <a href={enlaceCorreo} class={primario}>Enviar cotizaciones</a>
-          <p class="text-sm leading-5 text-v2-cuerpo">Antes de empezar te decimos el valor.</p>
+          <p class="text-sm leading-5 text-v2-cuerpo">El comparativo vale {PRECIO}. Te escribimos para confirmar antes de empezar.</p>
         </div>
       </section>
 
