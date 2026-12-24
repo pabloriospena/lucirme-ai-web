@@ -30,7 +30,7 @@ export interface VistaPreviaClaude {
 /** Herramientas. "probado" solo se marca cuando se probó de punta a punta. */
 export const HERRAMIENTAS_CLAUDE = {
   probado: ["Claude", "Google Drive", "Notion"],
-  mismaLogicaSinProbar: ["OneDrive", "Microsoft 365"],
+  mismaLogica: ["OneDrive", "Microsoft 365"],
 };
 
 /** Primer paso de pago de LuciRMe AI: desde aquí el camino se bloquea. No tiene que ver con el plan de Claude. */

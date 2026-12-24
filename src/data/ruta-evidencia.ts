@@ -15,7 +15,7 @@ export interface PasoEvidencia {
 /** Fuentes y herramientas. "probado" solo se marca cuando se probó la cadena completa. */
 export const FUENTES_EVIDENCIA = {
   probado: ["Fathom", "Notion", "Google Drive", "Jira"],
-  mismaLogicaSinProbar: ["Granola", "OneDrive", "Linear"],
+  mismaLogica: ["Granola", "OneDrive", "Linear"],
 };
 
 /** Landing de venta del kit. Los pasos de pago muestran el botón hacia ella. */

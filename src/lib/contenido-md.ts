@@ -93,7 +93,6 @@ export type Idioma = keyof typeof IDIOMAS;
 export interface GuiaEnIdioma {
   titulo: string;
   descripcion: string;
-  borrador: string;
   /** Etiqueta de tema, si cambia con el idioma. */
   tema?: string;
   aprendes: string[];
