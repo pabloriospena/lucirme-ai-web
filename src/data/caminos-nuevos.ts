@@ -6,6 +6,7 @@
 // Ninguno se vende suelto todavía: el precio de cada tramo está por decidir. Ejemplos inventados.
 import { enVistaPrevia } from "./en-venta.ts";
 import { CAMINOS_DEMANDA } from "./caminos-demanda.ts";
+import { CAMINOS_DEMANDA_2 } from "./caminos-demanda-2.ts";
 import { camino, premium, type CaminoNuevo } from "./caminos-nuevos-base.ts";
 
 export type { CaminoNuevo, Enlace, PasoNuevo } from "./caminos-nuevos-base.ts";
@@ -761,6 +762,7 @@ const CAMINOS_DIEZ: CaminoNuevo[] = [
 export const CAMINOS_NUEVOS: CaminoNuevo[] = [
   ...CAMINOS_DIEZ.map((c) => ({ grupo: "Con tu trabajo y tu negocio", ...c })),
   ...CAMINOS_DEMANDA,
+  ...CAMINOS_DEMANDA_2,
 ];
 
 export const caminoNuevoPorSlug = (slug?: string) => CAMINOS_NUEVOS.find((c) => c.slug === slug);
