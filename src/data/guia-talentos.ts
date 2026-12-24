@@ -1,4 +1,4 @@
-// Guía gratis de inducción con Gemini Notebook (Pablo, 22 dic 2026). Sin probar.
+// Guía gratis de inducción con Gemini Notebook (Pablo, 22 dic 2026).
 // Datos comprobados el 22 dic 2026 en blog.google, workspaceupdates.googleblog.com y el centro de ayuda de Google.
 // El japonés no lo ha revisado nadie que lo hable.
 import type { GuiaEnIdioma, Idioma } from "../lib/contenido-md.ts";
@@ -10,7 +10,6 @@ export const GUIA_TALENTOS: Record<Idioma, GuiaEnIdioma> = {
   es: {
     titulo: "Capacitemos a nuestros nuevos talentos con Gemini Notebook",
     descripcion: "Arma un cuaderno de inducción con los documentos de tu equipo para que quien llega pregunte, practique y vea de dónde sale cada respuesta.",
-    borrador: "Borrador sin probar",
     aprendes: [
       "Cómo crear el cuaderno y cargar lo que tu equipo ya tiene escrito.",
       "Cuatro prompts para que las personas nuevas practiquen con citas.",
@@ -33,7 +32,6 @@ export const GUIA_TALENTOS: Record<Idioma, GuiaEnIdioma> = {
   en: {
     titulo: "Train your new hires with Gemini Notebook",
     descripcion: "Build an onboarding notebook with your team's documents so newcomers can ask, practice and see where each answer comes from.",
-    borrador: "Untested draft",
     aprendes: [
       "How to create the notebook and load what your team already has in writing.",
       "Four prompts so newcomers can practice with citations.",
@@ -56,7 +54,6 @@ export const GUIA_TALENTOS: Record<Idioma, GuiaEnIdioma> = {
   ja: {
     titulo: "Gemini Notebookで新しい仲間を育てる",
     descripcion: "チームの資料でオンボーディング用ノートブックを作り、新しく加わった人が質問し、練習し、回答の根拠を確認できるようにします。",
-    borrador: "未検証の下書き",
     aprendes: [
       "ノートブックを作り、チームにある資料を読み込ませる方法。",
       "出典を確認しながら練習できる4つのプロンプト。",
