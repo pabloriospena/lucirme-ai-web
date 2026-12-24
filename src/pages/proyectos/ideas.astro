@@ -1,0 +1,105 @@
+---
+// Revisión de las ideas de /proyectos/nuevo (24 dic 2026). Solo administradores del portal. Aprobar o rechazar no envía
+// nada: cada botón de correo abre un borrador en el programa de correo de quien administra.
+// ?muestra=si enseña, solo fuera de producción, ideas inventadas sin entrar ni tocar la base.
+import LayoutPortal from "../../layouts/LayoutPortal.astro";
+import { hayEjemplos } from "../../data/pruebas.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import {
+  enlaceCorreo, ESTADOS, ETAPAS, hayIdeas, IDEAS_EJEMPLO, listarIdeas, PLAZOS, PRESUPUESTOS, revisarIdea, RUTA_IDEAS, RUTA_NUEVA_IDEA, type Estado, type Idea,
+} from "../../lib/ideas.ts";
+import { esAdmin } from "../../lib/portal.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+import { campo, enlace, fecha, principal, seccion, secundario, titulo } from "../../lib/portal-vista.ts";
+
+const muestra = hayEjemplos() && Astro.url.searchParams.get("muestra") === "si";
+let ideas: Idea[] = IDEAS_EJEMPLO;
+let sinTabla = false;
+
+if (!muestra) {
+  const persona = await personaPortal(Astro.locals);
+  if (!persona) return Astro.redirect(`/v2/entrar?redirect_url=${RUTA_IDEAS}`);
+  if (!hayBaseDeDatos()) return new Response("Las ideas no están disponibles", { status: 503 });
+  const db = sql();
+  if (!(await esAdmin(db, persona))) return new Response("No encontrado", { status: 404 });
+  sinTabla = !(await hayIdeas(db));
+  if (Astro.request.method === "POST" && !sinTabla) {
+    const f = await Astro.request.formData();
+    const ok = await revisarIdea(db, String(f.get("id")), String(f.get("accion")), String(f.get("enlace") ?? ""));
+    return Astro.redirect(`${RUTA_IDEAS}?${ok ? "ok=1" : "error=1"}`, 303);
+  }
+  ideas = sinTabla ? [] : await listarIdeas(db);
+}
+
+const grupos = (Object.keys(ESTADOS) as Estado[]).map((estado) => ({ estado, nombre: ESTADOS[estado], ideas: ideas.filter((i) => i.estado === estado) }));
+const textoCorreo: Record<Estado, string> = { nueva: "", aprobada: "Escribirle que fue aprobada", prototipo: "Escribirle con el prototipo", rechazada: "Escribirle que no" };
+---
+
+<LayoutPortal titulo="Ideas de proyectos" admin actual="ideas">
+  <div class="flex flex-col gap-1">
+    <h1 class={titulo}>Ideas de proyectos</h1>
+    <p class="text-v2-cuerpo">Llegan desde <a href={RUTA_NUEVA_IDEA} class={enlace}>el formulario</a>. Nada se envía solo, los correos se abren en tu programa de correo.</p>
+  </div>
+
+  {muestra && <p role="note" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 text-sm font-semibold text-v2-texto">Ideas inventadas para revisar la vista previa. Los botones no guardan nada.</p>}
+  {sinTabla && <p role="alert" class="text-v2-error">Falta correr db/035_ideas_proyecto.sql en esta base.</p>}
+  {Astro.url.searchParams.has("error") && <p role="alert" class="text-v2-error">No se pudo guardar el cambio. Revisa que el enlace empiece por https.</p>}
+  {ideas.length === 0 && !sinTabla && <p class="text-v2-cuerpo">Todavía no ha llegado ninguna idea.</p>}
+
+  {grupos.filter((g) => g.ideas.length > 0).map((g) => (
+    <section class={seccion}>
+      <h2 class="text-[22px] font-bold">{g.nombre} <span class="text-v2-suave">{g.ideas.length}</span></h2>
+      {g.ideas.map((i) => {
+        const correo = enlaceCorreo(i);
+        return (
+          <article class="flex flex-col gap-3 rounded-2xl border-[0.8px] border-v2-borde bg-v2-lienzo p-4">
+            <div class="flex flex-col gap-1">
+              <h3 class="text-lg font-bold [overflow-wrap:anywhere]">{i.datos.titulo}</h3>
+              <p class="text-sm text-v2-suave [overflow-wrap:anywhere]">
+                {i.nombre}{i.datos.empresa && `, ${i.datos.empresa}`}. {i.correo}{i.datos.whatsapp && `. WhatsApp ${i.datos.whatsapp}`}. Llegó el {fecha(i.created_at)}.
+              </p>
+            </div>
+            <ul class="flex flex-wrap gap-1.5 text-[13px]" aria-label="Filtro">
+              {[ETAPAS[i.datos.etapa], `Plazo, ${PLAZOS[i.datos.plazo]?.toLowerCase()}`, `Presupuesto, ${PRESUPUESTOS[i.datos.presupuesto]?.toLowerCase()}`].map((x) => (
+                <li class="rounded-full bg-v2-chip px-2.5 py-1 text-v2-cuerpo">{x}</li>
+              ))}
+            </ul>
+            <dl class="flex flex-col gap-2 text-sm">
+              {[["Problema", i.datos.problema], ["Quién lo usa", i.datos.quien], ["Cómo se resuelve hoy", i.datos.hoy]].map(([t, x]) => (
+                <div><dt class="font-bold">{t}</dt><dd class="whitespace-pre-line text-v2-cuerpo [overflow-wrap:anywhere]">{x}</dd></div>
+              ))}
+            </dl>
+            {i.datos.enlace && <a href={i.datos.enlace} target="_blank" rel="noopener noreferrer nofollow" class={`${enlace} [overflow-wrap:anywhere]`}>{i.datos.enlace}</a>}
+            {i.prototipo_url && <p class="text-sm [overflow-wrap:anywhere]"><strong>Prototipo</strong> <a href={i.prototipo_url} target="_blank" rel="noopener noreferrer" class={enlace}>{i.prototipo_url}</a></p>}
+
+            {(i.estado === "aprobada" || i.estado === "prototipo") && (
+              <form method="post" class="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="id" value={i.id} />
+                <label class="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-sm font-semibold">Enlace del prototipo
+                  <input class={campo} name="enlace" type="url" placeholder="https://" maxlength="500" value={i.prototipo_url ?? ""} required />
+                </label>
+                <button name="accion" value="prototipo" class={secundario} disabled={muestra}>Guardar enlace</button>
+              </form>
+            )}
+            <div class="flex flex-wrap gap-2">
+              {i.estado === "nueva" && (
+                <form method="post" class="flex flex-wrap gap-2">
+                  <input type="hidden" name="id" value={i.id} />
+                  <button name="accion" value="aprobar" class={principal} disabled={muestra}>Aprobar</button>
+                  <button name="accion" value="rechazar" class={secundario} disabled={muestra}>Rechazar</button>
+                </form>
+              )}
+              {correo && <a href={correo} class={secundario}>{textoCorreo[i.estado]}</a>}
+              {i.estado !== "nueva" && (
+                <form method="post">
+                  <input type="hidden" name="id" value={i.id} />
+                  <button name="accion" value="volver" class={secundario} disabled={muestra}>Volver a revisar</button>
+                </form>
+              )}
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  ))}
+</LayoutPortal>
