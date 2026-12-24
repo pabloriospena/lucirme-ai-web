@@ -113,6 +113,13 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const id = typeof cuerpo.id === "string" ? cuerpo.id : "";
 
   if (accion === "abrir") {
+    // Solo en vista previa, donde no hay llaves de Wompi: abre sin cobrar para poder probar el resto.
+    if (cuerpo.con === "prueba" && previa) {
+      await db`update servicio_resultados set desbloqueado_por = 'pago', desbloqueado_at = now()
+        where id = ${id} and usuario_id = ${usuario.id} and servicio = ${SERVICIO} and desbloqueado_por is null`.catch(() => []);
+      const probada = await leerResultado(db, usuario.id, SERVICIO, id);
+      return probada ? json({ resultado: salida(probada) }) : falla("No encontramos esa propuesta.", 404);
+    }
     const r = cuerpo.con === "puntos"
       ? await abrirConPuntos(db, usuario, SERVICIO, id, CANJE_PROPUESTA)
       : await abrirConSaldo(db, usuario.id, SERVICIO, id);

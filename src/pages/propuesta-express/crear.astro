@@ -51,7 +51,7 @@ const cobro = hayCobroServicio();
 const datos = {
   cuenta: cuenta ? { creditos: cuenta.creditos, plan: Boolean(cuenta.planHasta), quedanPlan: cuenta.quedanPlan } : null,
   puntos: puntos?.alcanza ?? false,
-  cobro, precio: PRECIO, precioMes: PRECIO_MES, puntosTexto: PUNTOS,
+  cobro, previa, precio: PRECIO, precioMes: PRECIO_MES, puntosTexto: PUNTOS,
 };
 
 const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
@@ -190,7 +190,7 @@ const secundario = "inline-flex min-h-11 cursor-pointer items-center justify-cen
       const error = el("p", "hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error");
       error.id = "abrir-error";
       error.setAttribute("role", "alert");
-      const canjear = (con: "saldo" | "puntos", texto: string, clase: string) => {
+      const canjear = (con: "saldo" | "puntos" | "prueba", texto: string, clase: string) => {
         const b = el("button", clase, texto);
         b.type = "button";
         b.addEventListener("click", async () => {
@@ -213,6 +213,7 @@ const secundario = "inline-flex min-h-11 cursor-pointer items-center justify-cen
         botones.append(a);
       }
       if (datos.puntos) canjear("puntos", `Abrir con ${datos.puntosTexto} puntos`, SECUNDARIO);
+      if (datos.previa) canjear("prueba", "Abrir de prueba, solo en vista previa", SECUNDARIO);
       if (!botones.childElementCount) botones.append(el("p", "text-sm text-v2-cuerpo", "El pago en pesos no está disponible en este momento."));
       t.append(botones, error);
       caja.replaceChildren(t);
