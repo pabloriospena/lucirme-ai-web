@@ -8,7 +8,7 @@ import { hayEjemplos } from "../../data/pruebas.ts";
 import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { fetchMailerLite, ML_SUSCRIPTORES, registrarFormulario } from "../../lib/funnel.ts";
-import { ACUERDO, ETAPAS, guardarIdea, hayIdeas, leerIdea, PLAZOS, PRESUPUESTOS, RUTA_CONDICIONES, RUTA_NUEVA_IDEA, type Errores } from "../../lib/ideas.ts";
+import { ACUERDO, ETAPAS, guardarIdea, hayIdeas, leerIdea, PLAZOS, PRECIO, PRESUPUESTOS, RUTA_CONDICIONES, RUTA_NUEVA_IDEA, type Errores } from "../../lib/ideas.ts";
 import { contar } from "../../lib/limite.ts";
 import { isLikelySpam } from "../../lib/spam-filter.ts";
 
@@ -89,10 +89,10 @@ const grupos = [
   { nombre: "plazo", pregunta: "¿Para cuándo lo necesitas?", opciones: PLAZOS },
   { nombre: "presupuesto", pregunta: "¿Tienes presupuesto para construirlo?", opciones: PRESUPUESTOS },
 ];
-const pasos = ["Cuentas tu idea en unas preguntas cortas.", "La revisamos.", "Si la aprobamos, te enviamos un prototipo gratis."];
+const pasos = ["Cuentas tu idea en unas preguntas cortas.", "La revisamos.", "Si la aprobamos, armamos tu prototipo."];
 ---
 
-<LayoutV2 title="¿Tienes un proyecto en mente? Hagámoslo realidad" description={`Cuéntanos tu idea. La revisamos y, si la aprobamos, te enviamos un prototipo. ${ACUERDO}`}>
+<LayoutV2 title="¿Tienes un proyecto en mente? Hagámoslo realidad" description={`Cuéntanos tu idea. ${ACUERDO}`}>
   <div class="bg-v2-lienzo">
     <main class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-10 sm:px-6">
       <header class="flex flex-col gap-3">
@@ -105,7 +105,7 @@ const pasos = ["Cuentas tu idea en unas preguntas cortas.", "La revisamos.", "Si
         {!listo && (
           <div class="flex flex-col gap-1 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4" data-acuerdo>
             <p class="text-lg font-bold leading-7 text-v2-texto">{ACUERDO}</p>
-            <p class="text-sm leading-5 text-v2-cuerpo">Enviar tu idea no tiene costo y no se publica.</p>
+            <p class="text-sm leading-5 text-v2-cuerpo">Tu idea no se publica.</p>
             {hayEjemplos() && <a href={RUTA_CONDICIONES} class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-v2-accion underline underline-offset-2">Condiciones en borrador</a>}
           </div>
         )}
@@ -114,7 +114,7 @@ const pasos = ["Cuentas tu idea en unas preguntas cortas.", "La revisamos.", "Si
       {listo ? (
         <section role="status" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6" data-listo>
           <h2 class="text-2xl font-bold text-v2-texto">Recibimos tu idea</h2>
-          <p class="text-base leading-6 text-v2-cuerpo">La revisamos y te escribimos al correo que dejaste. Si la aprobamos, te enviamos un prototipo. {ACUERDO}</p>
+          <p class="text-base leading-6 text-v2-cuerpo">La revisamos y te escribimos al correo que dejaste. Hoy no pagas nada. Si la aprobamos, {PRECIO.replace("El prototipo", "el prototipo")}</p>
           <a href="/recursos" class="inline-flex min-h-[52px] items-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Ver recursos</a>
         </section>
       ) : (

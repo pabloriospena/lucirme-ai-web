@@ -7,8 +7,10 @@ export const RUTA_IDEAS = "/proyectos/ideas";
 // Las condiciones siguen en borrador. La página y sus enlaces solo existen fuera de producción.
 export const RUTA_CONDICIONES = "/terminos/proyectos";
 
-// Lo que Pablo decidió el 24 dic 2026. No sumar plazos, bases de cálculo ni condiciones que él no haya dado.
-export const ACUERDO = "El prototipo es gratis. La negociación es el 10% de las ventas.";
+// Lo que Pablo decidió el 24 dic 2026: cobro directo, sin parte de las ventas. No sumar plazos ni condiciones que él no
+// haya dado. No hay cobro en línea, el pago se arregla por correo.
+export const PRECIO = "El prototipo cuesta desde $500.000 COP y la mitad se paga al empezar.";
+export const ACUERDO = "Enviar tu idea es gratis. Si la aprobamos, el prototipo cuesta desde $500.000 COP y la mitad se paga al empezar.";
 
 export const ETAPAS = { idea: "Es solo una idea", manual: "Ya lo hago a mano o en hojas de cálculo", algo: "Ya tengo algo construido" } as const;
 export const PLAZOS = { mes: "En este mes", trimestre: "En uno a tres meses", sinafan: "Sin afán" } as const;
@@ -131,10 +133,10 @@ const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] ?? "";
 export const borradorCorreo = (i: Pick<Idea, "estado" | "nombre" | "datos" | "prototipo_url">): { asunto: string; cuerpo: string } | undefined => {
   const saludo = `Hola, ${primerNombre(i.nombre)}.`;
   const asunto = `Tu idea, ${i.datos.titulo}`;
-  if (i.estado === "aprobada") return { asunto, cuerpo: `${saludo}\n\nRevisé tu idea y quiero armar un primer prototipo. ${ACUERDO} Te escribo cuando lo tenga.\n\nPablo` };
+  if (i.estado === "aprobada") return { asunto, cuerpo: `${saludo}\n\nRevisé tu idea y quiero armar un primer prototipo. ${PRECIO} Si quieres seguir, respóndeme y te confirmo el valor y cómo pagar.\n\nPablo` };
   if (i.estado === "rechazada") return { asunto, cuerpo: `${saludo}\n\nGracias por contarme tu idea. Por ahora no la voy a construir.\n\nPablo` };
   if (i.estado === "prototipo" && i.prototipo_url) {
-    return { asunto, cuerpo: `${saludo}\n\nAquí está el primer prototipo de tu idea.\n${i.prototipo_url}\n\n${ACUERDO}\n\nCuéntame qué cambiarías.\n\nPablo` };
+    return { asunto, cuerpo: `${saludo}\n\nAquí está el primer prototipo de tu idea.\n${i.prototipo_url}\n\nCuéntame qué cambiarías.\n\nPablo` };
   }
   return undefined;
 };
