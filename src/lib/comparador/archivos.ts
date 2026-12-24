@@ -20,7 +20,7 @@ export class ErrorLectura extends Error {}
 const empieza = (b: Uint8Array, firma: number[], desde = 0) => firma.every((v, i) => b[desde + i] === v);
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
 
-const tipoDe = async (b: Uint8Array): Promise<{ tipo: Tipo; mime: string; zip?: JSZip } | null> => {
+export const tipoDe = async (b: Uint8Array): Promise<{ tipo: Tipo; mime: string; zip?: JSZip } | null> => {
   if (empieza(b, [0x25, 0x50, 0x44, 0x46])) return { tipo: "pdf", mime: "application/pdf" };
   if (empieza(b, [0xff, 0xd8, 0xff])) return { tipo: "foto", mime: "image/jpeg" };
   if (empieza(b, [0x89, 0x50, 0x4e, 0x47])) return { tipo: "foto", mime: "image/png" };
@@ -50,12 +50,12 @@ const revisarTamano = (zip: JSZip) => {
   if (total > MAX_TEXTO_DESCOMPRIMIDO * 4) throw new ErrorLectura("Uno de los archivos es demasiado grande para leerlo.");
 };
 
-const paginasDe = async (bytes: Uint8Array, tipo: Tipo, zip?: JSZip): Promise<string[]> => {
+export const paginasDe = async (bytes: Uint8Array, tipo: Tipo, zip?: JSZip): Promise<string[]> => {
   if (tipo === "foto") return [];
   if (zip) revisarTamano(zip);
   if (tipo === "pdf") {
     const pdf = await getDocumentProxy(bytes.slice());
-    if (pdf.numPages > MAX_PAGINAS) throw new ErrorLectura(`Cada cotización puede tener hasta ${MAX_PAGINAS} páginas.`);
+    if (pdf.numPages > MAX_PAGINAS) throw new ErrorLectura(`Cada archivo puede tener hasta ${MAX_PAGINAS} páginas.`);
     const { text } = await extractText(pdf, { mergePages: false });
     return text;
   }

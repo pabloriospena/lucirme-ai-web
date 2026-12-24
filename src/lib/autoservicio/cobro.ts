@@ -10,6 +10,8 @@ export const PRECIOS_SERVICIO: Record<string, Partial<Record<TipoPago, number>>>
   propuesta: { uno: 3_200_000, mes: 4_900_000 },
   // Comparativo de cotizaciones de proveedores a 40.000 COP, aprobado el 23 dic 2026. Sin plan del mes.
   comparativo: { uno: 4_000_000 },
+  // Arriendo al Día, un contrato. PROPUESTO, sin aprobar y sin anotar en Reglas. No publicar sin su sí.
+  arriendo: { uno: 1_990_000 },
 };
 
 const env = (n: string) => (process.env[n] || "").trim();

@@ -1,0 +1,119 @@
+---
+// Portada de Arriendo al Día. La herramienta está en /arriendo-al-dia/crear y funciona sola. Se llega por enlace, sin
+// indexar y fuera del menú y del sitemap. Precio PROPUESTO, sin aprobar. El ejemplo es inventado y lo dice en la página.
+import ResultadoArriendo from "../components/v2/ResultadoArriendo.astro";
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import { PRECIOS_SERVICIO } from "../lib/autoservicio/cobro.ts";
+import { PUNTOS_ARRIENDO } from "../lib/arriendo-canje.ts";
+import { hoyBogota, sumarMeses, type Contrato } from "../lib/arriendo/contrato.ts";
+import { leerSesion } from "../lib/cuenta-v2.ts";
+import { condicionInvitados } from "../lib/puntos.ts";
+
+export const prerender = false;
+
+const PRECIO = `$ ${(PRECIOS_SERVICIO.arriendo.uno! / 100).toLocaleString("es-CO")} COP`;
+const PUNTOS = PUNTOS_ARRIENDO.toLocaleString("es-CO", { useGrouping: "always" });
+const sesion = await leerSesion(Astro);
+const CREAR = "/arriendo-al-dia/crear";
+
+// Contrato inventado. Empezó hace siete meses, así las fechas del ejemplo siempre están por venir.
+const inicio = `${sumarMeses(hoyBogota(), -7).slice(0, 8)}01`;
+const ejemplo: Contrato = {
+  arrendadores: ["Persona que arrienda (ejemplo)"],
+  arrendatarios: ["Persona arrendataria (ejemplo)"],
+  direccion: "Apartamento 301 del edificio Ejemplo",
+  ciudad: "Medellín",
+  inicio,
+  meses: 12,
+  canon: 1_500_000,
+  canonHoy: null,
+  canonDesde: null,
+  diaPago: "Los primeros 5 días de cada mes",
+  administracion: { estado: "incluida", valor: null },
+  reajuste: { tipo: "ipc_mas", porcentaje: null, cita: { texto: "El canon se reajustará cada año con el IPC más dos puntos.", pagina: 2 } },
+  preaviso: { meses: 3, cita: null },
+  deposito: { pide: true, cita: { texto: "El arrendatario entregará un depósito equivalente a un canon.", pagina: 2 } },
+  notificacion: { texto: "correo certificado", cita: null },
+  clausulas: [],
+  avisos: [],
+};
+
+const pasos = [
+  ["Subes el contrato que ya firmaste", "Un PDF, un Word o fotos de cada página. No tienes que digitar nada."],
+  ["Ves una parte gratis", "Aparecen las partes, el canon, cuándo termina el periodo y cuántos puntos conviene revisar."],
+  ["Lo abres y te queda listo", "La fecha límite para avisar, el reajuste, la carta para descargar y los recordatorios para tu calendario."],
+];
+
+const preguntas = [
+  ["¿Para quién es?", "Para quienes arriendan una o varias viviendas por su cuenta en Colombia, sin inmobiliaria, o le llevan el arriendo a un familiar."],
+  ["¿Sirve para locales u oficinas?", "No por ahora. Tienen reglas distintas y solo leemos contratos de vivienda."],
+  ["¿Cuánto vale?", `Cada contrato completo vale ${PRECIO}. Primero ves una parte gratis y decides si lo abres.`],
+  ["¿Puedo pagar con puntos?", `Sí, con ${PUNTOS} puntos de tu cuenta. ${condicionInvitados(PUNTOS_ARRIENDO)}`],
+  ["¿Quién lee el contrato?", "Una herramienta de inteligencia artificial saca los datos y las fechas se calculan con ellos. Puede equivocarse al leer, así que compara contra tu contrato. Puedes corregir las fechas y el canon."],
+  ["¿Qué pasa con mi contrato?", "El archivo se lee y no se guarda. Guardamos en tu cuenta los datos que salen de él, como nombres, dirección, canon y fechas, y puedes borrarlos cuando quieras."],
+  ["¿Es asesoría legal?", "No. Te ordena las fechas y te muestra qué dice la ley sobre puntos comunes. Si hay un conflicto o quieres terminar un contrato, habla con un abogado."],
+];
+
+const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const h2 = "text-[22px] font-bold text-v2-texto sm:text-[28px]";
+const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+---
+
+<LayoutV2
+  sesion={sesion}
+  title="Arriendo al Día, las fechas de tu contrato de arrendamiento | LuciRMe AI"
+  description="Sube el contrato de arriendo que ya firmaste y recibe la fecha límite para avisar, el reajuste del canon y la carta lista."
+  noindex
+  sinAvance
+  sinChat
+>
+  <div class="mx-auto flex w-full max-w-[960px] flex-col gap-10 px-4 py-6 sm:px-8">
+    <header class="flex flex-col items-start gap-4 rounded-[32px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-8">
+      <p class="text-sm font-semibold text-v2-cuerpo">Para quienes arriendan su vivienda por su cuenta</p>
+      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto sm:text-[44px]">Que no se te pase la fecha de tu contrato de arriendo</h1>
+      <p class="text-lg leading-7 text-v2-texto">Sube el contrato que ya firmaste y recibe hasta cuándo puedes avisar que no sigue, cuánto puede subir el canon, qué cláusulas revisar y la carta de reajuste.</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href={CREAR} class={primario}>Subir mi contrato</a>
+        <a href="#ejemplo" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion underline underline-offset-4">Ver un ejemplo</a>
+      </div>
+      <p class="text-sm leading-5 text-v2-cuerpo">Ves una parte gratis. El resultado completo vale {PRECIO} o {PUNTOS} puntos por contrato.</p>
+    </header>
+
+    <section aria-labelledby="t-como" class="flex flex-col gap-4">
+      <h2 id="t-como" class={h2}>Cómo funciona</h2>
+      <ol class="grid gap-3 md:grid-cols-3">
+        {pasos.map(([nombre, texto], i) => (
+          <li class={`${tarjeta} flex items-start gap-3 !p-4`}>
+            <span aria-hidden="true" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-v2-marca-tinte text-base font-bold text-v2-accion">{i + 1}</span>
+            <div class="flex flex-col gap-1">
+              <h3 class="text-base font-bold text-v2-texto">{nombre}</h3>
+              <p class="text-sm leading-5 text-v2-cuerpo">{texto}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section id="ejemplo" aria-labelledby="t-ejemplo" class="flex scroll-mt-24 flex-col gap-4">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Ejemplo con datos inventados</p>
+        <h2 id="t-ejemplo" class={h2}>Así queda un contrato completo</h2>
+      </div>
+      <ResultadoArriendo contrato={ejemplo} />
+    </section>
+
+    <section aria-labelledby="t-preguntas" class="flex flex-col gap-4">
+      <h2 id="t-preguntas" class={h2}>Preguntas frecuentes</h2>
+      <div class="flex flex-col divide-y divide-v2-borde rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-5">
+        {preguntas.map(([p, r]) => (
+          <details class="py-2">
+            <summary class="flex min-h-11 cursor-pointer items-center text-base font-bold text-v2-texto">{p}</summary>
+            <p class="pb-2 text-[15px] leading-6 text-v2-cuerpo">{r}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <a href={CREAR} class={`${primario} self-center`}>Subir mi contrato</a>
+  </div>
+</LayoutV2>
