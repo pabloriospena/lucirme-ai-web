@@ -1,0 +1,13 @@
+---
+// Párrafos, listas y textos para copiar de un laboratorio de camino.
+import PromptCopiable from "./PromptCopiable.astro";
+import type { Bloque } from "../../lib/labs-camino.ts";
+interface Props { bloques: Bloque[] }
+const { bloques } = Astro.props;
+const frase = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+---
+{bloques.map((b) =>
+  "code" in b ? <PromptCopiable texto={b.code} etiqueta="Copiar" />
+  : "ul" in b ? <ul class="flex list-disc flex-col gap-1 pl-5 text-base leading-6 text-v2-texto">{b.ul.map((x) => <li>{x}</li>)}</ul>
+  : <p class="text-base leading-6 text-v2-texto">{frase(b.p)}</p>
+)}

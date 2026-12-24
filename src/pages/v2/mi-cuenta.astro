@@ -13,6 +13,7 @@
 //
 // PENDIENTE LEGAL: el texto de Habeas Data (Ley 1581 de 2012) sigue sin validar con un asesor legal.
 // Aquí solo va un marcador. No se publica hasta que se valide.
+import { labCaminoVisible, urlDelLab } from "../../data/labs-camino.ts";
 import { SignOutButton } from "@clerk/astro/components";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import InscripcionEvento from "../../components/v2/InscripcionEvento.astro";
@@ -78,7 +79,7 @@ if (clerkLab && hayBaseDeDatos()) {
     if (await hayLaboratorios(db)) {
       const filas = await db`select r.id, r.lab, r.titulo from laboratorio_resultados r join usuarios u on u.id = r.usuario_id
         where u.clerk_user_id = ${clerkLab} order by r.creado_at desc limit 20`;
-      misLaboratorios = filas.filter((f) => labDe(f.lab) && labVisible(labDe(f.lab)!.slug)) as typeof misLaboratorios;
+      misLaboratorios = filas.filter((f) => (labDe(f.lab) && labVisible(labDe(f.lab)!.slug)) || labCaminoVisible(String(f.lab).replace(/^camino-/, ""))) as typeof misLaboratorios;
     }
   } catch (e) {
     console.warn("No se pudieron leer los laboratorios", e);
@@ -358,8 +359,8 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
           <ul class="flex flex-col">
             {misLaboratorios.map((r) => (
               <li class="border-t-[0.8px] border-v2-borde">
-                <a href={`/laboratorios/${r.lab}?r=${r.id}`} class="flex min-h-12 flex-col justify-center py-1">
-                  <span class="text-xs font-bold text-v2-suave">{labDe(r.lab)!.nombre}</span>
+                <a href={labDe(r.lab) ? `/laboratorios/${r.lab}?r=${r.id}` : urlDelLab(r.lab.replace(/^camino-/, ""))} class="flex min-h-12 flex-col justify-center py-1">
+                  <span class="text-xs font-bold text-v2-suave">{labDe(r.lab)?.nombre ?? "Laboratorio práctico"}</span>
                   <span class="text-base font-semibold text-v2-accion">{r.titulo}</span>
                 </a>
               </li>

@@ -1,11 +1,12 @@
 ---
 // Prompt del contenido de pago con su botón Copiar. El script está en la página de contenido.
 import { IDIOMAS, type Idioma } from "../../lib/contenido-md.ts";
-interface Props { texto: string; idioma?: Idioma }
-const { texto, idioma = "es" } = Astro.props;
+interface Props { texto: string; idioma?: Idioma; etiqueta?: string }
+const { texto, idioma = "es", etiqueta } = Astro.props;
 const t = IDIOMAS[idioma];
+const copiar = etiqueta ?? t.copiar;
 ---
 <div class="flex flex-col gap-2 rounded-2xl border-[0.8px] border-v2-borde bg-v2-superficie p-4">
   <pre class="whitespace-pre-wrap break-words text-sm leading-6 text-v2-texto" data-prompt>{texto}</pre>
-  <button type="button" data-copiar data-etiqueta={t.copiar} data-copiado={t.copiado} data-falla={t.falla} class="inline-flex h-11 w-fit cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-bold text-v2-texto hover:border-v2-accion">{t.copiar}</button>
+  <button type="button" data-copiar data-etiqueta={copiar} data-copiado={t.copiado} data-falla={t.falla} class="inline-flex h-11 w-fit cursor-pointer items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-bold text-v2-texto hover:border-v2-accion">{copiar}</button>
 </div>

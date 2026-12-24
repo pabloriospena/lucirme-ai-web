@@ -1,0 +1,224 @@
+---
+// Laboratorio de Premium de un camino. Una pantalla por paso y el avance a la vista. Sin Premium se ve qué se logra,
+// qué se necesita y el nombre de los pasos. El texto viene de la base.
+import LayoutV2 from "../../../layouts/LayoutV2.astro";
+import Bloques from "../../../components/v2/LabCaminoBloques.astro";
+import { leerSesion, idClerk } from "../../../lib/cuenta-v2.ts";
+import { personaDe } from "../../../lib/cuenta-peticion.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { usuarioId } from "../../../lib/progreso-db.ts";
+import { esPremium } from "../../../lib/sesiones.ts";
+import { RUTA_ENTRAR } from "../../../lib/cuenta-v2.ts";
+import { enVistaPrevia } from "../../../data/en-venta.ts";
+import { labCaminoVisible, PASOS_LAB, siguienteLab, urlDelCamino, urlDelLab } from "../../../data/labs-camino.ts";
+import { CAMPOS_FICHA, fichaDe, leerLabCamino, type Ficha } from "../../../lib/labs-camino.ts";
+
+const slug = String(Astro.params.slug);
+if (!labCaminoVisible(slug) || !hayBaseDeDatos()) return new Response(null, { status: 404 });
+const db = sql();
+const lab = await leerLabCamino(db, slug).catch(() => undefined);
+if (!lab) return new Response(null, { status: 404 });
+
+const sesion = await leerSesion(Astro);
+const previa = enVistaPrevia();
+const clerkId = idClerk(Astro.locals);
+let uid: string | undefined;
+if (clerkId) {
+  try {
+    const persona = await personaDe(Astro.locals);
+    if (persona) uid = await usuarioId(persona);
+  } catch (e) { console.warn("No se pudo leer la cuenta", e); }
+}
+const abierto = previa ? !Astro.url.searchParams.has("bloqueado") : Boolean(uid && (await esPremium(db, uid)));
+let ficha: Ficha | undefined;
+if (abierto && uid) ficha = await fichaDe(db, uid, slug).catch(() => undefined);
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+const frase = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const partes = (t: string) => frase(t).split("**");
+const entrar = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(urlDelLab(slug))}`;
+const siguiente = siguienteLab(slug);
+const nombreSiguiente = abierto ? (await leerLabCamino(db, siguiente).catch(() => undefined))?.camino : undefined;
+const bloquesDe = [lab.prueba, lab.revisa, lab.ajusta, lab.aprietos, lab.tuyo];
+
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6";
+const h2 = "text-[22px] font-bold text-v2-texto";
+const h3 = "text-sm font-bold uppercase tracking-[0.6px] text-v2-suave";
+const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const secundario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-6 text-base font-bold text-v2-texto";
+---
+<LayoutV2 title={`${lab.titulo}, laboratorio de ${lab.camino} | LuciRMe AI`} description={frase(lab.tienes)} noindex sesion={sesion}>
+  <div class="mx-auto flex w-full max-w-[760px] flex-col gap-5 px-4 py-6 pb-16 sm:px-6" data-lab-camino={slug}>
+    <a href={urlDelCamino(slug)} class="inline-flex min-h-11 items-center text-base font-semibold text-v2-accion">‹ {lab.camino}</a>
+    <header class="flex flex-col gap-2">
+      <span class="text-xs font-bold uppercase tracking-widest text-v2-suave">Laboratorio práctico</span>
+      <h1 class="text-[28px] font-bold leading-9 text-v2-texto">{lab.titulo}</h1>
+    </header>
+
+    {previa && (
+      <p class="rounded-xl bg-v2-superficie p-3 text-sm text-v2-cuerpo">
+        {abierto ? "Vista previa. Aquí se ve como lo vería alguien con Premium." : "Vista previa de quien no tiene Premium."}
+        <a href={abierto ? "?bloqueado=1" : urlDelLab(slug)} class="ml-1 font-bold text-v2-accion underline">{abierto ? "Ver sin Premium" : "Ver abierto"}</a>
+      </p>
+    )}
+
+    {!abierto ? (
+      <>
+        <section class={tarjeta}>
+          <h2 class={h3}>Al terminar tienes</h2>
+          <p class="text-lg leading-7 text-v2-texto">{frase(lab.tienes)}</p>
+          <h2 class={h3}>Necesitas</h2>
+          <p class="text-base leading-6 text-v2-texto">{frase(lab.necesitas)}</p>
+          <h2 class={h3}>Los pasos</h2>
+          <ol class="flex list-decimal flex-col gap-1 pl-5 text-base leading-6 text-v2-texto">{PASOS_LAB.map((p) => <li>{p}</li>)}</ol>
+        </section>
+        <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-5">
+          <p class="text-base font-bold text-v2-pago-texto">Este laboratorio es de Premium</p>
+          <a href={`/premium?desde=lab-${slug}`} class={secundario}>Ver qué incluye Premium</a>
+          {!clerkId && <a href={entrar} class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion underline">Ya tengo Premium, entrar</a>}
+        </section>
+      </>
+    ) : (
+      <>
+        <div data-avance hidden class="flex flex-col gap-2">
+          <p data-avance-texto class="text-sm font-bold text-v2-suave" aria-live="polite"></p>
+          <div class="flex gap-1" aria-hidden="true">{PASOS_LAB.map(() => <span data-barra class="h-2.5 flex-1 rounded-full bg-v2-barra-fondo" />)}</div>
+        </div>
+
+        <section data-pantalla="0" class={tarjeta} aria-labelledby="t-antes">
+          <h2 id="t-antes" class={h2} tabindex="-1">Antes de empezar</h2>
+          <h3 class={h3}>Al terminar tienes</h3>
+          <p class="text-base leading-6 text-v2-texto">{frase(lab.tienes)}</p>
+          <h3 class={h3}>Necesitas</h3>
+          <p class="text-base leading-6 text-v2-texto">{frase(lab.necesitas)}</p>
+          <h3 class={h3}>Entiende</h3>
+          <p class="text-base leading-6 text-v2-texto">{partes(lab.entiende).map((t, i) => (i % 2 ? <strong>{t}</strong> : t))}</p>
+          <h3 class={h3}>Material de práctica</h3>
+          <Bloques bloques={lab.material} />
+          <button type="button" data-ir="1" hidden class={primario}>Empezar</button>
+        </section>
+
+        {PASOS_LAB.map((nombre, i) => (
+          <section data-pantalla={i + 1} class={tarjeta} aria-labelledby={`t-paso-${i + 1}`}>
+            <h2 id={`t-paso-${i + 1}`} class={h2} tabindex="-1">Paso {i + 1}. {nombre}</h2>
+            {i === 0 && lab.material.some((b) => "code" in b) && (
+              <details class="rounded-2xl border-[0.8px] border-v2-borde p-4">
+                <summary class="min-h-11 cursor-pointer text-sm font-bold text-v2-texto">Ver el material de práctica</summary>
+                <div class="mt-2 flex flex-col gap-3"><Bloques bloques={lab.material} /></div>
+              </details>
+            )}
+            {i === 1 ? (
+              <>
+                {lab.revisa.some((b) => "p" in b) ? <Bloques bloques={lab.revisa.filter((b) => !("ul" in b))} /> : <p class="text-base leading-6 text-v2-texto">Revisa tu resultado y después compara con las respuestas.</p>}
+                <button type="button" data-respuestas hidden class={secundario}>Ver las respuestas</button>
+                <div data-lista-respuestas class="flex flex-col gap-3 rounded-2xl bg-v2-superficie p-4"><Bloques bloques={lab.revisa.filter((b) => "ul" in b)} /></div>
+              </>
+            ) : <Bloques bloques={bloquesDe[i]} />}
+            <details class="rounded-2xl border-[0.8px] border-v2-borde p-4">
+              <summary class="min-h-11 cursor-pointer text-sm font-bold text-v2-texto">Si algo sale mal</summary>
+              <p class="mt-2 text-base leading-6 text-v2-texto">{frase(lab.ayuda)}</p>
+            </details>
+            <div data-botones hidden class="flex flex-wrap gap-3">
+              <button type="button" data-ir={i} class={secundario}>Atrás</button>
+              <button type="button" data-ir={i + 2} data-completa={i + 1} class={`${primario} flex-1`}>Siguiente</button>
+            </div>
+          </section>
+        ))}
+
+        <section data-pantalla="6" class={tarjeta} aria-labelledby="t-cierra">
+          <h2 id="t-cierra" class={h2} tabindex="-1">Cierra</h2>
+          <h3 class={h3}>Entregable y evidencia</h3>
+          <p class="text-base leading-6 text-v2-texto">{frase(lab.entregable)}</p>
+          <h3 class={h3}>Lista final</h3>
+          <ul class="flex flex-col">{lab.lista.map((x) => <li><label class="flex min-h-11 items-center gap-3 text-base text-v2-texto"><input type="checkbox" class="size-5" />{x}</label></li>)}</ul>
+          <form data-ficha novalidate class="flex flex-col gap-4">
+            <h3 class={h3}>Tu ficha de evidencia</h3>
+            {CAMPOS_FICHA.map((c) => (
+              <label class="flex flex-col gap-1 text-base font-bold text-v2-texto">{c.etiqueta}
+                <textarea name={c.clave} rows="3" maxlength="2000" class="w-full rounded-xl border-[0.8px] border-v2-control bg-v2-fondo p-3 text-base font-normal text-v2-texto">{ficha?.[c.clave] ?? ""}</textarea>
+              </label>
+            ))}
+            {uid ? <button type="submit" class={primario}>Guardar mi ficha</button> : <p class="text-sm text-v2-cuerpo">{previa ? "Sin cuenta, la ficha no se guarda." : "Entra con tu cuenta para guardar la ficha."}</p>}
+            <p data-ficha-estado role="status" class="text-sm font-semibold text-v2-cuerpo"></p>
+          </form>
+          {nombreSiguiente && <a href={urlDelLab(siguiente)} class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion underline">Sigue con el laboratorio de {nombreSiguiente}</a>}
+          <button type="button" data-ir="5" hidden class={secundario}>Atrás</button>
+        </section>
+      </>
+    )}
+  </div>
+</LayoutV2>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>("[data-lab-camino]");
+  const pantallas = raiz ? [...raiz.querySelectorAll<HTMLElement>("[data-pantalla]")] : [];
+  const camino = raiz?.dataset.labCamino ?? "";
+  const medir = (evento: string, extra: object = {}) => (window as any).posthog?.capture(evento, { camino, laboratorio: `camino-${camino}`, ...extra });
+  const completados = new Set<number>();
+  let iniciado = false;
+
+  // Sin script se ve todo seguido. Con script, una pantalla a la vez.
+  const ver = (n: number, enfocar: boolean) => {
+    pantallas.forEach((p) => (p.hidden = Number(p.dataset.pantalla) !== n));
+    const avance = raiz!.querySelector<HTMLElement>("[data-avance]")!;
+    avance.hidden = n === 0;
+    avance.querySelector("[data-avance-texto]")!.textContent = n > 5 ? "Los 5 pasos, listos para cerrar" : `${n} de 5`;
+    avance.querySelectorAll("[data-barra]").forEach((b, i) => {
+      b.classList.toggle("bg-v2-accion", i < n);
+      b.classList.toggle("bg-v2-barra-fondo", i >= n);
+    });
+    if (enfocar) {
+      pantallas[n]?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+      raiz!.scrollIntoView({ block: "start" });
+    }
+  };
+
+  if (pantallas.length) {
+    raiz!.querySelectorAll<HTMLElement>("[data-pantalla] [data-ir], [data-botones], [data-respuestas]").forEach((e) => (e.hidden = false));
+    raiz!.querySelectorAll<HTMLElement>("[data-lista-respuestas]").forEach((e) => (e.hidden = true));
+    ver(0, false);
+  }
+
+  raiz?.addEventListener("click", async (ev) => {
+    const el = ev.target as HTMLElement;
+    const copiar = el.closest<HTMLButtonElement>("[data-copiar]");
+    if (copiar) {
+      try {
+        await navigator.clipboard.writeText(copiar.parentElement!.querySelector("[data-prompt]")!.textContent ?? "");
+        copiar.textContent = copiar.dataset.copiado!;
+      } catch {
+        copiar.textContent = copiar.dataset.falla!;
+      }
+      setTimeout(() => (copiar.textContent = copiar.dataset.etiqueta!), 2000);
+      return;
+    }
+    if (el.closest("[data-respuestas]")) {
+      el.closest<HTMLElement>("[data-respuestas]")!.hidden = true;
+      raiz.querySelector<HTMLElement>("[data-lista-respuestas]")!.hidden = false;
+      return;
+    }
+    const ir = el.closest<HTMLElement>("[data-ir]");
+    if (!ir) return;
+    const paso = Number(ir.dataset.completa);
+    if (!iniciado) { iniciado = true; medir("laboratorio_iniciado"); }
+    if (paso && !completados.has(paso)) {
+      completados.add(paso);
+      medir("laboratorio_paso_completado", { paso });
+      if (completados.size === 5) medir("laboratorio_terminado");
+    }
+    ver(Number(ir.dataset.ir), true);
+  });
+
+  raiz?.querySelector("[data-ficha]")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const form = ev.target as HTMLFormElement;
+    const estado = form.querySelector("[data-ficha-estado]")!;
+    estado.textContent = "Guardando.";
+    const ficha = Object.fromEntries(new FormData(form));
+    const r = await fetch("/api/labs-camino", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ camino, ficha }) }).catch(() => undefined);
+    const datos = await r?.json().catch(() => ({}));
+    estado.textContent = r?.ok
+      ? `Guardado en Mi cuenta. Llevas ${datos.llevas} ${datos.llevas === 1 ? "laboratorio" : "laboratorios"}.`
+      : datos?.error === "vacia" ? "Escribe algo en la ficha antes de guardar." : "No pudimos guardar. Inténtalo de nuevo.";
+  });
+</script>
