@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { leerSaldo } from "../src/lib/puntos.ts";
-import { canjearComparativo, devolverComparativo, leerCanjeComparativo } from "../src/lib/comparador-canje.ts";
+import { abrirConPuntos, guardarResultado, leerResultado } from "../src/lib/autoservicio/resultados.ts";
+import { CANJE_COMPARATIVO, canjearComparativo, devolverComparativo, leerCanjeComparativo } from "../src/lib/comparador-canje.ts";
 
 const base = async () => {
   const pg = new PGlite();
@@ -53,4 +54,16 @@ test("sin invitados suficientes no se canjea", async () => {
   await invitar(leo, 3);
   await db`insert into avance_eventos (usuario_id, clave, tipo, slug, dia, puntos) values (${leo.id}, 'prompt:apr', 'prompt', null, current_date, 2000)`;
   assert.equal((await canjearComparativo(db, leo, 0)).resultado, "puntos-insuficientes");
+});
+
+test("un comparativo guardado se abre con puntos una sola vez", async () => {
+  const { db, usuario, invitar } = await base();
+  const ana = await usuario("ana");
+  await invitar(ana, 14);
+  const antes = (await leerSaldo(db, "ana")).total;
+  const id = await guardarResultado(db, ana.id, "comparativo", "cajas", { proveedores: [] });
+  assert.equal(await abrirConPuntos(db, ana, "comparativo", id, CANJE_COMPARATIVO), "abierto");
+  assert.equal(await abrirConPuntos(db, ana, "comparativo", id, CANJE_COMPARATIVO), "ya-abierto");
+  assert.equal((await leerResultado(db, ana.id, "comparativo", id)).desbloqueado_por, "puntos");
+  assert.equal((await leerSaldo(db, "ana")).total, antes - 1250);
 });
