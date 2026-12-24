@@ -52,9 +52,11 @@ const numeroDe = (i: number) => base + i;
 const ultimoNumero = numeroDe(pasos.length - 1);
 const abiertos = pasos.filter((p) => !p.proximamente);
 const hayPendientes = abiertos.length < pasos.length;
+const enPremium = pasos.filter((p) => p.soloPremium).length;
+const resumenLibre = enPremium ? `${pasos.length} pasos, ${pasos.length - enPremium} gratis y ${enPremium} en Premium` : `${pasos.length} pasos`;
 const resumen = hayPendientes
   ? `${pasos.length} pasos, ${abiertos.length} disponibles y ${pasos.length - abiertos.length} próximamente`.replace(`${pasos.length} pasos, 0 disponibles y ${pasos.length} próximamente`, `${pasos.length} pasos, todos próximamente`)
-  : libre ? `${pasos.length} pasos` : resumenPasos(camino);
+  : libre ? resumenLibre : resumenPasos(camino);
 const sinEstado = (p: PasoCamino) => esPago(p) || p.acceso === "cierre-por-definir" || Boolean(p.proximamente);
 let estados: (EstadoPaso | undefined)[] = pasos.map(() => undefined);
 if (muestra === "estados" && mapa) {
@@ -73,7 +75,8 @@ const aplicados = terminado ? pasos.length : estados.filter((e) => e === "aplica
 
 // Los productos de pago seguidos al final se agrupan en un solo aviso, como en el cierre de Presentaciones.
 let primerPagoSeguido = pasos.length;
-while (primerPagoSeguido > 0 && esPago(pasos[primerPagoSeguido - 1]) && !pasos[primerPagoSeguido - 1].proximamente) primerPagoSeguido -= 1;
+// Los pasos solo de Premium no son productos entre los que elegir: van como filas.
+while (primerPagoSeguido > 0 && esPago(pasos[primerPagoSeguido - 1]) && !pasos[primerPagoSeguido - 1].soloPremium && !pasos[primerPagoSeguido - 1].proximamente) primerPagoSeguido -= 1;
 const hayGrupo = pasos.length - primerPagoSeguido >= 2;
 const hasta = hayGrupo ? primerPagoSeguido : pasos.length;
 // Sin cuenta, el color es de Crear mi cuenta y los botones de compra van secundarios.
@@ -208,6 +211,8 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                   <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url || undefined} variante="proximamente" dePago={esPago(p)} gratis={gratisDe(p)} />
                 ) : aplicadaI(i) ? (
                   <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="hecho" gratis={gratisDe(p)} />
+                ) : libre && p.soloPremium ? (
+                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="disponible" premium />
                 ) : i === actual ? (
                   <li id="paso-actual" class="flex scroll-mt-6 flex-col gap-2">
                     <span class="text-sm font-bold uppercase tracking-[0.5px] text-v2-suave">Paso {numeroDe(i)} de {ultimoNumero}, {conCuenta ? "el que toca" : "empieza aquí"}</span>

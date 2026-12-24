@@ -4,8 +4,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { labDe, LABORATORIOS, labPorNombre, LABS_PUBLICADOS } from "../src/data/laboratorios.ts";
 import {
-  avanzadaAlGenerar, citaEstaEn, devolverUso, guardarResultado, actualizarResultado, instruccionesDe, leerEntradas, mensajeDe, normalizar,
-  premiarPrimerUso, reservarUso, resultadosDe, sistemaDe, soloAvanzada, tieneAvanzada, usosHoy,
+  avanzadaAlGenerar, citaEstaEn, devolverUso, formatoDe, guardarResultado, actualizarResultado, instruccionesDe, leerEntradas, mensajeDe, normalizar,
+  premiarPrimerUso, puedeAbrir, reservarUso, resultadosDe, sistemaDe, soloAvanzada, tieneAvanzada, usosHoy,
 } from "../src/lib/laboratorios.ts";
 import { leerSaldo } from "../src/lib/puntos.ts";
 import { exportarDatos, borrarDatosDeCuenta } from "../src/lib/cuenta-datos.ts";
@@ -20,13 +20,15 @@ const base = async () => {
   return { db, usuario };
 };
 
-test("cada paso con laboratorio de los cinco caminos tiene el suyo, y los seis están encendidos en producción", async () => {
+test("cada paso con laboratorio tiene el suyo y los ocho están publicados", async () => {
   const pasos = await Promise.all(["presentaciones", "carrera", "imagenes", "informacion"].map((c) => import(`../src/data/${c}-camino.ts`)));
   const nombres = pasos.flatMap((m) => Object.values(m).filter(Array.isArray).flat()).map((p) => p?.laboratorio).filter(Boolean);
   assert.equal(nombres.length, 4);
   for (const n of nombres) assert.ok(labPorNombre(n), n);
-  assert.equal(LABORATORIOS.length, 6);
+  assert.equal(LABORATORIOS.length, 8);
   assert.deepEqual([...LABS_PUBLICADOS].sort(), LABORATORIOS.map((l) => l.slug).sort());
+  const web = await import("../src/data/web-camino.ts");
+  for (const p of web.PASOS_WEB.filter((p) => p.laboratorio)) assert.ok(labPorNombre(p.laboratorio), p.laboratorio);
 });
 
 test("las entradas se recortan y lo obligatorio se pide", () => {
@@ -119,6 +121,29 @@ test("la parte avanzada se abre con el producto del camino o con Premium", async
   assert.equal(await tieneAvanzada(db, u, labDe("presentaciones")), false);
 });
 
+test("con Premium se abren todas las partes avanzadas y el laboratorio solo Premium", async () => {
+  const { db, usuario } = await base();
+  const u = await usuario("ana");
+  const web = labDe("revisa-pagina");
+  assert.equal(await puedeAbrir(db, u, web), false);
+  assert.equal(await puedeAbrir(db, undefined, web), false);
+  assert.equal(await puedeAbrir(db, u, labDe("textos-pagina")), true);
+  await db`insert into premium_personas (usuario_id, proveedor) values (${u}, 'polar')`;
+  assert.equal(await puedeAbrir(db, u, web), true);
+  for (const l of LABORATORIOS.filter((l) => l.avanzada)) assert.equal(await tieneAvanzada(db, u, l), true, l.slug);
+});
+
+test("presentaciones con la parte avanzada conserva notas, respuestas y resumen, y sin ella no", () => {
+  const crudo = { mensajes: ["m"], diapositivas: [{ titulo: "t", ideas: ["i"], dato: "d", nota: "n" }], preguntas: ["q"], respuestas: ["r"], resumen: "s" };
+  const con = normalizar("diapositivas", crudo, {}, true);
+  assert.equal(con.diapositivas[0].nota, "n");
+  assert.deepEqual([con.respuestas, con.resumen], [["r"], "s"]);
+  const sin = normalizar("diapositivas", crudo, {}, false);
+  assert.equal("nota" in sin.diapositivas[0], false);
+  assert.equal("resumen" in sin, false);
+  assert.equal(avanzadaAlGenerar(labDe("presentaciones"), true), true);
+});
+
 test("lo guardado es de cada persona, se exporta y se borra con la cuenta", async () => {
   const { db, usuario } = await base();
   const ana = await usuario("ana");
@@ -131,4 +156,12 @@ test("lo guardado es de cada persona, se exporta y se borra con la cuenta", asyn
   assert.equal((await exportarDatos(db, "ana", [])).laboratorios.length, 1);
   await borrarDatosDeCuenta(db, "ana");
   assert.equal((await db`select count(*)::int as n from laboratorio_resultados`)[0].n, 0);
+});
+
+test("los laboratorios Web arman sus bloques desde campos con nombre", () => {
+  const textos = normalizar(formatoDe(labDe("textos-pagina")), { titulo: "T", subtitulo: "S", beneficios: ["a", "b", "c"], pasos: ["1"], sobreMi: "yo", preguntas: [{ pregunta: "¿P?", respuesta: "" }], boton: "B" });
+  assert.deepEqual(textos.bloques.map((b) => b.titulo), ["Título", "Subtítulo", "Tres beneficios", "Cómo funciona", "Sobre mí", "Preguntas frecuentes", "Texto del botón"]);
+  assert.equal(textos.bloques[5].texto, "¿P?\nPor confirmar");
+  assert.equal(normalizar("textosPagina", { titulo: "T" }), null);
+  assert.equal(formatoDe(labDe("mi-contexto")), "bloques");
 });

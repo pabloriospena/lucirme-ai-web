@@ -9,8 +9,8 @@ import { capturar } from "../../lib/medicion.ts";
 import { enVistaPrevia } from "../../data/en-venta.ts";
 import { labDe, labVisible, USOS_POR_DIA, type Laboratorio } from "../../data/laboratorios.ts";
 import {
-  actualizarResultado, avanzadaAlGenerar, devolverUso, guardarResultado, hayLaboratorios, instruccionesDe, leerEntradas, mensajeDe, normalizar,
-  premiarPrimerUso, reservarUso, resultadosDe, sistemaDe, soloAvanzada, tieneAvanzada, tituloDe, usosHoy,
+  actualizarResultado, avanzadaAlGenerar, devolverUso, formatoDe, guardarResultado, hayLaboratorios, instruccionesDe, leerEntradas, mensajeDe, normalizar,
+  premiarPrimerUso, puedeAbrir, reservarUso, resultadosDe, sistemaDe, soloAvanzada, tieneAvanzada, tituloDe, usosHoy,
   type Formato,
 } from "../../lib/laboratorios.ts";
 import { hayIA, pedirIA } from "../../lib/laboratorios-ia.ts";
@@ -33,6 +33,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const previa = enVistaPrevia();
   if (!persona && !previa) return falla("sin-sesion", 401);
   const uid = persona ? await usuarioId(persona) : undefined;
+  if (!previa && !(await puedeAbrir(db, uid, lab))) return falla("bloqueado", 403);
   // En vista previa la parte avanzada queda abierta para poder probarla.
   const avanzada = Boolean(lab.avanzada) && (previa || (uid ? await tieneAvanzada(db, uid, lab) : false));
 
@@ -68,8 +69,8 @@ export const POST: APIRoute = async ({ locals, request }) => {
     entradas = leidas.entradas;
     const instrucciones = await instruccionesDe(db, lab.slug, avanzadaAlGenerar(lab, avanzada));
     if (!instrucciones) return falla("no-disponible", 503);
-    formato = lab.tipo;
-    sistema = sistemaDe(instrucciones, formato);
+    formato = formatoDe(lab);
+    sistema = sistemaDe(instrucciones, formato === "diapositivas" && avanzadaAlGenerar(lab, avanzada) ? "diapositivasCompletas" : formato);
     mensaje = mensajeDe(lab, entradas, await extraDe(db, lab, cuerpo, avanzada, previa));
   } else return falla("no-valido", 400);
 
@@ -104,7 +105,9 @@ const extraDe = async (db: ReturnType<typeof sql>, lab: Laboratorio, cuerpo: any
   }
   if (lab.tipo === "video" && avanzada) {
     const [f] = await db`select secciones, publicado from contenido_pago where slug = 'atajos-visuales'`;
-    if (f && (f.publicado || previa)) return `## Lista de comandos de Atajos visuales\n${JSON.stringify(f.secciones).slice(0, 8000)}`;
+    // Solo los títulos de cada comando: la lista entera no cabe en el pedido.
+    const comandos = (f?.publicado || previa) && Array.isArray(f?.secciones) ? f.secciones.map((s: any) => String(s?.titulo ?? "")).filter((x: string) => x.startsWith("/")) : [];
+    if (comandos.length) return `## Lista de comandos de Atajos visuales\n${comandos.join("\n")}`;
     return "## Lista de comandos de Atajos visuales\nNo hay lista todavía. Deja comando vacío.";
   }
   return "";

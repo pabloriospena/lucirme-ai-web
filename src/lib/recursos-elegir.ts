@@ -40,6 +40,8 @@ export const lineasDePago = (c: Camino): string[] => {
   if (!pagos.length) return [];
   const grupo = GRUPOS[c.slug];
   if (grupo) return [grupo.texto(precioOPronto(grupo.producto))];
+  // El camino Web junta sus pasos de Premium en una línea.
+  if (c.slug === CAMINO_WEB.slug) return [`${pagos.length} pasos más, solo en Premium.`];
   return pagos.map((p) => `${p.titulo}, ${soloPremium(p.slug) ? "solo en Premium" : precioOPronto(p.slug)}.`);
 };
 

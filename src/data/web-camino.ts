@@ -1,13 +1,13 @@
-// Camino Web, 7 pasos. Fuente: Notion, Camino completo. Web, tu página publicada, 7 pasos (9 dic 2026).
-// Pablo pidió publicar el contenido completo el 11 dic 2026. El Paso 2 es el laboratorio Textos de tu página, que se
-// construye en la tarea de laboratorios: hasta entonces la página avisa que abre pronto.
+// Camino Web, 8 pasos, 5 gratis y 3 de Premium. Fuente: Notion, Camino completo. Web, tu página publicada (9 dic 2026) y
+// la decisión del 23 dic 2026 en Configuración de los 6 laboratorios. Pasos 2 y 6 son laboratorios. El texto de los pasos
+// 7 y 8 vive en la base (contenido_pago, mismo slug del paso) porque este repo es público. Aquí solo va su adelanto.
 // Fuera por ahora, porque todavía no existen: la Revisión asíncrona de 19 USD del Paso 5 y la suscripción del Paso 7.
 // Los pasos de Google AI Studio salen de su documentación oficial leída el 9 dic 2026. Los nombres de botones cambian.
 // Ejemplo inventado y marcado.
 import type { PasoGuiadoDatos } from "./paso-guiado.ts";
 
 export const WEB_PORTADA = {
-  promesa: "De una idea a tu página publicada con tu propia dirección, sin saber programar.",
+  promesa: "De una idea a tu página publicada en internet, sin saber programar.",
   necesitas:
     "Cuenta de Google, cuenta gratis de GitHub y cuenta gratis de Vercel. Un dominio propio es opcional y se paga aparte.",
   ejemplo: "María da clases de yoga a domicilio y hoy todo lo maneja por WhatsApp. Es un caso inventado.",
@@ -138,17 +138,16 @@ export const PASOS_WEB: PasoGuiadoDatos[] = [
   {
     numero: 6,
     slug: "web-paso-6",
-    titulo: "Tu propia dirección",
-    lograr: "Tu página en tudominio.com.",
+    titulo: "Laboratorio Revisa tu página publicada",
+    lograr: "Saber qué cambiar en tu página ahora que está publicada.",
+    laboratorio: "Revisa tu página publicada",
+    soloPremium: true,
     secciones: [
       {
-        titulo: "Paso a paso",
-        lista: [
-          "Compra un dominio en el proveedor que prefieras. Tiene costo anual.",
-          "En Vercel abre tu proyecto, Settings y Domains.",
-          "Escribe tu dominio y toca Add.",
-          "Copia los registros que Vercel te muestra en la configuración de DNS de tu proveedor.",
-          "Espera a que Vercel marque el dominio como válido. Puede tardar unas horas.",
+        titulo: "Cómo funciona",
+        parrafos: [
+          "Pegas el texto de tu página y sale qué entiende quien llega, los tres cambios que más ayudan, un título, subtítulo y botón nuevos, una lista para el celular y un prompt para aplicar los cambios en Google AI Studio.",
+          "La IA no abre tu página. Trabaja solo con el texto que pegas.",
         ],
       },
     ],
@@ -156,29 +155,28 @@ export const PASOS_WEB: PasoGuiadoDatos[] = [
   {
     numero: 7,
     slug: "web-paso-7",
+    titulo: "Tu propia dirección",
+    lograr: "Tu página en tudominio.com.",
+    soloPremium: true,
+    adelanto: [
+      "Comprar tu dominio, que tiene un costo anual aparte.",
+      "Conectarlo a tu proyecto en Vercel.",
+      "Comprobar que quedó funcionando.",
+    ],
+    secciones: [],
+  },
+  {
+    numero: 8,
+    slug: "web-paso-8",
     titulo: "Que te lleguen los contactos y medir visitas",
     lograr: "Saber cuánta gente entra y recibir los contactos.",
-    secciones: [
-      {
-        titulo: "Paso a paso",
-        lista: [
-          "Si tu acción es WhatsApp, usa un enlace wa.me con un mensaje ya escrito, por ejemplo Hola María, quiero agendar mi primera clase.",
-          "Si tu acción es dejar el correo, crea un formulario gratis en MailerLite o Google Forms y pídele a AI Studio que lo inserte.",
-          "En Vercel abre tu proyecto, pestaña Analytics, y actívalo para ver visitas.",
-          "Pon el enlace de tu página en tu bio con un UTM por red, por ejemplo tudominio.com?utm_source=instagram.",
-          "Revisa las visitas una vez por semana.",
-        ],
-      },
-      {
-        titulo: "Lista de revisión antes de publicar",
-        lista: [
-          "Se ve bien en celular.",
-          "El botón funciona.",
-          "No hay datos inventados.",
-          "Tiene tu contacto real.",
-        ],
-      },
+    soloPremium: true,
+    adelanto: [
+      "Recibir contactos por WhatsApp o por correo.",
+      "Ver cuántas visitas llegan y desde qué red.",
+      "Revisar tu página con una lista antes de compartirla.",
     ],
+    secciones: [],
   },
 ];
 
