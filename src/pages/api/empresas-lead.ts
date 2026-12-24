@@ -19,6 +19,8 @@ const LANDINGS: Record<string, string> = {
   'aliados': 'Aliados comerciales /aliados · Brief',
   // Página del servicio que se comparte con empresas (23 dic 2026).
   'acompanamiento': 'Acompañamiento en vivo /acompanamiento',
+  // Página de prueba del comparador de cotizaciones de proveedores (24 dic 2026).
+  'comparador': 'Comparador de cotizaciones /comparador-proveedores',
 };
 
 const json = (body: unknown, status = 200) =>
@@ -68,7 +70,8 @@ export const POST: APIRoute = async (ctx) => {
 
     // La cotización pide la casilla de datos (Ley 1581 de 2012). Texto en src/data/autorizacion.ts.
     const pideCotizacion = landing === 'teams-formacion' || landing === 'acompanamiento';
-    if (pideCotizacion && data.autorizo !== true) {
+    const pideComparativo = landing === 'comparador';
+    if ((pideCotizacion || pideComparativo) && data.autorizo !== true) {
       return json({ error: 'Marca la casilla para que podamos escribirte.' }, 400);
     }
 
@@ -137,6 +140,7 @@ export const POST: APIRoute = async (ctx) => {
     }
 
     if (pideCotizacion) await registrarAutorizacion(email, 'cotizacion');
+    if (pideComparativo) await registrarAutorizacion(email, 'comparador');
     if (brief) await registrarAutorizacion(email, 'briefAliado');
 
     return json({ success: true, mailerliteSaved });
