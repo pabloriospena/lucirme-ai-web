@@ -9,7 +9,7 @@ export const CAMINOS_CON_LAB = [
   "presentaciones", "informacion-y-sintesis", "claude", "product-management", "evidencia", "carrera-profesional", "imagenes-y-videos", "web",
   "automatizar", "tus-cifras", "ia-con-cuidado", "reuniones", "asistente-documentos", "marketing", "consulta-a-propuesta", "empresa-lista", "primera-herramienta", "preparar-clases",
   "agentes-en-el-celular", "gemini-trabajo", "chatgpt-bien-usado", "claude-duet", "que-ia-usar", "fotos-con-ia", "videos-capcut", "voz-musica-avatar", "disenos-canva",
-  "certificados-gratis", "ingreso-extra", "portafolio-ia", "ia-y-tu-cargo", "excel-con-ia", "correo-y-agenda", "escribir-sin-sonar-a-ia",
+  "certificados-gratis", "ingreso-extra", "portafolio-ia", "ia-y-tu-cargo", "excel-con-ia", "ingresos-y-egresos", "correo-y-agenda", "escribir-sin-sonar-a-ia",
   "claude-code", "antigravity", "skills", "agentes-desde-cero", "como-funciona-la-ia",
   "que-no-te-enganen", "que-sabe-la-ia-de-ti", "estudiar-para-un-examen", "decisiones-diarias", "que-la-ia-te-recomiende",
 ];

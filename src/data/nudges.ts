@@ -10,7 +10,7 @@ const CONSTRUYE = ["automatizar", "primera-herramienta", "claude-code", "antigra
 const DATOS_PROPIOS = ["claude", "tus-cifras", "consulta-a-propuesta", "primera-herramienta", "excel-con-ia", "correo-y-agenda", "reuniones", "asistente-documentos", "marketing", "gemini-trabajo", "ingresos-y-egresos"];
 const SE_REPITE = ["claude", "chatgpt-bien-usado", "claude-duet", "gemini-trabajo", "correo-y-agenda", "skills", "reuniones", "claude-code", "agentes-en-el-celular"];
 const DAN_PUNTOS = ["presentaciones", "informacion-y-sintesis", "imagenes-y-videos", "carrera-profesional"];
-const PERSONALES = ["fotos-con-ia", "voz-musica-avatar", "que-no-te-enganen", "que-sabe-la-ia-de-ti", "estudiar-para-un-examen", "decisiones-diarias", "certificados-gratis", "ingreso-extra", "carrera-profesional", "como-funciona-la-ia"];
+const PERSONALES = ["fotos-con-ia", "voz-musica-avatar", "que-no-te-enganen", "que-sabe-la-ia-de-ti", "estudiar-para-un-examen", "decisiones-diarias", "certificados-gratis", "ingreso-extra", "carrera-profesional", "como-funciona-la-ia", "ingresos-y-egresos"];
 const SIN_TAREA = ["como-funciona-la-ia", "que-no-te-enganen", "que-sabe-la-ia-de-ti", "estudiar-para-un-examen"];
 
 interface Frase {
@@ -40,7 +40,8 @@ export const FRASES_NUDGE: Frase[] = [
   { texto: "Termina el camino y ten algo que mostrar." },
   { texto: "Un buen resultado fue suerte. Repetirlo es método." },
   { texto: "¿Y si mañana no tuvieras que empezar de cero?" },
-  { texto: "Te falta la parte que casi nadie cuenta en un video corto." },
+  // Fuera: no hay dato que la respalde. Se deja en su puesto para no mover los números.
+  { texto: "Te falta la parte que casi nadie cuenta en un video corto.", solo: [] },
   { texto: "Ya rompiste el hielo. No lo dejes enfriar." },
   { texto: "El siguiente paso es el que vas a querer enseñarle a otros." },
   { texto: "Tienes la idea. Ponle sistema." },
@@ -120,7 +121,7 @@ const NUDGES: Record<string, Nudge> = {
   "estudiar-para-un-examen": { lleva: "llegar al examen con lo que fallabas ya repasado", lab: "Que te pregunte" },
   "decisiones-diarias": { lleva: "decidir después de ver el argumento contrario, con la semana en una sola vista", lab: "Arreglar o comprar" },
   "que-la-ia-te-recomiende": { lleva: "reseñas reales y páginas que responden lo que tus clientes preguntan", lab: "Tres versiones de lo mismo" },
-  "ingresos-y-egresos": { lleva: "una hoja que se llena sola y tus gastos en un tablero con filtros" },
+  "ingresos-y-egresos": { lleva: "una hoja que se llena sola y tus gastos en un tablero con filtros", lab: "La plata que solo cambia de cuenta" },
 };
 
 /** Lo que muestra el bloque de un camino, o undefined si no tiene. */

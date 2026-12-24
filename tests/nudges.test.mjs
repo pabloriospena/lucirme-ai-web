@@ -26,6 +26,7 @@ test("son 40 frases y las condicionadas solo salen donde son ciertas", () => {
   assert.equal(FRASES_NUDGE.length, 40);
   const textos = (c) => frasesDe(c).map((f) => f.texto);
   for (const c of CAMINOS_CON_LAB) assert.ok(frasesDe(c).length >= 20, c);
+  for (const c of CAMINOS_CON_LAB) assert.ok(!frasesDe(c).some((f) => f.numero === 21), c);
   assert.ok(!textos("que-no-te-enganen").includes("Lo que sigue se hace con tus propios datos."));
   assert.ok(!textos("fotos-con-ia").includes("Lo que hoy haces a mano puede llegar solo."));
   assert.ok(textos("automatizar").includes("Lo que hoy haces a mano puede llegar solo."));

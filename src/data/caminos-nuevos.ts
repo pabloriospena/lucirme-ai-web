@@ -11,7 +11,7 @@ import { camino, premium, type CaminoNuevo } from "./caminos-nuevos-base.ts";
 
 export type { CaminoNuevo, Enlace, PasoNuevo } from "./caminos-nuevos-base.ts";
 
-// Publicados con el sí de Pablo del 23 dic 2026.
+// Publicados con el sí de Pablo del 23 y el 24 dic 2026.
 export const CAMINOS_NUEVOS_PUBLICADOS: string[] = [
   "automatizar", "tus-cifras", "ia-con-cuidado", "reuniones", "asistente-documentos",
   "marketing", "consulta-a-propuesta", "empresa-lista", "primera-herramienta", "preparar-clases",
@@ -21,6 +21,7 @@ export const CAMINOS_NUEVOS_PUBLICADOS: string[] = [
   "claude-code", "antigravity", "skills", "agentes-desde-cero", "como-funciona-la-ia",
   "que-no-te-enganen", "que-sabe-la-ia-de-ti",
   "estudiar-para-un-examen", "decisiones-diarias", "que-la-ia-te-recomiende",
+  "ingresos-y-egresos",
 ];
 
 const CAMINOS_DIEZ: CaminoNuevo[] = [

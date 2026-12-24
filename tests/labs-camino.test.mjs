@@ -17,9 +17,9 @@ const base = async () => {
   return { db, usuario };
 };
 
-test("hay un laboratorio por camino, 44, y los 44 están encendidos en producción", () => {
-  assert.equal(CAMINOS_CON_LAB.length, 44);
-  assert.equal(new Set(CAMINOS_CON_LAB).size, 44);
+test("hay un laboratorio por camino, 45, y los 45 están encendidos en producción", () => {
+  assert.equal(CAMINOS_CON_LAB.length, 45);
+  assert.equal(new Set(CAMINOS_CON_LAB).size, 45);
   for (const c of CAMINOS_NUEVOS_PUBLICADOS) assert.ok(CAMINOS_CON_LAB.includes(c), c);
   assert.deepEqual(LABS_CAMINO_PUBLICADOS, CAMINOS_CON_LAB);
   assert.equal(labCaminoVisible("presentaciones"), true);
