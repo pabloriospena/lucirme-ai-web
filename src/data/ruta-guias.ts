@@ -131,7 +131,7 @@ Reglas. No prometas nada que la página no confirme. Si un dato falta, déjalo e
     "Está fijada la fecha de revisión de la adopción, que es el Paso 5.",
   ],
   avisoSinEjemplo:
-    "Esta guía es un método. Todavía no tiene un ejemplo con datos reales y no voy a inventar uno. Lo agrego cuando tenga un lanzamiento que pueda mostrar con permiso.",
+    "Esta guía es un método.",
   casoReal: {
     titulo: "Un caso real: lanzar la comunidad de LuciRMe",
     intro:
@@ -262,6 +262,6 @@ Para la decisión devuelve:
     "Lo aprendido vuelve al Paso 2 como nuevo problema para investigar.",
   ],
   avisoSinEjemplo:
-    "Esta guía es un método. Todavía no tiene un ejemplo con datos reales y no voy a inventar uno. Lo agrego cuando tenga una adopción medida que pueda mostrar con permiso.",
+    "Esta guía es un método.",
   siguiente: { texto: "Volver al Paso 2 · Discovery", href: "/ruta-product/paso-1" },
 };
