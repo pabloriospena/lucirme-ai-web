@@ -184,9 +184,15 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
         <input type="hidden" name="accion" value="generar" />
         {!persona && <p class="text-sm leading-5 text-v2-cuerpo">Vista previa sin cuenta. Puedes probar y nada se guarda.</p>}
         <label class={rotulo}>¿Qué vas a comprar y cuánto?<input class={campo} name="compra" maxlength="500" value={compra} placeholder="1.000 cajas de cartón" /></label>
-        <label class={rotulo}>Tus cotizaciones, de {MIN_ARCHIVOS} a {MAX_ARCHIVOS}
-          <input class="min-h-11 text-sm text-v2-cuerpo" type="file" name="archivos" multiple accept=".pdf,.docx,.xlsx,.xls,.jpg,.jpeg,.png,.webp" />
-        </label>
+        <fieldset class="flex flex-col gap-2">
+          <legend class="mb-1.5 text-sm font-bold text-v2-texto">Tus cotizaciones, de {MIN_ARCHIVOS} a {MAX_ARCHIVOS}</legend>
+          {Array.from({ length: MAX_ARCHIVOS }, (_, i) => (
+            <label class="flex flex-col gap-1 rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 py-2 text-sm font-semibold text-v2-texto">
+              Cotización {i + 1}{i >= MIN_ARCHIVOS && ", opcional"}
+              <input class="min-h-11 w-full text-sm font-normal text-v2-cuerpo" type="file" name="archivos" accept=".pdf,.docx,.xlsx,.xls,.jpg,.jpeg,.png,.webp" />
+            </label>
+          ))}
+        </fieldset>
         <p class="text-sm leading-5 text-v2-cuerpo">PDF, Word, Excel o foto, hasta 4 MB entre todas. Antes de subirlas puedes tapar cuentas bancarias, firmas y datos de personas.</p>
         <CasillaAutorizacion id="comp-autorizo" clave="comparador" />
         <p id="comp-error" class="hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert"></p>
@@ -216,7 +222,7 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
     const form = document.getElementById("comparar") as HTMLFormElement | null;
     form?.addEventListener("submit", (e) => {
       const error = document.getElementById("comp-error")!;
-      const archivos = [...(form.elements.namedItem("archivos") as HTMLInputElement).files!];
+      const archivos = [...form.querySelectorAll<HTMLInputElement>('input[type="file"]')].flatMap((i) => [...i.files!]);
       const falta =
         archivos.length < 2 || archivos.length > 4 ? "Sube de 2 a 4 cotizaciones."
         : archivos.reduce((t, a) => t + a.size, 0) > 4 * 1024 * 1024 ? "Entre todas, las cotizaciones pueden pesar hasta 4 MB."
