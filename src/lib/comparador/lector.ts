@@ -23,11 +23,14 @@ Forma exacta de la respuesta:
 "entrega":{"texto":"","pagina":1},"forma_pago":{"texto":"","pagina":1},"vigencia":{"texto":"","pagina":1},"garantia":{"texto":"","pagina":1},
 "paginas":{"precio":1,"iva":1,"flete":1}}],
 "alertas":[{"archivo":1,"titulo":"","texto":"","pagina":1,"cita":"frase copiada del archivo"}]}
-Una entrada en proveedores por archivo, con su número. Los números van sin puntos de miles ni signo de moneda.
+Una entrada en proveedores por archivo, con su número. Los números van como número de JSON, sin comillas, sin puntos de miles ni signo de moneda.
+Si la cotización escribe cuánto vale el flete, el IVA o un cargo, ese número va en valor. Un flete con valor escrito y sin decir que está incluido es se_suma.
 subtotal es la suma de los productos antes del flete, y antes del IVA cuando el IVA se suma aparte.
 Si la cotización tiene precios por cantidad, usa el precio que aplica a la cantidad que quiere comprar el usuario y cuenta la otra condición en una alerta.
 Los ítems son los que el usuario va a comprar, no las opciones que no pidió.
 alertas son como máximo cinco condiciones que pueden cambiar la decisión, como mínimos de compra, anticipos, plazos, exclusiones o cargos aparte.
+Revisa en cada archivo el anticipo, la vigencia, los precios por cantidad y los cargos aparte.
+En texto explica con tus palabras qué significa para la compra. No repitas la cita.
 Cada alerta lleva una cita copiada letra por letra del archivo.
 Escribe en español claro de Colombia, hablando de tú, solo con puntos, comas y signos de pregunta o admiración en tus frases.`;
 

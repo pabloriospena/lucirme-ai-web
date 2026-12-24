@@ -9,7 +9,16 @@ export interface VistaParcial { proveedores: string[]; filas: Fila[]; ocultas: s
 
 const NO_INDICA = "No indica";
 const texto = (v: unknown, max = 160) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
-const numero = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e13 ? v : null);
+// La IA a veces devuelve el número como texto, por ejemplo "180.000" o "$ 2.100,50".
+const numero = (v: unknown) => {
+  if (typeof v === "string") {
+    const s = v.replace(/COP|[$\s\u00a0]/gi, "");
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) v = Number(s.replace(/\./g, "").replace(",", "."));
+    else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) v = Number(s.replace(/,/g, ""));
+    else if (/^\d+([.,]\d+)?$/.test(s)) v = Number(s.replace(",", "."));
+  }
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e13 ? v : null;
+};
 const lista = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const pagina = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 
@@ -87,7 +96,11 @@ const oferta = (p: any, a: ArchivoLeido, orden: number): Oferta => {
   const declarado = numero(p?.total_declarado);
   const total = base === null ? declarado : base + (iva.valor ?? 0) + (flete.valor ?? 0) + otros;
   const escritas = [...items.map((i) => i.precio ?? i.valor), declarado].filter((n): n is number => n !== null);
-  const condicion = (d: any) => ({ texto: texto(d?.texto) || NO_INDICA, pagina: pagina(d?.pagina) });
+  const condicion = (d: any) => {
+    const t = texto(d?.texto);
+    // Sin dato no hay página que citar.
+    return !t || /^no[ _](lo )?(indica|especifica|dice)$/i.test(t) ? { texto: NO_INDICA, pagina: null } : { texto: t, pagina: pagina(d?.pagina) };
+  };
   return {
     archivo: a,
     nombre: texto(p?.proveedor, 60) || `Cotización ${orden}`,

@@ -71,6 +71,18 @@ test("avisa cuando una cifra no está en la cotización y no arma nada con un so
   assert.equal(armarComparativo({ proveedores: [leido.proveedores[0]] }, archivos), null);
 });
 
+test("entiende números escritos como texto y no cita página cuando no hay dato", async () => {
+  const otro = structuredClone(leido);
+  otro.proveedores[0].flete = { estado: "se_suma", valor: "180.000" };
+  otro.proveedores[0].items[0].precio_unitario = "$ 2.100";
+  otro.proveedores[0].garantia = { texto: "no_indica", pagina: 1 };
+  const c = armarComparativo(otro, await leerArchivos(await tres()));
+  const fila = (n) => c.filas.find((f) => f.concepto === n);
+  assert.equal(fila("Total de la compra").valores[0], "$ 2.679.000");
+  assert.equal(fila("Garantía").valores[0], "No indica");
+  assert.equal(fila("Garantía").fuentes[0], null);
+});
+
 test("sin llave de IA responde con un mensaje que se puede mostrar", async () => {
   const antes = { g: process.env.GEMINI_API_KEY, q: process.env.GROQ_API_KEY };
   delete process.env.GEMINI_API_KEY;
