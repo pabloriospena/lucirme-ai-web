@@ -6,7 +6,8 @@ import { leerBriefAliado } from '../../lib/brief-aliado.ts';
 import { personaDe } from '../../lib/cuenta-peticion.ts';
 import { usuarioId } from '../../lib/progreso-db.ts';
 import { hayBaseDeDatos, sql } from '../../lib/db.ts';
-import { canjearComparativo, devolverComparativo, PUNTOS_COMPARATIVO } from '../../lib/comparador-canje.ts';
+import { CANJE_COMPARATIVO } from '../../lib/comparador-canje.ts';
+import { CANJE_PROPUESTA } from '../../lib/propuesta-canje.ts';
 
 // Leads de las landings /empresas/claude-m y /empresas/claude-l, y de LuciRMe Teams en /empresas.
 // Se guardan en MailerLite en el grupo "Empresas · Landing Claude" (204054484403357208), que se puede
@@ -25,7 +26,15 @@ const LANDINGS: Record<string, string> = {
   'acompanamiento': 'Acompañamiento en vivo /acompanamiento',
   // Página de prueba del comparador de cotizaciones de proveedores (24 dic 2026).
   'comparador': 'Comparador de cotizaciones /comparador-proveedores',
+  // Página de prueba de Propuesta Express (24 dic 2026).
+  'propuesta': 'Propuesta Express /propuesta-express',
 };
+
+// Servicios que se piden desde su página: piden la casilla de datos y se pueden pagar con puntos.
+const SERVICIOS = {
+  comparador: { canje: CANJE_COMPARATIVO, autorizacion: 'comparador' },
+  propuesta: { canje: CANJE_PROPUESTA, autorizacion: 'propuesta' },
+} as const;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -74,8 +83,8 @@ export const POST: APIRoute = async (ctx) => {
 
     // La cotización pide la casilla de datos (Ley 1581 de 2012). Texto en src/data/autorizacion.ts.
     const pideCotizacion = landing === 'teams-formacion' || landing === 'acompanamiento';
-    const pideComparativo = landing === 'comparador';
-    if ((pideCotizacion || pideComparativo) && data.autorizo !== true) {
+    const servicio = SERVICIOS[landing as keyof typeof SERVICIOS];
+    if ((pideCotizacion || servicio) && data.autorizo !== true) {
       return json({ error: 'Marca la casilla para que podamos escribirte.' }, 400);
     }
 
@@ -108,15 +117,15 @@ export const POST: APIRoute = async (ctx) => {
     const cuerpo = { email, fields, groups: [groupId] };
     const hayToken = Boolean(apiToken && apiToken.length > 15 && apiToken !== 'undefined');
 
-    // Comparativo pagado con puntos: se descuentan antes de anotar el pedido y se devuelven si el pedido no queda guardado.
+    // Servicio pagado con puntos: se descuentan antes de anotar el pedido y se devuelven si el pedido no queda guardado.
     let canje: { usuario: string; numero: number; cuenta: string } | undefined;
-    if (pideComparativo && data.pago === 'puntos') {
+    if (servicio && data.pago === 'puntos') {
       const persona = await personaDe(ctx.locals);
       if (!persona) return json({ error: 'Entra a tu cuenta para pagar con puntos.' }, 401);
       if (!hayBaseDeDatos()) return json({ error: NO_SE_GUARDO }, 503);
       const usuario = await usuarioId({ clerkUserId: persona.clerkUserId, email: persona.email });
       const vistos = Number.isInteger(data.vistos) ? (data.vistos as number) : -1;
-      const c = await canjearComparativo(sql(), { id: usuario, clerkUserId: persona.clerkUserId }, vistos);
+      const c = await servicio.canje.canjear(sql(), { id: usuario, clerkUserId: persona.clerkUserId }, vistos);
       if (c.resultado !== 'canjeado') {
         const motivo = c.resultado === 'puntos-insuficientes' ? 'No te alcanzan los puntos.'
           : c.resultado === 'ya-canjeado' ? 'Ya hay un canje hecho. Recarga la página antes de enviar otro.'
@@ -124,7 +133,7 @@ export const POST: APIRoute = async (ctx) => {
         return json({ error: motivo }, 409);
       }
       canje = { usuario, numero: c.numero, cuenta: persona.email };
-      fields.que_quiere_mejorar = `${contexto} | Pagado con ${PUNTOS_COMPARATIVO} puntos, cuenta ${persona.email}, canje ${c.numero}`;
+      fields.que_quiere_mejorar = `${contexto} | Pagado con ${servicio.canje.puntos} puntos, cuenta ${persona.email}, canje ${c.numero}`;
     }
 
     const registro = await registrarFormulario(ctx, {
@@ -134,8 +143,8 @@ export const POST: APIRoute = async (ctx) => {
       detalle: brief ? { ...brief.detalle, ref } : { proceso, rol, tamano, ref, ...(canje ? { pago: 'puntos', cuenta: canje.cuenta, canje: canje.numero } : {}) },
       mailerlite: hayToken ? cuerpo : undefined,
     });
-    if (canje && registro.estado !== 'guardado') {
-      await devolverComparativo(sql(), canje.usuario, canje.numero);
+    if (servicio && canje && registro.estado !== 'guardado') {
+      await servicio.canje.devolver(sql(), canje.usuario, canje.numero);
       return json({ error: NO_SE_GUARDO }, 503);
     }
     if (registro.estado === 'fallo') return json({ error: NO_SE_GUARDO }, 503);
@@ -167,7 +176,7 @@ export const POST: APIRoute = async (ctx) => {
     }
 
     if (pideCotizacion) await registrarAutorizacion(email, 'cotizacion');
-    if (pideComparativo) await registrarAutorizacion(email, 'comparador');
+    if (servicio) await registrarAutorizacion(email, servicio.autorizacion);
     if (brief) await registrarAutorizacion(email, 'briefAliado');
 
     return json({ success: true, mailerliteSaved });
