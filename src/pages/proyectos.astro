@@ -8,6 +8,7 @@ import Progreso from "../components/portal/Progreso.astro";
 import { hayBaseDeDatos, sql } from "../lib/db.ts";
 import { leerPanel } from "../lib/portal.ts";
 import { personaPortal } from "../lib/portal-sesion.ts";
+import { contarNuevas, hayIdeas, RUTA_IDEAS } from "../lib/ideas.ts";
 import { dia, plural, secundario, seccion, titulo } from "../lib/portal-vista.ts";
 import { CLIENTES_A_LA_MEDIDA } from "../lib/proyectos-medida.ts";
 
@@ -17,6 +18,8 @@ if (!hayBaseDeDatos()) return new Response("Proyectos no está disponible", { st
 const panel = await leerPanel(sql(), persona);
 if (!panel) return new Response("No encontrado", { status: 404 });
 
+// Ideas del formulario que faltan por aprobar o rechazar. Si la tabla no está, no se muestra el aviso.
+const ideasNuevas = await hayIdeas(sql()).then((hay) => (hay ? contarNuevas(sql()) : 0)).catch(() => 0);
 const clientes = panel.clientes.filter((c: any) => CLIENTES_A_LA_MEDIDA.has(c.id));
 const proyectos = clientes.flatMap((c: any) => c.proyectos);
 const porRevisar = proyectos.reduce((n: number, p: any) => n + p.porRevisar.length, 0);
@@ -44,6 +47,8 @@ const decisiones = proyectos.reduce((n: number, p: any) => n + p.decisiones.leng
       ))}
     </dl>
   </section>
+
+  <a href={RUTA_IDEAS} class={`${secundario} self-start`}>{ideasNuevas > 0 ? `${plural(ideasNuevas, "idea nueva", "ideas nuevas")} por revisar` : "Ver ideas de proyectos"}</a>
 
   {clientes.length === 0 && <p class="text-v2-cuerpo">Todavía no hay proyectos a la medida.</p>}
   {clientes.map((c: any) => (
