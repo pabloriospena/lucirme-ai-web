@@ -7,7 +7,6 @@ import { personaDe } from '../../lib/cuenta-peticion.ts';
 import { usuarioId } from '../../lib/progreso-db.ts';
 import { hayBaseDeDatos, sql } from '../../lib/db.ts';
 import { CANJE_COMPARATIVO } from '../../lib/comparador-canje.ts';
-import { CANJE_PROPUESTA } from '../../lib/propuesta-canje.ts';
 
 // Leads de las landings /empresas/claude-m y /empresas/claude-l, y de LuciRMe Teams en /empresas.
 // Se guardan en MailerLite en el grupo "Empresas · Landing Claude" (204054484403357208), que se puede
@@ -26,14 +25,11 @@ const LANDINGS: Record<string, string> = {
   'acompanamiento': 'Acompañamiento en vivo /acompanamiento',
   // Página de prueba del comparador de cotizaciones de proveedores (24 dic 2026).
   'comparador': 'Comparador de cotizaciones /comparador-proveedores',
-  // Página de prueba de Propuesta Express (24 dic 2026).
-  'propuesta': 'Propuesta Express /propuesta-express',
 };
 
 // Servicios que se piden desde su página: piden la casilla de datos y se pueden pagar con puntos.
 const SERVICIOS = {
   comparador: { canje: CANJE_COMPARATIVO, autorizacion: 'comparador' },
-  propuesta: { canje: CANJE_PROPUESTA, autorizacion: 'propuesta' },
 } as const;
 
 const json = (body: unknown, status = 200) =>

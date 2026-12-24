@@ -1,35 +1,19 @@
 ---
-// Página de prueba de Propuesta Express (24 dic 2026). Solo página, ejemplo y formulario, como el comparador de proveedores.
-// No hay aplicación: cada propuesta se arma con apoyo de IA, una persona la revisa y se entrega por correo.
-// Se llega por enlace, sin indexar y fuera del menú y del sitemap. La web no cobra, el pago en pesos se acuerda por correo.
-// Precio propuesto, sin aprobar (src/lib/propuesta-canje.ts).
-// El formulario envía a /api/empresas-lead con landing propuesta. Las notas y audios llegan por correo.
-// El ejemplo es inventado y lo dice en la página.
-import CasillaAutorizacion from "../components/v2/CasillaAutorizacion.astro";
+// Portada de Propuesta Express. La herramienta está en /propuesta-express/crear y funciona sola (24 dic 2026).
+// Se llega por enlace, sin indexar y fuera del menú y del sitemap. El ejemplo es inventado y lo dice en la página.
 import LayoutV2 from "../layouts/LayoutV2.astro";
-import { CANJE_PROPUESTA, PRECIO_PROPUESTA, PUNTOS_PROPUESTA } from "../lib/propuesta-canje.ts";
-import { personaDe } from "../lib/cuenta-peticion.ts";
-import { leerSesion, RUTA_ENTRAR } from "../lib/cuenta-v2.ts";
-import { hayBaseDeDatos, sql } from "../lib/db.ts";
-import { usuarioId } from "../lib/progreso-db.ts";
+import { leerSesion } from "../lib/cuenta-v2.ts";
+import { PRECIOS_SERVICIO } from "../lib/autoservicio/cobro.ts";
+import { POR_MES_PLAN } from "../lib/autoservicio/resultados.ts";
+import { PUNTOS_PROPUESTA } from "../lib/propuesta-canje.ts";
 import { condicionInvitados } from "../lib/puntos.ts";
 
-const CORREO = "pablo@lucirme.com";
-const PRECIO = PRECIO_PROPUESTA;
+const pesos = (centavos: number) => `$ ${(centavos / 100).toLocaleString("es-CO")} COP`;
+const PRECIO = pesos(PRECIOS_SERVICIO.propuesta.uno!);
+const PRECIO_MES = pesos(PRECIOS_SERVICIO.propuesta.mes!);
 const PUNTOS = PUNTOS_PROPUESTA.toLocaleString("es-CO", { useGrouping: "always" });
-const persona = await personaDe(Astro.locals).catch(() => undefined);
-let canje: Awaited<ReturnType<typeof CANJE_PROPUESTA.leer>>;
-if (persona && hayBaseDeDatos()) {
-  try {
-    const id = await usuarioId({ clerkUserId: persona.clerkUserId, email: persona.email });
-    canje = await CANJE_PROPUESTA.leer(sql(), { id, clerkUserId: persona.clerkUserId });
-  } catch (e) {
-    console.warn("[propuesta-express] No se pudo leer el saldo", e);
-  }
-}
 const sesion = await leerSesion(Astro);
-const entrar = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent("/propuesta-express#pedir")}`;
-const enlaceCorreo = `mailto:${CORREO}?subject=${encodeURIComponent("Notas para mi propuesta")}`;
+const CREAR = "/propuesta-express/crear";
 
 const notas = "Hablé con la dueña de una panadería. Quiere una página con el menú y un botón para pedir por WhatsApp. Las fotos las pone ella. La necesita en tres semanas. Le dije que queda en 1.800.000, la mitad al empezar. Preguntó si también le manejo el Instagram y le dije que eso no.";
 
@@ -48,28 +32,19 @@ const porConfirmar = [
 const mensaje = "Hola, Marta. Te dejo la propuesta de la página con el menú y los pedidos por WhatsApp. Son tres semanas y 1.800.000, la mitad al empezar. Si te parece bien, esta semana acordamos la fecha de inicio.";
 
 const pasos = [
-  ["Nos cuentas qué vas a proponer", "Llenas el formulario con tus datos, el servicio y para quién es."],
-  ["Envías tus notas", "Por correo. Sirven texto, el chat de WhatsApp, audios o la transcripción de la llamada."],
-  ["Recibes la propuesta", "En un documento que puedes editar, con tu nombre, y el mensaje para enviarla."],
+  ["Pegas tus notas", "El chat de WhatsApp, tus apuntes, la transcripción o un audio de la llamada."],
+  ["Ves el comienzo gratis", "En menos de un minuto aparece el resumen, parte de lo que incluye y lo que falta confirmar."],
+  ["La abres y la envías", "La cambias a tu gusto, la descargas en Word con tu nombre y tu logo y copias el mensaje."],
 ];
 
 const preguntas = [
-  ["¿Cuánto vale?", `Cada propuesta vale ${PRECIO}. Te escribimos para confirmar antes de empezar y nada se cobra sin que lo aceptes.`],
-  ["¿Puedo pagar con puntos?", `Sí, con ${PUNTOS} puntos de tu cuenta. ${condicionInvitados(PUNTOS_PROPUESTA)} Si no podemos hacer tu propuesta, te los devolvemos.`],
-  ["¿Quién arma la propuesta?", "Se arma con apoyo de inteligencia artificial y una persona la revisa antes de enviarla."],
-  ["¿Sale con mi marca?", "Sale con tu nombre y sin la marca de LuciRMe AI. Si envías tu logo, lo ponemos."],
-  ["¿Ustedes ponen el precio de mi servicio?", "No. Se usa el que aparezca en tus notas. Si no aparece, dejamos el espacio para que lo pongas."],
-  ["¿Qué pasa con mis notas y audios?", "Se usan para armar tu propuesta y no se publican. Puedes pedir que los borremos cuando quieras."],
-  ["¿Qué conviene quitar antes de enviarlas?", "Los datos de tu cliente que no hagan falta, como documentos, cuentas bancarias o teléfonos."],
+  ["¿Cuánto vale?", `Cada propuesta completa vale ${PRECIO}. Con el plan del mes haces hasta ${POR_MES_PLAN} propuestas por ${PRECIO_MES}, sin renovación automática.`],
+  ["¿Puedo pagar con puntos?", `Sí, con ${PUNTOS} puntos de tu cuenta. ${condicionInvitados(PUNTOS_PROPUESTA)}`],
+  ["¿Sale con mi marca?", "Sí. Guardas tu nombre, tu contacto y tu logo, y el documento de Word sale con ellos, sin la marca de LuciRMe AI."],
+  ["¿La herramienta pone el precio de mi servicio?", "No. Usa el que aparezca en tus notas. Si no aparece, deja Por definir para que lo completes."],
+  ["¿Qué pasa con mis notas y audios?", "Se usan para armar tu propuesta y no se guardan. Guardamos la propuesta en tu cuenta para que vuelvas a ella."],
+  ["¿Qué conviene quitar antes de pegarlas?", "Los datos de tu cliente que no hagan falta, como documentos, cuentas bancarias o teléfonos."],
 ];
-
-const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
-const h2 = "text-[22px] font-bold text-v2-texto sm:text-[28px]";
-const campo = "min-h-[48px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
-const rotulo = "flex flex-col gap-1.5 text-sm font-bold text-v2-texto";
-const opcion = "flex min-h-11 cursor-pointer items-start gap-3 rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo p-3 text-sm text-v2-texto has-[:disabled]:cursor-default has-[:disabled]:text-v2-suave";
-const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline underline-offset-4";
-const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
 ---
 
 <LayoutV2
@@ -84,12 +59,12 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
     <header class="flex flex-col items-start gap-4 rounded-[32px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-8">
       <p class="text-sm font-semibold text-v2-cuerpo">Propuesta Express, para freelancers y consultores</p>
       <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto sm:text-[44px]">De las notas de tu llamada a una propuesta lista para enviar</h1>
-      <p class="text-lg leading-7 text-v2-texto">Envía tus notas, audios o la transcripción y recibe una propuesta con el alcance, lo que no incluye, el cronograma y el mensaje para enviarla.</p>
+      <p class="text-lg leading-7 text-v2-texto">Pega tus notas o sube un audio y recibe al momento una propuesta con el alcance, lo que no incluye, el cronograma y el mensaje para enviarla.</p>
       <div class="flex flex-wrap items-center gap-3">
-        <a href="#pedir" class={primario}>Pedir mi propuesta</a>
+        <a href={CREAR} class={primario}>Crear mi propuesta</a>
         <a href="#ejemplo" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion underline underline-offset-4">Ver un ejemplo</a>
       </div>
-      <p class="text-sm leading-5 text-v2-cuerpo">Cada propuesta vale {PRECIO} o {PUNTOS} puntos. Es un servicio en prueba y todavía no es una aplicación.</p>
+      <p class="text-sm leading-5 text-v2-cuerpo">Ves el comienzo gratis. La propuesta completa vale {PRECIO} o {PUNTOS} puntos.</p>
     </header>
 
     <section id="ejemplo" aria-labelledby="t-ejemplo" class="flex scroll-mt-24 flex-col gap-4">
@@ -98,7 +73,7 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
         <h2 id="t-ejemplo" class={h2}>De una nota rápida a la propuesta</h2>
       </div>
       <div class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-superficie p-5">
-        <h3 class="text-sm font-bold text-v2-suave">Lo que envías</h3>
+        <h3 class="text-sm font-bold text-v2-suave">Lo que pegas</h3>
         <p class="text-base leading-6 text-v2-texto">{notas}</p>
       </div>
       <article aria-labelledby="t-propuesta" class={`${tarjeta} flex flex-col gap-5`}>
@@ -133,7 +108,7 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
           <p class="text-sm leading-5 text-v2-cuerpo">La mitad al empezar y la mitad al entregar.</p>
         </div>
       </article>
-      <h3 class="text-lg font-bold text-v2-texto">Lo que te avisamos que falta confirmar</h3>
+      <h3 class="text-lg font-bold text-v2-texto">Lo que te avisa que falta confirmar</h3>
       <div class="grid gap-3 md:grid-cols-3">
         {porConfirmar.map(([titulo, texto]) => (
           <article class={`${tarjeta} flex flex-col gap-2 !p-4`}>
@@ -163,54 +138,11 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
       </ol>
     </section>
 
-    <div class="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-start">
-      <section id="pedir" aria-labelledby="t-pedir" class="flex scroll-mt-24 flex-col gap-4">
-        <h2 id="t-pedir" class={h2}>Pide tu propuesta</h2>
-        <p class="text-base leading-6 text-v2-cuerpo">Déjanos tus datos. En el siguiente paso te decimos a dónde enviar las notas.</p>
-        <form id="propuesta" class={`${tarjeta} flex flex-col gap-4`} novalidate>
-          <label class={rotulo}>Tu nombre<input class={campo} name="name" maxlength="120" autocomplete="name" required /></label>
-          <label class={rotulo}>Tu nombre comercial o empresa<input class={campo} name="empresa" maxlength="160" autocomplete="organization" required /></label>
-          <label class={rotulo}>Tu correo<input class={campo} name="email" type="email" maxlength="160" autocomplete="email" required /></label>
-          <label class={rotulo}>WhatsApp, opcional<input class={campo} name="whatsapp" type="tel" maxlength="40" autocomplete="tel" /></label>
-          <label class={rotulo}>¿Qué vas a proponer y a quién?<textarea class={`${campo} min-h-[88px] py-3`} name="proceso" maxlength="700" placeholder="Una página web para una panadería" required></textarea></label>
-          <label class={rotulo}>¿Cómo tienes las notas?
-            <select class={campo} name="formato">
-              <option value="texto o chat de WhatsApp">Texto o chat de WhatsApp</option>
-              <option value="audios">Audios</option>
-              <option value="transcripción de la llamada">Transcripción de la llamada</option>
-              <option value="todavía no hizo la llamada">Todavía no he hecho la llamada</option>
-            </select>
-          </label>
-          <fieldset class="flex flex-col gap-2">
-            <legend class="mb-1.5 text-sm font-bold text-v2-texto">¿Cómo quieres pagar?</legend>
-            <label class={opcion}>
-              <input type="radio" name="pago" value="pesos" checked class="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-v2-accion)]" />
-              <span>{PRECIO}. Lo acordamos por correo.</span>
-            </label>
-            <label class={opcion}>
-              <input type="radio" name="pago" value="puntos" disabled={!canje?.alcanza} class="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-v2-accion)]" />
-              <span>{PUNTOS} puntos de tu cuenta.{canje && ` Tienes ${canje.total.toLocaleString("es-CO", { useGrouping: "always" })}.`}</span>
-            </label>
-            <p class="text-sm leading-5 text-v2-cuerpo">{condicionInvitados(PUNTOS_PROPUESTA)}</p>
-            {!persona && <a href={entrar} class={enlace}>Entrar para pagar con puntos</a>}
-            {canje && !canje.alcanza && (
-              <p class="text-sm font-semibold text-v2-suave">Te faltan {canje.faltan.toLocaleString("es-CO", { useGrouping: "always" })} puntos. <a href="/v2/mi-cuenta#t-invitaciones" class={enlace}>Invitar para sumar puntos</a></p>
-            )}
-            <input type="hidden" name="vistos" value={canje?.vistos ?? 0} />
-          </fieldset>
-          <CasillaAutorizacion id="prop-autorizo" clave="propuesta" />
-          <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
-          <p id="prop-error" class="hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert"></p>
-          <button type="submit" class={`${primario} self-start`}>Pedir mi propuesta</button>
-        </form>
-        <div id="prop-hecho" class={`${tarjeta} hidden flex-col items-start gap-3`} tabindex="-1">
-          <p class="text-lg font-bold text-v2-texto">Listo, recibimos tus datos.</p>
-          <p class="text-base leading-6 text-v2-cuerpo">Ahora envía las notas a <span class="font-bold text-v2-texto">{CORREO}</span> desde el correo que dejaste. Si todavía no has hecho la llamada, envíalas cuando las tengas.</p>
-          <a href={enlaceCorreo} class={primario}>Enviar mis notas</a>
-          <p id="prop-pesos" class="text-sm leading-5 text-v2-cuerpo">La propuesta vale {PRECIO}. Te escribimos para confirmar antes de empezar.</p>
-          <p id="prop-puntos" class="hidden text-sm leading-5 text-v2-cuerpo">Descontamos {PUNTOS} puntos de tu cuenta. Si no podemos hacer tu propuesta, te los devolvemos.</p>
-        </div>
-      </section>
+    <div class={`${tarjeta} flex flex-col items-start gap-3`}>
+      <h2 class={h2}>Prueba con tus notas</h2>
+      <p class="text-base leading-6 text-v2-cuerpo">Ves el comienzo sin pagar y decides si la abres.</p>
+      <a href={CREAR} class={primario}>Crear mi propuesta</a>
+    </div>
 
       <section aria-labelledby="t-preguntas" class="flex flex-col gap-4">
         <h2 id="t-preguntas" class={h2}>Preguntas frecuentes</h2>
@@ -223,53 +155,5 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
           ))}
         </div>
       </section>
-    </div>
   </div>
-
-  <script>
-    const form = document.getElementById("propuesta") as HTMLFormElement;
-    const hecho = document.getElementById("prop-hecho")!;
-    const error = document.getElementById("prop-error")!;
-    const boton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    const campo = (nombre: string) => form.elements.namedItem(nombre) as HTMLInputElement;
-    const mostrarError = (t: string) => { error.textContent = t; error.classList.toggle("hidden", !t); };
-    const REQUERIDOS = [
-      ["name", "Escribe tu nombre."],
-      ["empresa", "Escribe tu nombre comercial o empresa."],
-      ["email", "Escribe un correo electrónico válido."],
-      ["proceso", "Cuéntanos qué vas a proponer."],
-    ];
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const falta = REQUERIDOS.find(([n]) => !campo(n).value.trim() || (n === "email" && !campo(n).validity.valid));
-      if (falta) { mostrarError(falta[1]); campo(falta[0]).focus(); return; }
-      if (!campo("autorizo").checked) { mostrarError("Marca la casilla para que podamos escribirte."); campo("autorizo").focus(); return; }
-      mostrarError("");
-      boton.disabled = true; boton.textContent = "Enviando";
-      try {
-        const { formato, proceso, vistos, ...datos } = Object.fromEntries(new FormData(form)) as Record<string, string>;
-        const conPuntos = datos.pago === "puntos";
-        const ref = new URLSearchParams(location.search).get("ref") || "";
-        const r = await fetch("/api/empresas-lead", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...datos, ref, proceso: `Propone ${proceso.trim()}. Notas en ${formato}.`, landing: "propuesta", autorizo: true, vistos: Number(vistos) }),
-        });
-        const d = await r.json();
-        if (!r.ok || !d.success) { mostrarError(d.error || "No pudimos enviar. Inténtalo de nuevo."); return; }
-        (window as any).posthog?.capture("empresas_lead_submitted", { landing: "propuesta", ref: ref || null });
-        if (conPuntos) {
-          document.getElementById("prop-pesos")!.classList.add("hidden");
-          document.getElementById("prop-puntos")!.classList.remove("hidden");
-        }
-        form.classList.add("hidden"); form.classList.remove("flex");
-        hecho.classList.remove("hidden"); hecho.classList.add("flex");
-        hecho.focus();
-      } catch {
-        mostrarError("No pudimos enviar. Revisa tu conexión e inténtalo de nuevo.");
-      } finally {
-        boton.disabled = false; boton.textContent = "Pedir mi propuesta";
-      }
-    });
-  </script>
 </LayoutV2>
