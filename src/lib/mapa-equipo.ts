@@ -228,9 +228,12 @@ export const leerMapa = async (db: Db, p: Persona, equipoId: string, ahora = new
     areasMiembros: miembros.map((m) => m.area as Area | null).filter((x): x is Area => Boolean(x)),
     alcance, ahora,
   };
+  const [empresa] = await db`select estado from equipo_empresas where equipo_id = ${a.id}`.catch(() => [] as any[]);
   return {
     equipo: a,
     alcance,
+    /** Si su plan ya abre los laboratorios y los pasos de Premium de estos bloques. */
+    incluye: !a.vencido && (!empresa || empresa.estado === "activa"),
     personas: miembros.map((m) => ({ id: m.id as string, nombre: m.nombre as string, area: (m.area as Area | null) ?? undefined })),
     mapa: armarMapa(entrada),
     /** false si las tablas de db/036 no están: se ve el mapa y no se puede cambiar. */
@@ -239,6 +242,23 @@ export const leerMapa = async (db: Db, p: Persona, equipoId: string, ahora = new
 };
 
 const columnas = (m: Mapa) => [m.base, ...m.torres];
+
+/** Los caminos que están en el mapa de un equipo, los mira quien los mire. De aquí sale lo que abre su plan. */
+export const bloquesDelEquipo = async (db: Db, equipoId: string): Promise<Set<string>> => {
+  const [plan, iniciados, guardados] = await Promise.all([
+    db`select datos, estado from equipo_planes where equipo_id = ${equipoId}`.catch(() => [] as any[]),
+    db`select plantilla_slug from equipo_proyectos where equipo_id = ${equipoId}`,
+    db`select bloque, area from equipo_bloques where equipo_id = ${equipoId} and estado = 'en-mapa'`.catch(() => [] as any[]),
+  ]);
+  const mapa = armarMapa({
+    tareas: {},
+    iniciativas: plan[0]?.estado === "aprobado" ? ((plan[0].datos as { iniciativas?: Entrada["iniciativas"] }).iniciativas ?? []) : [],
+    proyectos: iniciados.map((x) => ({ slug: x.plantilla_slug as string, titulo: "", listas: 0, total: 0 })),
+    guardados: guardados.map((g) => ({ bloque: g.bloque as string, area: g.area as Torre, estado: "en-mapa" as const, cambiadoAt: new Date() })),
+    solicitudes: [], areasMiembros: [], alcance: { rol: "lider", vencido: false }, ahora: new Date(),
+  });
+  return new Set(columnas(mapa).flatMap((c) => c.enMapa).map((x) => x.bloque.slug));
+};
 
 const guardar = (db: Db, equipoId: string, miembroId: string, bloque: string, area: Torre, estado: "en-mapa" | "descartado", motivo: string | null) => db`
   insert into equipo_bloques (equipo_id, bloque, area, estado, motivo, miembro_id)

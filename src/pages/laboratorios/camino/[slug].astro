@@ -8,6 +8,7 @@ import { personaDe } from "../../../lib/cuenta-peticion.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { usuarioId } from "../../../lib/progreso-db.ts";
 import { esPremium } from "../../../lib/sesiones.ts";
+import { abreMiEquipo } from "../../../lib/acceso-equipo.ts";
 import { RUTA_ENTRAR } from "../../../lib/cuenta-v2.ts";
 import { enVistaPrevia } from "../../../data/en-venta.ts";
 import { labCaminoVisible, PASOS_LAB, siguienteLab, urlDelCamino, urlDelLab } from "../../../data/labs-camino.ts";
@@ -29,7 +30,8 @@ if (clerkId) {
     if (persona) uid = await usuarioId(persona);
   } catch (e) { console.warn("No se pudo leer la cuenta", e); }
 }
-const abierto = previa ? !Astro.url.searchParams.has("bloqueado") : Boolean(uid && (await esPremium(db, uid)));
+// Con Premium, o porque el camino está en el mapa de su equipo (lib/acceso-equipo.ts).
+const abierto = previa ? !Astro.url.searchParams.has("bloqueado") : Boolean(uid && ((await esPremium(db, uid)) || (await abreMiEquipo(db, Astro.locals, slug))));
 let ficha: Ficha | undefined;
 if (abierto && uid) ficha = await fichaDe(db, uid, slug).catch(() => undefined);
 Astro.response.headers.set("Cache-Control", "private, no-store");

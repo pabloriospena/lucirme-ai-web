@@ -6,6 +6,7 @@ import SeccionDePago from "../../components/v2/SeccionDePago.astro";
 import { idClerk, leerSesion } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { esPremium } from "../../lib/sesiones.ts";
+import { abreMiEquipo } from "../../lib/acceso-equipo.ts";
 import { enVistaPrevia } from "../../data/en-venta.ts";
 import type { SeccionPago } from "../../lib/contenido-md.ts";
 import { pasoWeb, urlPasoWeb, WEB_PORTADA, PASOS_WEB } from "../../data/web-camino.ts";
@@ -34,7 +35,7 @@ if (conTexto) {
       try { clerkId = idClerk(Astro.locals); } catch {}
       if (!previa && clerkId) {
         const [u] = await db`select id from usuarios where clerk_user_id = ${clerkId}`;
-        abierto = Boolean(u) && (await esPremium(db, u.id as string));
+        abierto = (Boolean(u) && (await esPremium(db, u.id as string))) || (await abreMiEquipo(db, Astro.locals, "web"));
       }
       if (abierto) {
         const [f] = await db`select secciones, publicado from contenido_pago where slug = ${paso.slug}`;

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import * as M from "../src/lib/mapa-equipo.ts";
+import * as A from "../src/lib/acceso-equipo.ts";
 import { bloques, DE_TODOS, IA_BLOQUE, loQueNombra, PLANTILLA_BLOQUE } from "../src/data/mapa-bloques.ts";
 import { demoMapa, leerMapaDemo } from "../src/data/equipo-demo.ts";
 
@@ -144,4 +145,59 @@ test("el equipo de ejemplo arma su mapa y la cookie se limpia", () => {
   assert.ok(v.mapa.total >= 6);
   assert.deepEqual(leerMapaDemo("no es json"), { en: [], no: [], sol: [] });
   assert.deepEqual(leerMapaDemo(JSON.stringify({ en: [["x", "otra"]], sol: [{ id: 1 }] })), { en: [], no: [], sol: [] });
+});
+
+// Acceso a laboratorios y pasos de Premium por el plan de la empresa.
+const activar = (db, a, hasta = "2099-01-01") => db`
+  insert into equipo_empresas (equipo_id, creada_por, personas, pais, estado) values (${a}, ${LIA.email}, 3, 'Colombia', 'activa')`;
+
+test("un equipo abre solo los caminos de su mapa", async () => {
+  const { db, a } = await preparar();
+  await activar(db, a);
+  // El de su plan aprobado sí, uno que solo está sugerido no.
+  assert.equal(await A.incluidoPorEquipo(db, VERA.email, "consulta-a-propuesta"), true);
+  assert.equal(await A.incluidoPorEquipo(db, RAUL.email, "consulta-a-propuesta"), true, "la torre de otra área también es del mapa");
+  assert.equal(await A.incluidoPorEquipo(db, VERA.email, "reuniones"), false);
+  await M.agregarBloque(db, LIA, a, "reuniones");
+  assert.equal(await A.incluidoPorEquipo(db, VERA.email, "reuniones"), true);
+  await M.quitarBloque(db, LIA, a, "reuniones");
+  assert.equal(await A.incluidoPorEquipo(db, VERA.email, "reuniones"), false);
+  assert.equal(await A.incluidoPorEquipo(db, VERA.email.toUpperCase(), "consulta-a-propuesta"), true);
+});
+
+test("fuera del equipo no entra nadie, y quien sale deja de entrar", async () => {
+  const { db, a } = await preparar();
+  await activar(db, a);
+  assert.equal(await A.incluidoPorEquipo(db, OTRA.email, "consulta-a-propuesta"), false);
+  assert.equal(await A.incluidoPorEquipo(db, "nadie@x.co", "consulta-a-propuesta"), false);
+  await db`update equipo_miembros set archivado_at = now() where email = ${VERA.email}`;
+  assert.equal(await A.incluidoPorEquipo(db, VERA.email, "consulta-a-propuesta"), false);
+  await db`update equipos set archivado_at = now() where id = ${a}`;
+  assert.equal(await A.incluidoPorEquipo(db, LIA.email, "consulta-a-propuesta"), false);
+});
+
+test("una empresa en prueba o con el acceso vencido no abre nada", async () => {
+  const { db, a } = await preparar();
+  await db`insert into equipo_empresas (equipo_id, creada_por, personas, pais) values (${a}, ${LIA.email}, 3, 'Colombia')`;
+  assert.equal(await A.incluidoPorEquipo(db, LIA.email, "consulta-a-propuesta"), false);
+  assert.equal((await M.leerMapa(db, LIA, a)).incluye, false);
+  await db`update equipo_empresas set estado = 'activa' where equipo_id = ${a}`;
+  assert.equal(await A.incluidoPorEquipo(db, LIA.email, "consulta-a-propuesta"), true);
+  assert.equal((await M.leerMapa(db, LIA, a)).incluye, true);
+  await db`update equipos set acceso_hasta = '2020-01-01' where id = ${a}`;
+  assert.equal(await A.incluidoPorEquipo(db, LIA.email, "consulta-a-propuesta"), false);
+});
+
+test("un equipo creado a mano abre los de su proyecto guiado, y un plan en borrador no abre nada", async () => {
+  const { db, a } = await preparar({ plan: "borrador" });
+  assert.equal(await A.incluidoPorEquipo(db, LIA.email, "consulta-a-propuesta"), false);
+  assert.equal(await A.incluidoPorEquipo(db, LIA.email, "claude"), false);
+  await db`insert into equipo_plantillas (slug, titulo, intro, tareas) values ('base-y-contexto-claude', 'Base', '', '[]'::jsonb)`;
+  await db`insert into equipo_proyectos (equipo_id, plantilla_slug, titulo, tareas) values (${a}, 'base-y-contexto-claude', 'Base', '[]'::jsonb)`;
+  assert.equal(await A.incluidoPorEquipo(db, LIA.email, "claude"), true);
+});
+
+test("sin las tablas nuevas el plan y los proyectos siguen abriendo", async () => {
+  const { db, a } = await preparar({ tablas: false });
+  assert.equal(await A.incluidoPorEquipo(db, LIA.email, "consulta-a-propuesta"), true);
 });

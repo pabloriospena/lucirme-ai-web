@@ -3,6 +3,7 @@
 // Entra con cuenta. En vista previa se puede probar sin cuenta, con la parte avanzada abierta (?bloqueado=1 muestra el candado).
 import { idClerk } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { abreMiEquipo } from "../../lib/acceso-equipo.ts";
 import { hayLaboratorios, puedeAbrir, resultadosDe, tieneAvanzada, usosHoy } from "../../lib/laboratorios.ts";
 import { entregable, enVistaPrevia } from "../../data/en-venta.ts";
 import { canjeDisponible, condicionInvitados, costoDe } from "../../lib/puntos.ts";
@@ -33,7 +34,7 @@ if (hayBaseDeDatos()) {
       if (u) {
         if (!previa) {
           desbloqueada = await tieneAvanzada(db, u.id, lab);
-          cerrado = !(await puedeAbrir(db, u.id, lab));
+          cerrado = !(await puedeAbrir(db, u.id, lab)) && !(lab.soloPremium && (await abreMiEquipo(db, Astro.locals, lab.camino)));
         }
         guardados = (await resultadosDe(db, u.id, lab.slug)).map((f) => ({ id: f.id, titulo: f.titulo, resultado: f.resultado }));
         quedan = Math.max(0, USOS_POR_DIA - (await usosHoy(db, u.id, lab.slug)));

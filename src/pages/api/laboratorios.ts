@@ -1,6 +1,7 @@
 // Laboratorios: generar, comparar lo guardado (parte avanzada) y guardar lo editado.
 // En producción exige cuenta y aplica el límite diario. En vista previa se puede probar sin cuenta y nada queda guardado.
 import type { APIRoute } from "astro";
+import { abreMiEquipo } from "../../lib/acceso-equipo.ts";
 import { json, personaDe } from "../../lib/cuenta-peticion.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { usuarioId } from "../../lib/progreso-db.ts";
@@ -33,7 +34,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const previa = enVistaPrevia();
   if (!persona && !previa) return falla("sin-sesion", 401);
   const uid = persona ? await usuarioId(persona) : undefined;
-  if (!previa && !(await puedeAbrir(db, uid, lab))) return falla("bloqueado", 403);
+  if (!previa && !(await puedeAbrir(db, uid, lab)) && !(lab.soloPremium && (await abreMiEquipo(db, locals, lab.camino)))) return falla("bloqueado", 403);
   // En vista previa la parte avanzada queda abierta para poder probarla.
   const avanzada = Boolean(lab.avanzada) && (previa || (uid ? await tieneAvanzada(db, uid, lab) : false));
 

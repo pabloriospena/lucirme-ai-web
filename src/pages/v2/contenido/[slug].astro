@@ -8,7 +8,8 @@ import { canjeDisponible, costoDe, faltan, leerSaldo } from "../../../lib/puntos
 import ContadorPuntos from "../../../components/v2/ContadorPuntos.astro";
 import BotonCanje from "../../../components/v2/BotonCanje.astro";
 import { ARCHIVOS_PAGO } from "../../../lib/pagos/archivos-pago.ts";
-import { entregable } from "../../../data/en-venta.ts";
+import { entregable, soloPremium } from "../../../data/en-venta.ts";
+import { abreMiEquipo } from "../../../lib/acceso-equipo.ts";
 import { CAMINOS_PAGO } from "../../../data/caminos-pago.ts";
 import { personaDe } from "../../../lib/cuenta-peticion.ts";
 import { esAdminVerificado } from "../../../lib/admin-verificado.ts";
@@ -45,6 +46,8 @@ if (!conAcceso) {
     conAcceso = Boolean(f[0]);
   }
 }
+// El curso de presentaciones es el paso de Premium del camino Presentaciones: entra quien lo tiene por su equipo.
+if (!conAcceso && id && soloPremium(slug)) conAcceso = await abreMiEquipo(db, Astro.locals, "presentaciones");
 const costo = canjeDisponible(slug) ? costoDe(slug) : undefined;
 const saldo = !conAcceso && costo && id ? await leerSaldo(db, id) : undefined;
 // Lo demás que abre el mismo camino, para que quien pagó lo encuentre.

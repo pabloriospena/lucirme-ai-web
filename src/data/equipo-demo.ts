@@ -174,6 +174,7 @@ export const demoMapa = (rol: RolDemo, g: GuardadoDemo) => {
     alcance: { rol, area, vencido: false },
     personas: equipo.miembros.map((m) => ({ id: m.id, nombre: m.nombre, area: (AREAS_DEMO[m.id] ?? undefined) as Area | undefined })),
     mapa,
+    incluye: true,
     guarda: true,
   };
 };
