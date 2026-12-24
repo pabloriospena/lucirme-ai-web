@@ -15,11 +15,11 @@ test("el primer paso y lo de Premium no piden cuenta", () => {
 test("caminos anteriores y rutas", () => {
   for (const r of [
     "/camino/presentaciones/paso-2", "/camino/carrera-profesional/paso-7", "/camino/imagenes-y-videos/paso-8", "/camino/informacion-y-sintesis/paso-2",
-    "/ruta-claude/paso-2", "/ruta-claude/paso-4", "/ruta-product/paso-2", "/ruta-product/paso-3/guia-lanzamiento", "/ruta-web/paso-5",
+    "/ruta-claude/paso-2", "/ruta-claude/paso-4", "/ruta-product/paso-1", "/ruta-product/paso-1/ejemplo-discovery", "/ruta-product/paso-2", "/ruta-product/paso-3/guia-lanzamiento", "/ruta-web/paso-5",
   ]) assert.ok(pideCuenta(r), r);
   for (const r of [
     "/camino/presentaciones/paso-1", "/ruta-claude", "/ruta-claude/paso-0", "/ruta-claude/paso-1", "/ruta-claude/paso-5", "/ruta-claude/paso-7",
-    "/ruta-evidencia/paso-2", "/ruta-product/paso-0/intro", "/ruta-product/paso-1", "/ruta-web/paso-1", "/ruta-web/paso-6", "/camino/no-existe/paso-2", "/v2/entrar",
+    "/ruta-evidencia/paso-2", "/ruta-product/paso-0", "/ruta-product/paso-0/intro", "/ruta-web/paso-1", "/ruta-web/paso-6", "/camino/no-existe/paso-2", "/v2/entrar",
   ]) assert.ok(!pideCuenta(r), r);
 });
 

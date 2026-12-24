@@ -18,7 +18,11 @@ export type EventoMedicion =
   // prueba_error_formulario se miden en el navegador.
   // Comparador de cotizaciones que funciona solo (24 dic 2026).
   | "comparativo_generado" | "comparativo_abierto"
+  // Compras confirmadas por el aviso del proveedor (pagos/medir-compra.ts).
+  | "compra_confirmada"
   | "prueba_empezada" | "prueba_enviada" | "prueba_validada" | "prueba_anulada" | "prueba_aviso_inscrito";
+
+import { visita } from "./visita.ts";
 
 const CLAVE_PUBLICA = "phc_kSyqfd9vkMePJjoH95yV9oPupWgV3de8zftzZLPtzzM7";
 const DESTINO = "https://us.i.posthog.com/capture/";
@@ -29,12 +33,23 @@ const esInterno = (correo?: string) => {
   return lista.includes(correo.toLowerCase());
 };
 
+// PostHog marca como bot un evento sin navegador, salvo que venga de una librería de servidor. Con $lib
+// posthog-node los eventos del servidor no quedan escondidos por el filtro de bots (Reglas, sección 4).
+const DE_SERVIDOR = { $host: "lucirme.com", $lib: "posthog-node", origen_evento: "servidor" };
+
 /** Arma el cuerpo del evento. Aparte para poder probarlo sin red. */
+// Al crear la cuenta: con qué UTM llegó y desde qué paso la pidió.
+const deRegistro = (evento: EventoMedicion) => {
+  if (evento !== "registro_cuenta") return {};
+  const { interno, ...datos } = visita.getStore() ?? {};
+  return datos;
+};
+
 export const cuerpoDeEvento = (evento: EventoMedicion, idCuenta: string, props: Record<string, unknown> = {}, correo?: string) => ({
   api_key: CLAVE_PUBLICA,
   event: evento,
   distinct_id: idCuenta,
-  properties: { $host: "lucirme.com", interno: esInterno(correo), origen_evento: "servidor", ...props },
+  properties: { ...DE_SERVIDOR, interno: esInterno(correo) || Boolean(visita.getStore()?.interno), ...deRegistro(evento), ...props },
 });
 
 export const medicionActiva = () => process.env.VERCEL_ENV === "production" || process.env.MEDICION_FORZAR === "1";
@@ -67,7 +82,7 @@ export const cuerpoDeEventoTeams = (evento: EventoTeams, equipoId: string, props
   event: evento,
   distinct_id: `teams_${equipoId}`,
   properties: {
-    $host: "lucirme.com", interno: esInterno(correo), origen_evento: "servidor", producto: "teams", $groups: { empresa: equipoId }, ...props,
+    ...DE_SERVIDOR, interno: esInterno(correo) || Boolean(visita.getStore()?.interno), producto: "teams", $groups: { empresa: equipoId }, ...props,
   },
 });
 

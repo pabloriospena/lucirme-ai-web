@@ -5,6 +5,7 @@ import { hotmart } from "./hotmart.ts";
 import { polar } from "./polar.ts";
 import { wompi } from "./wompi.ts";
 import { PRODUCTOS } from "./productos.ts";
+import { compraRegistrada, medirCompra } from "./medir-compra.ts";
 import { aplicarPagoComparopoliza, esReferenciaComparopoliza } from "./comparopoliza.ts";
 import { aplicarPagoPatrocinio, esReferenciaPatrocinio } from "../patrocinios.ts";
 import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTeams, type AlAplicar } from "../pagos-teams.ts";
@@ -74,5 +75,8 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   const lista = PRODUCTOS[proveedor.id] ?? {};
   const producto = Object.hasOwn(lista, evento.productoId) ? lista[evento.productoId] : undefined;
   if (!producto) return json({ ok: true, ignorado: "producto-sin-contenido" });
-  return json({ ok: true, estado: await aplicarEvento(sql(), proveedor.id, evento, producto), premium });
+  const yaEstaba = await compraRegistrada(sql(), proveedor.id, evento, producto.slug);
+  const estado = await aplicarEvento(sql(), proveedor.id, evento, producto);
+  await medirCompra(sql(), { proveedor: proveedor.id, evento, slug: producto.slug, cuerpo, estado, yaEstaba, premium });
+  return json({ ok: true, estado, premium });
 };

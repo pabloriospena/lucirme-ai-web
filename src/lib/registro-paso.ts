@@ -4,8 +4,9 @@ import { caminoNuevoPorSlug, nuevoVisible } from "../data/caminos-nuevos.ts";
 import { pasoWeb } from "../data/web-camino.ts";
 
 const ANTERIORES = ["presentaciones", "informacion-y-sintesis", "imagenes-y-videos", "carrera-profesional"];
-// En Claude y Product los pasos gratis llegan hasta el 4. Las guías que cuelgan de un paso van con su paso.
-const RUTAS = /^\/ruta-(claude\/paso-[2-4]|product\/paso-[2-4](\/.+)?)$/;
+// En Claude y Product los pasos gratis llegan hasta paso-4. Las guías que cuelgan de un paso van con su paso.
+// Product numera en pantalla desde 1 en paso-0, así que paso-1 ya es su Paso 2.
+const RUTAS = /^\/ruta-(claude\/paso-[2-4]|product\/paso-[1-4](\/.+)?)$/;
 
 export const pideCuenta = (pathname: string): boolean => {
   if (RUTAS.test(pathname)) return true;

@@ -25,6 +25,9 @@ const seguir = crear && q.has("seguir");
 const titulo = seguir ? "Regístrate gratis para continuar" : crear ? "Crea tu cuenta gratis" : "Entra a LuciRMe AI";
 const vuelta = pedido ? `redirect_url=${encodeURIComponent(destino)}` : "";
 const urlEntrar = `/v2/entrar${vuelta ? `?${vuelta}` : ""}`;
+// Desde qué página se pidió la cuenta, para registro_cuenta y para que la cuenta se anote al volver.
+const desdePaso = datosDePaso(destino);
+if (crear) Astro.cookies.set(COOKIE_REGISTRO, destino.split("?")[0], { path: "/", maxAge: 60 * 60 * 24, sameSite: "lax", secure: Astro.url.protocol === "https:" });
 const urlCrear = `/v2/entrar?crear=1${vuelta ? `&${vuelta}` : ""}`;
 
 const SignInV2 = SignIn as any;
@@ -39,7 +42,7 @@ const apariencia = { variables: { colorPrimary: "#00786f" } };
       <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">{titulo}</h1>
       <p class="text-base leading-6 text-v2-cuerpo">Con Google o con un código que llega a tu correo.</p>
     </div>
-    <div class="flex w-full flex-col items-center" data-ingreso>
+    <div class="flex w-full flex-col items-center" data-ingreso data-registro={crear ? "si" : undefined} data-camino={desdePaso?.camino} data-paso={desdePaso?.paso}>
       <p data-cargando role="status" class="flex min-h-[320px] items-center gap-3 text-base text-v2-cuerpo">
         <svg class="h-6 w-6 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
         Cargando el ingreso
@@ -52,10 +55,20 @@ const apariencia = { variables: { colorPrimary: "#00786f" } };
     <p class="max-w-[480px] text-center text-sm leading-6 text-v2-cuerpo">Si vienes por tu equipo, usa el correo que agregó el administrador de tu equipo.</p>
   </main>
   {seguir && (
-    <script is:inline define:vars={{ destino }}>
-      if (window.posthog) window.posthog.capture("muro_registro_visto", { destino: destino.split("?")[0] });
+    <script is:inline define:vars={{ destino, desdePaso }}>
+      if (window.posthog) window.posthog.capture("muro_registro_visto", { destino: destino.split("?")[0], camino: desdePaso && desdePaso.camino, paso: desdePaso && desdePaso.paso });
     </script>
   )}
+  <script>
+    import { escucharRegistro } from "../../scripts/registro-iniciado.js";
+    const caja = document.querySelector<HTMLElement>("[data-ingreso][data-registro]");
+    if (caja) {
+      escucharRegistro(caja, (metodo: string) => {
+        const { camino, paso } = caja.dataset;
+        (window as any).posthog?.capture("registro_iniciado", { metodo, camino, paso: paso ? Number(paso) : undefined }, { transport: "sendBeacon" });
+      });
+    }
+  </script>
 </LayoutV2>
 
 <style is:global>

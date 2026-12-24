@@ -2,8 +2,10 @@ import { clerkMiddleware } from "@clerk/astro/server";
 import { esPaginaDeCliente, puedeVerPagina } from "./lib/acceso-clientes.ts";
 import { personaPortal } from "./lib/portal-sesion.ts";
 import { sql, hayBaseDeDatos } from "./lib/db.ts";
-import { COOKIE_UTM, VIDA_COOKIE_UTM, utmACookie, utmDeParametros } from "./lib/utm.ts";
+import { COOKIE_UTM, VIDA_COOKIE_UTM, utmACookie, utmDeCookie, utmDeParametros } from "./lib/utm.ts";
 import { pideCuenta, urlRegistro } from "./lib/registro-paso.ts";
+import { datosDePaso } from "./lib/paso-info.ts";
+import { COOKIE_INTERNO, COOKIE_REGISTRO, visita } from "./lib/visita.ts";
 
 // Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
 // porque en Vercel el middleware responde 404 cuando la ruta no existe.
@@ -64,6 +66,27 @@ const guardarUtm = (context, url) => {
   if (utm) context.cookies.set(COOKIE_UTM, utmACookie(utm), { path: "/", maxAge: VIDA_COOKIE_UTM, sameSite: "lax", secure: url.protocol === "https:" });
 };
 
+// Navegadores del equipo: se marcan una vez con ?interno=1 y se quitan con ?interno=0. Sin ciudad ni correo.
+const guardarInterno = (context, url) => {
+  const marca = url.searchParams.get("interno");
+  if (marca === "1") context.cookies.set(COOKIE_INTERNO, "1", { path: "/", maxAge: 60 * 60 * 24 * 400, sameSite: "lax", secure: url.protocol === "https:" });
+  if (marca === "0") context.cookies.delete(COOKIE_INTERNO, { path: "/" });
+};
+
+// Lo que medicion.ts necesita de la visita para sus eventos.
+const datosDeVisita = (context) => {
+  const url = new URL(context.request.url);
+  const utm = utmDeCookie(context.cookies.get(COOKIE_UTM)?.value) ?? utmDeParametros(url.searchParams) ?? {};
+  const desde = datosDePaso(context.cookies.get(COOKIE_REGISTRO)?.value ?? "");
+  return {
+    interno: context.cookies.get(COOKIE_INTERNO)?.value === "1",
+    ...(utm.source && { utm_source: utm.source }),
+    ...(utm.medium && { utm_medium: utm.medium }),
+    ...(utm.campaign && { utm_campaign: utm.campaign }),
+    ...(desde && { camino: desde.camino, paso: desde.paso }),
+  };
+};
+
 const isPrivate = (pathname) =>
   PRIVATE_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
   PRIVATE_EXACT.includes(pathname);
@@ -105,7 +128,7 @@ const withRobotsHeader = async (pathname, run) => {
   return response;
 };
 
-export const onRequest = (context, next) => {
+const atender = (context, next) => {
   const url = new URL(context.request.url);
   const pathname = url.pathname.replace(/(.)\/+$/, "$1");
 
@@ -118,6 +141,7 @@ export const onRequest = (context, next) => {
 
   guardarInvitacion(context, url);
   guardarUtm(context, url);
+  guardarInterno(context, url);
 
   const publishableKey = import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
   const secretKey = import.meta.env.CLERK_SECRET_KEY || process.env.CLERK_SECRET_KEY;
@@ -137,3 +161,5 @@ export const onRequest = (context, next) => {
       : clerkMiddleware();
   return withRobotsHeader(pathname, () => clerk(context, next));
 };
+
+export const onRequest = (context, next) => visita.run(datosDeVisita(context), () => atender(context, next));
