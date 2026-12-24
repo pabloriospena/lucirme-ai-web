@@ -1,0 +1,211 @@
+---
+// Página de prueba del comparador de cotizaciones de proveedores (24 dic 2026). Solo página, ejemplo y formulario.
+// La aplicación se construye si en dos semanas 10 empresas mandan cotizaciones y 3 pagan un comparativo hecho
+// (Notion, Plataforma, comunidad y microsaas). Se llega por enlace, sin indexar y fuera del menú y del sitemap.
+// Sin precios, porque el producto todavía no está en la sección 3 de las Reglas.
+// El formulario envía a /api/empresas-lead con landing comparador. Las cotizaciones llegan por correo.
+// El ejemplo es inventado y lo dice en la página.
+import CasillaAutorizacion from "../components/v2/CasillaAutorizacion.astro";
+import LayoutV2 from "../layouts/LayoutV2.astro";
+
+const CORREO = "pablo@lucirme.com";
+const enlaceCorreo = `mailto:${CORREO}?subject=${encodeURIComponent("Cotizaciones para comparar")}`;
+
+const proveedores = ["Proveedor A", "Proveedor B", "Proveedor C"];
+// [concepto, valores, destacada]
+const filas: [string, string[], boolean?][] = [
+  ["Precio por caja que dice la cotización", ["$ 2.100", "$ 2.450", "$ 2.200"]],
+  ["Precio por caja al comprar 1.000", ["$ 2.100", "$ 2.450", "$ 2.480"]],
+  ["IVA", ["Se suma el 19 %", "Incluido", "Incluido"]],
+  ["Flete", ["$ 180.000", "Incluido", "$ 150.000"]],
+  ["Total de la compra", ["$ 2.679.000", "$ 2.450.000", "$ 2.630.000"], true],
+  ["Entrega", ["15 días hábiles", "8 días hábiles", "10 días hábiles"]],
+  ["Forma de pago", ["Todo por adelantado", "Mitad al pedir y mitad al recibir", "A 30 días"]],
+  ["La oferta vence en", ["8 días", "30 días", "15 días"]],
+];
+
+const alertas = [
+  ["El precio más bajo termina siendo el total más alto", "La cotización A no incluye IVA ni flete en el precio por caja.", "Cotización A, página 2"],
+  ["El descuento pide el doble de cantidad", "El precio de $ 2.200 aplica desde 2.000 cajas. Para 1.000 cajas la caja vale $ 2.480.", "Cotización C, página 3"],
+  ["Poco tiempo y todo el pago antes", "La oferta A vence en 8 días y pide el valor completo antes de despachar.", "Cotización A, página 1"],
+];
+
+const pasos = [
+  ["Nos cuentas qué vas a comprar", "Llenas el formulario con tus datos y lo que estás cotizando."],
+  ["Envías las cotizaciones", "De 2 a 4, por correo. Sirven PDF, Word, Excel o una foto que se lea bien."],
+  ["Recibes el comparativo", "La tabla con el total de cada proveedor y lo que conviene revisar, con la página donde está."],
+];
+
+const preguntas = [
+  ["¿Cuánto vale?", "Te decimos el valor antes de empezar. Nada se cobra sin que lo aceptes."],
+  ["¿Quién arma el comparativo?", "Se arma con apoyo de inteligencia artificial y una persona lo revisa antes de enviarlo."],
+  ["¿Qué pasa con mis cotizaciones?", "Se usan para armar tu comparativo y no se publican. Puedes pedir que las borremos cuando quieras."],
+  ["¿Qué puedo quitar antes de enviarlas?", "Puedes tapar cuentas bancarias, firmas y datos de personas. Para comparar no hacen falta."],
+  ["¿La IA decide por mí?", "No. El comparativo te muestra las diferencias y tú decides. Revisa los datos contra la cotización original."],
+];
+
+const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const h2 = "text-[22px] font-bold text-v2-texto sm:text-[28px]";
+const campo = "min-h-[48px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
+const rotulo = "flex flex-col gap-1.5 text-sm font-bold text-v2-texto";
+const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+---
+
+<LayoutV2
+  title="Comparador de cotizaciones de proveedores | LuciRMe AI"
+  description="Envía las cotizaciones de tus proveedores y recibe una tabla con el total de cada una y las condiciones que conviene revisar."
+  noindex
+  sinAvance
+  sinChat
+>
+  <div class="mx-auto flex w-full max-w-[960px] flex-col gap-10 px-4 py-6 sm:px-8">
+    <header class="flex flex-col items-start gap-4 rounded-[32px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-8">
+      <p class="text-sm font-semibold text-v2-cuerpo">Para quienes compran en una pyme</p>
+      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto sm:text-[44px]">Compara las cotizaciones de tus proveedores antes de decidir</h1>
+      <p class="text-lg leading-7 text-v2-texto">Envía de 2 a 4 cotizaciones y recibe una tabla con el total de cada una, las condiciones lado a lado y lo que conviene revisar.</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href="#pedir" class={primario}>Pedir mi comparativo</a>
+        <a href="#ejemplo" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion underline underline-offset-4">Ver un ejemplo</a>
+      </div>
+      <p class="text-sm leading-5 text-v2-cuerpo">Es un servicio en prueba. Todavía no es una aplicación.</p>
+    </header>
+
+    <section id="ejemplo" aria-labelledby="t-ejemplo" class="flex scroll-mt-24 flex-col gap-4">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Ejemplo con datos inventados</p>
+        <h2 id="t-ejemplo" class={h2}>Tres cotizaciones por 1.000 cajas de cartón</h2>
+      </div>
+      <div class="overflow-x-auto rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo" tabindex="0" role="region" aria-labelledby="t-ejemplo">
+        <table class="w-full min-w-[560px] border-collapse text-left text-sm">
+          <thead>
+            <tr class="bg-v2-superficie">
+              <th scope="col" class="sticky left-0 w-[30%] bg-v2-superficie p-3 font-bold text-v2-texto">Qué se compara</th>
+              {proveedores.map((p) => <th scope="col" class="p-3 font-bold text-v2-texto">{p}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(([concepto, valores, destacada]) => (
+              <tr class={`border-t-[0.8px] border-v2-borde ${destacada ? "bg-v2-marca-tinte" : ""}`}>
+                <th scope="row" class={`sticky left-0 p-3 font-semibold text-v2-texto ${destacada ? "bg-v2-marca-tinte" : "bg-v2-fondo"}`}>{concepto}</th>
+                {valores.map((v) => <td class={`p-3 align-top text-v2-texto ${destacada ? "text-base font-bold" : ""}`}>{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="text-sm text-v2-suave sm:hidden">Desliza la tabla para ver los tres proveedores.</p>
+      <h3 class="text-lg font-bold text-v2-texto">Para revisar antes de decidir</h3>
+      <div class="grid gap-3 md:grid-cols-3">
+        {alertas.map(([titulo, texto, fuente]) => (
+          <article class={`${tarjeta} flex flex-col gap-2 !p-4`}>
+            <h4 class="text-base font-bold text-v2-texto">{titulo}</h4>
+            <p class="text-sm leading-5 text-v2-cuerpo">{texto}</p>
+            <p class="mt-auto text-[13px] font-semibold text-v2-accion">{fuente}</p>
+          </article>
+        ))}
+      </div>
+      <p class="text-base leading-6 text-v2-texto">En este ejemplo el Proveedor B tiene el total más bajo y entrega primero. El Proveedor C da más plazo para pagar.</p>
+    </section>
+
+    <section aria-labelledby="t-como" class="flex flex-col gap-4">
+      <h2 id="t-como" class={h2}>Cómo funciona</h2>
+      <ol class="grid gap-3 md:grid-cols-3">
+        {pasos.map(([nombre, texto], i) => (
+          <li class={`${tarjeta} flex items-start gap-3 !p-4`}>
+            <span aria-hidden="true" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-v2-marca-tinte text-base font-bold text-v2-accion">{i + 1}</span>
+            <div class="flex flex-col gap-1">
+              <h3 class="text-base font-bold text-v2-texto">{nombre}</h3>
+              <p class="text-sm leading-5 text-v2-cuerpo">{texto}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <div class="grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-start">
+      <section id="pedir" aria-labelledby="t-pedir" class="flex scroll-mt-24 flex-col gap-4">
+        <h2 id="t-pedir" class={h2}>Pide tu comparativo</h2>
+        <p class="text-base leading-6 text-v2-cuerpo">Déjanos tus datos. En el siguiente paso te decimos a dónde enviar las cotizaciones.</p>
+        <form id="comparador" class={`${tarjeta} flex flex-col gap-4`} novalidate>
+          <label class={rotulo}>Tu nombre<input class={campo} name="name" maxlength="120" autocomplete="name" required /></label>
+          <label class={rotulo}>Nombre de la empresa<input class={campo} name="empresa" maxlength="160" autocomplete="organization" required /></label>
+          <label class={rotulo}>Correo del trabajo<input class={campo} name="email" type="email" maxlength="160" autocomplete="email" required /></label>
+          <label class={rotulo}>WhatsApp, opcional<input class={campo} name="whatsapp" type="tel" maxlength="40" autocomplete="tel" /></label>
+          <label class={rotulo}>¿Qué estás cotizando?<textarea class={`${campo} min-h-[88px] py-3`} name="proceso" maxlength="700" required></textarea></label>
+          <label class={rotulo}>¿Cuántas cotizaciones tienes?
+            <select class={campo} name="cantidad">
+              <option value="2">2</option>
+              <option value="3" selected>3</option>
+              <option value="4 o más">4 o más</option>
+              <option value="todavía las está pidiendo">Todavía las estoy pidiendo</option>
+            </select>
+          </label>
+          <CasillaAutorizacion id="comp-autorizo" clave="comparador" />
+          <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+          <p id="comp-error" class="hidden rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert"></p>
+          <button type="submit" class={`${primario} self-start`}>Pedir mi comparativo</button>
+        </form>
+        <div id="comp-hecho" class={`${tarjeta} hidden flex-col items-start gap-3`} tabindex="-1">
+          <p class="text-lg font-bold text-v2-texto">Listo, recibimos tus datos.</p>
+          <p class="text-base leading-6 text-v2-cuerpo">Ahora envía las cotizaciones a <span class="font-bold text-v2-texto">{CORREO}</span> desde el correo que dejaste. Si todavía las estás pidiendo, envíalas cuando las tengas.</p>
+          <a href={enlaceCorreo} class={primario}>Enviar cotizaciones</a>
+          <p class="text-sm leading-5 text-v2-cuerpo">Antes de empezar te decimos el valor.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="t-preguntas" class="flex flex-col gap-4">
+        <h2 id="t-preguntas" class={h2}>Preguntas frecuentes</h2>
+        <div class="flex flex-col divide-y divide-v2-borde rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-5">
+          {preguntas.map(([p, r]) => (
+            <details class="py-2">
+              <summary class="flex min-h-11 cursor-pointer items-center text-base font-bold text-v2-texto">{p}</summary>
+              <p class="pb-2 text-[15px] leading-6 text-v2-cuerpo">{r}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("comparador") as HTMLFormElement;
+    const hecho = document.getElementById("comp-hecho")!;
+    const error = document.getElementById("comp-error")!;
+    const boton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const campo = (nombre: string) => form.elements.namedItem(nombre) as HTMLInputElement;
+    const mostrarError = (t: string) => { error.textContent = t; error.classList.toggle("hidden", !t); };
+    const REQUERIDOS = [
+      ["name", "Escribe tu nombre."],
+      ["empresa", "Escribe el nombre de tu empresa."],
+      ["email", "Escribe un correo electrónico válido."],
+      ["proceso", "Cuéntanos qué estás cotizando."],
+    ];
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const falta = REQUERIDOS.find(([n]) => !campo(n).value.trim() || (n === "email" && !campo(n).validity.valid));
+      if (falta) { mostrarError(falta[1]); campo(falta[0]).focus(); return; }
+      if (!campo("autorizo").checked) { mostrarError("Marca la casilla para que podamos escribirte."); campo("autorizo").focus(); return; }
+      mostrarError("");
+      boton.disabled = true; boton.textContent = "Enviando";
+      try {
+        const { cantidad, proceso, ...datos } = Object.fromEntries(new FormData(form)) as Record<string, string>;
+        const ref = new URLSearchParams(location.search).get("ref") || "";
+        const r = await fetch("/api/empresas-lead", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...datos, ref, proceso: `Cotiza ${proceso.trim()}. Cotizaciones ${cantidad}.`, landing: "comparador", autorizo: true }),
+        });
+        const d = await r.json();
+        if (!r.ok || !d.success) { mostrarError(d.error || "No pudimos enviar. Inténtalo de nuevo."); return; }
+        (window as any).posthog?.capture("empresas_lead_submitted", { landing: "comparador", ref: ref || null });
+        form.classList.add("hidden"); form.classList.remove("flex");
+        hecho.classList.remove("hidden"); hecho.classList.add("flex");
+        hecho.focus();
+      } catch {
+        mostrarError("No pudimos enviar. Revisa tu conexión e inténtalo de nuevo.");
+      } finally {
+        boton.disabled = false; boton.textContent = "Pedir mi comparativo";
+      }
+    });
+  </script>
+</LayoutV2>
