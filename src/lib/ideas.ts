@@ -8,8 +8,8 @@ export const RUTA_CONDICIONES = "/terminos/proyectos";
 
 // Lo que Pablo decidió el 24 dic 2026: cobro directo, sin parte de las ventas. No sumar plazos ni condiciones que él no
 // haya dado. No hay cobro en línea, el pago se arregla por correo.
-export const PRECIO = "El prototipo cuesta desde $500.000 COP y la mitad se paga al empezar.";
-export const ACUERDO = "Enviar tu idea es gratis. Si la aprobamos, el prototipo cuesta desde $500.000 COP y la mitad se paga al empezar.";
+export const PRECIO = "El prototipo cuesta desde $500.000 COP, la mitad se paga al empezar y la otra mitad al entregar.";
+export const ACUERDO = "Enviar tu idea es gratis. Si la aprobamos, el prototipo cuesta desde $500.000 COP, la mitad se paga al empezar y la otra mitad al entregar.";
 
 export const ETAPAS = { idea: "Es solo una idea", manual: "Ya lo hago a mano o en hojas de cálculo", algo: "Ya tengo algo construido" } as const;
 export const PLAZOS = { mes: "En este mes", trimestre: "En uno a tres meses", sinafan: "Sin afán" } as const;
