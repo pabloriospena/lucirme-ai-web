@@ -4,12 +4,14 @@
 // En vista previa se ven abiertos, y con ?bloqueado=1 como los ve el resto.
 import PasoGuiado from "../../../components/v2/PasoGuiado.astro";
 import SeccionDePago from "../../../components/v2/SeccionDePago.astro";
+import NudgePremium from "../../../components/v2/NudgePremium.astro";
 import { idClerk, leerSesion } from "../../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { esPremium } from "../../../lib/sesiones.ts";
 import { enVistaPrevia } from "../../../data/en-venta.ts";
 import type { SeccionPago } from "../../../lib/contenido-md.ts";
 import { caminoNuevoPorSlug, nuevoVisible, urlPasoNuevo } from "../../../data/caminos-nuevos.ts";
+import { ultimoGratis } from "../../../data/nudges.ts";
 
 const camino = caminoNuevoPorSlug(Astro.params.slug);
 const numero = Number(/^paso-(\d)$/.exec(Astro.params.paso ?? "")?.[1]);
@@ -90,4 +92,5 @@ const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
       </section>
     )}
   </div>
+  {numero === ultimoGratis(camino.pasos) && <NudgePremium slot="pedidos" camino={camino.slug} />}
 </PasoGuiado>
