@@ -21,6 +21,12 @@ test("en producción no se ve ninguno hasta que entre a la lista de publicados",
   }
 });
 
+test("lo publicado existe y los de la segunda tanda siguen cerrados", () => {
+  const slugs = CAMINOS_NUEVOS.map((c) => c.slug);
+  for (const s of CAMINOS_NUEVOS_PUBLICADOS) assert.ok(slugs.includes(s), s);
+  assert.equal(CAMINOS_NUEVOS_PUBLICADOS.length, 15);
+});
+
 test("los slugs no chocan con los caminos que ya existen", () => {
   const usados = new Set([...CAMINOS.map((c) => c.slug), "claude", "evidencia", "web"]);
   for (const c of CAMINOS_NUEVOS) assert.ok(!usados.has(c.slug), c.slug);

@@ -9,7 +9,7 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { esPremium } from "../../../lib/sesiones.ts";
 import { enVistaPrevia } from "../../../data/en-venta.ts";
 import type { SeccionPago } from "../../../lib/contenido-md.ts";
-import { caminoNuevoPorSlug, nuevoVisible, publicadoNuevo, urlPasoNuevo } from "../../../data/caminos-nuevos.ts";
+import { caminoNuevoPorSlug, nuevoVisible, borradorNuevo, urlPasoNuevo } from "../../../data/caminos-nuevos.ts";
 
 const camino = caminoNuevoPorSlug(Astro.params.slug);
 const numero = Number(/^paso-(\d)$/.exec(Astro.params.paso ?? "")?.[1]);
@@ -48,9 +48,9 @@ if (conTexto) {
 const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-full border-[0.8px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion";
 ---
 
-<PasoGuiado paso={paso} caminoTitulo={camino.titulo} sesion={sesion} siguiente={siguiente} intro={numero === 1 ? camino.ejemplo : undefined}>
+<PasoGuiado noindex={borradorNuevo(camino.slug)} paso={paso} caminoTitulo={camino.titulo} sesion={sesion} siguiente={siguiente} intro={numero === 1 ? camino.ejemplo : undefined}>
   <div slot="fin" class="space-y-6">
-    {!publicadoNuevo(camino.slug) && (
+    {borradorNuevo(camino.slug) && (
       <p class="mx-2 w-fit rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto">Borrador sin probar</p>
     )}
 

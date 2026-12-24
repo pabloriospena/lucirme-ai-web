@@ -1,6 +1,7 @@
 // Caminos nuevos (planeados en growth, 23 dic 2026). Fuente: Notion, 10 caminos nuevos, propuesta sin aprobar.
-// CAMINOS_NUEVOS_PUBLICADOS está vacío: en producción responden 404 y no aparecen en ninguna lista. En vista previa
-// se ven todos. Un slug entra solo con el sí de Pablo, después de probar sus pasos.
+// Fuera de CAMINOS_NUEVOS_PUBLICADOS, en producción responden 404 y no aparecen en ninguna lista. En vista previa
+// se ven todos. Un slug entra solo con el sí de Pablo. Mientras no esté en CAMINOS_NUEVOS_PROBADOS sale con el
+// aviso de borrador y sin indexar.
 // Los pasos de Premium no traen su texto aquí porque este repo es público: vive en contenido_pago (mismo slug del paso).
 // Ninguno se vende suelto todavía: el precio de cada tramo está por decidir. Ejemplos inventados.
 import { enVistaPrevia } from "./en-venta.ts";
@@ -9,7 +10,15 @@ import { camino, premium, type CaminoNuevo } from "./caminos-nuevos-base.ts";
 
 export type { CaminoNuevo, Enlace, PasoNuevo } from "./caminos-nuevos-base.ts";
 
-export const CAMINOS_NUEVOS_PUBLICADOS: string[] = [];
+// Publicados con el sí de Pablo del 23 dic 2026.
+export const CAMINOS_NUEVOS_PUBLICADOS: string[] = [
+  "automatizar", "tus-cifras", "ia-con-cuidado", "reuniones", "asistente-documentos",
+  "marketing", "consulta-a-propuesta", "empresa-lista", "primera-herramienta", "preparar-clases",
+  "agentes-en-el-celular", "gemini-trabajo", "fotos-con-ia", "certificados-gratis", "ingreso-extra",
+];
+
+/** Caminos cuyos pasos ya se probaron. */
+export const CAMINOS_NUEVOS_PROBADOS: string[] = [];
 
 const CAMINOS_DIEZ: CaminoNuevo[] = [
   camino(
@@ -757,5 +766,6 @@ export const CAMINOS_NUEVOS: CaminoNuevo[] = [
 export const caminoNuevoPorSlug = (slug?: string) => CAMINOS_NUEVOS.find((c) => c.slug === slug);
 export const urlPasoNuevo = (slug: string, n: number) => `/camino/${slug}/paso-${n}`;
 export const publicadoNuevo = (slug: string) => CAMINOS_NUEVOS_PUBLICADOS.includes(slug);
+export const borradorNuevo = (slug: string) => !CAMINOS_NUEVOS_PROBADOS.includes(slug);
 export const nuevoVisible = (slug: string) => enVistaPrevia() || publicadoNuevo(slug);
 export const nuevosVisibles = () => CAMINOS_NUEVOS.filter((c) => nuevoVisible(c.slug));
