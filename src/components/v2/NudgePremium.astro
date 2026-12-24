@@ -1,0 +1,46 @@
+---
+// Al terminar lo gratis de un camino. A quien ya tiene Premium no le sale.
+import { frasesDe, nudgeDe } from "../../data/nudges.ts";
+import { idClerk } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { esPremium } from "../../lib/sesiones.ts";
+
+interface Props { camino: string }
+const { camino } = Astro.props;
+const nudge = nudgeDe(camino);
+const frases = frasesDe(camino);
+const frase = frases[Math.floor(Math.random() * frases.length)];
+
+let yaEsPremium = false;
+if (nudge && hayBaseDeDatos()) {
+  try {
+    const clerkId = idClerk(Astro.locals);
+    if (clerkId) {
+      const db = sql();
+      const [u] = await db`select id from usuarios where clerk_user_id = ${clerkId}`;
+      yaEsPremium = Boolean(u) && (await esPremium(db, u.id as string));
+    }
+  } catch {}
+}
+---
+{nudge && !yaEsPremium && (
+  <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-6" aria-labelledby="t-nudge">
+    <h2 id="t-nudge" class="text-xl font-bold text-v2-texto tracking-tight">Lo que sigue te lleva a {nudge.lleva}.</h2>
+    <ul class="list-disc space-y-1 pl-5 text-base leading-7 text-v2-cuerpo">{nudge.aprendes.map((t) => <li>{t}</li>)}</ul>
+    <p class="text-base font-bold text-v2-texto">{frase.texto}</p>
+    <a
+      href={`/premium?desde=nudge-${camino}`}
+      class="inline-flex min-h-[52px] items-center justify-center rounded-full border-[0.8px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion"
+      data-nudge-boton
+      data-camino={camino}
+      data-frase={frase.numero}
+    >Seguir con Premium</a>
+  </section>
+  <script>
+    document.querySelectorAll<HTMLElement>("[data-nudge-boton]").forEach((a) => {
+      a.addEventListener("click", () => {
+        (window as any).posthog?.capture("premium_click", { producto: "personas", desde: "nudge", camino: a.dataset.camino, frase: a.dataset.frase });
+      });
+    });
+  </script>
+)}
