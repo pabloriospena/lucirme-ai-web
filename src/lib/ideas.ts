@@ -4,7 +4,6 @@ import type { Db } from "./cuenta-datos.ts";
 
 export const RUTA_NUEVA_IDEA = "/proyectos/nuevo";
 export const RUTA_IDEAS = "/proyectos/ideas";
-// Las condiciones siguen en borrador. La página y sus enlaces solo existen fuera de producción.
 export const RUTA_CONDICIONES = "/terminos/proyectos";
 
 // Lo que Pablo decidió el 24 dic 2026: cobro directo, sin parte de las ventas. No sumar plazos ni condiciones que él no
