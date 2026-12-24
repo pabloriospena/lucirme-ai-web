@@ -28,6 +28,8 @@ export const AUTORIZACION_VERSION = "2026-12-24";
 
 // avisoContenido (22 dic 2026): texto nuevo para Avísame de un contenido sin venta, sin revisión del asesor legal todavía.
 
+// arriendo (24 dic 2026): Arriendo al Día lee el contrato que se sube, sin revisión del asesor legal todavía.
+
 export const AUTORIZACION = {
   clases: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los temas que elijo o propongo, y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
   clasesCorreo: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme sobre las próximas clases. Puedo darme de baja cuando quiera.",
@@ -42,6 +44,7 @@ export const AUTORIZACION = {
   patrocinio: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi negocio para revisar esta solicitud y escribirme sobre ella. Confirmo que puedo usar las imágenes que envío. Puedo pedir que borren mis datos cuando quiera.",
   cotizacion: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi empresa para preparar la cotización y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
   briefAliado: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de esta empresa para preparar la cotización y escribirme sobre ella. Confirmo que la empresa sabe que comparto sus datos. Puedo pedir que borren mis datos cuando quiera.",
+  arriendo: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos que salgan de los contratos que suba, y a procesar esos contratos con herramientas de inteligencia artificial para leerlos. Confirmo que puedo compartirlos. Puedo borrarlos o pedir que los borren cuando quiera.",
   comparador: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los comparativos que cree, y a procesar las cotizaciones que suba con herramientas de inteligencia artificial para armarlos. Confirmo que puedo compartir lo que subo. Puedo pedir que borren mis datos cuando quiera.",
   propuesta: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y las propuestas que cree, y a procesar las notas y audios que envíe con herramientas de inteligencia artificial para armarlas. Confirmo que puedo compartir lo que envío. Puedo pedir que borren mis datos cuando quiera.",
   avisoContenido: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando este contenido esté a la venta. Puedo darme de baja cuando quiera.",

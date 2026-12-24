@@ -1,0 +1,110 @@
+---
+// Resultado de Arriendo al Día. Con `parcial` es lo que se ve antes de pagar, y lo demás no llega al navegador.
+import {
+  calcular, calendario, cartaReajuste, diasEntre, fechaLarga, hoyBogota, pesos, porciento, puntosARevisar, salidas,
+  vistaParcial, type Contrato,
+} from "../../lib/arriendo/contrato.ts";
+import { cartaWord } from "../../lib/arriendo/word.ts";
+
+interface Props { contrato: Contrato; parcial?: boolean; hoy?: string }
+const { contrato: c, parcial, hoy = hoyBogota() } = Astro.props;
+const vista = vistaParcial(c, hoy);
+const f = parcial ? null : calcular(c, hoy);
+const puntos = parcial ? [] : puntosARevisar(c);
+const carta = f ? cartaReajuste(c, f, hoy) : null;
+const word = carta ? `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${(await cartaWord(carta)).toString("base64")}` : "";
+const ics = f ? `data:text/calendar;charset=utf-8,${encodeURIComponent(calendario(c, f, hoy))}` : "";
+const faltanDias = f ? diasEntre(hoy, f.proximoLimite) : 0;
+
+const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const h3 = "text-lg font-bold text-v2-texto";
+const secundario = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion";
+const datos = [
+  ["Arrienda", vista.arrendadores.join(" y ") || "No aparece"],
+  ["Recibe en arriendo", vista.arrendatarios.join(" y ") || "No aparece"],
+  ["Vivienda", vista.direccion || "No aparece"],
+  [c.canonHoy ? "Canon de hoy" : "Canon del contrato", vista.canon === null ? "No aparece" : pesos(vista.canon)],
+  ["Empezó", vista.inicio ? fechaLarga(vista.inicio) : "Falta la fecha"],
+  ["Dura", vista.meses ? `${vista.meses} meses` : "Falta el plazo"],
+];
+---
+
+<div class="flex flex-col gap-4">
+  <dl class={`${tarjeta} grid gap-3 sm:grid-cols-2`}>
+    {datos.map(([k, v]) => <div><dt class="text-xs font-bold uppercase tracking-[0.6px] text-v2-suave">{k}</dt><dd class="text-base text-v2-texto">{v}</dd></div>)}
+  </dl>
+
+  {vista.vence && (
+    <p class="rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 text-lg font-bold leading-7 text-v2-texto">
+      El periodo actual termina el {fechaLarga(vista.vence)}.
+    </p>
+  )}
+
+  {parcial && (
+    <div class={`${tarjeta} flex flex-col gap-2`}>
+      <p class="text-base font-bold text-v2-texto">{vista.puntos === 0 ? "No encontramos puntos para revisar." : vista.puntos === 1 ? "Hay 1 punto para revisar en tu contrato." : `Hay ${vista.puntos} puntos para revisar en tu contrato.`}</p>
+      {vista.primerPunto && <p class="text-base text-v2-cuerpo">{vista.primerPunto}</p>}
+      <p class="text-sm leading-5 text-v2-suave">Al abrirlo ves la fecha límite para avisar, cuánto puede subir el canon y cuándo, los puntos explicados con la cláusula, la carta de reajuste y los recordatorios para tu calendario.</p>
+    </div>
+  )}
+
+  {f && (
+    <>
+      <div class="grid gap-3 md:grid-cols-2">
+        <section class={`${tarjeta} flex flex-col gap-2`}>
+          <h3 class={h3}>Fecha límite para avisar</h3>
+          <p class="text-[24px] font-extrabold leading-tight text-v2-texto">{fechaLarga(f.proximoLimite)}</p>
+          <p class="text-sm leading-5 text-v2-cuerpo">
+            {faltanDias === 0 ? "Es hoy." : faltanDias === 1 ? "Falta 1 día." : `Faltan ${faltanDias} días.`} Es para que el contrato no se prorrogue después del {fechaLarga(f.proximoVence)}, con {f.mesesPreaviso} meses de anticipación.
+          </p>
+          {f.limitePasado && <p class="text-sm font-semibold leading-5 text-v2-texto">El plazo para el {fechaLarga(f.vence)} venció el {fechaLarga(f.limite)}. Si no se avisó a tiempo, el contrato sigue por otro periodo igual.</p>}
+        </section>
+        <section class={`${tarjeta} flex flex-col gap-2`}>
+          <h3 class={h3}>Próximo reajuste del canon</h3>
+          <p class="text-[24px] font-extrabold leading-tight text-v2-texto">{fechaLarga(f.reajuste.fecha)}</p>
+          {f.reajuste.aplica !== null ? (
+            <p class="text-sm leading-5 text-v2-cuerpo">Puede subir hasta {porciento(f.reajuste.aplica)}{f.reajuste.nuevo !== null && <>, de {pesos(f.reajuste.base!)} a {pesos(f.reajuste.nuevo)}</>}.</p>
+          ) : (
+            <p class="text-sm leading-5 text-v2-cuerpo">El tope es el IPC de {f.reajuste.anioIpc}, que el DANE publica en enero de {f.reajuste.anioIpc + 1}. El valor aparece aquí cuando salga.</p>
+          )}
+          {!c.canonHoy && f.prorroga > 0 && <p class="text-sm leading-5 text-v2-cuerpo">Calculado sobre el canon escrito en el contrato. Si ya lo subiste, escribe el canon de hoy.</p>}
+          <p class="text-sm leading-5 text-v2-suave">El canon tampoco puede pasar del 1 % del valor comercial de la vivienda.</p>
+        </section>
+      </div>
+
+      {(puntos.length > 0 || c.clausulas.length > 0) && (
+        <section class="flex flex-col gap-3">
+          <h3 class={h3}>Para revisar en tu contrato</h3>
+          {[...puntos, ...c.clausulas].map((p) => (
+            <article class={`${tarjeta} flex flex-col gap-2 !p-4`}>
+              <h4 class="text-base font-bold text-v2-texto">{p.titulo}</h4>
+              <p class="text-sm leading-5 text-v2-cuerpo">{p.texto}</p>
+              {p.cita && <blockquote class="border-l-4 border-v2-marca-borde pl-3 text-sm leading-5 text-v2-suave">{p.cita.texto}{p.cita.pagina && ` (página ${p.cita.pagina})`}</blockquote>}
+            </article>
+          ))}
+        </section>
+      )}
+
+      <section class="flex flex-col gap-3">
+        <h3 class={h3}>Si el contrato no va a seguir</h3>
+        <ul class={`${tarjeta} flex flex-col gap-3`}>
+          {salidas(c, f).map((s) => <li><p class="text-base font-bold text-v2-texto">{s.titulo}</p><p class="text-sm leading-5 text-v2-cuerpo">{s.texto}</p></li>)}
+        </ul>
+      </section>
+
+      <section class="flex flex-col gap-3">
+        <h3 class={h3}>Carta de reajuste</h3>
+        <div class={`${tarjeta} flex flex-col gap-3 text-sm leading-6 text-v2-texto`}>
+          {carta!.map((p) => <p class="whitespace-pre-line">{p}</p>)}
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <a href={word} download="carta-de-reajuste.docx" class={secundario}>Descargar la carta en Word</a>
+          <a href={ics} download="arriendo.ics" class={secundario}>Poner las fechas en mi calendario</a>
+        </div>
+        <p class="text-sm leading-5 text-v2-cuerpo">Envíala por correo certificado, o por el medio de notificación que diga tu contrato, y guarda la constancia.</p>
+      </section>
+    </>
+  )}
+
+  <p class="text-sm leading-5 text-v2-suave">Calculado con lo que se leyó de tu contrato y con la Ley 820 de 2003 para vivienda urbana. Compara los datos con el contrato. No reemplaza la asesoría de un abogado.</p>
+</div>
