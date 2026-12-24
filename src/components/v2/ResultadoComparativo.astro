@@ -1,0 +1,71 @@
+---
+// Comparativo de cotizaciones ya armado. Con `parcial` es lo que se ve antes de pagar, y lo demás no llega al navegador.
+import type { Comparativo, VistaParcial } from "../../lib/comparador/comparativo.ts";
+
+type Props = { parcial: true; datos: VistaParcial } | { parcial?: false; datos: Comparativo };
+const { datos, parcial } = Astro.props;
+const completo = parcial ? null : (datos as Comparativo);
+const vista = parcial ? (datos as VistaParcial) : null;
+const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-4";
+---
+
+<div class="flex flex-col gap-4">
+  {completo && <p class="rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4 text-base font-semibold leading-6 text-v2-texto">{completo.resumen}</p>}
+  <div class="overflow-x-auto rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo" tabindex="0" role="region" aria-label="Tabla del comparativo">
+    <table class="w-full min-w-[560px] border-collapse text-left text-sm">
+      <thead>
+        <tr class="bg-v2-superficie">
+          <th scope="col" class="sticky left-0 w-[24%] bg-v2-superficie p-3 font-bold text-v2-texto">Qué se compara</th>
+          {datos.proveedores.map((p) => <th scope="col" class="p-3 font-bold text-v2-texto">{p}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {datos.filas.map((f) => (
+          <tr class={`border-t-[0.8px] border-v2-borde ${f.destacada ? "bg-v2-marca-tinte" : ""}`}>
+            <th scope="row" class={`sticky left-0 p-3 align-top font-semibold text-v2-texto ${f.destacada ? "bg-v2-marca-tinte" : "bg-v2-fondo"}`}>{f.concepto}</th>
+            {f.valores.map((v, i) => (
+              <td class={`p-3 align-top text-v2-texto ${f.destacada ? "text-base font-bold" : ""}`}>
+                {v}
+                {f.fuentes[i] && <span class="mt-1 block text-xs font-normal text-v2-suave">{f.fuentes[i]}</span>}
+              </td>
+            ))}
+          </tr>
+        ))}
+        {vista?.ocultas.map((concepto) => (
+          <tr class="border-t-[0.8px] border-v2-borde">
+            <th scope="row" class="sticky left-0 bg-v2-fondo p-3 font-semibold text-v2-texto">{concepto}</th>
+            <td colspan={datos.proveedores.length} class="p-3 text-v2-suave">Lo ves al pagar</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-sm text-v2-suave sm:hidden">Desliza la tabla para ver todos los proveedores.</p>
+
+  {vista && vista.alertas > 0 && (
+    <div class={tarjeta}>
+      <p class="text-base font-bold text-v2-texto">{vista.alertas === 1 ? "Encontramos 1 cosa para revisar antes de decidir." : `Encontramos ${vista.alertas} cosas para revisar antes de decidir.`}</p>
+      {vista.primeraAlerta && <p class="pt-1 text-sm text-v2-cuerpo">{vista.primeraAlerta}. El detalle lo ves al pagar.</p>}
+    </div>
+  )}
+
+  {completo && completo.alertas.length > 0 && (
+    <h3 class="text-lg font-bold text-v2-texto">Para revisar antes de decidir</h3>
+    <div class="grid gap-3 md:grid-cols-3">
+      {completo.alertas.map((a) => (
+        <article class={`${tarjeta} flex flex-col gap-2`}>
+          <h4 class="text-base font-bold text-v2-texto">{a.titulo}</h4>
+          <p class="text-sm leading-5 text-v2-cuerpo">{a.texto}</p>
+          {a.cita && <p class="border-l-2 border-v2-accion pl-2 text-[13px] italic leading-5 text-v2-cuerpo">{a.cita}</p>}
+          <p class="mt-auto text-[13px] font-semibold text-v2-accion">{a.fuente}</p>
+        </article>
+      ))}
+    </div>
+  )}
+
+  {completo && completo.avisos.length > 0 && (
+    <ul class={`${tarjeta} flex flex-col gap-1.5 text-sm leading-5 text-v2-cuerpo`}>
+      {completo.avisos.map((t) => <li>{t}</li>)}
+    </ul>
+  )}
+</div>
