@@ -12,14 +12,15 @@ interface Props {
   antetitulo: string;
   titulo: string;
   citas: Cita[];
+  enColumnas?: boolean;
 }
-const { id, antetitulo, titulo, citas } = Astro.props;
+const { id, antetitulo, titulo, citas, enColumnas = false } = Astro.props;
 ---
 
 <section aria-labelledby={id} class="flex flex-col gap-3">
   <p class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">{antetitulo}</p>
   <h2 id={id} class="text-[22px] font-bold leading-tight text-v2-texto md:text-[28px]">{titulo}</h2>
-  <div class="mt-2 flex flex-col gap-3">
+  <div class:list={["mt-2 gap-3", enColumnas ? "grid md:grid-cols-2" : "flex flex-col"]}>
     {citas.map((c) => (
       <figure class="m-0 flex flex-col gap-2.5 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5">
         <blockquote class="m-0 text-base leading-6 text-v2-texto">{c.texto}</blockquote>
