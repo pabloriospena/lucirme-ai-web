@@ -402,5 +402,13 @@ const datosPaso = datosDePaso(Astro.url.pathname);
         if (window.posthog) window.posthog.capture("paso_visto", datosPaso);
       </script>
     )}
-  </body>
+      <script is:inline>
+      // El último paso abierto queda solo en este navegador, para que Lucki ofrezca seguir ahí.
+      (function () {
+        if (!/^\/(camino\/[a-z0-9-]+|ruta-[a-z]+)\/paso-\d+\/?$/.test(location.pathname)) return;
+        var partes = document.title.split("|").map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^Luci?RMe/i.test(x); });
+        try { localStorage.setItem("lucirme-ultimo-paso", JSON.stringify({ u: location.pathname, t: partes.slice(0, 2).join(", ") })); } catch (e) {}
+      })();
+    </script>
+</body>
 </html>

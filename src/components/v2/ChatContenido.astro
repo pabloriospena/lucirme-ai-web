@@ -302,6 +302,37 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
   @media (prefers-reduced-motion: reduce) {
     .chat-c__panel, .chat-c__abrir, .chat-c__icono, .chat-c__chip, .chat-c__enviar { transition: none; }
   }
+
+  .chat-c__rec {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    flex: none;
+    padding: 14px;
+    border: 0.8px solid var(--color-v2-marca-borde);
+    border-radius: 16px;
+    background: var(--color-v2-fondo);
+  }
+  .chat-c__rec p { margin: 0; }
+  .chat-c__rec-etiqueta { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--color-v2-accion); }
+  .chat-c__rec-titulo { font-size: 16px; line-height: 22px; font-weight: 700; color: var(--color-v2-texto); }
+  .chat-c__rec-precio { font-size: 13px; line-height: 18px; color: var(--color-v2-cuerpo); }
+  .chat-c .chat-c__rec-boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 9999px;
+    background: var(--color-v2-accion);
+    color: var(--color-v2-accion-texto);
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .chat-c .chat-c__rec-boton:hover { background: var(--color-v2-accion-hover); }
+  .chat-c .chat-c__rec-segundo { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--color-v2-accion); }
 </style>
 
 <script>
@@ -393,6 +424,7 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
         if (sinMovimiento.matches) panel.dataset.abierto = "true";
         else requestAnimationFrame(() => requestAnimationFrame(() => { panel.dataset.abierto = "true"; }));
         medir("chat_abrir");
+        void ofrecerSeguir();
         campo.focus({ preventScroll: true });
       } else {
         panel.dataset.abierto = "false";
@@ -496,6 +528,54 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
       return s;
     };
 
+    /* ---- Recomendación y seguir donde iba ---- */
+    type Tarjeta = { titulo: string; url: string; boton: string; etiqueta: string; precio?: string; segundo?: { texto: string; url: string } };
+    const tarjetaRec = (t: Tarjeta) => {
+      const s = document.createElement("section");
+      s.className = "chat-c__rec";
+      const linea = (clase: string, texto: string) => {
+        const p = document.createElement("p");
+        p.className = clase;
+        p.textContent = texto;
+        s.appendChild(p);
+      };
+      linea("chat-c__rec-etiqueta", t.etiqueta);
+      linea("chat-c__rec-titulo", t.titulo);
+      if (t.precio) linea("chat-c__rec-precio", t.precio);
+      const a = enlace(t.url, t.boton);
+      a.className = "chat-c__rec-boton";
+      a.dataset.tipo = "empezar";
+      a.setAttribute("aria-label", `${t.boton} ${t.titulo}`);
+      s.appendChild(a);
+      if (t.segundo) {
+        const b = enlace(t.segundo.url, t.segundo.texto);
+        b.className = "chat-c__rec-segundo";
+        b.dataset.tipo = "premium";
+        s.appendChild(b);
+      }
+      return s;
+    };
+
+    // Con cuenta lo dice el servidor. Sin cuenta, lo que guardó este navegador.
+    let ofrecido = false;
+    const ofrecerSeguir = async () => {
+      if (ofrecido) return;
+      ofrecido = true;
+      let seguir: { titulo: string; url: string } | null = null;
+      try {
+        const r = await fetch("/api/chat");
+        seguir = (await r.json()).seguir ?? null;
+      } catch { /* sin red, se usa el navegador */ }
+      if (!seguir) {
+        try {
+          const g = JSON.parse(localStorage.getItem("lucirme-ultimo-paso") || "null");
+          if (g && typeof g.u === "string" && g.u.startsWith("/") && typeof g.t === "string") seguir = { titulo: g.t, url: g.u };
+        } catch { /* sin almacenamiento no se ofrece */ }
+      }
+      if (!seguir || ruta(seguir.url) === location.pathname) return;
+      bienvenida.appendChild(tarjetaRec({ titulo: seguir.titulo, url: seguir.url, boton: "Seguir", etiqueta: "Sigue donde ibas" }));
+    };
+
     log.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a");
       if (a) medir("chat_enlace_click", { destino: ruta(a.href), tipo: a.dataset.tipo || "en-linea" });
@@ -566,6 +646,7 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
           const p = burbuja("chat-c__bot", "");
           pintarRespuesta(p, d.respuesta, fuentes);
           poner(p);
+          if (d.recomendacion) poner(tarjetaRec(d.recomendacion));
           if (fuentes.length) poner(bloqueRelacionado(fuentes));
           historial.push({ rol: "usuario", texto: mensaje }, { rol: "asistente", texto: d.respuesta });
         }

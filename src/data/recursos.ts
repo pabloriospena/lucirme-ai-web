@@ -581,3 +581,10 @@ export const valoresFiltro = (campo: "tema" | "herramienta" | "dificultad" | "ar
 };
 
 export const conteoBanda = (banda: BandaId) => recursosDeBanda(banda).filter((r) => !r.secundaria).length;
+
+// Guías que no son paso de ningún camino y no tienen ficha en RECURSOS. Las usan /recursos y Lucki.
+export const GUIAS_SUELTAS = [
+  { url: "/recursos/leer-pdfs", titulo: "Lee los PDF de una carpeta con IA" },
+  { url: "/recursos/leer-planos", titulo: "Lee planos de construcción con IA" },
+  { url: "/recursos/capacitar-talentos", titulo: "Capacita a tus nuevos talentos con Gemini Notebook" },
+];

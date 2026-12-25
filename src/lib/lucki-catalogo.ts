@@ -1,0 +1,201 @@
+// Lo que Lucki puede recomendar (Notion, Web v2 · Lucki conoce lo nuevo, 25 dic 2026). Se arma con los mismos datos que
+// pinta la web, así que cambia solo en cada publicación: caminos, laboratorios, productos, guías, clases y precios.
+// Del contenido de pago solo van el nombre y el enlace, nunca su texto.
+// Textos en voz de la web: español neutro, tuteando, sin dos puntos, comillas, paréntesis ni guiones largos.
+import { esGratis, esPago, urlCamino, type Camino } from "../data/caminos.ts";
+import { CAMINOS_VISIBLES } from "../data/caminos-con-ejemplos.ts";
+import { CAMINOS_NUEVOS, nuevosVisibles } from "../data/caminos-nuevos.ts";
+import { comoCamino } from "../data/caminos-nuevos-vista.ts";
+import { CAMINOS_CON_LAB, labCaminoVisible, urlDelLab } from "../data/labs-camino.ts";
+import { LABORATORIOS, labVisible } from "../data/laboratorios.ts";
+import { RECURSOS, GUIAS_SUELTAS } from "../data/recursos.ts";
+import { textoPrecio } from "../data/precios.ts";
+import { entregable } from "../data/en-venta.ts";
+import { claseAbierta } from "../data/clase-abierta.ts";
+import { HORARIO_PREMIUM, primeraSesionPremium } from "../data/sesion-premium.ts";
+import { PRECIO_PREMIUM } from "./premium.ts";
+import { formato, PRECIO_PLAN } from "./pagos-teams.ts";
+import { PRECIOS_SERVICIO } from "./autoservicio/cobro.ts";
+import { POR_MES_PLAN } from "./autoservicio/resultados.ts";
+import { PUNTOS_COMPARATIVO } from "./comparador-canje.ts";
+import { PUNTOS_PROPUESTA } from "./propuesta-canje.ts";
+import { PUNTOS_ARRIENDO } from "./arriendo-canje.ts";
+
+export type Acceso = "gratis" | "gratis-y-premium" | "gratis-parte" | "premium" | "de-pago";
+
+export interface Entrada {
+  /** camino:, lab:, herramienta:, producto:, guia: o pagina: seguido del slug. */
+  id: string;
+  titulo: string;
+  url: string;
+  resumen: string;
+  /** Palabras con las que la gente lo pide y que su texto no trae. Solo para buscar. */
+  claves?: string;
+  acceso: Acceso;
+  precio?: string;
+  /** La parte gratis que va antes de algo de Premium. */
+  antes?: { titulo: string; url: string };
+}
+
+const CLAVES: Record<string, string> = {
+  "ingresos-y-egresos": "plata dinero entra sale caja gastos cuentas negocio banco finanzas",
+  "tus-cifras": "números ventas excel hoja cuentas",
+  "consulta-a-propuesta": "cotizar cliente propuesta vender",
+  marketing: "publicaciones redes clientes vender",
+};
+
+const pesos = (centavos: number) => `${(centavos / 100).toLocaleString("es-CO")} COP`;
+const puntos = (n: number) => `${n.toLocaleString("es-CO", { useGrouping: "always" })} puntos`;
+
+const deCamino = (c: Camino): Entrada => {
+  const gratis = c.pasos.filter((p) => esGratis(p) && !p.proximamente);
+  const pago = c.pasos.some(esPago);
+  const paraQuien = CAMINOS_NUEVOS.find((n) => n.slug === c.slug)?.paraQuien ?? "";
+  return {
+    id: `camino:${c.slug}`,
+    titulo: `Camino ${c.titulo}`,
+    url: gratis[0]?.url || urlCamino(c),
+    resumen: `${c.trayecto}. ${c.enfoque} ${paraQuien} Pasos. ${c.pasos.map((p) => p.titulo).join(". ")}.`,
+    claves: CLAVES[c.slug],
+    acceso: pago ? "gratis-y-premium" : "gratis",
+  };
+};
+
+const RECURSOS_DE_PASO = new Set(["ruta-claude", "ruta-evidencia", "ruta-product"]);
+
+export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
+  const caminos = [...CAMINOS_VISIBLES, ...nuevosVisibles().map(comoCamino)];
+  const entradas: Entrada[] = caminos.map(deCamino);
+  const porSlug = new Map(caminos.map((c) => [c.slug, c]));
+
+  // Un laboratorio de Premium al final de cada camino.
+  for (const slug of CAMINOS_CON_LAB) {
+    const c = porSlug.get(slug);
+    if (!c || !labCaminoVisible(slug)) continue;
+    const base = deCamino(c);
+    entradas.push({
+      id: `lab:${slug}`,
+      titulo: `Laboratorio práctico del camino ${c.titulo}`,
+      url: urlDelLab(slug),
+      resumen: `Laboratorio de Premium al final del camino ${c.titulo}. Practicas en cinco pasos con material inventado. ${c.trayecto}.`,
+      acceso: "premium",
+      antes: { titulo: base.titulo, url: base.url },
+    });
+  }
+
+  // Los laboratorios que funcionan en la web.
+  const web = porSlug.get("web");
+  for (const l of LABORATORIOS.filter((x) => labVisible(x.slug))) {
+    entradas.push({
+      id: `herramienta:${l.slug}`,
+      titulo: `Laboratorio ${l.nombre}`,
+      url: `/laboratorios/${l.slug}`,
+      resumen: `${l.promesa} Del camino ${l.caminoTitulo}.`,
+      acceso: l.soloPremium ? "premium" : l.avanzada ? "gratis-parte" : "gratis",
+      ...(l.soloPremium && web ? { antes: { titulo: `Camino ${web.titulo}`, url: deCamino(web).url } } : {}),
+    });
+  }
+
+  entradas.push(
+    {
+      id: "producto:comparador",
+      titulo: "Comparador de cotizaciones de proveedores",
+      url: "/comparador-proveedores",
+      resumen: "Subes de 2 a 4 cotizaciones de tus proveedores y recibes una tabla con el total de cada una, las condiciones lado a lado y lo que conviene revisar.",
+      claves: "comparar cotización proveedor compras comprar precios flete IVA",
+      acceso: "gratis-parte",
+      precio: `${pesos(PRECIOS_SERVICIO.comparativo.uno!)} por comparativo o ${puntos(PUNTOS_COMPARATIVO)}`,
+    },
+    {
+      id: "producto:propuesta-express",
+      titulo: "Propuesta Express",
+      url: "/propuesta-express",
+      resumen: "Pegas las notas de una llamada o subes un audio y recibes una propuesta comercial con alcance, lo que no incluye, cronograma y el mensaje para enviarla.",
+      claves: "propuesta comercial cotizar cliente freelance consultor",
+      acceso: "gratis-parte",
+      precio: `${pesos(PRECIOS_SERVICIO.propuesta.uno!)} por propuesta o ${puntos(PUNTOS_PROPUESTA)}. El plan del mes, hasta ${POR_MES_PLAN} propuestas, vale ${pesos(PRECIOS_SERVICIO.propuesta.mes!)}`,
+    },
+    {
+      id: "producto:arriendo",
+      titulo: "Arriendo al Día",
+      url: "/arriendo-al-dia",
+      resumen: "Subes el contrato de arriendo de vivienda que ya firmaste y recibes la fecha límite para avisar, el reajuste del canon, las cláusulas por revisar y la carta.",
+      claves: "arriendo arrendar contrato canon inquilino arrendamiento",
+      acceso: "gratis-parte",
+      precio: `${pesos(PRECIOS_SERVICIO.arriendo.uno!)} por contrato o ${puntos(PUNTOS_ARRIENDO)}`,
+    },
+    {
+      id: "producto:comparopoliza",
+      titulo: "Comparopóliza",
+      url: "/comparopoliza",
+      resumen: "Para corredores de seguros. Comparas las cotizaciones de las aseguradoras y sale el comparativo para tu cliente.",
+      claves: "seguros póliza corredor asesor aseguradora",
+      acceso: "gratis-parte",
+    },
+    {
+      id: "producto:ideas",
+      titulo: "¿Tienes un proyecto en mente?",
+      url: "/proyectos/nuevo",
+      resumen: "Cuentas tu idea sin costo y, si se aprueba, se construye un prototipo desde 500.000 COP, la mitad al empezar y la otra mitad al entregar.",
+      claves: "idea prototipo app construir desarrollo proyecto propio",
+      acceso: "gratis",
+    },
+    {
+      id: "producto:descubre",
+      titulo: "LuciRMe Descubre",
+      url: "/descubre",
+      resumen: "Pruebas un proyecto, cuentas cómo te fue y ganas puntos que se redimen por guías y Premium.",
+      claves: "puntos ganar probar invitar redimir canjear",
+      acceso: "gratis",
+    }
+  );
+
+  // Guías y herramientas sueltas o dentro de un camino.
+  const guias = RECURSOS.filter((r) => !r.secundaria && !RECURSOS_DE_PASO.has(r.slug) && (r.formato === "Guía" || r.formato === "Herramienta" || r.formato === "Clase"));
+  for (const r of guias) {
+    const pago = r.acceso === "de-pago" || r.acceso === "o-con-invitaciones";
+    entradas.push({
+      id: `guia:${r.slug}`,
+      titulo: r.titulo,
+      url: r.url,
+      resumen: `${r.descripcion} Tema ${r.tema}.`,
+      acceso: pago ? "de-pago" : "gratis",
+      precio: pago && entregable(r.slug) ? textoPrecio(r.precio) : undefined,
+    });
+  }
+  for (const g of GUIAS_SUELTAS) {
+    if (entradas.some((e) => e.url === g.url)) continue;
+    entradas.push({ id: `guia:${g.url.split("/").pop()}`, titulo: g.titulo, url: g.url, resumen: g.titulo, acceso: "gratis" });
+  }
+
+  const estreno = primeraSesionPremium(ahora);
+  const clase = claseAbierta(ahora);
+  entradas.push(
+    {
+      id: "pagina:premium",
+      titulo: "Premium",
+      url: "/premium",
+      resumen: `Abre todo el contenido de pago de los caminos, los laboratorios de Premium, una sesión en vivo con Pablo cada semana y las grabaciones. ${HORARIO_PREMIUM}${estreno ? ` ${estreno}` : ""}`,
+      claves: "premium suscripción precio cuánto cuesta vale pagar sesiones",
+      acceso: "premium",
+      precio: `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")} al mes`,
+    },
+    {
+      id: "pagina:clases",
+      titulo: "Sesiones gratis en vivo",
+      url: "/clases",
+      resumen: clase ? `La próxima es ${clase.titulo}. ${clase.cuando}` : "Clases cortas con Pablo. Todavía no hay fecha para la próxima, deja tu correo y te avisamos.",
+      claves: "clase clases en vivo taller cuándo fecha sesión",
+      acceso: "gratis",
+    },
+    {
+      id: "pagina:equipo",
+      titulo: "LuciRMe Teams para equipos",
+      url: "/empresas",
+      resumen: `Para que todo un equipo use la IA, con un plan por área y las horas medidas. El plan Autónomo vale ${formato(PRECIO_PLAN.autonomo.COP, "COP")} o ${formato(PRECIO_PLAN.autonomo.USD, "USD")} al mes y el Asíncrono ${formato(PRECIO_PLAN.asincrono.COP, "COP")} o ${formato(PRECIO_PLAN.asincrono.USD, "USD")} al mes, hasta 10 personas. El acompañamiento en vivo se conversa.`,
+      claves: "equipo empresa pyme empleados compañía capacitar acompañamiento",
+      acceso: "de-pago",
+    }
+  );
+  return entradas;
+}

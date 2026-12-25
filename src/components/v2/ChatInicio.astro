@@ -56,7 +56,7 @@ const planes = PLANES.map((p) => ({
 }));
 const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
 // Sin JavaScript los botones del saludo llevan a la página que responde lo mismo.
-const sinJs: Record<string, string> = { resolver: "/empezar", como: "/empezar", cuanto: "/premium", equipo: "/empresas", puntos: "/descubre?desde=inicio" };
+const sinJs: Record<string, string> = { resolver: "/empezar", como: "#como-funciona", cuanto: "/premium", equipo: "/empresas", puntos: "/descubre?desde=inicio" };
 const estreno = primeraSesionPremium();
 const chip =
   "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-4 text-[15px] font-semibold text-v2-accion transition-colors duration-150 hover:border-v2-accion hover:bg-v2-marca-tinte";
@@ -144,6 +144,15 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
       <span class="self-start rounded-full border-[0.8px] border-v2-exito-borde bg-v2-exito-fondo px-2.5 py-1 text-[13px] font-semibold text-v2-texto" data-conteo></span>
       <span class="text-sm text-v2-texto" data-paso></span>
       <a class={`${boton} mt-1`} data-boton></a>
+    </div>
+  </template>
+  <template data-molde="recomendacion">
+    <div class="flex w-full min-w-0 flex-col items-start gap-2 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-fondo p-[18px] sm:min-w-[300px]">
+      <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion" data-etiqueta></span>
+      <span class="text-xl font-extrabold text-v2-texto" data-titulo></span>
+      <span class="text-sm text-v2-cuerpo" data-precio></span>
+      <a class={`${boton} mt-1`} data-boton></a>
+      <a class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline underline-offset-2" data-segundo></a>
     </div>
   </template>
   <template data-molde="enlace">
@@ -379,6 +388,31 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
       document.querySelectorAll("[data-sesion-estatico]").forEach(activarSesion);
     });
 
+    function recomendacion(t) {
+      var c = molde("recomendacion");
+      c.querySelector("[data-etiqueta]").textContent = t.etiqueta;
+      c.querySelector("[data-titulo]").textContent = t.titulo;
+      var precio = c.querySelector("[data-precio]");
+      if (t.precio) precio.textContent = t.precio; else precio.remove();
+      var a = c.querySelector("[data-boton]");
+      a.href = t.url;
+      a.textContent = t.boton;
+      a.setAttribute("aria-label", t.boton + " " + t.titulo);
+      a.setAttribute("data-final", "lucki-empezar");
+      var b = c.querySelector("[data-segundo]");
+      if (t.segundo) { b.href = t.segundo.url; b.textContent = t.segundo.texto; b.setAttribute("data-final", "lucki-premium"); } else b.remove();
+      return c;
+    }
+
+    // Aquí llega quien no tiene sesión: el último paso que abrió lo guardó su navegador.
+    (function () {
+      var g = null;
+      try { g = JSON.parse(localStorage.getItem("lucirme-ultimo-paso") || "null"); } catch (e) {}
+      if (!g || typeof g.u !== "string" || g.u.charAt(0) !== "/" || g.u.charAt(1) === "/" || typeof g.t !== "string") return;
+      burbujaLucki(recomendacion({ titulo: g.t, url: g.u, boton: "Seguir", etiqueta: "Sigue donde ibas" }));
+      log.lastElementChild.setAttribute("data-saludo", "");
+    })();
+
     // La caja responde en esta misma conversación con /api/chat, sin abrir otra ventana.
     var historial = [];
     var respondiendo = false;
@@ -468,6 +502,7 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
             pintarRespuesta(p, d.respuesta);
             burbujaLucki(p);
             var primera = log.lastElementChild;
+            if (d.recomendacion) burbujaLucki(recomendacion(d.recomendacion));
             var fuentes = Array.isArray(d.fuentes) ? d.fuentes : [];
             if (fuentes.length) burbujaLucki(relacionado(fuentes));
             historial.push({ rol: "usuario", texto: texto }, { rol: "asistente", texto: d.respuesta });
