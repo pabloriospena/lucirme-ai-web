@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { etiquetas, GRANDES, nodos, OPCIONES_INICIO, SALUDO_PERSONAS } from "../src/data/inicio-chat.ts";
+import { etiquetas, GRANDES, nodos, opcionesInicio, SALUDO_PERSONAS } from "../src/data/inicio-chat.ts";
+import { ordenar, TEMAS } from "../src/lib/lucki-orden.ts";
 
 const tarjeta = (url) => ({ titulo: "t", url, boton: "Empezar", etiqueta: "Gratis" });
-const datos = (hayClase = true) => ({
+const datos = (hayClase = true, toques = {}) => ({
+  orden: ordenar(toques),
   tarjetas: Object.fromEntries(Object.entries(GRANDES).map(([k, g]) => [k, tarjeta(g.href)])),
   necesitas: { plata: "Algo.", excel: "Algo.", correo: "Algo.", pres: "Algo." },
   segmentos: { negocio: "Tengo mi negocio", empresa: "Trabajo en una empresa", producto: "Producto o proyectos", buscando: "Estoy buscando trabajo o estudiando" },
@@ -21,7 +23,7 @@ const existePagina = (href) => {
 test("cada botón del chat tiene su texto y su respuesta", () => {
   const N = nodos(datos());
   const L = etiquetas(datos());
-  for (const o of OPCIONES_INICIO) assert.ok(N[o], o);
+  for (const o of opcionesInicio(ordenar({}), true)) assert.ok(N[o], o);
   for (const [clave, nodo] of Object.entries(N)) {
     assert.ok(L[clave], `falta el texto de ${clave}`);
     assert.ok(nodo.opciones.length > 0, `${clave} se queda sin botones`);
@@ -48,6 +50,20 @@ test("cada opción grande abre una sola tarjeta y, sin JavaScript, una página q
     assert.equal(N[clave].mensajes.filter((m) => m.tarjeta === "guia").length, 1, clave);
     assert.ok(g.href.startsWith("/camino/") || existePagina(g.href), g.href);
   }
+});
+
+test("las opciones se ordenan por toques y solo la primera sin empate es lo más visto", () => {
+  assert.deepEqual(ordenar({}), { orden: [...TEMAS] });
+  assert.equal(ordenar({ excel: 2, carrera: 2 }).masVisto, undefined);
+  const o = ordenar({ carrera: 3, excel: 1 });
+  assert.deepEqual(o.orden.slice(0, 3), ["carrera", "excel", "plata"]);
+  assert.equal(o.masVisto, "carrera");
+  const L = opcionesInicio(o, false);
+  assert.deepEqual(L.slice(0, 5), ["carrera", "excel", "plata", "correo", "otras"]);
+  const N = nodos(datos(true, { carrera: 3 }));
+  assert.match(N.carrera.mensajes[0].texto, /lo más visto/);
+  assert.doesNotMatch(N.excel.mensajes[0].texto, /lo más visto/);
+  assert.deepEqual([...L.slice(0, 4), ...N.otras.opciones.slice(0, 4)].sort(), [...TEMAS].sort());
 });
 
 test("No sé por dónde empezar y Cómo funciona responden distinto", () => {

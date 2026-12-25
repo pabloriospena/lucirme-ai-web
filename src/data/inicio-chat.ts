@@ -9,10 +9,11 @@
 // Voz de la web: español neutro, tuteando, sin dos puntos, comillas, paréntesis ni guiones largos en los textos.
 
 import type { Tarjeta } from "../lib/lucki.ts";
+import type { Orden, Tema } from "../lib/lucki-orden.ts";
 
 export type Opcion =
   | "resolver" | "como" | "cuanto" | "equipo" | "puntos"
-  | "plata" | "excel" | "correo" | "comparar" | "pres" | "otro" | "otra"
+  | Tema | "otras" | "otro" | "otra"
   | "nec_plata" | "nec_excel" | "nec_correo" | "nec_pres"
   | "sesiones" | "pablo" | "gratis"
   | "ejemplo" | "planes" | "arranque" | "charla"
@@ -25,7 +26,10 @@ export const GRANDES = {
   correo: { icono: "M3 6h18v12H3zM3 7l9 7 9-7", href: "/camino/correo-y-agenda" },
   comparar: { icono: "M7 4v16M7 4L3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4", href: "/comparador-proveedores" },
   pres: { icono: "M3 4h18v12H3zM8 20l4-4 4 4", href: "/camino/presentaciones" },
-} satisfies Partial<Record<Opcion, { icono: string; href: string }>>;
+  claude: { icono: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z", href: "/ruta-claude" },
+  carrera: { icono: "M4 8h16v12H4zM9 8V4h6v4", href: "/camino/carrera-profesional" },
+  info: { icono: "M4 6h16M4 12h16M4 18h10", href: "/camino/informacion-y-sintesis" },
+} satisfies Record<Tema, { icono: string; href: string }>;
 
 export interface PlanChat { nombre: string; precio: string; linea: string; destacado?: boolean }
 
@@ -40,6 +44,8 @@ export type Mensaje =
 export interface Nodo { mensajes: Mensaje[]; opciones: Opcion[]; publico: "personas" | "empresas" }
 
 export interface DatosChat {
+  /** El orden por toques y cuál es lo más visto. */
+  orden: Orden;
   /** La tarjeta de cada opción grande, con los datos del catálogo de Lucki. */
   tarjetas: Record<keyof typeof GRANDES, Tarjeta>;
   /** Lo que hace falta para empezar cada camino. */
@@ -55,9 +61,11 @@ export const SALUDO_PERSONAS = [
   "Dime qué quieres resolver y te digo por dónde empezar.",
 ];
 
-export const OPCIONES_INICIO: Opcion[] = ["plata", "excel", "correo", "comparar", "resolver", "cuanto", "equipo", "como"];
-/** Con algún proyecto abierto se suma el botón de Descubre. */
-export const opcionesInicio = (conDescubre: boolean): Opcion[] => (conDescubre ? [...OPCIONES_INICIO, "puntos"] : OPCIONES_INICIO);
+const cuatro = (orden: Orden): Opcion[] => orden.orden.slice(0, 4);
+/** Las cuatro más tocadas, el botón para ver las demás y los botones de siempre. Con algún proyecto abierto, Descubre. */
+export const opcionesInicio = (orden: Orden, conDescubre: boolean): Opcion[] => [
+  ...cuatro(orden), "otras", "resolver", "cuanto", "equipo", "como", ...(conDescubre ? (["puntos"] as Opcion[]) : []),
+];
 
 /** Los cinco problemas con los que se elige camino. Los usa también /recursos. */
 export const ETIQUETAS_CAMINO = {
@@ -79,6 +87,10 @@ export const etiquetas = (d: DatosChat): Record<Opcion, string> => ({
   correo: "Poner al día mi correo",
   comparar: "Comparar cotizaciones",
   pres: ETIQUETAS_CAMINO.pres,
+  claude: ETIQUETAS_CAMINO.claude,
+  carrera: ETIQUETAS_CAMINO.carrera,
+  info: ETIQUETAS_CAMINO.info,
+  otras: "Ver otras opciones",
   otro: "Muéstrame otro",
   nec_plata: "¿Qué necesito?",
   nec_excel: "¿Qué necesito?",
@@ -98,16 +110,17 @@ export const etiquetas = (d: DatosChat): Record<Opcion, string> => ({
   buscando: d.segmentos.buscando,
 });
 
-const QUE_TE_QUITA: Opcion[] = ["correo", "excel", "pres", "plata", "otra"];
+const QUE_TE_QUITA: Tema[] = ["correo", "excel", "pres", "plata"];
 const PREGUNTAS = (s: string): Mensaje[] => [
   { texto: "Con cuatro preguntas más te muestro por dónde empezar." },
   { tarjeta: "enlace", boton: "Seguir con las preguntas", href: `/empezar?s=${s}`, clave: "seguir-preguntas" },
 ];
 
 export const nodos = (d: DatosChat): Record<Opcion, Nodo> => {
-  const camino = (k: keyof DatosChat["necesitas"], slug: string): Nodo => ({
-    mensajes: [{ texto: "Este es el tuyo." }, { tarjeta: "guia", datos: d.tarjetas[k], camino: slug }],
-    opciones: [`nec_${k}`, "otro"],
+  const esEsto = (k: Tema, frase: string) => (d.orden.masVisto === k ? `${frase} Es lo más visto.` : frase);
+  const camino = (k: Exclude<Tema, "comparar">, slug: string): Nodo => ({
+    mensajes: [{ texto: esEsto(k, "Este es el tuyo.") }, { tarjeta: "guia", datos: d.tarjetas[k], camino: slug }],
+    opciones: k in d.necesitas ? [`nec_${k}` as Opcion, "otro"] : ["otro", "cuanto"],
     publico: "personas",
   });
   const necesita = (k: keyof DatosChat["necesitas"]): Nodo => ({
@@ -116,15 +129,19 @@ export const nodos = (d: DatosChat): Record<Opcion, Nodo> => {
     publico: "personas",
   });
   const enQue = "¿En qué se te va más tiempo en la semana?";
+  const queTeQuita: Opcion[] = [...d.orden.orden.filter((t) => QUE_TE_QUITA.includes(t)), "otra"];
   return {
-    resolver: { mensajes: [{ texto: enQue }], opciones: QUE_TE_QUITA, publico: "personas" },
-    gratis: { mensajes: [{ texto: enQue }], opciones: QUE_TE_QUITA, publico: "personas" },
+    resolver: { mensajes: [{ texto: enQue }], opciones: queTeQuita, publico: "personas" },
+    gratis: { mensajes: [{ texto: enQue }], opciones: queTeQuita, publico: "personas" },
     plata: camino("plata", "ingresos-y-egresos"),
     excel: camino("excel", "excel-con-ia"),
     correo: camino("correo", "correo-y-agenda"),
     pres: camino("pres", "presentaciones"),
+    claude: camino("claude", "claude"),
+    carrera: camino("carrera", "carrera-profesional"),
+    info: camino("info", "informacion-y-sintesis"),
     comparar: {
-      mensajes: [{ texto: "Para eso hay una herramienta." }, { tarjeta: "guia", datos: d.tarjetas.comparar, camino: "comparador" }],
+      mensajes: [{ texto: esEsto("comparar", "Para eso hay una herramienta.") }, { tarjeta: "guia", datos: d.tarjetas.comparar, camino: "comparador" }],
       opciones: ["otro", "cuanto"],
       publico: "personas",
     },
@@ -132,9 +149,14 @@ export const nodos = (d: DatosChat): Record<Opcion, Nodo> => {
     nec_excel: necesita("excel"),
     nec_correo: necesita("correo"),
     nec_pres: necesita("pres"),
-    otro: {
+    otras: {
       mensajes: [{ texto: "Estas son otras que puedes resolver." }],
-      opciones: ["plata", "excel", "correo", "comparar", "pres"],
+      opciones: [...d.orden.orden.slice(4), "otro"],
+      publico: "personas",
+    },
+    otro: {
+      mensajes: [{ texto: "Estas son las que puedes resolver." }],
+      opciones: [...cuatro(d.orden), "otras"],
       publico: "personas",
     },
     otra: {

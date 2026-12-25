@@ -7,26 +7,38 @@ import { RECURSOS } from "../../data/recursos.ts";
 import { etiquetas, GRANDES, type DatosChat } from "../../data/inicio-chat.ts";
 import { catalogoLucki } from "../../lib/lucki-catalogo.ts";
 import { tarjetaDe } from "../../lib/lucki.ts";
+import { ordenDeOpciones, type Tema } from "../../lib/lucki-orden.ts";
 
 // Tipo y estado de acceso de cada página, para las filas de contenido relacionado. Sin precios.
 const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "gratis" }));
 
 // Las opciones grandes del inicio, con la misma tarjeta. Responden sin gastar IA.
 const L = etiquetas({ segmentos: {} } as DatosChat);
+const { orden, masVisto } = await ordenDeOpciones();
 const catalogo = catalogoLucki();
-const GUIAS = [
-  ["plata", "camino:ingresos-y-egresos"],
-  ["excel", "camino:excel-con-ia"],
-  ["correo", "camino:correo-y-agenda"],
-  ["comparar", "producto:comparador"],
-] as const;
-const guias = GUIAS.map(([clave, id]) => ({
-  clave,
-  texto: L[clave],
-  icono: GRANDES[clave].icono,
-  intro: clave === "comparar" ? "Para eso hay una herramienta." : "Este es el tuyo.",
-  tarjeta: tarjetaDe(catalogo.find((e) => e.id === id)!),
-}));
+const IDS: Record<Tema, string> = {
+  plata: "camino:ingresos-y-egresos",
+  excel: "camino:excel-con-ia",
+  correo: "camino:correo-y-agenda",
+  comparar: "producto:comparador",
+  pres: "camino:presentaciones",
+  claude: "camino:claude",
+  carrera: "camino:carrera-profesional",
+  info: "camino:informacion-y-sintesis",
+};
+// Las cuatro más tocadas se ven de entrada. Las demás salen con Ver otras opciones.
+const guias = orden.map((clave, i) => {
+  const intro = clave === "comparar" ? "Para eso hay una herramienta." : "Este es el tuyo.";
+  return {
+    clave,
+    texto: L[clave],
+    icono: GRANDES[clave].icono,
+    intro: clave === masVisto ? `${intro} Es lo más visto.` : intro,
+    masVisto: clave === masVisto,
+    otra: i >= 4,
+    tarjeta: tarjetaDe(catalogo.find((e) => e.id === IDS[clave])!),
+  };
+});
 ---
 
 <div id="chat-contenido" class="chat-c" data-recursos={JSON.stringify(recursos)}>
@@ -66,11 +78,13 @@ const guias = GUIAS.map(([clave, id]) => ({
         <p class="chat-c__msg chat-c__bot chat-c__saludo">Hola, soy Lucki, una IA. Dime qué quieres resolver y te digo por dónde empezar.</p>
         <div class="chat-c__chips" role="group" aria-label="Preguntas sugeridas">
           {guias.map((g) => (
-            <button type="button" class="chat-c__chip chat-c__opcion" data-guia-clave={g.clave} data-intro={g.intro} data-tarjeta={JSON.stringify(g.tarjeta)}>
+            <button type="button" class="chat-c__chip chat-c__opcion" hidden={g.otra} data-otra={g.otra ? "" : undefined} data-guia-clave={g.clave} data-intro={g.intro} data-tarjeta={JSON.stringify(g.tarjeta)}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={g.icono} /></svg>
               <span>{g.texto}</span>
+              {g.masVisto && <em class="chat-c__visto">Lo más visto</em>}
             </button>
           ))}
+          <button type="button" class="chat-c__chip chat-c__otras">{L.otras}</button>
         </div>
       </div>
     </div>
@@ -227,7 +241,9 @@ const guias = GUIAS.map(([clave, id]) => ({
   .chat-c__chip:disabled { opacity: 0.6; cursor: default; }
   /* Opciones grandes para tocar, una por fila. */
   .chat-c__opcion { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 12px 14px; border-color: var(--color-v2-borde); border-radius: 14px; background: var(--color-v2-fondo); font-size: 15px; }
+  .chat-c__opcion[hidden] { display: none; }
   .chat-c__opcion svg { flex: none; color: var(--color-v2-accion); }
+  .chat-c__visto { flex: none; margin-left: auto; padding: 2px 8px; border: 0.8px solid var(--color-v2-marca-borde); border-radius: 6px; background: var(--color-v2-marca-tinte); color: var(--color-v2-accion); font-size: 12px; line-height: 16px; font-weight: 700; font-style: normal; }
   .chat-c__opcion:hover { background: var(--color-v2-marca-tinte); }
 
   /* Cargando: tres puntos con la animación pulse del sistema. */
@@ -796,10 +812,18 @@ const guias = GUIAS.map(([clave, id]) => ({
       preguntar(mensaje, "campo");
     });
     chips.addEventListener("click", (e) => {
+      const otras = (e.target as HTMLElement).closest<HTMLButtonElement>(".chat-c__otras");
+      if (otras) {
+        chips.querySelectorAll<HTMLElement>("[data-otra]").forEach((x) => { x.hidden = false; });
+        otras.hidden = true;
+        medir("chat_sugerencia_click", { sugerencia: "otras" });
+        return;
+      }
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-guia-clave]");
       if (!b || respondiendo) return;
       const texto = b.querySelector("span")!.textContent!;
       medir("chat_sugerencia_click", { sugerencia: b.dataset.guiaClave });
+      void fetch("/api/lucki-toque", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ opcion: b.dataset.guiaClave }), keepalive: true }).catch(() => {});
       chips.hidden = true;
       poner(burbuja("chat-c__yo", texto), true);
       callar();
@@ -813,6 +837,8 @@ const guias = GUIAS.map(([clave, id]) => ({
       tanda++;
       historial.length = 0;
       log.replaceChildren(bienvenida);
+      chips.querySelectorAll<HTMLElement>("[data-otra]").forEach((x) => { x.hidden = true; });
+      chips.querySelectorAll<HTMLElement>(".chat-c__otras").forEach((x) => { x.hidden = false; });
       bienvenida.querySelectorAll(".chat-c__rec").forEach((x) => x.removeAttribute("data-quieta"));
       chips.hidden = false;
       bloquear(false);
