@@ -893,7 +893,8 @@ const datosCliente = {
         ver("hecho");
         if (modo === "cotizacion") {
           $("[data-hecho-texto]").textContent = "Te escribimos al correo que dejaste para entender qué necesita tu equipo y enviarte la cotización.";
-          $("[data-hecho-entrar]").classList.add("hidden");
+          // Con la clase hidden el enlace seguía visible, porque inline-flex le gana.
+          $<HTMLElement>("[data-hecho-entrar]").style.display = "none";
         }
         $("[data-nav-flujo]").classList.add("hidden");
         $("[data-contador-paso]").textContent = "Solicitud enviada";
@@ -909,7 +910,7 @@ const datosCliente = {
     function abrir(nuevoModo: "empezar" | "cotizacion", extra?: string) {
       modo = nuevoModo;
       $("[data-nav-flujo]").classList.remove("hidden");
-      $("[data-hecho-entrar]").classList.remove("hidden");
+      $<HTMLElement>("[data-hecho-entrar]").style.display = "";
       if (modo === "cotizacion") {
         ver("cotizacion");
         $("[data-contador-paso]").textContent = "Formación puntual";

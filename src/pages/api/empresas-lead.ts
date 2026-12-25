@@ -72,9 +72,14 @@ export const POST: APIRoute = async (ctx) => {
       return json({ error: 'Marca la casilla para que podamos escribirte.' }, 400);
     }
 
-    // Los envíos que parecen bot responden con éxito pero no se guardan.
-    if (isLikelySpam({ email, name, empresa, honeypot: data.website })) {
+    // El campo trampa solo lo llena un bot: responde con éxito y no se guarda.
+    if (String(data.website ?? '').trim() !== '') {
       return json({ success: true, mailerliteSaved: false });
+    }
+    // Las demás reglas del filtro pueden equivocarse, así que a la persona se le dice que no salió.
+    if (isLikelySpam({ email, name, empresa })) {
+      console.warn(`[empresas-lead] El filtro rechazó un envío de ${LANDINGS[landing]}.`);
+      return json({ error: 'No pudimos enviar. Parecen datos de prueba, revisa tu nombre, tu empresa y tu correo.' }, 400);
     }
 
     const apiToken = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || '').trim();
