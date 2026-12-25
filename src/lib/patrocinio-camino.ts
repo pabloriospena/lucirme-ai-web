@@ -1,4 +1,4 @@
-// Caminos patrocinados (db/037). La marca envía la solicitud sin pagar, quien administra la acepta y Wompi confirma el
+// Caminos patrocinados (db/039). La marca envía la solicitud sin pagar, quien administra la acepta y Wompi confirma el
 // pago. Las microSaaS propias no se cobran. Mientras dure su semana, el camino se abre gratis. Cobro solo con Wompi:
 // Polar no permite vender patrocinios. Recibe la conexión para poder probarse con una base local.
 import { createHash, randomBytes } from "node:crypto";

@@ -12,7 +12,7 @@ const base = async () => {
   for (const f of readdirSync("db").filter((f) => f.endsWith(".sql")).sort()) {
     await pg.exec(readFileSync(`db/${f}`, "utf8").replace(/create extension[^;]*;/gi, ""));
   }
-  await pg.exec(readFileSync("db/037_patrocinios_camino.sql", "utf8")); // se puede correr dos veces
+  await pg.exec(readFileSync("db/039_patrocinios_camino.sql", "utf8")); // se puede correr dos veces
   const db = async (partes, ...valores) => (await pg.query(partes.reduce((t, p, i) => t + "$" + i + p), valores)).rows;
   let n = 0;
   const usuario = async () => {

@@ -14,6 +14,7 @@ import { hoyColombia } from "../../../lib/avance.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { contar } from "../../../lib/limite.ts";
 import { isLikelySpam } from "../../../lib/spam-filter.ts";
+import { avisarSolicitud } from "../../../lib/aviso-solicitud.ts";
 import { enPesos } from "../../../lib/patrocinios.ts";
 import {
   guardarSolicitudCamino, hayPatrociniosCamino, leerSolicitudCamino, semanasOcupadas, type Errores,
@@ -55,6 +56,8 @@ if (Astro.request.method === "POST") {
     } else {
       await guardarSolicitudCamino(sql(), leido.datos);
       await registrarAutorizacion(leido.datos.correo, "patrocinio");
+      const titulo = caminos.find((c) => c.slug === leido.datos.camino)?.titulo ?? leido.datos.camino;
+      await avisarSolicitud({ clase: "camino", marca: leido.datos.marca, detalle: `${titulo}. ${textoSemana(leido.datos.semana)}.` });
       return Astro.redirect(`${RUTA_PATROCINAR_CAMINO}?listo=1`, 303);
     }
   }

@@ -11,6 +11,7 @@ import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { contar } from "../../lib/limite.ts";
 import { isLikelySpam } from "../../lib/spam-filter.ts";
+import { avisarSolicitud } from "../../lib/aviso-solicitud.ts";
 import { enPesos, guardarSolicitud, hayPatrocinios, leerSolicitud } from "../../lib/patrocinios.ts";
 import { PATROCINIO_CAMINO, RUTA_PATROCINAR_CAMINO } from "../../data/patrocinio-camino.ts";
 import type { Errores } from "../../lib/pruebas.ts";
@@ -37,6 +38,7 @@ if (Astro.request.method === "POST") {
     } else {
       await guardarSolicitud(sql(), leido);
       await registrarAutorizacion(leido.correo, "patrocinio");
+      await avisarSolicitud({ clase: "descubre", marca: leido.datos.marca, detalle: `Ofrece ${leido.datos.totalUsd} USD.` });
       return Astro.redirect(`${RUTA_PATROCINAR}?listo=1`, 303);
     }
   }
