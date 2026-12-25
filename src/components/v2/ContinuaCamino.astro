@@ -11,15 +11,17 @@ interface Props {
   apoyo: string;
   minutos?: number;
   etiqueta?: string;
+  // Texto de la ficha de avance, cuando no es "Vas en el paso N de M".
+  chip?: string;
   camino: string;
 }
-const { numero, total, titulo, href, apoyo, minutos, etiqueta, camino } = Astro.props;
+const { numero, total, titulo, href, apoyo, minutos, etiqueta, chip, camino } = Astro.props;
 const tiempo = minutos ? (minutos === 30 ? "Cabe en media hora" : `Toma unos ${minutos} minutos`) : "";
 ---
 
 <section aria-labelledby="t-continua" class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-fondo p-5 sm:p-6" data-continua>
   <div class="flex flex-wrap gap-2">
-    <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 text-sm font-bold text-v2-accion">Vas en el paso {numero} de {total}</span>
+    <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 text-sm font-bold text-v2-accion">{chip ?? `Vas en el paso ${numero} de ${total}`}</span>
     {tiempo && (
       <span class="inline-flex min-h-7 items-center gap-1 rounded-full border-[0.8px] border-v2-borde bg-v2-chip px-3 text-sm font-bold text-v2-cuerpo">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>{tiempo}

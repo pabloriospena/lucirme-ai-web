@@ -1,7 +1,7 @@
 ---
 // Vista de un camino (Design System, Web v2: vista interna del camino, propuesta A). La usan los ocho caminos.
-// Con cuenta y sin cuenta es la misma vista (decisión de Pablo, 3 dic 2026). Sin cuenta, en lugar del avance
-// se invita a crearla y ese es el único botón de color. Con cuenta, el único botón de color es Continuar.
+// Con cuenta y sin cuenta es la misma vista (decisión de Pablo, 3 dic 2026). Sin cuenta, el único botón de color
+// empieza el primer paso y la cuenta se invita después de los pasos (25 dic 2026). Con cuenta, es Continuar.
 import LabCaminoCierre from "./LabCaminoCierre.astro";
 import TarjetaCamino from "./TarjetaCamino.astro";
 import CierreCamino from "./CierreCamino.astro";
@@ -67,12 +67,15 @@ const base = camino.base ?? 1;
 const conEtiquetas = camino.slug === "claude" || camino.slug === "evidencia";
 const gratisDe = (p: PasoCamino) => conEtiquetas && !esPago(p);
 const numeroDe = (i: number) => base + i;
-// En los caminos nuevos, el avance es de los pasos gratis, que van primero.
+// En los caminos nuevos, el avance es de los pasos gratis. Puede haber uno gratis después de uno de Premium.
 const cuentan = libre ? pasos.filter((p) => !p.soloPremium) : pasos;
 const ultimoNumero = numeroDe(cuentan.length - 1);
 const abiertos = pasos.filter((p) => !p.proximamente);
 const hayPendientes = abiertos.length < pasos.length;
 const enPremium = pasos.filter((p) => p.soloPremium).length;
+// Con pasos de Premium en medio, "Paso 1 de 2" confunde: se dice "Paso gratis 1 de 2".
+const soloGratis = libre && enPremium > 0;
+const gratisN = (i: number) => cuentan.indexOf(pasos[i]) + 1;
 const resumenLibre = enPremium ? `${pasos.length} pasos, ${pasos.length - enPremium} gratis y ${enPremium} en Premium` : `${pasos.length} pasos`;
 const resumen = hayPendientes
   ? `${pasos.length} pasos, ${abiertos.length} disponibles y ${pasos.length - abiertos.length} próximamente`.replace(`${pasos.length} pasos, 0 disponibles y ${pasos.length} próximamente`, `${pasos.length} pasos, todos próximamente`)
@@ -91,7 +94,7 @@ if (muestra === "estados" && mapa) {
   estados = pasos.map((p) => (sinEstado(p) ? undefined : (sesion.estados?.[p.slug] as EstadoPaso | undefined)));
 }
 const terminado = !hayPendientes && (muestra === "fin" || patrocinio?.muestra === "fin" || (muestra !== "estados" && sesion.conSesion && aplicadosEn(camino, sesion.progreso) >= cuentan.length));
-const aplicados = terminado ? cuentan.length : estados.slice(0, cuentan.length).filter((e) => e === "aplicada").length;
+const aplicados = terminado ? cuentan.length : estados.filter((e, i) => e === "aplicada" && cuentan.includes(pasos[i])).length;
 
 // Los productos de pago seguidos al final se agrupan en un solo aviso, como en el cierre de Presentaciones.
 let primerPagoSeguido = pasos.length;
@@ -144,6 +147,9 @@ const saldo = sesion.conSesion ? sesion.saldo : SIN_SALDO;
 const costoInvita = pasoInvitable ? costoDe(pasoInvitable.slug) : undefined;
 // Con un costo, la barra muestra solo los puntos que cuentan para ese canje.
 const puntos = costoInvita ? costoInvita - faltan(costoInvita, saldo) : saldo.total;
+// Sin cuenta, el botón de color empieza el paso que toca.
+const invita = !conCuenta && invitarCuenta;
+const empezarTexto = invita && pasoActual && !esPago(pasoActual) ? `Empezar el paso ${numeroActual}` : undefined;
 const destinoCuenta = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(Astro.url.pathname)}`;
 
 const evento = `if (window.posthog) { window.posthog.capture('camino_vista', { camino: '${camino.slug}' }); }`;
@@ -157,6 +163,8 @@ const textoPago = (ps: PasoCamino[]) => {
     ? "El pago se hace en Hotmart. Después de pagar, recibes el acceso en tu correo."
     : "En la ficha de cada producto ves cómo se paga.";
 };
+// El dato de sueldos solo acompaña los caminos de empleo.
+const CAMINOS_DE_EMPLEO = ["carrera-profesional", "ia-y-tu-cargo", "certificados-gratis", "portafolio-ia", "ingreso-extra"];
 const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-linked-to-a-fourfold-increase-in-productivity-growth.html";
 ---
 
@@ -205,29 +213,17 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
           )}
 
           {hayContinuar && !mapa && (
-            <ContinuaCamino numero={numeroActual} total={ultimoNumero} titulo={tituloActual} href={hrefActual} apoyo={apoyoActual} camino={camino.slug} />
+            <ContinuaCamino chip={soloGratis && actual >= 0 ? `Vas en el paso gratis ${gratisN(actual)} de ${cuentan.length}` : undefined} numero={numeroActual} total={ultimoNumero} titulo={tituloActual} href={hrefActual} apoyo={apoyoActual} camino={camino.slug} />
           )}
 
           {alDia && <p class="rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 text-lg leading-7 text-v2-texto">Ya aplicaste lo que está disponible. Los demás pasos aparecen aquí cuando abran.</p>}
 
           <slot name="accion" />
 
-          {!conCuenta && invitarCuenta && (
-            <section aria-labelledby="t-cuenta" class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-tarjeta p-5 sm:p-6">
-              <h2 id="t-cuenta" class="text-2xl font-bold leading-8 text-v2-texto">Crea tu cuenta y guarda tu avance</h2>
-              <p class="text-lg leading-7 text-v2-cuerpo">Es gratis y entras con Google o con un código que llega a tu correo. Ves en qué paso vas y qué sigue.</p>
-              <div>
-                <a href={destinoCuenta} data-accion-principal class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={`if (window.posthog) { window.posthog.capture('camino_crear_cuenta_click', { camino: '${camino.slug}' }); }`}>
-                  Crear mi cuenta gratis
-                </a>
-              </div>
-            </section>
-          )}
-
           {mapa ? (
             <>
               <section aria-label="Tus pasos">
-                <MapaCamino camino={camino.slug} titulo={camino.titulo} pasos={pasos} aplicado={pasos.map((_, i) => aplicadaI(i))} actual={terminado ? -1 : actual} conCuenta={conCuenta} bloquea={conCuenta && !camino.sinBloqueo} continuar={hayContinuar ? hrefActual : undefined} />
+                <MapaCamino camino={camino.slug} titulo={camino.titulo} pasos={pasos} aplicado={pasos.map((_, i) => aplicadaI(i))} actual={terminado ? -1 : actual} conCuenta={conCuenta} bloquea={conCuenta && !camino.sinBloqueo} continuar={hayContinuar || empezarTexto ? hrefActual : undefined} etiqueta={empezarTexto} />
               </section>
               {oferta && <OfertaCamino oferta={oferta} />}
               {aparte.length > 0 && (
@@ -252,8 +248,8 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                   <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="disponible" premium />
                 ) : i === actual ? (
                   <li id="paso-actual" class="flex scroll-mt-6 flex-col gap-2">
-                    <span class="text-sm font-bold uppercase tracking-[0.5px] text-v2-suave">Paso {numeroDe(i)} de {ultimoNumero}, {conCuenta ? "el que toca" : "empieza aquí"}</span>
-                    <TarjetaPaso paso={ajustar(p)} estado={estados[i]} camino={camino.slug} />
+                    <span class="text-sm font-bold uppercase tracking-[0.5px] text-v2-suave">{soloGratis ? `Paso gratis ${gratisN(i)} de ${cuentan.length}` : `Paso ${numeroDe(i)} de ${ultimoNumero}`}, {conCuenta ? "el que toca" : "empieza aquí"}</span>
+                    <TarjetaPaso paso={ajustar(p)} estado={estados[i]} camino={camino.slug} empezar={empezarTexto} />
                   </li>
                 ) : !conCuenta && esPago(p) ? (
                   <li><TarjetaPaso paso={ajustar(p)} camino={camino.slug} /></li>
@@ -281,6 +277,18 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
               ))}
             </ol>
           </section>
+          )}
+
+          {invita && (
+            <section aria-labelledby="t-cuenta" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6">
+              <h2 id="t-cuenta" class="text-2xl font-bold leading-8 text-v2-texto">Crea tu cuenta y guarda tu avance</h2>
+              <p class="text-lg leading-7 text-v2-cuerpo">Es gratis y entras con Google o con un código que llega a tu correo. Ves en qué paso vas y qué sigue.</p>
+              <div>
+                <a href={destinoCuenta} class="inline-flex min-h-[52px] items-center justify-center rounded-full border-[0.8px] border-v2-accion bg-v2-fondo px-6 text-lg font-bold text-v2-accion" onclick={`if (window.posthog) { window.posthog.capture('camino_crear_cuenta_click', { camino: '${camino.slug}' }); }`}>
+                  Crear mi cuenta gratis
+                </a>
+              </div>
+            </section>
           )}
 
           {!conCuenta && (
@@ -322,12 +330,14 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
               <p class="text-base leading-6 text-v2-cuerpo">Con tu cuenta, aquí ves lo que ya aplicaste.</p>
             </section>
           )}
-          <DatoConFuente
-            texto="En 2025, PwC encontró que los empleos que piden habilidades de IA pagan en promedio 56% más que el mismo empleo sin ellas. Mide anuncios de empleo en el mundo, no lo que ganarás tú."
-            resaltado="piden habilidades de IA pagan en promedio 56% más que el mismo empleo sin ellas"
-            fuenteHref={PWC_URL}
-            fuenteNombre="PwC, Barómetro Global de Empleos de IA 2025"
-          />
+          {CAMINOS_DE_EMPLEO.includes(camino.slug) && (
+            <DatoConFuente
+              texto="En 2025, PwC encontró que los empleos que piden habilidades de IA pagan en promedio 56% más que el mismo empleo sin ellas. Mide anuncios de empleo en el mundo, no lo que ganarás tú."
+              resaltado="piden habilidades de IA pagan en promedio 56% más que el mismo empleo sin ellas"
+              fuenteHref={PWC_URL}
+              fuenteNombre="PwC, Barómetro Global de Empleos de IA 2025"
+            />
+          )}
           {mostrarInvita && pasoInvitable && (
             <InvitaPuntos puntos={puntos} costo={costoInvita} enlace={enlaceInvitacion || undefined} />
           )}

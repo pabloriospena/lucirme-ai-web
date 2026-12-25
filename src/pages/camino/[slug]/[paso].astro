@@ -33,19 +33,19 @@ const patrocinado = patrocinio?.activo ? patrocinio : undefined;
 const consulta = patrocinio?.muestra ? `?patrocinio=${patrocinio.muestra}` : "";
 const siguiente = numero < ultimo ? { numero: numero + 1, href: urlPasoNuevo(camino.slug, numero + 1) + consulta } : undefined;
 
-const conTexto = Boolean(paso.soloPremium);
+const conTexto = Boolean(paso.soloPremium || paso.textoEnBase);
 const previa = enVistaPrevia();
 let abierto = false;
 let secciones: SeccionPago[] = [];
 if (conTexto) {
   Astro.response.headers.set("Cache-Control", "private, no-store");
-  abierto = previa && Astro.url.searchParams.get("bloqueado") !== "1" && patrocinio?.muestra !== "despues";
+  abierto = Boolean(paso.textoEnBase) || (previa && Astro.url.searchParams.get("bloqueado") !== "1" && patrocinio?.muestra !== "despues");
   if (hayBaseDeDatos()) {
     try {
       const db = sql();
       let clerkId: string | undefined;
       try { clerkId = idClerk(Astro.locals); } catch {}
-      if (!previa && clerkId) {
+      if (!previa && clerkId && paso.soloPremium) {
         const [u] = await db`select id from usuarios where clerk_user_id = ${clerkId}`;
         abierto = Boolean(patrocinado) || (Boolean(u) && (await esPremium(db, u.id as string))) || (await abreMiEquipo(db, Astro.locals, camino.slug));
       }
@@ -81,7 +81,7 @@ const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
       </section>
     )}
 
-    {conTexto && previa && !patrocinio?.muestra && (
+    {paso.soloPremium && previa && !patrocinio?.muestra && (
       <p class="rounded-xl bg-v2-superficie p-3 text-sm text-v2-cuerpo">
         Vista previa. {abierto ? "Así lo ve quien tiene Premium." : "Así lo ve quien no tiene Premium."}{" "}
         <a href={abierto ? "?bloqueado=1" : Astro.url.pathname} class="font-semibold text-v2-accion underline">{abierto ? "Ver sin Premium" : "Ver con Premium"}</a>

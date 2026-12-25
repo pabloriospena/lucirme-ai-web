@@ -166,7 +166,7 @@ export const LABORATORIOS: Laboratorio[] = [
     gratis: "Hasta 2 fuentes, con una ficha por fuente y descarga en Word.",
     avanzada: {
       producto: "guia-notebooklm",
-      productoTitulo: "Guía de NotebookLM completa",
+      productoTitulo: "Guía de Gemini Notebook completa",
       url: "/recursos/guia-notebooklm",
       texto: "Hasta 5 fuentes, lo que se contradice y preguntas de repaso.",
     },

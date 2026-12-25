@@ -163,20 +163,20 @@ export const CAMINOS: Camino[] = [
     enfoque: "Define tu objetivo, mejora tu CV y tu LinkedIn, busca vacantes que encajan, escribe a quien contrata y prepara la entrevista. Cierra con un plan de 8 semanas.",
     pasos: [
       // Ocho pasos (Notion, Camino completo. Carrera profesional, 8 pasos corregido, 9 dic 2026). Los Pasos 2 y 4 son las
-      // herramientas que ya existían. El Paso 8 es el plan de 8 semanas, dentro de la guía de NotebookLM.
+      // herramientas que ya existían. El Paso 8 es el plan de 8 semanas, dentro de la guía de Gemini Notebook.
       ...[1, 2, 3, 4, 5, 6, 7].map((n): PasoCamino => {
         if (n === 2) return paso("cv-con-ia");
         if (n === 4) return paso("job-prompt-ai");
         const d = PASOS_CARRERA.find((x) => x.numero === n)!;
         return { slug: d.slug, tipo: d.laboratorio ? "Laboratorio" : "Guía", titulo: d.titulo, descripcion: d.lograr, url: urlPasoCarrera(n), acceso: "gratis" };
       }),
-      // El plan es de pago y sale de la guía de NotebookLM (Reglas sección 3, 21 dic 2026). Mientras no se pueda entregar
+      // El plan es de pago y sale de la guía de Gemini Notebook (Reglas sección 3, 21 dic 2026). Mientras no se pueda entregar
       // (en-venta.ts), sigue como paso gratis dentro de la guía, sin precio.
       {
         slug: SLUG_PLAN_CARRERA,
         tipo: "Plan",
         titulo: "Tu plan de carrera de 8 semanas",
-        descripcion: `Una meta por semana con lo que te falta en todas tus vacantes guardadas.${entregable(SLUG_PLAN_CARRERA) ? "" : " Está dentro de la guía de NotebookLM."}`,
+        descripcion: `Una meta por semana con lo que te falta en todas tus vacantes guardadas.${entregable(SLUG_PLAN_CARRERA) ? "" : " Está dentro de la guía de Gemini Notebook."}`,
         url: urlPasoCarrera(8),
         acceso: entregable(SLUG_PLAN_CARRERA) ? "de-pago" : "gratis",
         precio: entregable(SLUG_PLAN_CARRERA) ? textoPrecio(SLUG_PLAN_CARRERA) : undefined,
@@ -217,7 +217,8 @@ export const textoPasosGratis = (n: number) => (n === 1 ? "1 paso gratis" : `${n
 export const conteoCamino = (c: Camino) => {
   const pago = c.pasos.filter(esPago).length;
   const gratis = textoPasosGratis(pasosGratis(c).length);
-  return pago ? `${gratis} y ${pago} de pago` : gratis;
+  const soloEnPremium = c.pasos.filter(esPago).every((p) => p.soloPremium);
+  return pago ? `${gratis} y ${pago} ${soloEnPremium ? "en Premium" : "de pago"}` : gratis;
 };
 
 // Texto de cuántos pasos hay y cómo se reparten. El cierre que todavía no tiene precio activo no se anuncia.
@@ -225,5 +226,6 @@ export const resumenPasos = (c: Camino) => {
   const pago = c.pasos.filter(esPago).length;
   const gratis = pasosGratis(c).length;
   if (!pago) return textoPasosGratis(gratis);
-  return `${gratis + pago} pasos, ${gratis} gratis y ${pago} de pago`;
+  const soloEnPremium = c.pasos.filter(esPago).every((p) => p.soloPremium);
+  return `${gratis + pago} pasos, ${gratis} gratis y ${pago} ${soloEnPremium ? "en Premium" : "de pago"}`;
 };

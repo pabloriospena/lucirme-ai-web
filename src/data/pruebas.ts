@@ -4,7 +4,7 @@
 
 export const NOMBRE_SECCION = "Descubre";
 export const RUTA_DESCUBRE = "/descubre";
-export const GANCHO = "Prueba, invita y redime";
+export const GANCHO = "Gana puntos probando proyectos";
 export const PUNTOS_POR_PRUEBA = 100;
 /** Mínimo de cada respuesta abierta. Estimación inicial, se ajusta con casos reales. */
 export const MIN_CARACTERES = 40;

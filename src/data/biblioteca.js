@@ -86,7 +86,7 @@ export const ARTICULOS = [
     slug: "como-estudiar-tus-documentos-con-ia",
     titulo: "Cómo estudiar tus documentos con IA y comprobar lo que responde",
     descripcion:
-      "Cómo preparar un cuaderno de NotebookLM con tus fuentes, qué preguntarle y cómo revisar cada respuesta antes de usarla.",
+      "Cómo preparar un cuaderno de Gemini Notebook con tus fuentes, qué preguntarle y cómo revisar cada respuesta antes de usarla.",
     pregunta: "¿Cómo estudio mis documentos con IA sin creerle todo?",
     tema: "estudiar",
     borrador: false,
@@ -99,7 +99,7 @@ export const ARTICULOS = [
       {
         titulo: "Empieza por las fuentes",
         parrafos: [
-          "Entra a NotebookLM con tu cuenta de Google, crea un cuaderno y ponle el nombre de un solo tema. Un cuaderno para un proyecto o una materia responde mejor que uno donde cabe todo.",
+          "Entra a Gemini Notebook con tu cuenta de Google, crea un cuaderno y ponle el nombre de un solo tema. Un cuaderno para un proyecto o una materia responde mejor que uno donde cabe todo.",
           "Sube solo lo que de verdad vas a consultar. La herramienta responde a partir de lo que le das, así que un documento viejo o repetido también entra en la respuesta.",
         ],
       },
@@ -113,7 +113,7 @@ export const ARTICULOS = [
       {
         titulo: "Revisa la cita antes de usar la respuesta",
         parrafos: [
-          "NotebookLM muestra de qué parte de tus fuentes sacó cada dato. Abre esa referencia y lee el párrafo completo, no solo la frase marcada.",
+          "Gemini Notebook muestra de qué parte de tus fuentes sacó cada dato. Abre esa referencia y lee el párrafo completo, no solo la frase marcada.",
           "Puede resumir mal o juntar dos ideas distintas. Si una afirmación no aparece en tu documento, no la uses.",
         ],
       },
@@ -124,7 +124,7 @@ export const ARTICULOS = [
         ],
       },
     ],
-    recurso: { texto: "La guía de NotebookLM tiene los pasos para crear el cuaderno y los prompts de trabajo.", etiqueta: "Ver la guía de NotebookLM", href: "/recursos/guia-notebooklm" },
+    recurso: { texto: "La guía de Gemini Notebook tiene los pasos para crear el cuaderno y los prompts de trabajo.", etiqueta: "Ver la guía de Gemini Notebook", href: "/recursos/guia-notebooklm" },
     relacionados: [],
   },
   {

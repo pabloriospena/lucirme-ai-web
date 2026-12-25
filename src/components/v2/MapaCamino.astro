@@ -17,8 +17,10 @@ interface Props {
   bloquea: boolean;
   // Dirección del botón Continuar. Sin ella no hay botón.
   continuar?: string;
+  // Texto del botón de color. Sin él dice Continuar.
+  etiqueta?: string;
 }
-const { camino, titulo, pasos, aplicado, actual, conCuenta, bloquea, continuar } = Astro.props;
+const { camino, titulo, pasos, aplicado, actual, conCuenta, bloquea, continuar, etiqueta } = Astro.props;
 const n = pasos.length;
 const hechos = aplicado.filter(Boolean).length;
 const sangria = ["pl-0", "pl-9", "pl-[72px]", "pl-9"];
@@ -81,8 +83,8 @@ const nodos = pasos.map((p, i) => {
   </ol>
 
   {continuar && actual >= 0 && (
-    <a href={continuar} data-accion-principal class="flex h-[52px] w-full items-center justify-center rounded-full bg-v2-accion text-base font-semibold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={evento("camino_continuar", actual + 1)}>
-      Continuar<span class="sr-only">&nbsp;con el paso {actual + 1}, {pasos[actual].titulo}</span>
+    <a href={continuar} data-accion-principal class="flex h-[52px] w-full items-center justify-center rounded-full bg-v2-accion text-base font-semibold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={evento(etiqueta ? "camino_paso_click" : "camino_continuar", actual + 1)}>
+      {etiqueta ?? "Continuar"}<span class="sr-only">&nbsp;{etiqueta ? "" : `con el paso ${actual + 1}, `}{pasos[actual].titulo}</span>
     </a>
   )}
 </div>

@@ -13,8 +13,10 @@ interface Props {
   // Estado con cuenta. Sin cuenta no llega y la tarjeta solo muestra el acceso.
   estado?: EstadoPaso;
   camino: string;
+  // Sin cuenta, el paso por el que se empieza lleva el botón de color con este texto.
+  empezar?: string;
 }
-const { paso: p, estado, camino } = Astro.props;
+const { paso: p, estado, camino, empezar } = Astro.props;
 const pago = esPago(p);
 const porDefinir = p.acceso === "cierre-por-definir";
 const nombreEstado = { desbloqueada: "Desbloqueada", abierta: "Abierta", leida: "Leída", aplicada: "Aplicada" };
@@ -66,6 +68,10 @@ const posthog = (evento: string, extra = "") => `if (window.posthog) { window.po
         Ver qué incluye<span class="sr-only">&nbsp;{p.titulo}</span><span aria-hidden="true">&nbsp;›</span>
       </a>
     </div>
+  ) : empezar ? (
+    <a href={p.url} data-accion-principal class="mt-2 inline-flex min-h-[52px] w-fit items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={posthog("camino_paso_click")}>
+      {empezar}<span class="sr-only">&nbsp;{p.titulo}</span>
+    </a>
   ) : (
     <a href={p.url} class="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-v2-accion" onclick={posthog("camino_paso_click")}>
       {porDefinir ? "Abrir la guía de NotebookLM" : enlace}<span class="sr-only">&nbsp;{p.titulo}</span><span aria-hidden="true">&nbsp;›</span>
