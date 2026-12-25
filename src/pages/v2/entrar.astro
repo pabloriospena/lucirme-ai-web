@@ -6,6 +6,7 @@
 // Sin indexar. Si la persona ya tiene sesión, pasa directo a su destino.
 import { SignIn, SignUp } from "@clerk/astro/components";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
+import CasillaAutorizacion from "../../components/v2/CasillaAutorizacion.astro";
 import { RUTA_DESTINO, idClerk } from "../../lib/cuenta-v2.ts";
 import { datosDePaso } from "../../lib/paso-info.ts";
 import { COOKIE_REGISTRO } from "../../lib/visita.ts";
@@ -45,6 +46,12 @@ const apariencia = { variables: { colorPrimary: "#00786f" } };
       {seguir && <p class="text-base leading-6 text-v2-cuerpo">Guardas tu avance y armas la ruta que va con tu perfil.</p>}
       <p class="text-base leading-6 text-v2-cuerpo">Con Google o con un código que llega a tu correo.</p>
     </div>
+    {crear && (
+      <div class="flex w-full max-w-[400px] flex-col gap-1.5">
+        <CasillaAutorizacion id="correos-registro" clave="correos" opcional />
+        <p class="text-sm leading-5 text-v2-cuerpo">Es opcional. Puedes crear tu cuenta sin marcarla.</p>
+      </div>
+    )}
     <div class="flex w-full flex-col items-center" data-ingreso data-registro={crear ? "si" : undefined} data-camino={desdePaso?.camino} data-paso={desdePaso?.paso}>
       <p data-cargando role="status" class="flex min-h-[320px] items-center gap-3 text-base text-v2-cuerpo">
         <svg class="h-6 w-6 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
@@ -62,6 +69,22 @@ const apariencia = { variables: { colorPrimary: "#00786f" } };
       if (window.posthog) window.posthog.capture("muro_registro_visto", { destino: destino.split("?")[0], camino: desdePaso && desdePaso.camino, paso: desdePaso && desdePaso.paso });
     </script>
   )}
+  <script>
+    // Casilla de correos: solo si se marca queda una cookie de una hora, que se aplica al tener la cuenta.
+    // En Entrar no hay casilla, así que se olvida la marca, salvo en la vuelta de Google o de un enlace de Clerk.
+    const casilla = document.querySelector<HTMLInputElement>("#correos-registro");
+    const seguro = location.protocol === "https:" ? "; secure" : "";
+    const marcar = (si: boolean) => {
+      document.cookie = `lucirme_correos=${si ? "1" : ""}; path=/; max-age=${si ? 3600 : 0}; samesite=lax${seguro}`;
+    };
+    if (casilla) {
+      // La casilla muestra siempre lo que se va a aplicar, también al volver de Google.
+      casilla.checked = document.cookie.split("; ").includes("lucirme_correos=1");
+      casilla.addEventListener("change", () => marcar(casilla.checked));
+    } else if (!location.hash && !location.search.includes("__clerk")) {
+      marcar(false);
+    }
+  </script>
   <script>
     import { escucharRegistro } from "../../scripts/registro-iniciado.js";
     const caja = document.querySelector<HTMLElement>("[data-ingreso][data-registro]");

@@ -6,6 +6,9 @@ import { COOKIE_UTM, VIDA_COOKIE_UTM, utmACookie, utmDeCookie, utmDeParametros }
 import { pideCuenta, urlRegistro } from "./lib/registro-paso.ts";
 import { datosDePaso } from "./lib/paso-info.ts";
 import { COOKIE_INTERNO, COOKIE_REGISTRO, visita } from "./lib/visita.ts";
+import { COOKIE_CORREOS, aceptarCorreosAlRegistrarse } from "./lib/casilla-registro.ts";
+import { personaDe } from "./lib/cuenta-peticion.ts";
+import { usuarioId } from "./lib/progreso-db.ts";
 
 // Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
 // porque en Vercel el middleware responde 404 cuando la ruta no existe.
@@ -120,6 +123,20 @@ const pedirCuenta = async (context, next) => {
   return respuesta;
 };
 
+// Casilla de correos marcada al crear la cuenta: se aplica en la primera página con sesión, use la plantilla que use.
+// La cookie se borra solo cuando el consentimiento quedó guardado. Un fallo aquí nunca tumba la página.
+const aplicarCasillaDeRegistro = async (context) => {
+  try {
+    const p = await personaDe(context.locals);
+    if (!p || !hayBaseDeDatos()) return;
+    const desde = context.cookies.get(COOKIE_REGISTRO)?.value;
+    const resultado = await aceptarCorreosAlRegistrarse(sql(), { usuarioId: await usuarioId(p), email: p.email, desde });
+    if (resultado !== "sin-guardar") context.cookies.delete(COOKIE_CORREOS, { path: "/" });
+  } catch (error) {
+    console.warn("[casilla-registro]", error);
+  }
+};
+
 const withRobotsHeader = async (pathname, run) => {
   const response = await run();
   if (response && isPrivate(pathname)) {
@@ -154,10 +171,15 @@ const atender = (context, next) => {
     return withRobotsHeader(pathname, () => next());
   }
 
-  const clerk = deCliente
-    ? clerkMiddleware((auth, ctx, sigue) => abrirPaginaDeCliente(ctx, sigue))
-    : pideCuenta(pathname)
-      ? clerkMiddleware((auth, ctx, sigue) => pedirCuenta(ctx, sigue))
+  const conControl = deCliente ? abrirPaginaDeCliente : pideCuenta(pathname) ? pedirCuenta : null;
+  const conCasilla = context.request.method === "GET" && !pathname.startsWith("/api/") && context.cookies.get(COOKIE_CORREOS)?.value === "1";
+  const clerk = conCasilla
+    ? clerkMiddleware(async (auth, ctx, sigue) => {
+        await aplicarCasillaDeRegistro(ctx);
+        return conControl ? conControl(ctx, sigue) : sigue();
+      })
+    : conControl
+      ? clerkMiddleware((auth, ctx, sigue) => conControl(ctx, sigue))
       : clerkMiddleware();
   return withRobotsHeader(pathname, () => clerk(context, next));
 };
