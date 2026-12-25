@@ -2,7 +2,7 @@
 // qué contenidos tiene la persona y en qué estado. Los estados solo avanzan, nunca retroceden.
 import { RECURSOS } from "../data/recursos.ts";
 import { CAMINOS, pasosGratis } from "../data/caminos.ts";
-import { caminosConAvance, pasoGratisNuevo } from "../data/caminos-45.ts";
+import { caminosConAvance, nuevosComoCaminos, pasoGratisNuevo } from "../data/caminos-45.ts";
 import { SLUGS_RUTA_CLAUDE } from "../data/ruta-claude.ts";
 import { sql } from "./db.ts";
 import { comprasDeCuentaNueva } from "./pagos/cuenta-nueva.ts";
@@ -12,6 +12,7 @@ import { hayPuntosRedes } from "./puntos.ts";
 import { capturar } from "./medicion.ts";
 import { sincronizarCamino, slugEvidencia } from "./mailerlite-camino.ts";
 import { RUTA_EVIDENCIA_DATA } from "../data/ruta-evidencia.ts";
+import { anotarCifra, patrocinioVigente, premiarCaminoPatrocinado } from "./patrocinio-camino.ts";
 
 export const ESTADOS = ["desbloqueada", "abierta", "leida", "aplicada"] as const;
 export type EstadoProgreso = (typeof ESTADOS)[number];
@@ -34,6 +35,12 @@ export const contenidoValido = (slug: string) => {
   // Pasos gratis de los caminos nuevos (24 dic 2026).
   if (pasoGratisNuevo(slug)) return { slug, tipo: "guia", tema: null };
   return undefined;
+};
+
+// Un paso de Premium de un camino nuevo guarda avance solo mientras su camino está patrocinado.
+const pasoPatrocinado = async (db: ReturnType<typeof sql>, slug: string) => {
+  const c = nuevosComoCaminos().find((x) => x.pasos.some((p) => p.slug === slug && p.soloPremium));
+  return c && (await patrocinioVigente(db, c.slug)) ? { slug, tipo: "guia", tema: null } : undefined;
 };
 
 export interface DatosPersona {
@@ -62,9 +69,9 @@ export const leerProgreso = async (p: DatosPersona): Promise<Record<string, Esta
 };
 
 export const guardarProgreso = async (p: DatosPersona, slug: string, estado: EstadoProgreso) => {
-  const c = contenidoValido(slug);
-  if (!c) return { ok: false as const, motivo: "contenido-desconocido" };
   const db = sql();
+  const c = contenidoValido(slug) ?? (await pasoPatrocinado(db, slug));
+  if (!c) return { ok: false as const, motivo: "contenido-desconocido" };
   const id = await usuarioId(p);
   await db`insert into contenidos (slug, tipo, tema) values (${c.slug}, ${c.tipo}, ${c.tema}) on conflict (slug) do nothing`;
   // El estado nuevo solo reemplaza al anterior si está más adelante.
@@ -123,5 +130,14 @@ const registrarAplicado = async (id: string, slug: string) => {
       await registrarLogro(id, `camino:${c.slug}`, "camino", c.slug);
     }
   }
+  await cerrarPatrocinado(db, id, slug, aplicados).catch((e) => console.warn("No se pudo anotar el camino patrocinado", e));
   return nuevo && caminos.some((c) => pasosGratis(c).some((p) => p.slug === slug));
+};
+
+// Durante la semana patrocinada, terminar todos los pasos de un camino nuevo suma 150 puntos (patrocinio-camino.ts).
+const cerrarPatrocinado = async (db: ReturnType<typeof sql>, id: string, slug: string, aplicados: Set<string>) => {
+  const c = nuevosComoCaminos().find((x) => x.pasos.some((p) => p.slug === slug));
+  if (!c || !c.pasos.every((p) => aplicados.has(p.slug))) return;
+  const p = await patrocinioVigente(db, c.slug);
+  if (p && (await premiarCaminoPatrocinado(db, id, c.slug, p.semana))) await anotarCifra(db, p.id, "termino");
 };

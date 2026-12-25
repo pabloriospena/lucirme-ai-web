@@ -8,6 +8,7 @@ import { PRODUCTOS } from "./productos.ts";
 import { compraRegistrada, medirCompra } from "./medir-compra.ts";
 import { aplicarPagoComparopoliza, esReferenciaComparopoliza } from "./comparopoliza.ts";
 import { aplicarPagoPatrocinio, esReferenciaPatrocinio } from "../patrocinios.ts";
+import { aplicarPagoCamino, esReferenciaCamino } from "../patrocinio-camino.ts";
 import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTeams, type AlAplicar } from "../pagos-teams.ts";
 import { capturar, capturarTeams, type EventoTeams } from "../medicion.ts";
 import { aplicarPagoServicio, esReferenciaServicio } from "../autoservicio/cobro.ts";
@@ -49,6 +50,10 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   // Patrocinio en Descubre: referencia pt_. Abre el proyecto. Ver patrocinios.ts.
   if (proveedor.id === "wompi" && esReferenciaPatrocinio(String(tx?.reference ?? ""))) {
     return json({ ok: true, patrocinio: await aplicarPagoPatrocinio(sql(), tx) });
+  }
+  // Patrocinio de un camino: referencia pc_. Confirma la semana. Ver patrocinio-camino.ts.
+  if (proveedor.id === "wompi" && esReferenciaCamino(String(tx?.reference ?? ""))) {
+    return json({ ok: true, patrocinioCamino: await aplicarPagoCamino(sql(), tx) });
   }
   // Planes de LuciRMe Teams para empresas: referencia lt_ en Wompi, productos de POLAR_TEAMS en Polar. Ver pagos-teams.ts.
   if (proveedor.id === "wompi" && esReferenciaTeams(String(tx?.reference ?? ""))) {

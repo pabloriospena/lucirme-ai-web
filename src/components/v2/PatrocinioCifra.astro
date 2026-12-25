@@ -1,0 +1,18 @@
+---
+// Suma una visita al informe de la marca, una vez por navegador y por semana. No manda nada de la persona.
+import { API_PATROCINIO_CAMINO } from "../../data/patrocinio-camino.ts";
+import type { VistaPatrocinio } from "../../lib/patrocinio-vista.ts";
+interface Props { p: VistaPatrocinio; evento: "abrio" | "paso"; paso?: number }
+const { p, evento, paso = 0 } = Astro.props;
+const datos = JSON.stringify({ camino: p.camino, evento, paso });
+---
+{p.activo && !p.muestra && (
+  <script is:inline define:vars={{ datos, clave: `patrocinio:${p.camino}:${p.semana}:${evento}:${paso}`, api: API_PATROCINIO_CAMINO }}>
+    try {
+      if (!localStorage.getItem(clave)) {
+        localStorage.setItem(clave, "1");
+        fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: datos, keepalive: true }).catch(function () {});
+      }
+    } catch (e) {}
+  </script>
+)}

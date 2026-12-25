@@ -4,6 +4,7 @@
 // Con cuenta, la tira cambia por la barra de progreso y el enlace pasa a Continuar el camino. Sin botón de color.
 import { conteoCamino, pasosGratis, urlCamino, type Camino } from "../../data/caminos.ts";
 import BarraProgreso from "./BarraProgreso.astro";
+import { patrocinioDe } from "../../lib/patrocinio-vista.ts";
 
 interface Props {
   camino: Camino;
@@ -16,6 +17,7 @@ const { camino: c, aplicados, proximamente } = Astro.props;
 const conCuenta = aplicados !== undefined;
 const continuar = conCuenta && aplicados > 0;
 const url = urlCamino(c);
+const patrocinio = proximamente ? undefined : await patrocinioDe(c.slug);
 ---
 
 <a
@@ -27,6 +29,9 @@ const url = urlCamino(c);
     <span class="text-xs font-bold uppercase tracking-[0.5px] text-v2-suave">Camino</span>
     {proximamente && <span class="inline-flex items-center rounded-full border-[0.8px] border-v2-neutro bg-v2-fondo px-3 py-1 text-xs font-bold text-v2-cuerpo">Próximamente</span>}
   </span>
+  {patrocinio?.activo && (
+    <span class="w-fit rounded-full bg-v2-texto px-3 py-1 text-xs font-bold text-v2-fondo">Patrocinado por {patrocinio.marca}</span>
+  )}
   <span class="flex flex-col gap-1">
     <span class="text-xl font-bold leading-6 text-v2-texto">{c.titulo}</span>
     <span class="text-sm font-semibold text-v2-accion">{c.trayecto}</span>

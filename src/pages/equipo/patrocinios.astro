@@ -1,0 +1,107 @@
+---
+// Caminos patrocinados: aprobar solicitudes, copiar el enlace de pago y poner las microSaaS propias. Solo para quien
+// administra. ?muestra=si enseña ejemplos en vista previa, sin leer ni guardar.
+import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
+import { enVistaPrevia } from "../../data/en-venta.ts";
+import { nuevosVisibles } from "../../data/caminos-nuevos.ts";
+import {
+  PATROCINIO_CAMINO, PROPIAS, RUTA_INFORME_CAMINO, RUTA_PAGAR_CAMINO, semanasDisponibles, textoSemana,
+} from "../../data/patrocinio-camino.ts";
+import { hoyColombia } from "../../lib/avance.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { esAdmin } from "../../lib/portal.ts";
+import { personaPortal } from "../../lib/portal-sesion.ts";
+import { enPesos } from "../../lib/patrocinios.ts";
+import {
+  aceptarSolicitud, crearPropia, descartarCamino, hayPatrociniosCamino, listarPatrocinios, type Patrocinio,
+} from "../../lib/patrocinio-camino.ts";
+import { clasePastilla, enlace, secundario, seccion, titulo } from "../../lib/portal-vista.ts";
+
+const caminos = nuevosVisibles().map((c) => ({ slug: c.slug, titulo: c.titulo })).sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
+const nombre = (slug: string) => caminos.find((c) => c.slug === slug)?.titulo ?? slug;
+const semanas = semanasDisponibles(hoyColombia());
+const muestra = enVistaPrevia() && Astro.url.searchParams.get("muestra") === "si";
+let lista: Patrocinio[] = [];
+let listo = true;
+let fallo = "";
+if (muestra) {
+  const base = { estado: "aceptada", anulado: false, contacto: "Persona de ejemplo", correo: "marca@ejemplo.com", informe: "ejemplo" } as const;
+  lista = [
+    { ...base, id: "e1", estado: "recibida", camino: "tus-cifras", semana: semanas[1], propia: false, marca: "Marca de ejemplo", frase: "Lleva tus cuentas sin hojas sueltas.", enlace: "https://ejemplo.co", montoCop: PATROCINIO_CAMINO.montoCop, pagado: false },
+    { ...base, id: "ejemplo", camino: "reuniones", semana: semanas[0], propia: false, marca: "Tienda de ejemplo", frase: "Agenda sin vueltas.", enlace: "https://ejemplo.co", montoCop: PATROCINIO_CAMINO.montoCop, pagado: false },
+    { ...base, id: "e3", ...PROPIAS["consulta-a-propuesta"], camino: "consulta-a-propuesta", semana: semanas[0], montoCop: 0, pagado: false },
+  ];
+} else {
+  const persona = await personaPortal(Astro.locals);
+  if (!persona) return Astro.redirect("/v2/entrar?redirect_url=/equipo/patrocinios");
+  if (!hayBaseDeDatos()) return new Response("No disponible", { status: 503 });
+  const db = sql();
+  if (!(await esAdmin(db, persona))) return new Response("No encontrado", { status: 404 });
+  listo = await hayPatrociniosCamino(db);
+  if (listo && Astro.request.method === "POST") {
+    const f = await Astro.request.formData();
+    const accion = String(f.get("accion") ?? "");
+    const id = String(f.get("id") ?? "");
+    if (accion === "aceptar") fallo = await aceptarSolicitud(db, id);
+    else if (accion === "descartar") await descartarCamino(db, id);
+    else if (accion === "propia") fallo = await crearPropia(db, f, caminos.map((c) => c.slug));
+    if (!fallo) return Astro.redirect("/equipo/patrocinios", 303);
+  }
+  lista = await listarPatrocinios(db);
+}
+const textoEstado = (p: Patrocinio) =>
+  p.anulado ? "Pago anulado" : p.estado === "recibida" ? "Por revisar" : p.propia ? "Propia" : p.pagado ? "Pagado" : "Falta el pago";
+const completa = (ruta: string) => new URL(ruta, Astro.url.origin).href;
+const campo = "min-h-11 w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-base text-v2-texto";
+const etiqueta = "flex flex-col gap-1 text-sm font-semibold";
+---
+
+<LayoutEquipo titulo="Caminos patrocinados" inicio="/equipo" salir={!muestra}>
+  <h1 class={titulo}>Caminos patrocinados</h1>
+  {muestra && <p role="note" class="text-sm font-semibold text-v2-suave">Vista de ejemplo del panel. No guarda nada.</p>}
+  {!listo && <p role="alert" class="text-v2-error">Faltan las tablas en la base de datos (db/039).</p>}
+  {fallo && <p role="alert" class="text-sm font-semibold text-v2-error">{fallo}</p>}
+  {lista.length === 0 && listo && <p class="text-v2-cuerpo">Todavía no hay patrocinios.</p>}
+  {lista.map((p) => (
+    <section class={seccion}>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg font-bold">{p.marca}</h2>
+        <span class={clasePastilla(p.pagado || p.propia ? "En curso" : "")}>{textoEstado(p)}</span>
+      </div>
+      <p class="text-sm text-v2-cuerpo">{nombre(p.camino)}. {textoSemana(p.semana)}. {p.propia ? "Sin cobro." : `${enPesos(p.montoCop)}.`}</p>
+      <p class="text-sm text-v2-cuerpo">{p.frase}</p>
+      <p class="break-all text-sm text-v2-cuerpo">{p.enlace}</p>
+      {!p.propia && <p class="break-words text-sm text-v2-suave">{p.contacto}, {p.correo}.</p>}
+      {p.estado === "aceptada" && !p.propia && !p.pagado && !p.anulado && (
+        <Fragment>
+          <p class="text-sm text-v2-cuerpo">Envíale este enlace para pagar.</p>
+          <a href={`${RUTA_PAGAR_CAMINO}/${p.id}`} class={`${enlace} break-all`}>{completa(`${RUTA_PAGAR_CAMINO}/${p.id}`)}</a>
+        </Fragment>
+      )}
+      {p.estado === "aceptada" && (
+        <a href={`${RUTA_INFORME_CAMINO}/${p.informe}`} class={enlace}>Informe de la marca</a>
+      )}
+      {!p.pagado && (
+        <form method="post" class="flex flex-wrap gap-3">
+          <input type="hidden" name="id" value={p.id} />
+          {p.estado === "recibida" && <button type="submit" name="accion" value="aceptar" class={secundario} disabled={muestra}>Aceptar y apartar la semana</button>}
+          <button type="submit" name="accion" value="descartar" class={secundario} disabled={muestra}>{p.estado === "recibida" ? "Descartar" : "Cancelar"}</button>
+        </form>
+      )}
+    </section>
+  ))}
+
+  <section class={seccion} aria-labelledby="t-propia">
+    <h2 id="t-propia" class="text-lg font-bold">Poner una microSaaS propia</h2>
+    <p class="text-sm text-v2-cuerpo">No se cobra y lleva la línea Es un producto de LuciRMe AI.</p>
+    <form method="post" class="flex flex-col gap-3">
+      <label class={etiqueta}>Camino<select class={campo} name="camino">{caminos.map((c) => <option value={c.slug}>{c.titulo}</option>)}</select></label>
+      <label class={etiqueta}>Semana<select class={campo} name="semana">{semanas.map((s) => <option value={s}>{textoSemana(s)}</option>)}</select></label>
+      <label class={etiqueta}>Nombre<input class={campo} name="marca" maxlength={PATROCINIO_CAMINO.maxMarca} required /></label>
+      <label class={etiqueta}>Qué hace, en una frase<input class={campo} name="frase" maxlength={PATROCINIO_CAMINO.maxFrase} required /></label>
+      <label class={etiqueta}>Enlace<input class={campo} name="enlace" type="url" maxlength="500" placeholder="https://" required /></label>
+      <button type="submit" name="accion" value="propia" class={secundario} disabled={muestra}>Apartar la semana</button>
+    </form>
+  </section>
+  <a href="/equipo/pruebas" class={enlace}>Ver patrocinios de Descubre</a>
+</LayoutEquipo>

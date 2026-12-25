@@ -1,0 +1,22 @@
+---
+// La tarjeta de la marca, una sola, al final del camino. El clic se cuenta para su informe.
+import type { VistaPatrocinio } from "../../lib/patrocinio-vista.ts";
+interface Props { p: VistaPatrocinio }
+const { p } = Astro.props;
+---
+<section aria-labelledby="t-marca" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+  <span class="text-xs font-bold uppercase tracking-widest text-v2-suave">Quien patrocina esta semana</span>
+  <h2 id="t-marca" class="text-[22px] font-bold text-v2-texto">{p.marca}</h2>
+  <p class="text-base leading-6 text-v2-cuerpo">{p.frase}</p>
+  {p.propia && <p class="text-sm leading-5 text-v2-cuerpo">Es un producto de LuciRMe AI.</p>}
+  <a href={p.ir} target="_blank" rel="noopener sponsored" data-clic-marca={p.camino} class="inline-flex min-h-[52px] items-center justify-center rounded-full border-[0.8px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion">Conocer {p.marca}</a>
+</section>
+<script is:inline>
+  document.querySelectorAll("[data-clic-marca]").forEach(function (a) {
+    if (a.dataset.listo) return;
+    a.dataset.listo = "1";
+    a.addEventListener("click", function () {
+      if (window.posthog) window.posthog.capture("patrocinio_camino_clic", { camino: a.getAttribute("data-clic-marca") });
+    });
+  });
+</script>

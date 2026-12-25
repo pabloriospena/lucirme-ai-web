@@ -16,6 +16,13 @@ import InvitaPuntos from "./InvitaPuntos.astro";
 import BarraContinuar from "./BarraContinuar.astro";
 import MapaCamino from "./MapaCamino.astro";
 import OfertaCamino from "./OfertaCamino.astro";
+import PatrocinioChips from "./PatrocinioChips.astro";
+import PatrocinioMarca from "./PatrocinioMarca.astro";
+import PatrocinioInvita from "./PatrocinioInvita.astro";
+import PatrocinioFin from "./PatrocinioFin.astro";
+import type { VistaPatrocinio } from "../../lib/patrocinio-vista.ts";
+import { diaLargo, PATROCINIO_CAMINO } from "../../data/patrocinio-camino.ts";
+import { PUNTOS } from "../../lib/avance.ts";
 import { caminoPagoDe } from "../../data/caminos-pago.ts";
 import { CAMINOS_VISIBLES } from "../../data/caminos-con-ejemplos.ts";
 import { todosLosCaminos } from "../../data/caminos-45.ts";
@@ -35,9 +42,16 @@ interface Props {
   invitarCuenta?: boolean;
   // true en los caminos nuevos: ningún paso se bloquea, el avance cuenta solo lo gratis y lo de Premium va como fila.
   libre?: boolean;
+  // Patrocinio de esta semana o recién terminado (caminos nuevos). patrocinable: el camino se puede patrocinar.
+  patrocinio?: VistaPatrocinio;
+  patrocinable?: boolean;
+  // Puntos ganados por el camino en la semana patrocinada.
+  puntosPatrocinio?: number;
 }
-const { camino, sesion, muestra = null, invitarCuenta = true, libre = false } = Astro.props;
-const conCuenta = sesion.conSesion || muestra === "estados" || muestra === "fin";
+const { camino, sesion, muestra = null, invitarCuenta = true, libre = false, patrocinio, patrocinable = false, puntosPatrocinio = 0 } = Astro.props;
+const patrocinado = patrocinio?.activo ? patrocinio : undefined;
+const consulta = patrocinio?.muestra ? `?patrocinio=${patrocinio.muestra}` : "";
+const conCuenta = sesion.conSesion || muestra === "estados" || muestra === "fin" || patrocinio?.muestra === "fin";
 // Lo que todavía no funciona de verdad se ve solo fuera de producción.
 const vistaPrevia = process.env.VERCEL_ENV === "preview" || import.meta.env.DEV;
 
@@ -76,7 +90,7 @@ if (muestra === "estados" && mapa) {
 } else if (sesion.conSesion) {
   estados = pasos.map((p) => (sinEstado(p) ? undefined : (sesion.estados?.[p.slug] as EstadoPaso | undefined)));
 }
-const terminado = !hayPendientes && (muestra === "fin" || (muestra !== "estados" && sesion.conSesion && aplicadosEn(camino, sesion.progreso) >= cuentan.length));
+const terminado = !hayPendientes && (muestra === "fin" || patrocinio?.muestra === "fin" || (muestra !== "estados" && sesion.conSesion && aplicadosEn(camino, sesion.progreso) >= cuentan.length));
 const aplicados = terminado ? cuentan.length : estados.slice(0, cuentan.length).filter((e) => e === "aplicada").length;
 
 // Los productos de pago seguidos al final se agrupan en un solo aviso, como en el cierre de Presentaciones.
@@ -153,14 +167,27 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
             <a href="/recursos#banda-paso-a-paso" class="inline-flex min-h-11 items-center text-base font-semibold text-v2-accion">‹ Caminos</a>
             <span class="text-sm font-bold uppercase tracking-[0.5px] text-v2-suave">{mapa && conCuenta ? "Tu camino" : "Camino"}</span>
             <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">{camino.titulo}</h1>
+            {patrocinado && <PatrocinioChips p={patrocinado} />}
             {!(mapa && conCuenta) && (
               <>
                 <p class="text-base font-semibold text-v2-accion">{camino.trayecto}</p>
                 <p class="text-lg leading-7 text-v2-cuerpo">{camino.enfoque}</p>
-                <p class="text-sm text-v2-cuerpo">{mapa ? conteoCamino(camino) : resumen}</p>
+                <p class="text-sm text-v2-cuerpo">{patrocinado ? `${pasos.length} pasos y el laboratorio, todo gratis esta semana` : mapa ? conteoCamino(camino) : resumen}</p>
               </>
             )}
           </header>
+
+          {patrocinio && !patrocinio.activo && (patrocinio.muestra || aplicados > 0) && (
+            <section aria-labelledby="t-termino" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+              <h2 id="t-termino" class="text-lg font-bold text-v2-texto">El patrocinio terminó el {diaLargo(patrocinio.hasta)}</h2>
+              <p class="text-base leading-6 text-v2-cuerpo">Los pasos Premium volvieron a Premium. Tu avance y tu ficha siguen guardados.</p>
+              <a href="/premium?desde=patrocinio" class="inline-flex min-h-11 w-fit items-center text-base font-bold text-v2-accion">Ver Premium ›</a>
+            </section>
+          )}
+
+          {terminado && patrocinado && (
+            <PatrocinioFin puntos={patrocinado.muestra ? PATROCINIO_CAMINO.puntos : puntosPatrocinio} total={patrocinado.muestra ? PATROCINIO_CAMINO.puntos : sesion.conSesion ? sesion.saldo.total : 0} />
+          )}
 
           {terminado && (indice >= 0 || libre) && (
             <>
@@ -214,6 +241,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
           ) : (
           <section aria-labelledby="pasos-camino" class="flex flex-col gap-4">
             <h2 id="pasos-camino" class="text-[22px] font-bold text-v2-texto">Tus pasos</h2>
+            {patrocinado && !terminado && <p class="text-base leading-6 text-v2-cuerpo">Termina el camino y ganas <strong class="text-v2-texto">{PATROCINIO_CAMINO.puntos} puntos</strong> en vez de {PUNTOS.camino}, una sola vez.</p>}
             <ol class="flex flex-col gap-3">
               {pasos.slice(0, hasta).map((p, i) =>
                 p.proximamente ? (
@@ -230,7 +258,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
                 ) : !conCuenta && esPago(p) ? (
                   <li><TarjetaPaso paso={ajustar(p)} camino={camino.slug} /></li>
                 ) : !conCuenta || libre || camino.sinBloqueo ? (
-                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="disponible" gratis={gratisDe(p)} />
+                  <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} url={p.url} variante="disponible" gratis={gratisDe(p)} semana={p.gratisSemana} />
                 ) : (
                   <FilaPaso n={numeroDe(i)} tipo={p.tipo} titulo={p.titulo} variante="bloqueado" seAbreCon={i > 0 ? numeroDe(i - 1) : undefined} gratis={gratisDe(p)} />
                 )
@@ -261,9 +289,13 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
             </p>
           )}
 
-          <LabCaminoCierre camino={camino.slug} />
+          <LabCaminoCierre camino={camino.slug} gratis={Boolean(patrocinado)} consulta={consulta} />
+
+          {patrocinado && <PatrocinioMarca p={patrocinado} />}
 
           <slot />
+
+          {patrocinable && !patrocinado && <PatrocinioInvita camino={camino.slug} />}
 
           <InvitaCanal />
 

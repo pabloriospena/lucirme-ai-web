@@ -14,6 +14,11 @@ import { enVistaPrevia } from "../../../data/en-venta.ts";
 import type { SeccionPago } from "../../../lib/contenido-md.ts";
 import { caminoNuevoPorSlug, nuevoVisible, urlPasoNuevo } from "../../../data/caminos-nuevos.ts";
 import { ultimoGratis } from "../../../data/nudges.ts";
+import { patrocinioDe } from "../../../lib/patrocinio-vista.ts";
+import { urlRegistro } from "../../../lib/registro-paso.ts";
+import PatrocinioChips from "../../../components/v2/PatrocinioChips.astro";
+import PatrocinioMarca from "../../../components/v2/PatrocinioMarca.astro";
+import PatrocinioCifra from "../../../components/v2/PatrocinioCifra.astro";
 
 const camino = caminoNuevoPorSlug(Astro.params.slug);
 const numero = Number(/^paso-(\d)$/.exec(Astro.params.paso ?? "")?.[1]);
@@ -22,7 +27,11 @@ if (!camino || !paso || !nuevoVisible(camino.slug)) return new Response(null, { 
 
 const sesion = await leerSesion(Astro);
 const ultimo = camino.pasos.length;
-const siguiente = numero < ultimo ? { numero: numero + 1, href: urlPasoNuevo(camino.slug, numero + 1) } : undefined;
+// Semana patrocinada: el texto de Premium se abre a quien tiene cuenta (lib/patrocinio-camino.ts).
+const patrocinio = await patrocinioDe(camino.slug, Astro.url);
+const patrocinado = patrocinio?.activo ? patrocinio : undefined;
+const consulta = patrocinio?.muestra ? `?patrocinio=${patrocinio.muestra}` : "";
+const siguiente = numero < ultimo ? { numero: numero + 1, href: urlPasoNuevo(camino.slug, numero + 1) + consulta } : undefined;
 
 const conTexto = Boolean(paso.soloPremium);
 const previa = enVistaPrevia();
@@ -30,7 +39,7 @@ let abierto = false;
 let secciones: SeccionPago[] = [];
 if (conTexto) {
   Astro.response.headers.set("Cache-Control", "private, no-store");
-  abierto = previa && Astro.url.searchParams.get("bloqueado") !== "1";
+  abierto = previa && Astro.url.searchParams.get("bloqueado") !== "1" && patrocinio?.muestra !== "despues";
   if (hayBaseDeDatos()) {
     try {
       const db = sql();
@@ -38,7 +47,7 @@ if (conTexto) {
       try { clerkId = idClerk(Astro.locals); } catch {}
       if (!previa && clerkId) {
         const [u] = await db`select id from usuarios where clerk_user_id = ${clerkId}`;
-        abierto = (Boolean(u) && (await esPremium(db, u.id as string))) || (await abreMiEquipo(db, Astro.locals, camino.slug));
+        abierto = Boolean(patrocinado) || (Boolean(u) && (await esPremium(db, u.id as string))) || (await abreMiEquipo(db, Astro.locals, camino.slug));
       }
       if (abierto) {
         const [f] = await db`select secciones, publicado from contenido_pago where slug = ${paso.slug}`;
@@ -52,8 +61,10 @@ if (conTexto) {
 const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-full border-[0.8px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion";
 ---
 
-<PasoGuiado paso={paso} caminoTitulo={camino.titulo} sesion={sesion} siguiente={siguiente} intro={numero === 1 ? camino.ejemplo : undefined}>
+<PasoGuiado paso={paso} caminoTitulo={camino.titulo} sesion={sesion} siguiente={siguiente} intro={numero === 1 ? camino.ejemplo : undefined} noindex={Boolean(patrocinio?.muestra)}>
+  {patrocinado && <div slot="arriba"><PatrocinioChips p={patrocinado} /></div>}
   <div slot="fin" class="space-y-6">
+    {patrocinio && <PatrocinioCifra p={patrocinio} evento="paso" paso={numero} />}
     {paso.enlaces && (
       <div class="flex flex-wrap gap-3 px-2">
         {paso.enlaces.map((e) => <a href={e.url} class={enlace}>{e.texto}</a>)}
@@ -61,7 +72,7 @@ const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
     )}
 
     {/* Avance de los pasos gratis (24 dic 2026). La casilla guarda con el mismo guion de LayoutV2. */}
-    {sesion.conSesion && !paso.soloPremium && (
+    {sesion.conSesion && (!paso.soloPremium || patrocinado) && (
       <section data-paso={paso.slug} aria-labelledby="t-avance" class="flex flex-col gap-3 px-2">
         <h2 id="t-avance" class="text-xl font-bold text-v2-texto tracking-tight">Tu avance</h2>
         <p data-estado-guardado role="status" class="text-sm leading-5 text-v2-cuerpo">Tu avance se guarda en tu cuenta. Cuando lo hayas usado, márcalo.</p>
@@ -70,7 +81,7 @@ const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
       </section>
     )}
 
-    {conTexto && previa && (
+    {conTexto && previa && !patrocinio?.muestra && (
       <p class="rounded-xl bg-v2-superficie p-3 text-sm text-v2-cuerpo">
         Vista previa. {abierto ? "Así lo ve quien tiene Premium." : "Así lo ve quien no tiene Premium."}{" "}
         <a href={abierto ? "?bloqueado=1" : Astro.url.pathname} class="font-semibold text-v2-accion underline">{abierto ? "Ver sin Premium" : "Ver con Premium"}</a>
@@ -82,6 +93,12 @@ const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
       ) : (
         <p class="px-2 text-base text-v2-cuerpo">El texto de este paso todavía no está cargado.</p>
       )
+    ) : patrocinado ? (
+      <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-6">
+        <h2 class="text-base font-bold text-v2-texto">Este paso está gratis esta semana</h2>
+        <p class="text-base leading-6 text-v2-cuerpo">Crea tu cuenta gratis para abrirlo y guardar tu avance.</p>
+        <a href={urlRegistro(Astro.url.pathname)} class={enlace}>Crear mi cuenta gratis</a>
+      </section>
     ) : (
       <>
         <section class="space-y-3 px-2">
@@ -100,9 +117,10 @@ const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
       <section class="space-y-2 rounded-[20px] border border-v2-marca-borde bg-v2-marca-tinte p-6">
         <h2 class="text-base font-bold text-v2-texto">Aquí termina el camino</h2>
         {camino.cierre && <a href={camino.cierre.url} class={enlace}>{camino.cierre.texto}</a>}
-        <a href={`/camino/${camino.slug}`} class="flex min-h-11 w-fit items-center text-sm font-semibold text-v2-accion hover:text-v2-accion-hover">Volver al camino</a>
+        <a href={`/camino/${camino.slug}${consulta}`} class="flex min-h-11 w-fit items-center text-sm font-semibold text-v2-accion hover:text-v2-accion-hover">Volver al camino</a>
       </section>
     )}
+    {patrocinado && numero === ultimo && <PatrocinioMarca p={patrocinado} />}
   </div>
-  {numero === ultimoGratis(camino.pasos) && <NudgePremium slot="pedidos" camino={camino.slug} />}
+  {!patrocinado && numero === ultimoGratis(camino.pasos) && <NudgePremium slot="pedidos" camino={camino.slug} />}
 </PasoGuiado>

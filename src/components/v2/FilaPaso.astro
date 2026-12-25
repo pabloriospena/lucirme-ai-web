@@ -16,8 +16,10 @@ interface Props {
   gratis?: boolean;
   // Paso que solo abre Premium.
   premium?: boolean;
+  // Paso de Premium abierto esta semana por un patrocinio.
+  semana?: boolean;
 }
-const { n, tipo, titulo, url, variante, seAbreCon, dePago, gratis, premium } = Astro.props;
+const { n, tipo, titulo, url, variante, seAbreCon, dePago, gratis, premium, semana } = Astro.props;
 ---
 
 <li class:list={["flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta px-5 py-4", variante === "bloqueado" && "opacity-90"]}>
@@ -34,6 +36,7 @@ const { n, tipo, titulo, url, variante, seAbreCon, dePago, gratis, premium } = A
   </div>
   {gratis && <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 text-sm font-bold text-v2-accion">Gratis</span>}
   {premium && <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 text-sm font-bold text-v2-pago-texto">Solo en Premium</span>}
+  {semana && variante !== "hecho" && <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 text-sm font-bold text-v2-accion">Gratis esta semana</span>}
   {variante === "hecho" ? (
     <>
       <span class="inline-flex min-h-7 items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 text-sm font-bold text-v2-accion">Aplicado</span>
