@@ -8,6 +8,7 @@
 // Nada de eso se escribe a mano aquí.
 import { CAMINOS, pasosGratis, type Camino, type PasoCamino } from "../data/caminos.ts";
 import { RECURSOS, type Recurso } from "../data/recursos.ts";
+import { caminosConAvance } from "../data/caminos-45.ts";
 import { hayBaseDeDatos, sql } from "./db.ts";
 import { calcularAvance, type Avance } from "./avance.ts";
 import { leerSaldo, SIN_SALDO, type Saldo } from "./puntos.ts";
@@ -53,15 +54,16 @@ export const caminoEmpezado = (c: Camino, p: ProgresoCaminos) => aplicadosDe(c, 
 export const aplicadosEn = aplicadosDe;
 
 export const leidosEn = (c: Camino, l: ProgresoCaminos | undefined) => Math.min(l?.[c.slug] ?? 0, pasosGratis(c).length);
-export const hayLeidos = (l: ProgresoCaminos | undefined) => CAMINOS.some((c) => leidosEn(c, l) > 0);
+export const hayLeidos = (l: ProgresoCaminos | undefined) => caminosConAvance().some((c) => leidosEn(c, l) > 0);
 
-export const hayProgreso = (p: ProgresoCaminos) => CAMINOS.some((c) => caminoEmpezado(c, p));
+// Cuenta los caminos nuevos. Terminar todo sigue siendo de los cinco de Paso a paso.
+export const hayProgreso = (p: ProgresoCaminos) => caminosConAvance().some((c) => caminoEmpezado(c, p));
 export const todosTerminados = (p: ProgresoCaminos) => CAMINOS.length > 0 && CAMINOS.every((c) => caminoTerminado(c, p));
 
 // Camino y paso que sigue. Es el primer camino empezado y sin terminar, y dentro de él el primer paso gratis sin
 // aplicar. Con los estados guardados se respeta el orden real aunque la persona haya saltado pasos.
 export const siguientePaso = (p: ProgresoCaminos, estados?: Record<string, string>): { camino: Camino; paso: PasoCamino; numero: number } | undefined => {
-  const camino = CAMINOS.find((c) => caminoEmpezado(c, p) && !caminoTerminado(c, p));
+  const camino = caminosConAvance().find((c) => caminoEmpezado(c, p) && !caminoTerminado(c, p));
   if (!camino) return undefined;
   const gratis = pasosGratis(camino);
   let i = estados ? gratis.findIndex((x) => estados[x.slug] !== "aplicada" && !x.proximamente) : -1;
@@ -83,7 +85,7 @@ export interface BotonColor {
 export const botonColor = (s: SesionV2): BotonColor => {
   // Personas, corte A (17 dic 2026): Empieza gratis lleva al arranque de 5 preguntas.
   if (!s.conSesion) return { texto: "Empieza gratis", href: "/empezar", clave: "empieza-gratis" };
-  if (todosTerminados(s.progreso)) return { texto: "Ver recursos nuevos", href: "/recursos", clave: "ver-recursos-nuevos" };
+  if (todosTerminados(s.progreso) && !siguientePaso(s.progreso, s.estados)) return { texto: "Ver recursos nuevos", href: "/recursos", clave: "ver-recursos-nuevos" };
   const sigue = siguientePaso(s.progreso, s.estados);
   if (!hayProgreso(s.progreso) || !sigue) {
     return { texto: "Empezar mi camino", href: "/#caminos", clave: "empezar-camino" };
@@ -143,7 +145,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
     // La barra cuenta solo lo aplicado (decisión de Pablo, 26 nov 2026).
     const aplicados = new Set(filas.filter((f) => f.estado === "aplicada").map((f) => f.contenido_slug as string));
     const progreso: ProgresoCaminos = Object.fromEntries(
-      CAMINOS.map((c) => [c.slug, pasosGratis(c).filter((p) => aplicados.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
+      caminosConAvance().map((c) => [c.slug, pasosGratis(c).filter((p) => aplicados.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
     );
 
     const avance = logros && calcularAvance(logros.map((l) => ({ dia: l.dia as string, puntos: l.puntos as number, tipo: l.tipo as string, cuentaRacha: l.cuenta_racha as boolean })));
@@ -151,7 +153,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
 
     const leidosSet = new Set(filas.filter((f) => f.estado === "leida" || f.estado === "aplicada").map((f) => f.contenido_slug as string));
     const leidos: ProgresoCaminos = Object.fromEntries(
-      CAMINOS.map((c) => [c.slug, pasosGratis(c).filter((p) => leidosSet.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
+      caminosConAvance().map((c) => [c.slug, pasosGratis(c).filter((p) => leidosSet.has(p.slug)).length]).filter(([, n]) => (n as number) > 0),
     );
 
     const accesos: Acceso[] = [];

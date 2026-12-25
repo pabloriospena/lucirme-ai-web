@@ -7,6 +7,8 @@ export const comoCamino = (c: CaminoNuevo): Camino => ({
   titulo: c.titulo,
   trayecto: c.trayecto,
   enfoque: c.enfoque,
+  // Todos los pasos se abren desde el principio: ninguno espera a otro.
+  sinBloqueo: true,
   pasos: c.pasos.map((p): PasoCamino => ({
     slug: p.slug,
     tipo: "Guía",
@@ -15,5 +17,7 @@ export const comoCamino = (c: CaminoNuevo): Camino => ({
     url: urlPasoNuevo(c.slug, p.numero),
     acceso: p.soloPremium ? "de-pago" : "gratis",
     soloPremium: p.soloPremium,
+    // La página de un paso de Premium muestra su adelanto a quien no lo tiene.
+    vistaPrevia: p.soloPremium ? urlPasoNuevo(c.slug, p.numero) : undefined,
   })),
 });

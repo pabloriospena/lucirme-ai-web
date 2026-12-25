@@ -5,6 +5,7 @@
 import PasoGuiado from "../../../components/v2/PasoGuiado.astro";
 import SeccionDePago from "../../../components/v2/SeccionDePago.astro";
 import NudgePremium from "../../../components/v2/NudgePremium.astro";
+import CasillaAplique from "../../../components/v2/CasillaAplique.astro";
 import { idClerk, leerSesion } from "../../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { esPremium } from "../../../lib/sesiones.ts";
@@ -57,6 +58,16 @@ const enlace = "inline-flex min-h-12 w-fit items-center justify-center rounded-f
       <div class="flex flex-wrap gap-3 px-2">
         {paso.enlaces.map((e) => <a href={e.url} class={enlace}>{e.texto}</a>)}
       </div>
+    )}
+
+    {/* Avance de los pasos gratis (24 dic 2026). La casilla guarda con el mismo guion de LayoutV2. */}
+    {sesion.conSesion && !paso.soloPremium && (
+      <section data-paso={paso.slug} aria-labelledby="t-avance" class="flex flex-col gap-3 px-2">
+        <h2 id="t-avance" class="text-xl font-bold text-v2-texto tracking-tight">Tu avance</h2>
+        <p data-estado-guardado role="status" class="text-sm leading-5 text-v2-cuerpo">Tu avance se guarda en tu cuenta. Cuando lo hayas usado, márcalo.</p>
+        <CasillaAplique id="aplique-pagina" marcada={sesion.estados?.[paso.slug] === "aplicada"} />
+        <a href="/v2/mi-cuenta" class="flex min-h-11 w-fit items-center text-sm font-semibold text-v2-accion underline">Ver mi progreso</a>
+      </section>
     )}
 
     {conTexto && previa && (

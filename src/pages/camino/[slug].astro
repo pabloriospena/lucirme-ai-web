@@ -8,7 +8,7 @@ import { comoCamino } from "../../data/caminos-nuevos-vista.ts";
 import { caminoNuevoPorSlug, nuevoVisible } from "../../data/caminos-nuevos.ts";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
 
-// Los caminos nuevos van libres (sin avance guardado) y, mientras no estén publicados, solo existen en vista previa.
+// Los caminos nuevos van libres (ningún paso se bloquea) y, mientras no estén publicados, solo existen en vista previa.
 const nuevo = caminoNuevoPorSlug(Astro.params.slug);
 const camino = nuevo ? (nuevoVisible(nuevo.slug) ? comoCamino(nuevo) : undefined) : caminoPorSlug(Astro.params.slug);
 if (!camino) return new Response(null, { status: 404 });
@@ -21,7 +21,7 @@ const sesion = await leerSesion(Astro);
 <LayoutV2 image={nuevo ? undefined : `https://lucirme.com/og/${camino.slug}.jpg`} title={`${camino.titulo}, camino paso a paso | LuciRMe AI`} description={camino.enfoque} noindex={Boolean(muestra)} sesion={sesion} sinAvance={Boolean(nuevo)}>
   {muestra && <div class="bg-v2-superficie px-4 py-2 text-center text-sm text-v2-cuerpo">Vista de muestra para revisar el diseño. Estados de ejemplo, sin cuenta.</div>}
   {nuevo ? (
-    <VistaCamino camino={camino} sesion={sesion} libre>
+    <VistaCamino camino={camino} sesion={sesion} muestra={muestra} libre>
       <section slot="accion" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5" aria-labelledby="t-necesitas">
         <h2 id="t-necesitas" class="text-lg font-bold text-v2-texto">Qué necesitas</h2>
         <p class="text-base leading-6 text-v2-cuerpo">{nuevo.paraQuien}</p>

@@ -7,7 +7,9 @@
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import PuntoTarea from "../../components/equipo/PuntoTarea.astro";
 import Segmentos from "../../components/equipo/Segmentos.astro";
-import { armarRuta, leerRespuestas, parametros, siguienteDeRuta } from "../../data/ruta-personas.ts";
+import { armarRuta, leerRespuestas, PARA_TODOS, parametros, siguienteDeRuta, siguientesDeRuta } from "../../data/ruta-personas.ts";
+import { todosLosCaminos } from "../../data/caminos-45.ts";
+import { urlCamino, type Camino } from "../../data/caminos.ts";
 import { idClerk, leerSesion, RUTA_ENTRAR, RUTA_MI_CUENTA } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
@@ -45,6 +47,9 @@ const aqui = `/empezar/ruta${params ? `?${params}` : ""}`;
 const entrar = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(`${aqui}${params ? "&" : "?"}guardar=1`)}`;
 const guardar = sesion.conSesion && Astro.url.searchParams.has("guardar") && !error;
 const nombres = ruta.caminos.map((c) => c.titulo);
+const caminoDe = (lista: string[]) => lista.map((s) => todosLosCaminos().find((c) => c.slug === s)).filter((c): c is Camino => Boolean(c));
+const despues = caminoDe(siguientesDeRuta(respuestas));
+const paraTodos = caminoDe(PARA_TODOS.filter((s) => !ruta.caminos.some((c) => c.slug === s)));
 const estadoDe = (slug: string) => (estados[slug] === "aplicada" ? "lista" : slug === sigue.paso.slug ? "en-curso" : "pendiente");
 const secundario = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
 ---
@@ -131,7 +136,7 @@ const secundario = "inline-flex min-h-11 cursor-pointer items-center justify-cen
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
                       </span>
                       <span class="flex min-w-0 flex-col">
-                        <span class="text-[13px] font-semibold text-v2-pago-texto">{p.camino.titulo}, de pago</span>
+                        <span class="text-[13px] font-semibold text-v2-pago-texto">{p.camino.titulo}, {p.paso.soloPremium ? "en Premium" : "de pago"}</span>
                         <span class="text-[15px] font-semibold leading-snug">{p.paso.titulo}</span>
                       </span>
                     </a>
@@ -142,6 +147,26 @@ const secundario = "inline-flex min-h-11 cursor-pointer items-center justify-cen
           ))}
         </ol>
       </section>
+      {[{ id: "despues", titulo: "Cuando termines, sigue con", lista: despues }, { id: "para-todos", titulo: "Para cualquier persona", lista: paraTodos }]
+        .filter((g) => g.lista.length > 0)
+        .map((g) => (
+          <section class="flex flex-col gap-2" aria-labelledby={g.id}>
+            <h2 id={g.id} class="text-[22px] font-bold">{g.titulo}</h2>
+            <ul class="grid sm:grid-cols-2 sm:gap-x-6">
+              {g.lista.map((c) => (
+                <li class="border-t-[0.8px] border-v2-borde">
+                  <a href={urlCamino(c)} class="flex min-h-14 items-center justify-between gap-3 py-2 hover:text-v2-accion" onclick={`if (window.posthog) { window.posthog.capture('ruta_despues_click', { producto: 'personas', camino: '${c.slug}' }); }`}>
+                    <span class="flex flex-col">
+                      <span class="text-base font-semibold">{c.titulo}</span>
+                      <span class="text-sm text-v2-suave">{c.trayecto}</span>
+                    </span>
+                    <span aria-hidden="true" class="flex-none text-v2-accion">›</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       <p class="text-sm text-v2-suave">Tu ruta trae solo pasos gratis. Al final de cada camino ves su parte de pago, por si quieres seguir.</p>
     </main>
   </div>
