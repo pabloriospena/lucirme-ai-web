@@ -3,13 +3,15 @@
 import { AUTORIZACION, AUTORIZACION_VERSION, type ClaveAutorizacion } from "../data/autorizacion.ts";
 import { hayBaseDeDatos, sql } from "./db.ts";
 
-export const registrarAutorizacion = async (email: string, formulario: ClaveAutorizacion): Promise<void> => {
-  if (!hayBaseDeDatos()) return;
+export const registrarAutorizacion = async (email: string, formulario: ClaveAutorizacion): Promise<boolean> => {
+  if (!hayBaseDeDatos()) return false;
   try {
     const db = sql();
     await db`insert into autorizaciones (email, formulario, version, texto)
       values (${email.toLowerCase()}, ${formulario}, ${AUTORIZACION_VERSION}, ${AUTORIZACION[formulario]})`;
+    return true;
   } catch (e) {
     console.error(`[autorizaciones] No se guardó la autorización del formulario ${formulario}`, e);
+    return false;
   }
 };

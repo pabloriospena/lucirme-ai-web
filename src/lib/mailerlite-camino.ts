@@ -91,7 +91,26 @@ export const sincronizarCamino = async (
   return "enviado";
 };
 
-// Quien desmarca la casilla de correos sale de los grupos de Claude y Evidencia, sin borrarse de MailerLite
+// Grupo de quien marca la casilla al crear su cuenta. Sin MAILERLITE_GROUP_CUENTAS entra sin grupo, y así no
+// dispara ninguna automatización.
+const grupoCuentas = () => process.env.MAILERLITE_GROUP_CUENTAS?.trim() ?? "";
+
+export const inscribirCuenta = async (email: string, enviar: typeof fetch = fetch): Promise<"enviado" | "apagado" | "sin-config"> => {
+  if (process.env.MAILERLITE_SYNC_CAMINOS !== "1") return "apagado";
+  const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || "").trim();
+  if (!apiKey) return "sin-config";
+  const grupo = grupoCuentas();
+  const r = await enviar(ML, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(grupo ? { email, groups: [grupo] } : { email }),
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!r.ok) throw new Error(`MailerLite ${r.status}`);
+  return "enviado";
+};
+
+// Quien desmarca la casilla de correos sale de los grupos de Claude, Evidencia y cuentas, sin borrarse de MailerLite
 // (decisión de Pablo, 10 dic 2026). Si no existe en MailerLite no hay nada que quitar.
 export const quitarDeCaminos = async (
   email: string,
@@ -99,7 +118,7 @@ export const quitarDeCaminos = async (
 ): Promise<"quitado" | "apagado" | "no-existe" | "sin-config"> => {
   if (process.env.MAILERLITE_SYNC_CAMINOS !== "1") return "apagado";
   const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || "").trim();
-  const grupos = (["claude", "evidencia"] as CaminoCorreo[]).map(grupoDe).filter(Boolean);
+  const grupos = [...(["claude", "evidencia"] as CaminoCorreo[]).map(grupoDe), grupoCuentas()].filter(Boolean);
   if (!apiKey || !grupos.length) return "sin-config";
   const cabeceras = { Authorization: `Bearer ${apiKey}`, Accept: "application/json" };
   const r = await enviar(`${ML}/${encodeURIComponent(email)}`, { headers: cabeceras });
