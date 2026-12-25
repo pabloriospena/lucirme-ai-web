@@ -1,0 +1,211 @@
+---
+// Una marca pide patrocinar un camino (lib/patrocinio-camino.ts). No cobra al enviar: guarda la solicitud y se revisa.
+// En vista previa, sin la tabla, muestra la confirmación y no guarda nada.
+import LayoutV2 from "../../../layouts/LayoutV2.astro";
+import { AUTORIZACION } from "../../../data/autorizacion.ts";
+import { enVistaPrevia } from "../../../data/en-venta.ts";
+import { nuevosVisibles } from "../../../data/caminos-nuevos.ts";
+import {
+  diaLargo, PATROCINIO_CAMINO, RUTA_INFORME_CAMINO, RUTA_PAGAR_CAMINO, RUTA_PATROCINAR_CAMINO, semanasDisponibles, textoSemana,
+} from "../../../data/patrocinio-camino.ts";
+import { RUTA_PATROCINAR } from "../../../data/pruebas.ts";
+import { registrarAutorizacion } from "../../../lib/autorizaciones.ts";
+import { hoyColombia } from "../../../lib/avance.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { contar } from "../../../lib/limite.ts";
+import { isLikelySpam } from "../../../lib/spam-filter.ts";
+import { enPesos } from "../../../lib/patrocinios.ts";
+import {
+  guardarSolicitudCamino, hayPatrociniosCamino, leerSolicitudCamino, semanasOcupadas, type Errores,
+} from "../../../lib/patrocinio-camino.ts";
+
+const caminos = nuevosVisibles().map((c) => ({ slug: c.slug, titulo: c.titulo })).sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
+const semanas = semanasDisponibles(hoyColombia());
+let hay = false;
+let ocupadas = new Set<string>();
+if (hayBaseDeDatos()) {
+  try {
+    hay = await hayPatrociniosCamino(sql());
+    if (hay) ocupadas = await semanasOcupadas(sql());
+  } catch (e) { console.warn("No se pudieron leer los patrocinios", e); }
+}
+
+let errores: Errores = {};
+let aviso = "";
+let escrito: FormData | undefined;
+let listo = Astro.url.searchParams.has("listo");
+
+if (Astro.request.method === "POST") {
+  escrito = await Astro.request.formData();
+  const leido = leerSolicitudCamino(escrito, caminos.map((c) => c.slug));
+  errores = leido.errores;
+  // Campo trampa: una persona no lo ve. Lo que parece automático se responde igual y no se guarda.
+  if (isLikelySpam({ email: leido.datos.correo, name: leido.datos.contacto, empresa: leido.datos.marca, honeypot: escrito.get("website") })) {
+    return Astro.redirect(`${RUTA_PATROCINAR_CAMINO}?listo=1`, 303);
+  }
+  if (leido.bien) {
+    const ip = Astro.request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "sin-ip";
+    if (!hay) {
+      if (enVistaPrevia()) listo = true;
+      else aviso = "Ahora no podemos recibir solicitudes. Vuelve a intentarlo más tarde.";
+    } else if (ocupadas.has(`${leido.datos.camino} ${leido.datos.semana}`)) {
+      errores.semana = "Esa semana ya está apartada para este camino. Elige otra.";
+    } else if ((await contar(`patrocinio:${ip}`, 3600)) > 5) {
+      aviso = "Recibimos varias solicitudes desde tu conexión. Vuelve a intentarlo en una hora.";
+    } else {
+      await guardarSolicitudCamino(sql(), leido.datos);
+      await registrarAutorizacion(leido.datos.correo, "patrocinio");
+      return Astro.redirect(`${RUTA_PATROCINAR_CAMINO}?listo=1`, 303);
+    }
+  }
+}
+
+const v = (n: string, inicial = "") => (escrito ? String(escrito.get(n) ?? "") : inicial);
+const pedido = Astro.url.searchParams.get("camino") ?? "";
+const elegido = v("camino", caminos.some((c) => c.slug === pedido) ? pedido : caminos.some((c) => c.slug === "consulta-a-propuesta") ? "consulta-a-propuesta" : caminos[0]?.slug);
+const libre = (s: string) => !ocupadas.has(`${elegido} ${s}`);
+const semana = v("semana", semanas.find(libre) ?? "");
+const porCamino = Object.fromEntries(caminos.map((c) => [c.slug, semanas.filter((s) => ocupadas.has(`${c.slug} ${s}`))]));
+
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6";
+const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
+const campo = "min-h-11 w-full min-w-0 rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 py-2.5 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
+const etiqueta = "flex min-w-0 flex-col gap-1.5 text-base font-bold text-v2-texto";
+const error = "text-xs font-normal text-v2-error";
+const inval = (n: string) => (errores[n] ? "true" : undefined);
+---
+
+<LayoutV2 title="Patrocina un camino de LuciRMe AI" description={`Tu marca acompaña un camino por ${PATROCINIO_CAMINO.dias} días y esa semana queda gratis para todas las personas.`}>
+  <div class="bg-v2-lienzo">
+    <main class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-8 sm:px-6">
+      <header class="flex flex-col gap-3">
+        <a href="/recursos#banda-paso-a-paso" class="inline-flex min-h-11 items-center self-start text-base font-semibold text-v2-accion">‹ Caminos</a>
+        <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">Patrocina un camino</h1>
+        <p class="text-lg leading-7 text-v2-cuerpo">Tu marca acompaña a quien está aprendiendo justo lo que tú resuelves. Esa semana el camino es gratis para todas las personas, gracias a ti.</p>
+      </header>
+
+      {listo ? (
+        <section role="status" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6" data-listo>
+          <h2 class="text-2xl font-bold text-v2-texto">Recibimos tu solicitud</h2>
+          <p class="text-base leading-6 text-v2-cuerpo">La revisamos y te escribimos al correo que dejaste para pagar {enPesos(PATROCINIO_CAMINO.montoCop)} en pesos con Wompi. Hoy no se cobró nada.</p>
+          {enVistaPrevia() && !hay && <p role="note" class="text-sm font-semibold text-v2-suave">Vista previa: no se guardó ni se envió nada.</p>}
+          <a href="/recursos#banda-paso-a-paso" class="inline-flex min-h-[52px] items-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Ver los caminos</a>
+        </section>
+      ) : (
+        <>
+          <section class={tarjeta}>
+            <p class="text-[40px] font-extrabold leading-none tracking-[-1px] text-v2-texto">{enPesos(PATROCINIO_CAMINO.montoCop)}</p>
+            <p class="text-base leading-6 text-v2-cuerpo">Por {PATROCINIO_CAMINO.dias} días, de lunes a domingo. Un solo pago.</p>
+          </section>
+          <section aria-labelledby="t-recibes" class={tarjeta}>
+            <h2 id="t-recibes" class={h2}>Qué recibes</h2>
+            <ul class="flex list-disc flex-col gap-1.5 pl-5 text-base leading-6 text-v2-texto">
+              <li>Tu nombre en la etiqueta del camino.</li>
+              <li>El camino completo gratis durante tu semana, con su laboratorio.</li>
+              <li>Una tarjeta con tu frase y tu enlace al final del camino.</li>
+              <li>Un informe con cuántas personas lo abrieron, lo empezaron y lo terminaron.</li>
+            </ul>
+            <h3 class="text-lg font-bold text-v2-texto">Qué no incluye</h3>
+            <ul class="flex list-disc flex-col gap-1.5 pl-5 text-base leading-6 text-v2-texto">
+              <li>Nombres ni correos de las personas.</li>
+              <li>Cambios al contenido del camino.</li>
+              <li>Una opinión a favor de tu producto.</li>
+            </ul>
+            <a href="/terminos/patrocinio#caminos" class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-v2-accion underline underline-offset-2">Condiciones del patrocinio y devoluciones</a>
+          </section>
+
+          <form method="post" action={RUTA_PATROCINAR_CAMINO} novalidate class="flex flex-col gap-6" data-patrocinio-camino>
+            {Object.keys(errores).length > 0 && <p role="alert" class="text-base font-semibold text-v2-error">Revisa los campos marcados.</p>}
+            {aviso && <p role="alert" class="text-base font-semibold text-v2-error">{aviso}</p>}
+
+            <section aria-labelledby="t-camino" class={tarjeta}>
+              <h2 id="t-camino" class={h2}>El camino y la semana</h2>
+              <label class={etiqueta}>Camino
+                <select class={campo} name="camino" aria-invalid={inval("camino")}>
+                  {caminos.map((c) => <option value={c.slug} selected={c.slug === elegido}>{c.titulo}</option>)}
+                </select>
+                {errores.camino && <span class={error}>{errores.camino}</span>}
+              </label>
+              <fieldset class="flex flex-col gap-2">
+                <legend class="mb-2 text-base font-bold text-v2-texto">Semana</legend>
+                <div class="grid gap-2 sm:grid-cols-2">
+                  {semanas.map((s) => (
+                    <label class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-sm text-v2-texto has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte has-[:disabled]:cursor-not-allowed has-[:disabled]:line-through has-[:disabled]:opacity-50">
+                      <input type="radio" name="semana" value={s} checked={semana === s && libre(s)} disabled={!libre(s)} /> {textoSemana(s)}
+                    </label>
+                  ))}
+                </div>
+                <p class="text-xs font-normal text-v2-suave">Cada camino tiene un solo patrocinador por semana.</p>
+                {errores.semana && <p class={error}>{errores.semana}</p>}
+              </fieldset>
+            </section>
+
+            <section aria-labelledby="t-marca" class={tarjeta}>
+              <h2 id="t-marca" class={h2}>Tu marca</h2>
+              <label class={etiqueta}>Nombre de la marca<input class={campo} name="marca" required maxlength={PATROCINIO_CAMINO.maxMarca} autocomplete="organization" value={v("marca")} aria-invalid={inval("marca")} />{errores.marca && <span class={error}>{errores.marca}</span>}</label>
+              <label class={etiqueta}>Qué hace, en una frase<input class={campo} name="frase" required maxlength={PATROCINIO_CAMINO.maxFrase} value={v("frase")} aria-invalid={inval("frase")} />{errores.frase && <span class={error}>{errores.frase}</span>}</label>
+              <label class={etiqueta}>Enlace<input class={campo} name="enlace" type="url" required placeholder="https://" maxlength="500" value={v("enlace")} aria-invalid={inval("enlace")} />{errores.enlace && <span class={error}>{errores.enlace}</span>}</label>
+              <label class={etiqueta}>Tu nombre<input class={campo} name="contacto" required maxlength="80" autocomplete="name" value={v("contacto")} aria-invalid={inval("contacto")} />{errores.contacto && <span class={error}>{errores.contacto}</span>}</label>
+              <label class={etiqueta}>Tu correo<input class={campo} name="correo" type="email" required maxlength="160" autocomplete="email" value={v("correo")} aria-invalid={inval("correo")} />{errores.correo && <span class={error}>{errores.correo}</span>}</label>
+              <div class="flex flex-col gap-2 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4" aria-live="polite">
+                <span class="text-xs font-bold uppercase tracking-widest text-v2-suave">Así se verá</span>
+                <span class="w-fit rounded-full bg-v2-texto px-3 py-1 text-xs font-bold text-v2-fondo" data-ver-marca>Patrocinado por {v("marca") || "tu marca"}</span>
+                <span class="text-lg font-bold text-v2-texto" data-ver-camino>{caminos.find((c) => c.slug === elegido)?.titulo}</span>
+                <span class="text-base leading-6 text-v2-cuerpo" data-ver-frase>{v("frase") || "Aquí va tu frase."}</span>
+              </div>
+            </section>
+
+            <div class="hidden" aria-hidden="true"><label>Sitio web<input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+            <label class="flex cursor-pointer items-start gap-3 rounded-2xl border-[0.8px] border-v2-control bg-v2-superficie p-3.5">
+              <input type="checkbox" name="autorizo" required class="mt-0.5 h-5 w-5 flex-none cursor-pointer" checked={escrito?.get("autorizo") === "on"} />
+              <span class="text-sm leading-5 text-v2-texto">{AUTORIZACION.patrocinio} <a href="/privacidad" class="font-semibold text-v2-accion underline underline-offset-2">Política de privacidad</a>.</span>
+            </label>
+            {errores.autorizo && <p class="text-xs text-v2-error">{errores.autorizo}</p>}
+            <div class="flex flex-col gap-2">
+              <button type="submit" data-accion-principal class="inline-flex min-h-[52px] cursor-pointer items-center justify-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Enviar a revisión</button>
+              <p class="text-sm leading-5 text-v2-cuerpo">Hoy no pagas nada. Primero revisamos tu solicitud.</p>
+            </div>
+          </form>
+          <p class="text-base leading-6 text-v2-cuerpo">¿Quieres que la gente pruebe tu producto y te diga qué piensa? <a href={RUTA_PATROCINAR} class="font-semibold text-v2-accion underline">Patrocina en Descubre</a>.</p>
+        </>
+      )}
+
+      {enVistaPrevia() && (
+        <nav aria-label="Ejemplos de la vista previa" class="flex flex-col gap-1 rounded-[20px] border-[0.8px] border-dashed border-v2-control p-5 text-base">
+          <p class="font-bold text-v2-texto">Vista previa: ejemplos para recorrer</p>
+          <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href="/camino/consulta-a-propuesta?patrocinio=muestra">Camino en su semana patrocinada</a>
+          <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href="/camino/consulta-a-propuesta?patrocinio=fin">Al terminar el camino</a>
+          <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href="/camino/consulta-a-propuesta?patrocinio=despues">La semana siguiente, desde el {diaLargo("2027-01-11")}</a>
+          <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href={`${RUTA_INFORME_CAMINO}/ejemplo`}>Informe de la marca</a>
+          <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href={`${RUTA_PAGAR_CAMINO}/ejemplo`}>Pago de la marca</a>
+          <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href="/equipo/patrocinios?muestra=si">Panel para aprobar</a>
+        </nav>
+      )}
+    </main>
+  </div>
+  <script is:inline define:vars={{ porCamino }}>
+    (function () {
+      var medir = function (n) { if (window.posthog) window.posthog.capture(n); };
+      medir(document.querySelector("[data-listo]") ? "patrocinio_camino_enviado" : "patrocinio_camino_vista");
+      var forma = document.querySelector("[data-patrocinio-camino]");
+      if (!forma) return;
+      var camino = forma.querySelector("[name=camino]");
+      var escribir = function (sel, texto) { forma.querySelector(sel).textContent = texto; };
+      var pintar = function () {
+        var ocupadas = porCamino[camino.value] || [];
+        var libres = [];
+        forma.querySelectorAll("[name=semana]").forEach(function (r) {
+          r.disabled = ocupadas.indexOf(r.value) !== -1;
+          if (r.disabled) r.checked = false; else libres.push(r);
+        });
+        if (libres.length && !forma.querySelector("[name=semana]:checked")) libres[0].checked = true;
+        escribir("[data-ver-camino]", camino.options[camino.selectedIndex].text);
+        escribir("[data-ver-marca]", "Patrocinado por " + (forma.querySelector("[name=marca]").value || "tu marca"));
+        escribir("[data-ver-frase]", forma.querySelector("[name=frase]").value || "Aquí va tu frase.");
+      };
+      forma.addEventListener("input", pintar);
+      var mal = forma.querySelector('[aria-invalid="true"]');
+      if (mal) mal.focus();
+    })();
+  </script>
+</LayoutV2>

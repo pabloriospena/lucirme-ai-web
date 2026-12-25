@@ -1,0 +1,61 @@
+---
+// Informe privado de la marca: sumas de su semana, sin nombres. Cifras de 1 a 4 se muestran como menos de 5.
+// /descubre/patrocinar/informe/ejemplo es la muestra de la vista previa, con cifras inventadas.
+import LayoutV2 from "../../../../layouts/LayoutV2.astro";
+import { enVistaPrevia } from "../../../../data/en-venta.ts";
+import { caminoNuevoPorSlug } from "../../../../data/caminos-nuevos.ts";
+import { PATROCINIO_CAMINO, textoSemana } from "../../../../data/patrocinio-camino.ts";
+import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
+import { leerInforme } from "../../../../lib/patrocinio-camino.ts";
+
+const codigo = Astro.params.codigo ?? "";
+const muestra = enVistaPrevia() && codigo === "ejemplo";
+const informe = muestra
+  ? {
+      patrocinio: { camino: "consulta-a-propuesta", semana: PATROCINIO_CAMINO.primeraSemana, marca: "Marca de ejemplo" },
+      abrio: 212, termino: 23, clic: 18, paso: (n: number) => [0, 64, 48, 31, 23][n] ?? 0,
+    }
+  : hayBaseDeDatos() ? await leerInforme(sql(), codigo).catch((e) => (console.warn("No se pudo leer el informe", e), undefined)) : undefined;
+if (!informe) return new Response("No encontrado", { status: 404 });
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+const p = informe.patrocinio;
+const camino = caminoNuevoPorSlug(p.camino);
+const pasos = camino?.pasos ?? [];
+const cifra = (n: number) => (n > 0 && n < 5 ? "menos de 5" : n.toLocaleString("es-CO"));
+const ancho = (n: number) => (informe.abrio >= 5 && n >= 5 ? Math.min(100, Math.round((100 * n) / informe.abrio)) : 0);
+const cifras = [
+  { n: informe.abrio, texto: "abrieron el camino" },
+  { n: informe.paso(1), texto: "lo empezaron" },
+  { n: informe.termino, texto: "lo terminaron" },
+  { n: informe.clic, texto: "abrieron tu enlace" },
+];
+---
+
+<LayoutV2 title="Informe de tu patrocinio | LuciRMe AI" description="Las cifras de tu semana." noindex>
+  <main class="mx-auto flex w-full max-w-[640px] flex-col gap-6 px-4 py-10 sm:px-6">
+    <header class="flex flex-col gap-2">
+      {muestra && <span class="w-fit rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto">Ejemplo con cifras inventadas</span>}
+      <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">Informe de tu semana</h1>
+      <p class="text-lg leading-7 text-v2-cuerpo">{camino?.titulo}. {textoSemana(p.semana)}. {p.marca}.</p>
+    </header>
+    <div class="grid grid-cols-2 gap-3">
+      {cifras.map((c) => (
+        <div class="rounded-2xl border-[0.8px] border-v2-borde bg-v2-tarjeta p-4">
+          <b class="block text-[28px] font-extrabold text-v2-texto">{cifra(c.n)}</b>
+          <span class="text-sm text-v2-suave">personas {c.texto}</span>
+        </div>
+      ))}
+    </div>
+    <section aria-labelledby="t-pasos" class="flex flex-col gap-3">
+      <h2 id="t-pasos" class="text-[22px] font-bold text-v2-texto">Hasta dónde llegaron</h2>
+      {pasos.map((paso) => (
+        <div class="flex flex-col gap-1">
+          <p class="flex justify-between gap-3 text-sm text-v2-texto"><span>Paso {paso.numero}. {paso.titulo}</span><b>{cifra(informe.paso(paso.numero))}</b></p>
+          <span class="block h-2 overflow-hidden rounded-full bg-v2-barra-fondo" aria-hidden="true"><span class="block h-full rounded-full bg-v2-accion" style={`width:${ancho(informe.paso(paso.numero))}%`}></span></span>
+        </div>
+      ))}
+      <p class="text-sm leading-5 text-v2-cuerpo">Sin nombres ni correos. Las visitas se cuentan una vez por navegador y lo terminaron cuenta a quienes entraron con su cuenta.</p>
+    </section>
+  </main>
+</LayoutV2>

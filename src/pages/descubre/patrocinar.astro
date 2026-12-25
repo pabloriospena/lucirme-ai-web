@@ -11,7 +11,8 @@ import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { contar } from "../../lib/limite.ts";
 import { isLikelySpam } from "../../lib/spam-filter.ts";
-import { guardarSolicitud, hayPatrocinios, leerSolicitud } from "../../lib/patrocinios.ts";
+import { enPesos, guardarSolicitud, hayPatrocinios, leerSolicitud } from "../../lib/patrocinios.ts";
+import { PATROCINIO_CAMINO, RUTA_PATROCINAR_CAMINO } from "../../data/patrocinio-camino.ts";
 import type { Errores } from "../../lib/pruebas.ts";
 
 let errores: Errores = {};
@@ -61,6 +62,14 @@ const forma = v("forma", "primeras");
         <p class="text-base leading-6 text-v2-cuerpo">Las primeras 1 o 2 empresas entran sin cobro, con {PATROCINIO.cupoPiloto} cupos con puntos.</p>
         <p class="text-base font-semibold leading-6 text-v2-texto">Hoy no pagas nada. Primero revisamos tu proyecto y después te escribimos para el pago, que se hace en pesos con Wompi.</p>
       </header>
+
+      {!listo && (
+        <a href={RUTA_PATROCINAR_CAMINO} class="flex min-h-11 flex-col gap-1 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+          <span class="text-lg font-bold text-v2-texto">¿Prefieres patrocinar un camino?</span>
+          <span class="text-base leading-6 text-v2-cuerpo">{enPesos(PATROCINIO_CAMINO.montoCop)} por {PATROCINIO_CAMINO.dias} días. Esa semana queda gratis para todas las personas.</span>
+          <span class="text-base font-bold text-v2-accion">Elegir camino y semana ›</span>
+        </a>
+      )}
 
       {!listo && (
         <section aria-labelledby="t-ejemplo" class={tarjeta}>

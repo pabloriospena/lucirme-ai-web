@@ -6,6 +6,7 @@ import { usuarioId } from "../../lib/progreso-db.ts";
 import { frenarAbuso } from "../../lib/ia.ts";
 import { esPremium } from "../../lib/sesiones.ts";
 import { abreMiEquipo } from "../../lib/acceso-equipo.ts";
+import { patrocinioDe } from "../../lib/patrocinio-vista.ts";
 import { enVistaPrevia } from "../../data/en-venta.ts";
 import { labCaminoVisible } from "../../data/labs-camino.ts";
 import { guardarFicha, laboratoriosHechos, leerFicha, leerLabCamino } from "../../lib/labs-camino.ts";
@@ -23,7 +24,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   if (!persona) return json({ error: "sin-sesion" }, 401);
   const db = sql();
   const uid = await usuarioId(persona);
-  if (!enVistaPrevia() && !(await esPremium(db, uid)) && !(await abreMiEquipo(db, locals, camino))) return json({ error: "bloqueado" }, 403);
+  if (!enVistaPrevia() && !(await esPremium(db, uid)) && !(await abreMiEquipo(db, locals, camino)) && !(await patrocinioDe(camino))?.activo) return json({ error: "bloqueado" }, 403);
   const lab = await leerLabCamino(db, camino);
   if (!lab) return json({ error: "no-disponible" }, 404);
   const ficha = leerFicha(cuerpo.ficha);

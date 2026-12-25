@@ -33,6 +33,8 @@ export interface PasoCamino {
   proximamente?: boolean;
   // No se vende suelto, se abre con Premium.
   soloPremium?: boolean;
+  // Paso de Premium abierto esta semana porque el camino está patrocinado.
+  gratisSemana?: boolean;
   // Etiqueta corta que se muestra junto al paso, por ejemplo Gratis o De pago. Solo la usan los caminos con ejemplos.
   etiqueta?: string;
   // Línea corta bajo el título del paso, por ejemplo el plan de Claude que pide.

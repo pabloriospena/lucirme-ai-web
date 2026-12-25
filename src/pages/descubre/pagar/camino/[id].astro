@@ -1,0 +1,72 @@
+---
+// Pago del patrocinio de un camino. La marca llega con el enlace que le manda quien administra al aceptar. El enlace
+// lleva el id de la solicitud, que no se puede adivinar. Aquí no se cobra: se va al checkout de Wompi y el aviso
+// confirma la semana (src/lib/pagos/recibir.ts). /descubre/pagar/camino/ejemplo es la muestra de la vista previa.
+import LayoutV2 from "../../../../layouts/LayoutV2.astro";
+import { enVistaPrevia } from "../../../../data/en-venta.ts";
+import { caminoNuevoPorSlug } from "../../../../data/caminos-nuevos.ts";
+import { finDeSemana, PATROCINIO_CAMINO, PROPIAS, RUTA_INFORME_CAMINO, textoSemana } from "../../../../data/patrocinio-camino.ts";
+import { hoyColombia } from "../../../../lib/avance.ts";
+import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
+import { enPesos } from "../../../../lib/patrocinios.ts";
+import { patrocinioPorId, urlPagoCamino, type Patrocinio } from "../../../../lib/patrocinio-camino.ts";
+
+const id = Astro.params.id ?? "";
+const muestra = enVistaPrevia() && id === "ejemplo";
+let p: Patrocinio | undefined;
+if (muestra) {
+  p = {
+    ...PROPIAS["consulta-a-propuesta"], marca: "Marca de ejemplo", propia: false, id: "ejemplo", camino: "consulta-a-propuesta",
+    semana: PATROCINIO_CAMINO.primeraSemana, estado: "aceptada", montoCop: PATROCINIO_CAMINO.montoCop, pagado: false, anulado: false,
+    contacto: "", correo: "", informe: "ejemplo",
+  };
+} else if (hayBaseDeDatos()) {
+  try { p = await patrocinioPorId(sql(), id); } catch (e) { console.warn("No se pudo leer el patrocinio", e); }
+}
+if (!p || p.estado !== "aceptada" || p.propia) return new Response("No encontrado", { status: 404 });
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+const pasada = finDeSemana(p.semana) < hoyColombia();
+const volver = new URL(Astro.url.pathname, Astro.url.origin);
+volver.searchParams.set("vuelta", "1");
+const pago = !muestra && !p.pagado && !p.anulado && !pasada ? urlPagoCamino(p, volver.href) : null;
+const volvio = Astro.url.searchParams.has("vuelta");
+const camino = caminoNuevoPorSlug(p.camino)?.titulo ?? p.camino;
+const boton = "inline-flex min-h-[52px] items-center justify-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+---
+
+<LayoutV2 title="Pago de tu patrocinio | LuciRMe AI" description="Paga el patrocinio de tu camino." noindex>
+  <main class="mx-auto flex w-full max-w-[640px] flex-col gap-5 px-4 py-10 sm:px-6">
+    <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">Pago de tu patrocinio</h1>
+    <section class="flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
+      <p class="text-lg font-bold text-v2-texto">{camino}</p>
+      <p class="text-base text-v2-cuerpo">Patrocinado por {p.marca}. {textoSemana(p.semana)}.</p>
+      <p class="text-[32px] font-extrabold text-v2-texto">{enPesos(p.montoCop)}</p>
+    </section>
+    {p.anulado ? (
+      <p class="text-base text-v2-cuerpo">Este pago se anuló. Escríbenos a pablo@lucirme.com.</p>
+    ) : p.pagado ? (
+      <>
+        <p role="status" class="text-base text-v2-cuerpo">Recibimos tu pago. Tu camino queda patrocinado esa semana.</p>
+        <a href={`${RUTA_INFORME_CAMINO}/${p.informe}`} class={boton}>Ver mi informe</a>
+      </>
+    ) : pasada ? (
+      <p class="text-base text-v2-cuerpo">Esa semana ya pasó. Escríbenos a pablo@lucirme.com para elegir otra.</p>
+    ) : (
+      <>
+        {volvio && <p role="status" class="text-base font-semibold text-v2-texto">Estamos confirmando tu pago con Wompi. Recarga en unos minutos antes de volver a pagar.</p>}
+        {pago ? (
+          <a href={pago} class={boton}>Pagar con Wompi</a>
+        ) : muestra ? (
+          <>
+            <span aria-disabled="true" class={`${boton} cursor-not-allowed opacity-60`}>Pagar con Wompi</span>
+            <p role="note" class="text-sm font-semibold text-v2-suave">Vista previa: este botón no cobra.</p>
+          </>
+        ) : (
+          <p class="text-base text-v2-cuerpo">El pago no está disponible ahora. Escríbenos a pablo@lucirme.com.</p>
+        )}
+        <a href="/terminos/patrocinio#caminos" class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-v2-accion underline underline-offset-2">Condiciones del patrocinio y devoluciones</a>
+      </>
+    )}
+  </main>
+</LayoutV2>

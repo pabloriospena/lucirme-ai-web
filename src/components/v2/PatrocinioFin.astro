@@ -1,0 +1,20 @@
+---
+// Al terminar un camino patrocinado: puntos ganados, cuánto falta para un mes de Premium y la marca.
+import { condicionInvitados } from "../../lib/puntos.ts";
+import { PUNTOS_MES_PREMIUM } from "../../lib/premium-puntos.ts";
+import { PATROCINIO_CAMINO } from "../../data/patrocinio-camino.ts";
+interface Props { puntos: number; total: number }
+const { puntos, total } = Astro.props;
+const mes = PUNTOS_MES_PREMIUM.toLocaleString("es-CO");
+const avance = Math.min(100, Math.round((100 * total) / PUNTOS_MES_PREMIUM));
+---
+<section aria-labelledby="t-ganados" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+  <h2 id="t-ganados" class="text-[32px] font-extrabold text-v2-texto">{puntos >= PATROCINIO_CAMINO.puntos ? `+${PATROCINIO_CAMINO.puntos} puntos` : "Terminaste el camino"}</h2>
+  {puntos >= PATROCINIO_CAMINO.puntos && <p class="text-base leading-6 text-v2-cuerpo">Ya quedaron en tu cuenta.</p>}
+  <h3 class="text-lg font-bold text-v2-texto">Con {mes} puntos canjeas un mes de Premium</h3>
+  <span class="block h-2 overflow-hidden rounded-full bg-v2-barra-fondo" role="progressbar" aria-label="Puntos para un mes de Premium" aria-valuemin="0" aria-valuemax={PUNTOS_MES_PREMIUM} aria-valuenow={Math.min(total, PUNTOS_MES_PREMIUM)}>
+    <span class="block h-full rounded-full bg-v2-accion" style={`width:${avance}%`}></span>
+  </span>
+  <p class="text-sm leading-5 text-v2-cuerpo">Llevas {total.toLocaleString("es-CO")} de {mes}. {condicionInvitados(PUNTOS_MES_PREMIUM)}</p>
+  <a href="/premium" class="inline-flex min-h-11 w-fit items-center text-base font-bold text-v2-accion">Ver cómo ganar más puntos ›</a>
+</section>

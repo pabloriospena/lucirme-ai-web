@@ -5,6 +5,7 @@
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { hayEjemplos, NOMBRE_SECCION, PATROCINIO, RUTA_DESCUBRE, RUTA_PATROCINAR } from "../../data/pruebas.ts";
 import { enPesos } from "../../lib/patrocinios.ts";
+import { PATROCINIO_CAMINO, RUTA_PATROCINAR_CAMINO } from "../../data/patrocinio-camino.ts";
 
 type Punto = string | { propuesta: string };
 const secciones: { id: string; titulo: string; puntos: Punto[] }[] = [
@@ -67,6 +68,16 @@ const secciones: { id: string; titulo: string; puntos: Punto[] }[] = [
     ],
   },
 ];
+// Caminos patrocinados (Notion, Plan · Caminos patrocinados, 25 dic 2026). Sin revisión del asesor legal todavía.
+const reglasCamino = [
+  `Cuesta ${enPesos(PATROCINIO_CAMINO.montoCop)} por ${PATROCINIO_CAMINO.dias} días, de lunes a domingo, en un solo pago con Wompi.`,
+  "Envías tu solicitud sin pagar. La revisamos, podemos aceptarla o no y, si la aceptamos, te enviamos el enlace de pago.",
+  "Cada camino tiene un solo patrocinador por semana. La semana queda confirmada cuando Wompi confirma el pago.",
+  "Esa semana todos los pasos y el laboratorio quedan gratis para quien tenga cuenta. El domingo a las 11:59 p. m. de Bogotá los pasos Premium vuelven a Premium.",
+  "Tu marca sale en la etiqueta del camino y en una tarjeta con tu frase y tu enlace. No cambia el contenido del camino ni compra una opinión.",
+  "Recibes sumas de visitas, avance por paso y clics a tu enlace. No recibes nombres, correos ni datos de contacto. No garantizamos un número de personas.",
+  "Te devolvemos todo el pago si no publicamos tu patrocinio o si lo cancelas antes del lunes en que empieza. Después no hay devolución.",
+];
 const vistaPrevia = hayEjemplos();
 ---
 
@@ -102,8 +113,16 @@ const vistaPrevia = hayEjemplos();
         </section>
       ))}
 
+      <section id="caminos" class="space-y-3">
+        <h2 class="text-xl font-bold tracking-tight text-v2-texto">{secciones.length + 1}. Patrocinio de un camino</h2>
+        <ul class="list-disc space-y-2 pl-5">
+          {reglasCamino.map((r) => <li>{r}</li>)}
+        </ul>
+        <p><a href={RUTA_PATROCINAR_CAMINO} class="text-v2-accion underline underline-offset-2">Pedir el patrocinio de un camino</a></p>
+      </section>
+
       <section id="contacto" class="space-y-3">
-        <h2 class="text-xl font-bold tracking-tight text-v2-texto">{secciones.length + 1}. Cambios y contacto</h2>
+        <h2 class="text-xl font-bold tracking-tight text-v2-texto">{secciones.length + 2}. Cambios y contacto</h2>
         <p>Valen las condiciones publicadas el día en que pagaste. También aplican los <a href="/terminos" class="text-v2-accion underline underline-offset-2">términos del sitio</a> y la <a href="/privacidad" class="text-v2-accion underline underline-offset-2">política de privacidad</a>.</p>
         <p>Para cualquier pregunta o para pedir una devolución, escribe a <strong>pablo@lucirme.com</strong>.</p>
         <p><a href={RUTA_PATROCINAR} class="text-v2-accion underline underline-offset-2">Pedir un patrocinio</a></p>
