@@ -110,6 +110,7 @@ export function puntuar(texto) {
   }).join("\n");
 }
 
-// Preguntas sobre clientes, propuestas o contratos: el chatbot no las responde, las deriva a Pablo.
-const B2B = /(propuesta|cotizaci|contrato|clientes?\s+(de|suyos|que|con)|qui[eé]nes\s+son\s+(tus|sus)\s+clientes|casos?\s+de\s+clientes)/i;
+// Preguntas sobre los clientes de LuciRMe o sus propuestas a empresas: el chatbot no las responde, las deriva a Pablo.
+// Las palabras cliente, propuesta, cotización y contrato solas no cuentan, porque hay productos publicados sobre eso.
+const B2B = /(qui[eé]n(es)?\s+(son|es)\s+(tus|sus|los)\s+clientes|(con|para)\s+qu[eé]\s+(clientes|empresas)\s+(has|han|ha)\s+trabajado|clientes\s+de\s+(lucirme|pablo)|(tus|sus)\s+casos\s+de\s+(clientes|[eé]xito)|casos\s+de\s+clientes|propuestas?\s+que\s+(le\s+|les\s+)?(has|han|ha)?\s*(enviado|mandado|hecho|enviaste|mandaste|hiciste))/i;
 export const esConsultaB2B = (texto) => B2B.test(String(texto || ""));

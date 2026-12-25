@@ -5,7 +5,7 @@
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import ComoGanarPuntos from "../components/v2/ComoGanarPuntos.astro";
 import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
-import { RECURSOS, recursosDeBanda } from "../data/recursos.ts";
+import { RECURSOS, recursosDeBanda, GUIAS_SUELTAS } from "../data/recursos.ts";
 import { CAMINOS_VISIBLES } from "../data/caminos-con-ejemplos.ts";
 import { publicados } from "../data/biblioteca.js";
 import { claseAbierta } from "../data/clase-abierta.ts";
@@ -22,9 +22,7 @@ const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"), Astro.
 // Guías sueltas: las que no son paso de ningún camino, más las tres de documentos.
 const pasos = CAMINOS_VISIBLES.flatMap((c) => c.pasos);
 const sueltas = [
-  { url: "/recursos/leer-pdfs", titulo: "Lee los PDF de una carpeta con IA" },
-  { url: "/recursos/leer-planos", titulo: "Lee planos de construcción con IA" },
-  { url: "/recursos/capacitar-talentos", titulo: "Capacita a tus nuevos talentos con Gemini Notebook" },
+  ...GUIAS_SUELTAS,
   ...recursosDeBanda("guias-herramientas").filter((r) => !r.secundaria && !pasos.some((p) => p.slug === r.slug || p.url === r.url)),
 ];
 
