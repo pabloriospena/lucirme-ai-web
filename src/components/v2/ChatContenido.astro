@@ -4,9 +4,29 @@
 // Solo presentación: tokens vigentes del Design System (Web v2 claro, oscuro y look nuevo), sin valores nuevos.
 // Tarea de Notion: Web v2 · Nuevo look and feel del chatbot de contenido.
 import { RECURSOS } from "../../data/recursos.ts";
+import { etiquetas, GRANDES, type DatosChat } from "../../data/inicio-chat.ts";
+import { catalogoLucki } from "../../lib/lucki-catalogo.ts";
+import { tarjetaDe } from "../../lib/lucki.ts";
 
 // Tipo y estado de acceso de cada página, para las filas de contenido relacionado. Sin precios.
 const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "gratis" }));
+
+// Las opciones grandes del inicio, con la misma tarjeta. Responden sin gastar IA.
+const L = etiquetas({ segmentos: {} } as DatosChat);
+const catalogo = catalogoLucki();
+const GUIAS = [
+  ["plata", "camino:ingresos-y-egresos"],
+  ["excel", "camino:excel-con-ia"],
+  ["correo", "camino:correo-y-agenda"],
+  ["comparar", "producto:comparador"],
+] as const;
+const guias = GUIAS.map(([clave, id]) => ({
+  clave,
+  texto: L[clave],
+  icono: GRANDES[clave].icono,
+  intro: clave === "comparar" ? "Para eso hay una herramienta." : "Este es el tuyo.",
+  tarjeta: tarjetaDe(catalogo.find((e) => e.id === id)!),
+}));
 ---
 
 <div id="chat-contenido" class="chat-c" data-recursos={JSON.stringify(recursos)}>
@@ -43,11 +63,14 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
 
     <div class="chat-c__mensajes" role="log" aria-live="polite">
       <div class="chat-c__bienvenida">
-        <p class="chat-c__msg chat-c__bot">Hola, soy Lucki, una IA que responde con los paso a paso, los prompts y las guías de la web. Escribe tu pregunta o elige una de estas.</p>
+        <p class="chat-c__msg chat-c__bot chat-c__saludo">Hola, soy Lucki, una IA. Dime qué quieres resolver y te digo por dónde empezar.</p>
         <div class="chat-c__chips" role="group" aria-label="Preguntas sugeridas">
-          <button type="button" class="chat-c__chip" data-pregunta="¿Cómo empiezo con Claude?">¿Cómo empiezo con Claude?</button>
-          <button type="button" class="chat-c__chip" data-pregunta="Dame un prompt para reescribir un correo difícil">Prompt para un correo difícil</button>
-          <button type="button" class="chat-c__chip" data-pregunta="¿Tienen una guía de NotebookLM?">Guía de NotebookLM</button>
+          {guias.map((g) => (
+            <button type="button" class="chat-c__chip chat-c__opcion" data-guia-clave={g.clave} data-intro={g.intro} data-tarjeta={JSON.stringify(g.tarjeta)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={g.icono} /></svg>
+              <span>{g.texto}</span>
+            </button>
+          ))}
         </div>
       </div>
     </div>
@@ -202,6 +225,10 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
   }
   .chat-c__chip:hover { border-color: var(--color-v2-accion); }
   .chat-c__chip:disabled { opacity: 0.6; cursor: default; }
+  /* Opciones grandes para tocar, una por fila. */
+  .chat-c__opcion { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 12px 14px; border-color: var(--color-v2-borde); border-radius: 14px; background: var(--color-v2-fondo); font-size: 15px; }
+  .chat-c__opcion svg { flex: none; color: var(--color-v2-accion); }
+  .chat-c__opcion:hover { background: var(--color-v2-marca-tinte); }
 
   /* Cargando: tres puntos con la animación pulse del sistema. */
   .chat-c__espera { display: flex; align-items: center; gap: 10px; color: var(--color-v2-cuerpo); font-size: 14px; line-height: 20px; }
@@ -303,36 +330,46 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
     .chat-c__panel, .chat-c__abrir, .chat-c__icono, .chat-c__chip, .chat-c__enviar { transition: none; }
   }
 
+  /* Tarjeta de guía: etiqueta, título, barra de pasos y un solo botón. */
   .chat-c__rec {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    gap: 8px;
     flex: none;
     padding: 14px;
-    border: 0.8px solid var(--color-v2-marca-borde);
-    border-radius: 16px;
+    border: 0.8px solid var(--color-v2-borde);
+    border-radius: 20px;
     background: var(--color-v2-fondo);
   }
   .chat-c__rec p { margin: 0; }
-  .chat-c__rec-etiqueta { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--color-v2-accion); }
-  .chat-c__rec-titulo { font-size: 16px; line-height: 22px; font-weight: 700; color: var(--color-v2-texto); }
+  .chat-c__rec-insignias { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chat-c__rec-etiqueta { padding: 2px 8px; border: 0.8px solid var(--color-v2-marca-borde); border-radius: 6px; background: var(--color-v2-marca-tinte); color: var(--color-v2-accion); font-size: 12px; line-height: 16px; font-weight: 700; }
+  .chat-c__rec-etiqueta[data-pago="true"] { border-color: var(--color-v2-pago-borde); background: var(--color-v2-pago-fondo); color: var(--color-v2-pago-texto); }
+  .chat-c .chat-c__rec-titulo { font-size: 16px; line-height: 22px; font-weight: 800; color: var(--color-v2-texto); text-decoration: none; }
   .chat-c__rec-precio { font-size: 13px; line-height: 18px; color: var(--color-v2-cuerpo); }
+  .chat-c__barra { display: flex; gap: 4px; }
+  .chat-c__barra i { display: block; flex: 1; height: 7px; border-radius: 9999px; background: var(--color-v2-pago-borde); }
+  .chat-c__barra i[data-tramo="gratis"] { background: var(--color-v2-marca-borde); }
+  .chat-c__barra i[data-tramo="hecho"] { background: var(--color-v2-accion); }
+  .chat-c__rec-meta { font-size: 13px; line-height: 18px; color: var(--color-v2-suave); }
   .chat-c .chat-c__rec-boton {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
+    min-height: 48px;
     padding: 0 20px;
     border-radius: 9999px;
     background: var(--color-v2-accion);
     color: var(--color-v2-accion-texto);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
     text-decoration: none;
   }
   .chat-c .chat-c__rec-boton:hover { background: var(--color-v2-accion-hover); }
   .chat-c .chat-c__rec-segundo { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--color-v2-accion); }
+  /* Las anteriores dejan solo el título como enlace, para que haya un solo botón a la vez. */
+  .chat-c .chat-c__rec[data-quieta] .chat-c__rec-titulo { text-decoration: underline; text-underline-offset: 2px; }
+  .chat-c .chat-c__rec[data-quieta] :is(.chat-c__rec-boton, .chat-c__rec-segundo) { display: none; }
 </style>
 
 <script>
@@ -528,20 +565,45 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
       return s;
     };
 
-    /* ---- Recomendación y seguir donde iba ---- */
-    type Tarjeta = { titulo: string; url: string; boton: string; etiqueta: string; precio?: string; segundo?: { texto: string; url: string } };
+    /* ---- Tarjeta de guía, seguir donde iba y ayuda en un paso ---- */
+    type Avance = { total: number; gratis: number; hechos: number; texto: string };
+    type Tarjeta = { titulo: string; url: string; boton: string; etiqueta: string; precio?: string; insignia?: string; avance?: Avance; segundo?: { texto: string; url: string } };
+    type Paso = { camino: string; numero: number; necesitas?: string; actual: Tarjeta; sigue?: Tarjeta };
+    const callar = () => log.querySelectorAll(".chat-c__rec").forEach((x) => x.setAttribute("data-quieta", ""));
     const tarjetaRec = (t: Tarjeta) => {
       const s = document.createElement("section");
       s.className = "chat-c__rec";
-      const linea = (clase: string, texto: string) => {
-        const p = document.createElement("p");
-        p.className = clase;
-        p.textContent = texto;
-        s.appendChild(p);
+      const caja = (clase: string, etiqueta = "p", texto = "") => {
+        const x = document.createElement(etiqueta);
+        x.className = clase;
+        x.textContent = texto;
+        s.appendChild(x);
+        return x;
       };
-      linea("chat-c__rec-etiqueta", t.etiqueta);
-      linea("chat-c__rec-titulo", t.titulo);
-      if (t.precio) linea("chat-c__rec-precio", t.precio);
+      const insignias = caja("chat-c__rec-insignias", "div");
+      for (const [texto, pago] of [[t.etiqueta, t.etiqueta === "Premium" || t.etiqueta === "De pago"], [t.insignia, true]] as const) {
+        if (!texto) continue;
+        const i = document.createElement("span");
+        i.className = "chat-c__rec-etiqueta";
+        i.dataset.pago = String(pago);
+        i.textContent = texto;
+        insignias.appendChild(i);
+      }
+      const titulo = enlace(t.url, t.titulo);
+      titulo.className = "chat-c__rec-titulo";
+      s.appendChild(titulo);
+      if (t.precio) caja("chat-c__rec-precio", "p", t.precio);
+      if (t.avance) {
+        const barra = caja("chat-c__barra", "div");
+        barra.setAttribute("role", "img");
+        barra.setAttribute("aria-label", t.avance.texto);
+        for (let n = 0; n < t.avance.total; n++) {
+          const i = document.createElement("i");
+          i.dataset.tramo = n < t.avance.hechos ? "hecho" : n < t.avance.gratis ? "gratis" : "pago";
+          barra.appendChild(i);
+        }
+        caja("chat-c__rec-meta", "p", t.avance.texto);
+      }
       const a = enlace(t.url, t.boton);
       a.className = "chat-c__rec-boton";
       a.dataset.tipo = "empezar";
@@ -556,12 +618,53 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
       return s;
     };
 
+    const pedirPaso = async (direccion: string): Promise<Paso | null> => {
+      try {
+        const r = await fetch(`/api/chat?paso=${encodeURIComponent(direccion)}`);
+        return (await r.json()).paso ?? null;
+      } catch { return null; }
+    };
+
+    // En la página de un paso, Lucki ya sabe dónde está la persona y ofrece tres ayudas sin gastar IA.
+    const enPaso = /^\/(camino\/[a-z0-9-]+|ruta-[a-z]+)\/paso-\d+\/?$/.test(location.pathname);
+    const ayudasDelPaso = (p: Paso) => {
+      bienvenida.querySelector(".chat-c__saludo")!.textContent = `Estás en el paso ${p.numero} del camino ${p.camino}. ¿En qué te ayudo?`;
+      const boton = (texto: string, al: () => void) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chat-c__chip chat-c__opcion";
+        b.textContent = texto;
+        b.addEventListener("click", () => {
+          if (respondiendo) return;
+          chips.hidden = true;
+          poner(burbuja("chat-c__yo", texto), true);
+          medir("chat_sugerencia_click", { sugerencia: texto });
+          al();
+        });
+        return b;
+      };
+      const decir = (texto: string) => {
+        poner(burbuja("chat-c__bot", texto), true);
+        historial.push({ rol: "asistente", texto });
+      };
+      chips.replaceChildren(
+        ...(p.necesitas ? [boton("¿Qué necesito?", () => decir(p.necesitas!))] : []),
+        boton("No me funciona", () => { decir("¿Qué parte no te funciona? Escríbela con tus palabras."); campo.focus({ preventScroll: true }); }),
+        ...(p.sigue ? [boton("¿Qué sigue?", () => { callar(); decir("Esto es lo que sigue."); poner(tarjetaRec(p.sigue!), true); })] : []),
+      );
+    };
+
     // Con cuenta lo dice el servidor. Sin cuenta, lo que guardó este navegador.
     let ofrecido = false;
     const ofrecerSeguir = async () => {
       if (ofrecido) return;
       ofrecido = true;
-      let seguir: { titulo: string; url: string } | null = null;
+      if (enPaso) {
+        const p = await pedirPaso(location.pathname);
+        if (p && !historial.length) ayudasDelPaso(p);
+        return;
+      }
+      let seguir: Tarjeta | null = null;
       try {
         const r = await fetch("/api/chat");
         seguir = (await r.json()).seguir ?? null;
@@ -569,11 +672,16 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
       if (!seguir) {
         try {
           const g = JSON.parse(localStorage.getItem("lucirme-ultimo-paso") || "null");
-          if (g && typeof g.u === "string" && g.u.startsWith("/") && typeof g.t === "string") seguir = { titulo: g.t, url: g.u };
+          if (g && typeof g.u === "string" && g.u.startsWith("/") && typeof g.t === "string") {
+            seguir = (await pedirPaso(g.u))?.actual ?? { titulo: g.t, url: g.u, boton: "Seguir", etiqueta: "Sigue donde ibas" };
+          }
         } catch { /* sin almacenamiento no se ofrece */ }
       }
       if (!seguir || ruta(seguir.url) === location.pathname) return;
-      bienvenida.appendChild(tarjetaRec({ titulo: seguir.titulo, url: seguir.url, boton: "Seguir", etiqueta: "Sigue donde ibas" }));
+      const t = tarjetaRec(seguir);
+      // Si ya hay una respuesta con su botón, esta queda solo como enlace.
+      if (log.querySelector(".chat-c__rec")) t.setAttribute("data-quieta", "");
+      bienvenida.insertBefore(t, chips);
     };
 
     log.addEventListener("click", (e) => {
@@ -634,7 +742,7 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
         const r = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mensaje, historial: historial.slice(-4) }),
+          body: JSON.stringify({ mensaje, historial: historial.slice(-4), ...(enPaso ? { paso: location.pathname } : {}) }),
         });
         const d = await r.json().catch(() => ({}));
         espera.remove();
@@ -646,7 +754,7 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
           const p = burbuja("chat-c__bot", "");
           pintarRespuesta(p, d.respuesta, fuentes);
           poner(p);
-          if (d.recomendacion) poner(tarjetaRec(d.recomendacion));
+          if (d.recomendacion) { callar(); poner(tarjetaRec(d.recomendacion)); }
           if (fuentes.length) poner(bloqueRelacionado(fuentes));
           historial.push({ rol: "usuario", texto: mensaje }, { rol: "asistente", texto: d.respuesta });
         }
@@ -688,16 +796,24 @@ const recursos = RECURSOS.map((r) => ({ u: r.url, f: r.formato, a: r.acceso ?? "
       preguntar(mensaje, "campo");
     });
     chips.addEventListener("click", (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-pregunta]");
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-guia-clave]");
       if (!b || respondiendo) return;
-      medir("chat_sugerencia_click", { sugerencia: b.dataset.pregunta });
-      preguntar(b.dataset.pregunta!, "sugerencia");
+      const texto = b.querySelector("span")!.textContent!;
+      medir("chat_sugerencia_click", { sugerencia: b.dataset.guiaClave });
+      chips.hidden = true;
+      poner(burbuja("chat-c__yo", texto), true);
+      callar();
+      poner(burbuja("chat-c__bot", b.dataset.intro!), true);
+      const t: Tarjeta = JSON.parse(b.dataset.tarjeta!);
+      poner(tarjetaRec(t), true);
+      historial.push({ rol: "usuario", texto }, { rol: "asistente", texto: `${b.dataset.intro} ${t.titulo}.` });
     });
 
     reiniciar.addEventListener("click", () => {
       tanda++;
       historial.length = 0;
       log.replaceChildren(bienvenida);
+      bienvenida.querySelectorAll(".chat-c__rec").forEach((x) => x.removeAttribute("data-quieta"));
       chips.hidden = false;
       bloquear(false);
       aviso.textContent = "";

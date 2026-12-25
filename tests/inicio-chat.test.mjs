@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { etiquetas, nodos, OPCIONES_INICIO, SALUDO_PERSONAS } from "../src/data/inicio-chat.ts";
+import { etiquetas, GRANDES, nodos, OPCIONES_INICIO, SALUDO_PERSONAS } from "../src/data/inicio-chat.ts";
 
-const camino = (slug) => ({ slug, titulo: slug, trayecto: "t", conteo: "3 pasos gratis", numero: 1, paso: "Paso", href: `/camino/${slug}` });
+const tarjeta = (url) => ({ titulo: "t", url, boton: "Empezar", etiqueta: "Gratis" });
 const datos = (hayClase = true) => ({
-  caminos: { pres: camino("presentaciones"), info: camino("informacion-y-sintesis"), claude: camino("claude"), evid: camino("evidencia"), carrera: camino("carrera-profesional") },
+  tarjetas: Object.fromEntries(Object.entries(GRANDES).map(([k, g]) => [k, tarjeta(g.href)])),
+  necesitas: { plata: "Algo.", excel: "Algo.", correo: "Algo.", pres: "Algo." },
   segmentos: { negocio: "Tengo mi negocio", empresa: "Trabajo en una empresa", producto: "Producto o proyectos", buscando: "Estoy buscando trabajo o estudiando" },
   hayClase,
 });
@@ -39,6 +40,19 @@ test("los enlaces del chat llevan a páginas que existen", () => {
   for (const nodo of Object.values(nodos(datos()))) {
     for (const m of nodo.mensajes) if (m.tarjeta === "enlace") assert.ok(existePagina(m.href), m.href);
   }
+});
+
+test("cada opción grande abre una sola tarjeta y, sin JavaScript, una página que existe", () => {
+  const N = nodos(datos());
+  for (const [clave, g] of Object.entries(GRANDES)) {
+    assert.equal(N[clave].mensajes.filter((m) => m.tarjeta === "guia").length, 1, clave);
+    assert.ok(g.href.startsWith("/camino/") || existePagina(g.href), g.href);
+  }
+});
+
+test("No sé por dónde empezar y Cómo funciona responden distinto", () => {
+  const N = nodos(datos());
+  assert.notEqual(N.resolver.mensajes[0].texto, N.como.mensajes[0].texto);
 });
 
 test("Otra cosa lleva a /empezar con la respuesta de la pregunta 1", () => {

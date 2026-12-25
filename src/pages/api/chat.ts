@@ -3,13 +3,12 @@ import { indiceChat } from "../../lib/chat-paginas.ts";
 import { buscar, esConsultaB2B, puntuar, variar } from "../../lib/chat-buscar.js";
 import { leerSesion } from "../../lib/cuenta-v2.ts";
 import { avanceEnLuckiActivo, preguntaPorSuAvance, respuestaDeAvance } from "../../lib/lucki-avance.ts";
-import { catalogoLucki } from "../../lib/lucki-catalogo.ts";
+import { catalogoLucki, pasoDeCamino } from "../../lib/lucki-catalogo.ts";
 import {
   SISTEMA_GUIA, catalogoParaModelo, esPreguntaDeLaboratorios, leerRespuestaModelo, respuestaLaboratorios, tarjetaDe, yaPregunto,
 } from "../../lib/lucki.ts";
 import { anotarSinRespuesta } from "../../lib/lucki-sin-respuesta.ts";
 import { siguientePaso, hayProgreso } from "../../lib/cuenta-v2.ts";
-
 import { contar } from "../../lib/limite.ts";
 
 export const prerender = false;
@@ -26,17 +25,17 @@ const quitarTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/
 const PERFILES: { patron: RegExp; respuesta: string; recomienda: string }[] = [
   {
     patron: /^soy emprendedor/,
-    respuesta: "Te recomiendo el camino Claude. Aprendes a usar Claude desde cero con lo que ya tienes en tu negocio, y hay un ejemplo resuelto para emprendedores. Los Pasos 0 a 4 son gratis.",
+    respuesta: "Te sirve el camino Claude. Empiezas con lo que ya tienes en tu negocio y hay un ejemplo para emprendedores.",
     recomienda: "camino:claude",
   },
   {
     patron: /^trabajo en una empresa/,
-    respuesta: "Te recomiendo el camino Claude. Aprendes a usar Claude con tus documentos y tus tareas del trabajo, con respuestas que puedes comprobar antes de mandarlas. Los Pasos 0 a 4 son gratis.",
+    respuesta: "Te sirve el camino Claude. Usas Claude con tus documentos y compruebas cada respuesta antes de mandarla.",
     recomienda: "camino:claude",
   },
   {
     patron: /^trabajo en producto/,
-    respuesta: "Te recomiendo el camino Product Management. Conectas tus herramientas de producto con IA y recorres el ciclo de vida de producto paso a paso, sobre tus procesos reales. Si trabajas con entrevistas, sigue con el camino Evidencia [ver página](/ruta-evidencia).",
+    respuesta: "Te sirve el camino Product Management. Si trabajas con entrevistas, sigue con el [camino Evidencia](/ruta-evidencia).",
     recomienda: "camino:product-management",
   },
 ];
@@ -44,12 +43,15 @@ const PERFILES: { patron: RegExp; respuesta: string; recomienda: string }[] = [
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
-// Con cuenta, el paso donde quedó la persona, para ofrecerle seguir ahí. Sin cuenta lo guarda su navegador.
-export const GET: APIRoute = async ({ locals }) => {
+// Con ?paso devuelve las tarjetas de ese paso, para quien está en él o quiere volver. Sin ?paso, con cuenta,
+// el paso donde quedó la persona. Sin cuenta lo guarda su navegador.
+export const GET: APIRoute = async ({ url, locals }) => {
+  const paso = url.searchParams.get("paso");
+  if (paso !== null) return json({ paso: pasoDeCamino(paso) ?? null });
   const sesion = await leerSesion({ locals });
   if (!sesion.conSesion || !hayProgreso(sesion.progreso)) return json({ seguir: null });
   const sigue = siguientePaso(sesion.progreso, sesion.estados);
-  return json({ seguir: sigue?.paso ? { titulo: `${sigue.camino.titulo}, ${sigue.paso.titulo}`, url: sigue.paso.url } : null });
+  return json({ seguir: (sigue?.paso && pasoDeCamino(sigue.paso.url)?.actual) || null });
 };
 
 export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
@@ -98,6 +100,9 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
   const encontrados = variar(buscar(indiceChat(), consulta, 12), 4);
   const contexto = encontrados.map((e, i) => `[${i + 1}] Página: ${e.t.titulo} (${e.t.url})\n${e.t.texto.slice(0, 900)}`).join("\n\n");
   const cierre = yaPregunto(historial) ? "\n\nYa hiciste tu pregunta. Ahora recomienda, no preguntes más." : "";
+  // Si escribe desde un paso, se le dice al modelo en cuál está. Sale del catálogo, no de lo que mande el navegador.
+  const abierto = typeof datos?.paso === "string" ? pasoDeCamino(datos.paso) : undefined;
+  const donde = abierto ? `\n\nLa persona está ahora en este paso. ${abierto.actual.titulo}.` : "";
 
   const pedir = (conJson: boolean) =>
     fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -116,7 +121,7 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
           ...historial,
           {
             role: "user",
-            content: `CATALOGO:\n<catalogo>\n${catalogoParaModelo(catalogo, consulta)}\n</catalogo>\n\nCONTENIDO:\n<contenido>\n${contexto}\n</contenido>\n\nPREGUNTA: ${pregunta}${cierre}`,
+            content: `CATALOGO:\n<catalogo>\n${catalogoParaModelo(catalogo, consulta)}\n</catalogo>\n\nCONTENIDO:\n<contenido>\n${contexto}\n</contenido>\n\nPREGUNTA: ${pregunta}${donde}${cierre}`,
           },
         ],
       }),

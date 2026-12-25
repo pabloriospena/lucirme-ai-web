@@ -20,6 +20,7 @@ import { POR_MES_PLAN } from "./autoservicio/resultados.ts";
 import { PUNTOS_COMPARATIVO } from "./comparador-canje.ts";
 import { PUNTOS_PROPUESTA } from "./propuesta-canje.ts";
 import { PUNTOS_ARRIENDO } from "./arriendo-canje.ts";
+import { avanceDe, type Pasos, type Tarjeta } from "./lucki.ts";
 
 export type Acceso = "gratis" | "gratis-y-premium" | "gratis-parte" | "premium" | "de-pago";
 
@@ -33,8 +34,10 @@ export interface Entrada {
   claves?: string;
   acceso: Acceso;
   precio?: string;
+  /** Solo en los caminos, para la barra de la tarjeta. */
+  pasos?: Pasos;
   /** La parte gratis que va antes de algo de Premium. */
-  antes?: { titulo: string; url: string };
+  antes?: { titulo: string; url: string; pasos?: Pasos };
 }
 
 const CLAVES: Record<string, string> = {
@@ -47,6 +50,56 @@ const CLAVES: Record<string, string> = {
 const pesos = (centavos: number) => `${(centavos / 100).toLocaleString("es-CO")} COP`;
 const puntos = (n: number) => `${n.toLocaleString("es-CO", { useGrouping: "always" })} puntos`;
 
+// Los pasos que ya se pueden abrir, en el orden del camino.
+const abiertos = (c: Camino) => c.pasos.filter((p) => !p.proximamente && p.acceso !== "cierre-por-definir");
+const contarPasos = (c: Camino): Pasos => {
+  const todos = abiertos(c);
+  return { total: todos.length, gratis: todos.filter(esGratis).length, premium: todos.filter(esPago).every((p) => p.soloPremium) };
+};
+const todosLosCaminos = () => [...CAMINOS_VISIBLES, ...nuevosVisibles().map(comoCamino)];
+
+// Lo que hace falta antes de empezar. Los caminos nuevos lo traen escrito.
+const NECESITAS: Record<string, string> = { presentaciones: "Un tema que tengas que presentar y un chat de IA." };
+export const necesitasDe = (slug: string) => CAMINOS_NUEVOS.find((n) => n.slug === slug)?.necesitas ?? NECESITAS[slug];
+
+export interface PasoAbierto {
+  camino: string;
+  numero: number;
+  necesitas?: string;
+  /** El paso donde está, para volver a él. */
+  actual: Tarjeta;
+  /** El que viene después, si hay. */
+  sigue?: Tarjeta;
+}
+
+/** El camino y el paso que corresponden a una dirección, con sus tarjetas. */
+export function pasoDeCamino(direccion: string): PasoAbierto | undefined {
+  const ruta = direccion.split(/[?#]/)[0].replace(/\/$/, "");
+  for (const c of todosLosCaminos()) {
+    const todos = abiertos(c);
+    const i = todos.findIndex((p) => p.url === ruta);
+    if (i < 0) continue;
+    const base = c.base ?? 1;
+    const cuenta = contarPasos(c);
+    const tarjetaPaso = (n: number, etiqueta: string, boton: string): Tarjeta => ({
+      titulo: `${c.titulo}, ${todos[n].titulo}`,
+      url: todos[n].url,
+      boton,
+      etiqueta,
+      avance: avanceDe(cuenta, n, `Vas en el paso ${n + base} de ${cuenta.total - 1 + base}`),
+    });
+    const p = todos[i + 1];
+    return {
+      camino: c.titulo,
+      numero: i + base,
+      necesitas: necesitasDe(c.slug),
+      actual: tarjetaPaso(i, "Sigue donde ibas", "Seguir"),
+      sigue: p ? tarjetaPaso(i + 1, esGratis(p) ? "Gratis" : p.soloPremium ? "Premium" : "De pago", `Ir al paso ${i + 1 + base}`) : undefined,
+    };
+  }
+  return undefined;
+}
+
 const deCamino = (c: Camino): Entrada => {
   const gratis = c.pasos.filter((p) => esGratis(p) && !p.proximamente);
   const pago = c.pasos.some(esPago);
@@ -58,13 +111,14 @@ const deCamino = (c: Camino): Entrada => {
     resumen: `${c.trayecto}. ${c.enfoque} ${paraQuien} Pasos. ${c.pasos.map((p) => p.titulo).join(". ")}.`,
     claves: CLAVES[c.slug],
     acceso: pago ? "gratis-y-premium" : "gratis",
+    pasos: contarPasos(c),
   };
 };
 
 const RECURSOS_DE_PASO = new Set(["ruta-claude", "ruta-evidencia", "ruta-product"]);
 
 export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
-  const caminos = [...CAMINOS_VISIBLES, ...nuevosVisibles().map(comoCamino)];
+  const caminos = todosLosCaminos();
   const entradas: Entrada[] = caminos.map(deCamino);
   const porSlug = new Map(caminos.map((c) => [c.slug, c]));
 
@@ -79,7 +133,7 @@ export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
       url: urlDelLab(slug),
       resumen: `Laboratorio de Premium al final del camino ${c.titulo}. Practicas en cinco pasos con material inventado. ${c.trayecto}.`,
       acceso: "premium",
-      antes: { titulo: base.titulo, url: base.url },
+      antes: { titulo: base.titulo, url: base.url, pasos: base.pasos },
     });
   }
 
@@ -92,7 +146,7 @@ export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
       url: `/laboratorios/${l.slug}`,
       resumen: `${l.promesa} Del camino ${l.caminoTitulo}.`,
       acceso: l.soloPremium ? "premium" : l.avanzada ? "gratis-parte" : "gratis",
-      ...(l.soloPremium && web ? { antes: { titulo: `Camino ${web.titulo}`, url: deCamino(web).url } } : {}),
+      ...(l.soloPremium && web ? { antes: { titulo: `Camino ${web.titulo}`, url: deCamino(web).url, pasos: contarPasos(web) } } : {}),
     });
   }
 

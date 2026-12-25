@@ -4,32 +4,34 @@
 // Habla Lucki, que dice que es una IA. Cada rama termina en un botón que lleva a una página que ya existe.
 // Los precios, la clase y los caminos llegan por parámetro desde sus fuentes (premium.ts, pagos-teams.ts,
 // clase-abierta.ts y caminos). Aquí no se escribe ningún precio ni fecha a mano.
+// Desde el 25 dic 2026 sigue el diseño aprobado de Lucki guía: opciones grandes, frases cortas y una tarjeta con su
+// botón Empezar y la barra de pasos.
 // Voz de la web: español neutro, tuteando, sin dos puntos, comillas, paréntesis ni guiones largos en los textos.
+
+import type { Tarjeta } from "../lib/lucki.ts";
 
 export type Opcion =
   | "resolver" | "como" | "cuanto" | "equipo" | "puntos"
-  | "pres" | "info" | "claude" | "evid" | "carrera" | "otra"
+  | "plata" | "excel" | "correo" | "comparar" | "pres" | "otro" | "otra"
+  | "nec_plata" | "nec_excel" | "nec_correo" | "nec_pres"
   | "sesiones" | "pablo" | "gratis"
   | "ejemplo" | "planes" | "arranque" | "charla"
   | "negocio" | "empresa" | "producto" | "buscando";
 
-export interface TarjetaCaminoChat {
-  titulo: string;
-  trayecto: string;
-  conteo: string;
-  numero: number;
-  paso: string;
-  href: string;
-  slug: string;
-  /** El primer paso es una guía que pide el correo antes de abrirse. */
-  pideCorreo?: boolean;
-}
+/** Las opciones que se ven grandes, con su ícono, y la página que abren sin JavaScript. */
+export const GRANDES = {
+  plata: { icono: "M3 7h18v12H3zM16 13h2M3 7l12-3v3", href: "/camino/ingresos-y-egresos" },
+  excel: { icono: "M4 4h16v16H4zM4 10h16M10 4v16", href: "/camino/excel-con-ia" },
+  correo: { icono: "M3 6h18v12H3zM3 7l9 7 9-7", href: "/camino/correo-y-agenda" },
+  comparar: { icono: "M7 4v16M7 4L3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4", href: "/comparador-proveedores" },
+  pres: { icono: "M3 4h18v12H3zM8 20l4-4 4 4", href: "/camino/presentaciones" },
+} satisfies Partial<Record<Opcion, { icono: string; href: string }>>;
 
 export interface PlanChat { nombre: string; precio: string; linea: string; destacado?: boolean }
 
 export type Mensaje =
   | { texto: string }
-  | { tarjeta: "camino"; camino: TarjetaCaminoChat }
+  | { tarjeta: "guia"; datos: Tarjeta; camino: string }
   | { tarjeta: "premium" }
   | { tarjeta: "sesion" }
   | { tarjeta: "planes" }
@@ -38,8 +40,10 @@ export type Mensaje =
 export interface Nodo { mensajes: Mensaje[]; opciones: Opcion[]; publico: "personas" | "empresas" }
 
 export interface DatosChat {
-  /** Tarjetas de los cinco caminos de la rama Tengo algo que resolver ya. */
-  caminos: Record<"pres" | "info" | "claude" | "evid" | "carrera", TarjetaCaminoChat>;
+  /** La tarjeta de cada opción grande, con los datos del catálogo de Lucki. */
+  tarjetas: Record<keyof typeof GRANDES, Tarjeta>;
+  /** Lo que hace falta para empezar cada camino. */
+  necesitas: Record<"plata" | "excel" | "correo" | "pres", string>;
   /** Segmentos de la pregunta 1 de /empezar, con la clave que /empezar entiende en ?s=. */
   segmentos: Record<"negocio" | "empresa" | "producto" | "buscando", string>;
   /** Hay una clase gratis con inscripción abierta en clase-abierta.ts. */
@@ -47,11 +51,11 @@ export interface DatosChat {
 }
 
 export const SALUDO_PERSONAS = [
-  "Hola, soy Lucki, el asistente con IA de LuciRMe AI. Aquí aprendes a usar la IA en tu trabajo con caminos cortos y gratis, y si quieres, resuelves tus dudas en vivo con Pablo.",
-  "¿Por dónde quieres empezar?",
+  "Hola, soy Lucki, el asistente con IA de LuciRMe AI.",
+  "Dime qué quieres resolver y te digo por dónde empezar.",
 ];
 
-export const OPCIONES_INICIO: Opcion[] = ["resolver", "como", "cuanto", "equipo"];
+export const OPCIONES_INICIO: Opcion[] = ["plata", "excel", "correo", "comparar", "resolver", "cuanto", "equipo", "como"];
 /** Con algún proyecto abierto se suma el botón de Descubre. */
 export const opcionesInicio = (conDescubre: boolean): Opcion[] => (conDescubre ? [...OPCIONES_INICIO, "puntos"] : OPCIONES_INICIO);
 
@@ -65,12 +69,21 @@ export const ETIQUETAS_CAMINO = {
 };
 
 export const etiquetas = (d: DatosChat): Record<Opcion, string> => ({
-  resolver: "Tengo algo que resolver ya",
+  resolver: "No sé por dónde empezar",
   como: "¿Cómo funciona?",
   cuanto: "¿Cuánto cuesta?",
   equipo: "Es para mi equipo",
   puntos: "Prueba, invita y redime",
-  ...ETIQUETAS_CAMINO,
+  plata: "Saber en qué se me va la plata",
+  excel: "Ordenar un Excel",
+  correo: "Poner al día mi correo",
+  comparar: "Comparar cotizaciones",
+  pres: ETIQUETAS_CAMINO.pres,
+  otro: "Muéstrame otro",
+  nec_plata: "¿Qué necesito?",
+  nec_excel: "¿Qué necesito?",
+  nec_correo: "¿Qué necesito?",
+  nec_pres: "¿Qué necesito?",
   otra: "Otra cosa",
   sesiones: "¿Hay sesiones en vivo?",
   pablo: "¿Quién es Pablo?",
@@ -85,26 +98,45 @@ export const etiquetas = (d: DatosChat): Record<Opcion, string> => ({
   buscando: d.segmentos.buscando,
 });
 
-const QUE_TE_QUITA: Opcion[] = ["pres", "info", "claude", "evid", "carrera", "otra"];
+const QUE_TE_QUITA: Opcion[] = ["correo", "excel", "pres", "plata", "otra"];
 const PREGUNTAS = (s: string): Mensaje[] => [
   { texto: "Con cuatro preguntas más te muestro por dónde empezar." },
   { tarjeta: "enlace", boton: "Seguir con las preguntas", href: `/empezar?s=${s}`, clave: "seguir-preguntas" },
 ];
 
 export const nodos = (d: DatosChat): Record<Opcion, Nodo> => {
-  const camino = (k: keyof DatosChat["caminos"]): Nodo => ({
-    mensajes: [{ texto: "Este camino te sirve." }, { tarjeta: "camino", camino: d.caminos[k] }],
-    opciones: ["como", "cuanto", "sesiones"],
+  const camino = (k: keyof DatosChat["necesitas"], slug: string): Nodo => ({
+    mensajes: [{ texto: "Este es el tuyo." }, { tarjeta: "guia", datos: d.tarjetas[k], camino: slug }],
+    opciones: [`nec_${k}`, "otro"],
     publico: "personas",
   });
+  const necesita = (k: keyof DatosChat["necesitas"]): Nodo => ({
+    mensajes: [{ texto: d.necesitas[k] }],
+    opciones: ["otro", "cuanto"],
+    publico: "personas",
+  });
+  const enQue = "¿En qué se te va más tiempo en la semana?";
   return {
-    resolver: { mensajes: [{ texto: "¿Qué te quita más tiempo?" }], opciones: QUE_TE_QUITA, publico: "personas" },
-    gratis: { mensajes: [{ texto: "Para empezar, cuéntame qué te quita más tiempo." }], opciones: QUE_TE_QUITA, publico: "personas" },
-    pres: camino("pres"),
-    info: camino("info"),
-    claude: camino("claude"),
-    evid: camino("evid"),
-    carrera: camino("carrera"),
+    resolver: { mensajes: [{ texto: enQue }], opciones: QUE_TE_QUITA, publico: "personas" },
+    gratis: { mensajes: [{ texto: enQue }], opciones: QUE_TE_QUITA, publico: "personas" },
+    plata: camino("plata", "ingresos-y-egresos"),
+    excel: camino("excel", "excel-con-ia"),
+    correo: camino("correo", "correo-y-agenda"),
+    pres: camino("pres", "presentaciones"),
+    comparar: {
+      mensajes: [{ texto: "Para eso hay una herramienta." }, { tarjeta: "guia", datos: d.tarjetas.comparar, camino: "comparador" }],
+      opciones: ["otro", "cuanto"],
+      publico: "personas",
+    },
+    nec_plata: necesita("plata"),
+    nec_excel: necesita("excel"),
+    nec_correo: necesita("correo"),
+    nec_pres: necesita("pres"),
+    otro: {
+      mensajes: [{ texto: "Estas son otras que puedes resolver." }],
+      opciones: ["plata", "excel", "correo", "comparar", "pres"],
+      publico: "personas",
+    },
     otra: {
       mensajes: [{ texto: "Te hago cinco preguntas cortas y te armo tu ruta." }, { texto: "La primera. ¿En qué trabajas?" }],
       opciones: ["negocio", "empresa", "producto", "buscando"],
@@ -116,8 +148,8 @@ export const nodos = (d: DatosChat): Record<Opcion, Nodo> => {
     buscando: { mensajes: PREGUNTAS("buscando"), opciones: ["como", "cuanto"], publico: "personas" },
     como: {
       mensajes: [
-        { texto: "Eliges lo que quieres resolver y te muestro el camino. Cada paso trae el prompt y un ejemplo para probarlo con tu propio material, y tu avance queda guardado." },
-        { texto: "Si te trabas, llevas tu caso a una sesión en vivo con Pablo." },
+        { texto: "Eliges qué resolver y te muestro el camino. Cada paso trae un prompt y tu avance queda guardado." },
+        { texto: "Si te trabas, lo llevas a una sesión en vivo con Pablo." },
       ],
       opciones: ["resolver", "cuanto", "pablo"],
       publico: "personas",

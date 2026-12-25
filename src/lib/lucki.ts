@@ -4,12 +4,41 @@
 import { buscar, crearIndice, normalizar } from "./chat-buscar.js";
 import type { Entrada } from "./lucki-catalogo.ts";
 
+/** Los pasos de un camino que ya se pueden abrir. Los gratis van primero. */
+export interface Pasos {
+  total: number;
+  gratis: number;
+  /** Lo que no es gratis se abre solo con Premium. */
+  premium: boolean;
+}
+
+/** La barra de una tarjeta. Cuenta pasos, nunca minutos (diseño de Lucki guía, 25 dic 2026). */
+export interface Avance {
+  total: number;
+  gratis: number;
+  hechos: number;
+  texto: string;
+}
+
+export const avanceDe = (p: Pasos, hechos = 0, texto?: string): Avance => {
+  const pago = p.total - p.gratis;
+  return {
+    total: p.total,
+    gratis: p.gratis,
+    hechos,
+    texto: texto ?? (pago ? `${p.total} pasos, ${p.gratis} gratis y ${pago} ${p.premium ? "en Premium" : "de pago"}` : `${p.total} pasos, todos gratis`),
+  };
+};
+
 export interface Tarjeta {
   titulo: string;
   url: string;
   boton: string;
   etiqueta: string;
   precio?: string;
+  /** Avisa que el camino tiene una parte que no es gratis. */
+  insignia?: string;
+  avance?: Avance;
   /** Lo de Premium, cuando el botón principal lleva primero a la parte gratis. */
   segundo?: { texto: string; url: string };
 }
@@ -22,6 +51,9 @@ export const ETIQUETAS: Record<Entrada["acceso"], string> = {
   "de-pago": "De pago",
 };
 
+const conBarra = (p?: Pasos) =>
+  p ? { avance: avanceDe(p), ...(p.total > p.gratis ? { insignia: p.premium ? "Parte en Premium" : "Parte de pago" } : {}) } : {};
+
 export const tarjetaDe = (e: Entrada): Tarjeta =>
   e.antes
     ? {
@@ -29,6 +61,7 @@ export const tarjetaDe = (e: Entrada): Tarjeta =>
         url: e.antes.url,
         boton: "Empezar",
         etiqueta: "Empieza gratis",
+        ...conBarra(e.antes.pasos),
         segundo: { texto: `${e.titulo}, de Premium`, url: e.url },
       }
     : {
@@ -37,6 +70,7 @@ export const tarjetaDe = (e: Entrada): Tarjeta =>
         boton: "Empezar",
         etiqueta: e.id.startsWith("pagina:equipo") ? "Para empresas" : ETIQUETAS[e.acceso],
         ...(e.precio ? { precio: e.precio } : {}),
+        ...conBarra(e.pasos),
       };
 
 /** Lo que se le muestra al modelo: todos los caminos en una línea y, con detalle, lo que más se parece a la pregunta. */
@@ -72,7 +106,7 @@ Reglas:
 7. Puedes hablar de los productos y servicios publicados. No hables de clientes reales de LuciRMe ni de propuestas enviadas a empresas.
 8. Da precios y fechas solo si aparecen en CATALOGO y la persona los necesita, tal como están. No nombres Hotmart ni otras plataformas de pago, ni las herramientas con las que LuciRMe maneja su negocio.
 9. Del contenido de Premium o de pago di solo de qué trata. No escribas sus prompts ni sus pasos.
-10. Responde en español neutro, tuteando, claro y corto, en máximo 70 palabras. Usa solo puntos, comas, signos de admiración e interrogación. Sin comillas, sin dos puntos, sin paréntesis y sin guiones.
+10. Responde en español neutro, tuteando, con frases cortas, en máximo 35 palabras. La tarjeta que aparece debajo ya muestra el nombre, los pasos y el precio, así que no los repitas. Nunca hables de cuántos minutos toma algo. Usa solo puntos, comas, signos de admiración e interrogación. Sin comillas, sin dos puntos, sin paréntesis y sin guiones.
 11. Cuando un prompt gratis del CONTENIDO responda la pregunta, puedes copiarlo tal como está y citar su página con el número del bloque entre dobles corchetes, por ejemplo [[1]].
 
 Devuelve solo un objeto JSON con estas claves.

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { catalogoLucki } from "../src/lib/lucki-catalogo.ts";
+import { catalogoLucki, necesitasDe, pasoDeCamino } from "../src/lib/lucki-catalogo.ts";
 import {
   catalogoParaModelo, esPreguntaDeLaboratorios, leerRespuestaModelo, limpiarTema, respuestaLaboratorios, tarjetaDe, yaPregunto,
 } from "../src/lib/lucki.ts";
@@ -135,4 +135,24 @@ test("lo que no supo responder se guarda sin datos personales", () => {
 test("después de preguntar una vez, le toca recomendar", () => {
   assert.equal(yaPregunto([{ role: "assistant", content: "¿En qué trabajas?" }]), true);
   assert.equal(yaPregunto([{ role: "assistant", content: "Empieza aquí." }]), false);
+});
+
+test("la tarjeta de un camino cuenta sus pasos gratis y los de Premium", () => {
+  const t = tarjetaDe(catalogo.find((e) => e.id === "camino:ingresos-y-egresos"));
+  assert.deepEqual(t.avance, { total: 4, gratis: 2, hechos: 0, texto: "4 pasos, 2 gratis y 2 en Premium" });
+  assert.equal(t.insignia, "Parte en Premium");
+  assert.equal(tarjetaDe(catalogo.find((e) => e.id === "camino:presentaciones")).insignia, "Parte de pago");
+  for (const e of catalogo) assert.doesNotMatch(JSON.stringify(tarjetaDe(e).avance ?? ""), /minuto/, e.id);
+});
+
+test("desde un paso sabe cuál es, qué se necesita y cuál sigue", () => {
+  const p = pasoDeCamino("/camino/ingresos-y-egresos/paso-2/");
+  assert.equal(p.numero, 2);
+  assert.equal(p.actual.avance.texto, "Vas en el paso 2 de 4");
+  assert.equal(p.sigue.etiqueta, "Premium");
+  assert.equal(p.sigue.boton, "Ir al paso 3");
+  assert.ok(p.necesitas);
+  assert.equal(pasoDeCamino("/ruta-claude/paso-0").numero, 0);
+  assert.equal(pasoDeCamino("/no-existe"), undefined);
+  for (const s of ["ingresos-y-egresos", "excel-con-ia", "correo-y-agenda", "presentaciones"]) assert.ok(necesitasDe(s), s);
 });
