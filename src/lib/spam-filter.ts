@@ -1,6 +1,6 @@
 // Filtro sencillo para formularios de leads. Sin dependencias.
 // Devuelve true cuando el envío parece un bot o basura.
-// Los envíos marcados se responden con éxito pero no se guardan en MailerLite.
+// Los envíos marcados no se guardan. El campo trampa solo lo llena un bot; las demás reglas pueden equivocarse.
 
 type SpamInput = {
   email: string;
@@ -11,7 +11,8 @@ type SpamInput = {
 
 const PRUEBAS = new Set(['a@a.com', 'tu@email.co', 'test@test.com', 'prueba@prueba.com']);
 
-// Cadena larga sin espacios con mayúsculas y minúsculas mezcladas al azar.
+// Cadena larga sin espacios, con mayúsculas y minúsculas mezcladas al azar y casi sin vocales.
+// Los nombres pegados de empresas (AgroDelCampo) también mezclan mayúsculas, pero tienen vocales.
 function esCadenaRevuelta(texto: string): boolean {
   const t = texto.trim();
   if (t.length < 12 || /\s/.test(t) || !/^[A-Za-z]+$/.test(t)) return false;
@@ -20,7 +21,8 @@ function esCadenaRevuelta(texto: string): boolean {
     const a = t[i - 1], b = t[i];
     if ((a === a.toLowerCase()) !== (b === b.toLowerCase())) cambios++;
   }
-  return cambios >= 3;
+  const vocales = (t.match(/[aeiou]/gi) || []).length;
+  return cambios >= 3 && vocales / t.length < 0.3;
 }
 
 // Texto corto sin vocales, como "dfdgdgdfgd".
