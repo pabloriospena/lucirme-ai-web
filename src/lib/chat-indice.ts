@@ -44,6 +44,8 @@ export function construirTrozos(PAGINAS: Record<string, string>): Trozo[] {
     const m = ruta.match(/pages\/(.+)\.astro$/);
     if (!m) continue;
     const slugRuta = m[1].replace(/\/index$/, "");
+    // Una página con nombre variable, como ruta-web/[paso], no es una dirección que se pueda abrir.
+    if (slugRuta.includes("[")) continue;
     const url = "/" + slugRuta;
     const raiz = "/" + slugRuta.split("/")[0];
     const esRuta = slugRuta.startsWith("ruta-");

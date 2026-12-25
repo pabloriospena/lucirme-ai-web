@@ -2,48 +2,48 @@
 // Inicio en chat para quien llega sin sesión (Notion, Propuesta · Landing clara, sección 8, corte C1 con las ramas del prototipo).
 // Chat guiado con botones: las respuestas están en src/data/inicio-chat.ts y no gastan IA. La caja de texto la responde Lucki
 // en esta misma conversación, con el contenido de la web. El inicio sin sesión no lleva la burbuja flotante. Sin JavaScript se ven el saludo y los botones como enlaces.
-// Las tarjetas toman sus datos de las fuentes de siempre: caminos, premium.ts, pagos-teams.ts, empresas-teams.ts y clase-abierta.ts.
-import { CAMINOS, pasosGratis, textoPasosGratis, urlCamino, type Camino } from "../../data/caminos.ts";
-import { CAMINO_CLAUDE, CAMINO_EVIDENCIA } from "../../data/caminos-con-ejemplos.ts";
+// Las tarjetas toman sus datos de las fuentes de siempre: el catálogo de Lucki, premium.ts, pagos-teams.ts,
+// empresas-teams.ts y clase-abierta.ts.
 import { SEGMENTOS } from "../../data/ruta-personas.ts";
+import { catalogoLucki, necesitasDe } from "../../lib/lucki-catalogo.ts";
+import { tarjetaDe } from "../../lib/lucki.ts";
+import { ordenDeOpciones, TEMAS } from "../../lib/lucki-orden.ts";
 import { PLANES } from "../../data/empresas-teams.ts";
 import { claseAbierta } from "../../data/clase-abierta.ts";
 import { PRECIO_PREMIUM, monedaDe } from "../../lib/premium.ts";
 import { formato, PRECIO_PLAN } from "../../lib/pagos-teams.ts";
 import FormularioClaseCorreo from "./FormularioClaseCorreo.astro";
-import { RECURSOS } from "../../data/recursos.ts";
 import { primeraSesionPremium } from "../../data/sesion-premium.ts";
 import { hayEntradas } from "../../lib/pruebas.ts";
-import { etiquetas, nodos, opcionesInicio, SALUDO_PERSONAS, type DatosChat, type TarjetaCaminoChat } from "../../data/inicio-chat.ts";
+import { etiquetas, GRANDES, nodos, opcionesInicio, SALUDO_PERSONAS, type DatosChat } from "../../data/inicio-chat.ts";
 
-const porSlug = (slug: string) => CAMINOS.find((c) => c.slug === slug)!;
-const tarjeta = (c: Camino): TarjetaCaminoChat => {
-  const primero = pasosGratis(c)[0];
-  return {
-    slug: c.slug,
-    titulo: c.titulo,
-    trayecto: c.trayecto,
-    conteo: textoPasosGratis(pasosGratis(c).length),
-    numero: c.base ?? 1,
-    paso: primero?.titulo ?? "",
-    href: primero?.url || urlCamino(c),
-    pideCorreo: RECURSOS.some((r) => r.url === primero?.url && r.acceso === "gratis-correo"),
-  };
-};
+const catalogo = catalogoLucki();
+const tarjeta = (id: string) => tarjetaDe(catalogo.find((e) => e.id === id)!);
 const segmento = (clave: string) => SEGMENTOS.find((s) => s.clave === clave)!.texto;
 const clase = claseAbierta();
+const orden = await ordenDeOpciones();
 const datos: DatosChat = {
-  caminos: {
-    pres: tarjeta(porSlug("presentaciones")),
-    info: tarjeta(porSlug("informacion-y-sintesis")),
-    claude: tarjeta(CAMINO_CLAUDE),
-    evid: tarjeta(CAMINO_EVIDENCIA),
-    carrera: tarjeta(porSlug("carrera-profesional")),
+  orden,
+  tarjetas: {
+    plata: tarjeta("camino:ingresos-y-egresos"),
+    excel: tarjeta("camino:excel-con-ia"),
+    correo: tarjeta("camino:correo-y-agenda"),
+    comparar: tarjeta("producto:comparador"),
+    pres: tarjeta("camino:presentaciones"),
+    claude: tarjeta("camino:claude"),
+    carrera: tarjeta("camino:carrera-profesional"),
+    info: tarjeta("camino:informacion-y-sintesis"),
+  },
+  necesitas: {
+    plata: necesitasDe("ingresos-y-egresos")!,
+    excel: necesitasDe("excel-con-ia")!,
+    correo: necesitasDe("correo-y-agenda")!,
+    pres: necesitasDe("presentaciones")!,
   },
   segmentos: { negocio: segmento("negocio"), empresa: segmento("empresa"), producto: segmento("producto"), buscando: segmento("buscando") },
   hayClase: Boolean(clase),
 };
-const opcionesDelSaludo = opcionesInicio(await hayEntradas());
+const opcionesDelSaludo = opcionesInicio(orden, await hayEntradas());
 const L = etiquetas(datos);
 const N = nodos(datos);
 const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"));
@@ -56,8 +56,12 @@ const planes = PLANES.map((p) => ({
 }));
 const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
 // Sin JavaScript los botones del saludo llevan a la página que responde lo mismo.
-const sinJs: Record<string, string> = { resolver: "/empezar", como: "/empezar", cuanto: "/premium", equipo: "/empresas", puntos: "/descubre?desde=inicio" };
+const grandes: Record<string, { icono: string; href: string }> = GRANDES;
+const iconos = Object.fromEntries(Object.entries(grandes).map(([k, g]) => [k, g.icono]));
+const sinJs: Record<string, string> = { ...Object.fromEntries(Object.entries(grandes).map(([k, g]) => [k, g.href])), resolver: "/empezar", otras: "/recursos#banda-paso-a-paso", como: "#como-funciona", cuanto: "/premium", equipo: "/empresas", puntos: "/descubre?desde=inicio" };
 const estreno = primeraSesionPremium();
+const grande =
+  "flex min-h-[54px] w-full cursor-pointer items-center gap-3 rounded-[14px] border-[0.8px] border-v2-borde bg-v2-fondo px-3.5 py-3 text-left text-[15px] font-semibold text-v2-texto transition-colors duration-150 hover:border-v2-accion hover:bg-v2-marca-tinte sm:w-[calc(50%-0.25rem)]";
 const chip =
   "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-fondo px-4 text-[15px] font-semibold text-v2-accion transition-colors duration-150 hover:border-v2-accion hover:bg-v2-marca-tinte";
 const boton =
@@ -96,10 +100,17 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
       ))}
     </div>
 
-    <div class="flex flex-wrap gap-2 sm:pl-[46px]" role="group" aria-label="Respuestas" data-chat-opciones>
-      {opcionesDelSaludo.map((o) => (
+    <div class="flex flex-wrap gap-2 sm:pl-[46px]" role="group" aria-label="Respuestas" data-chat-opciones data-iconos={JSON.stringify(iconos)} data-clase-chip={chip} data-clase-grande={grande} data-temas={JSON.stringify(TEMAS)} data-mas-visto={orden.masVisto}>
+      {opcionesDelSaludo.map((o) => (grandes[o] ? (
+        <a href={sinJs[o]} class={grande} data-opcion={o}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none text-v2-accion"><path d={grandes[o].icono} /></svg>
+          <span>{L[o]}</span>
+          {o === orden.masVisto && <span class="flex-none rounded-md border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-2 py-0.5 text-xs font-bold text-v2-accion">Lo más visto</span>}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ml-auto flex-none text-v2-suave"><path d="M9 6l6 6-6 6" /></svg>
+        </a>
+      ) : (
         <a href={sinJs[o]} class={chip} data-opcion={o}>{L[o]}</a>
-      ))}
+      )))}
     </div>
 
     <form class="flex gap-2 sm:pl-[46px]" data-chat-caja>
@@ -136,14 +147,18 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
   <template data-molde="texto">
     <p class={burbuja} data-texto></p>
   </template>
-  <template data-molde="camino">
-    <div class="flex w-full min-w-0 flex-col gap-2 rounded-2xl border-[0.8px] border-v2-borde bg-v2-fondo p-[18px] sm:min-w-[300px]">
-      <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Camino</span>
-      <span class="text-xl font-extrabold text-v2-texto" data-titulo></span>
-      <span class="text-[15px] text-v2-cuerpo" data-trayecto></span>
-      <span class="self-start rounded-full border-[0.8px] border-v2-exito-borde bg-v2-exito-fondo px-2.5 py-1 text-[13px] font-semibold text-v2-texto" data-conteo></span>
-      <span class="text-sm text-v2-texto" data-paso></span>
-      <a class={`${boton} mt-1`} data-boton></a>
+  <template data-molde="guia">
+    <div class="group flex w-full min-w-0 flex-col gap-2.5 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-4 sm:min-w-[300px]" data-guia>
+      <div class="flex flex-wrap gap-1.5">
+        <span class="rounded-md border-[0.8px] px-2 py-0.5 text-xs font-bold" data-etiqueta></span>
+        <span class="rounded-md border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-2 py-0.5 text-xs font-bold text-v2-pago-texto" data-insignia></span>
+      </div>
+      <a class="text-lg font-extrabold leading-6 text-v2-texto group-data-[quieta]:underline group-data-[quieta]:underline-offset-2" data-titulo></a>
+      <span class="text-sm text-v2-cuerpo" data-precio></span>
+      <div class="flex gap-1" role="img" data-barra></div>
+      <span class="text-[13px] font-medium text-v2-suave" data-meta></span>
+      <a class="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-v2-accion px-5 text-[15px] font-bold text-v2-accion-texto hover:bg-v2-accion-hover group-data-[quieta]:hidden" data-boton></a>
+      <a class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline underline-offset-2 group-data-[quieta]:hidden" data-segundo></a>
     </div>
   </template>
   <template data-molde="enlace">
@@ -203,7 +218,11 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
     var publico = "personas";
     var pasos = 0;
     var copias = 0;
-    var claseChip = opciones.firstElementChild ? opciones.firstElementChild.className : "";
+    var ICONOS = JSON.parse(opciones.getAttribute("data-iconos"));
+    var claseChip = opciones.getAttribute("data-clase-chip");
+    var claseGrande = opciones.getAttribute("data-clase-grande");
+    var TEMAS = JSON.parse(opciones.getAttribute("data-temas"));
+    var MAS_VISTO = opciones.getAttribute("data-mas-visto");
     var ph = function (evento, props) { if (window.posthog) window.posthog.capture(evento, props); };
     var molde = function (nombre) { return document.querySelector('template[data-molde="' + nombre + '"]').content.firstElementChild.cloneNode(true); };
 
@@ -219,20 +238,12 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
         t.textContent = m.texto;
         return t;
       }
-      if (m.tarjeta === "camino") {
-        var c = molde("camino");
-        var k = m.camino;
-        c.querySelector("[data-titulo]").textContent = k.titulo;
-        c.querySelector("[data-trayecto]").textContent = k.trayecto;
-        c.querySelector("[data-conteo]").textContent = k.conteo;
-        var p = c.querySelector("[data-paso]");
-        if (k.paso) p.textContent = "Paso " + k.numero + ". " + k.paso; else p.remove();
-        var a = c.querySelector("[data-boton]");
-        a.href = k.href;
-        a.textContent = k.pideCorreo ? "Recibir la guía" : "Empezar el paso " + k.numero + " gratis";
-        a.setAttribute("data-final", "empezar-paso");
-        a.setAttribute("data-camino", k.slug);
-        return c;
+      if (m.tarjeta === "guia") {
+        var g = guia(m.datos);
+        var boton = g.querySelector("[data-boton]");
+        boton.setAttribute("data-final", m.camino === "comparador" ? "ver-comparador" : "empezar-paso");
+        boton.setAttribute("data-camino", m.camino);
+        return g;
       }
       if (m.tarjeta === "enlace") {
         var e = molde("enlace");
@@ -319,14 +330,40 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
       });
     }
 
+    var SVG = "http://www.w3.org/2000/svg";
+    function icono(d, lado, clase) {
+      var s = document.createElementNS(SVG, "svg");
+      var atributos = { width: lado, height: lado, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: clase };
+      Object.keys(atributos).forEach(function (k) { s.setAttribute(k, atributos[k]); });
+      var p = document.createElementNS(SVG, "path");
+      p.setAttribute("d", d);
+      s.appendChild(p);
+      return s;
+    }
+
     function pintarOpciones(lista) {
       opciones.innerHTML = "";
       lista.forEach(function (o) {
         var b = document.createElement("button");
         b.type = "button";
-        b.className = claseChip + " cursor-pointer";
-        b.textContent = L[o];
         b.setAttribute("data-opcion", o);
+        if (ICONOS[o]) {
+          b.className = claseGrande;
+          var texto = document.createElement("span");
+          texto.textContent = L[o];
+          b.appendChild(icono(ICONOS[o], "20", "flex-none text-v2-accion"));
+          b.appendChild(texto);
+          if (o === MAS_VISTO) {
+            var visto = document.createElement("span");
+            visto.className = "flex-none rounded-md border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-2 py-0.5 text-xs font-bold text-v2-accion";
+            visto.textContent = "Lo más visto";
+            b.appendChild(visto);
+          }
+          b.appendChild(icono("M9 6l6 6-6 6", "16", "ml-auto flex-none text-v2-suave"));
+        } else {
+          b.className = claseChip;
+          b.textContent = L[o];
+        }
         opciones.appendChild(b);
       });
     }
@@ -337,9 +374,14 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
       pasos += 1;
       if (n.publico !== publico) cambiarPublico(n.publico);
       ph("inicio_chat_opcion", { opcion: o, publico: publico, paso: pasos });
+      // El toque cuenta para el orden de las opciones.
+      if (TEMAS.indexOf(o) !== -1) {
+        fetch("/api/lucki-toque", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ opcion: o }), keepalive: true }).catch(function () {});
+      }
       var yo = molde("burbuja-persona");
       yo.querySelector("[data-texto]").textContent = L[o];
       log.appendChild(yo);
+      if (n.mensajes.some(function (m) { return m.tarjeta === "guia"; })) callar();
       n.mensajes.forEach(function (m) { burbujaLucki(tarjeta(m, o)); });
       pintarOpciones(n.opciones);
       reiniciar.hidden = false;
@@ -364,6 +406,7 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
     });
     reiniciar.addEventListener("click", function () {
       log.querySelectorAll(":scope > :not([data-saludo])").forEach(function (x) { x.remove(); });
+      log.querySelectorAll("[data-guia]").forEach(function (x) { x.removeAttribute("data-quieta"); });
       cambiarPublico("personas");
       pintarOpciones(INICIO);
       reiniciar.hidden = true;
@@ -378,6 +421,67 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
     document.addEventListener("DOMContentLoaded", function () {
       document.querySelectorAll("[data-sesion-estatico]").forEach(activarSesion);
     });
+
+    // Una sola tarjeta con botón a la vez: las anteriores quedan como enlace en su título.
+    function callar() {
+      log.querySelectorAll("[data-guia]").forEach(function (x) { x.setAttribute("data-quieta", ""); });
+    }
+
+    // Barra de avance por pasos. Lo hecho va lleno, lo gratis en el color de la marca y lo demás en el de Premium.
+    function barra(caja, a) {
+      caja.setAttribute("aria-label", a.texto);
+      for (var i = 0; i < a.total; i += 1) {
+        var x = document.createElement("span");
+        x.className = "h-[7px] flex-1 rounded-full " + (i < a.hechos ? "bg-v2-accion" : i < a.gratis ? "bg-v2-marca-borde" : "bg-v2-pago-borde");
+        caja.appendChild(x);
+      }
+    }
+
+    var PAGO = "border-v2-pago-borde bg-v2-pago-fondo text-v2-pago-texto";
+    var MARCA = "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion";
+    function guia(t) {
+      var c = molde("guia");
+      var etiqueta = c.querySelector("[data-etiqueta]");
+      etiqueta.textContent = t.etiqueta;
+      etiqueta.className += " " + (t.etiqueta === "Premium" || t.etiqueta === "De pago" ? PAGO : MARCA);
+      var insignia = c.querySelector("[data-insignia]");
+      if (t.insignia) insignia.textContent = t.insignia; else insignia.remove();
+      var titulo = c.querySelector("[data-titulo]");
+      titulo.textContent = t.titulo;
+      titulo.href = t.url;
+      var precio = c.querySelector("[data-precio]");
+      if (t.precio) precio.textContent = t.precio; else precio.remove();
+      var caja = c.querySelector("[data-barra]");
+      var meta = c.querySelector("[data-meta]");
+      if (t.avance) { barra(caja, t.avance); meta.textContent = t.avance.texto; } else { caja.remove(); meta.remove(); }
+      var a = c.querySelector("[data-boton]");
+      a.href = t.url;
+      a.textContent = t.boton;
+      a.setAttribute("aria-label", t.boton + " " + t.titulo);
+      a.setAttribute("data-final", "lucki-empezar");
+      var b = c.querySelector("[data-segundo]");
+      if (t.segundo) { b.href = t.segundo.url; b.textContent = t.segundo.texto; b.setAttribute("data-final", "lucki-premium"); } else b.remove();
+      return c;
+    }
+
+    // Aquí llega quien no tiene sesión: el último paso que abrió lo guardó su navegador. La barra la pone el catálogo.
+    (function () {
+      var g = null;
+      try { g = JSON.parse(localStorage.getItem("lucirme-ultimo-paso") || "null"); } catch (e) {}
+      if (!g || typeof g.u !== "string" || g.u.charAt(0) !== "/" || g.u.charAt(1) === "/" || typeof g.t !== "string") return;
+      fetch("/api/chat?paso=" + encodeURIComponent(g.u))
+        .then(function (r) { return r.json(); })
+        .catch(function () { return {}; })
+        .then(function (d) {
+          var yaHablo = log.querySelector(":scope > :not([data-saludo])");
+          var t = (d.paso && d.paso.actual) || { titulo: g.t, url: g.u, boton: "Seguir", etiqueta: "Sigue donde ibas" };
+          burbujaLucki(guia(t));
+          var fila = log.lastElementChild;
+          fila.setAttribute("data-saludo", "");
+          // Si la persona ya empezó a conversar, va arriba y sin botón, para no competir con su respuesta.
+          if (yaHablo) { log.insertBefore(fila, yaHablo); fila.querySelector("[data-guia]").setAttribute("data-quieta", ""); }
+        });
+    })();
 
     // La caja responde en esta misma conversación con /api/chat, sin abrir otra ventana.
     var historial = [];
@@ -434,6 +538,8 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
       return "No pude responder esta vez. Intenta de nuevo en un momento.";
     };
     function preguntar(texto) {
+      // Los botones de la respuesta anterior hablaban de otro tema.
+      pintarOpciones(["otro", "cuanto", "equipo"]);
       var mia = tanda;
       var yo = molde("burbuja-persona");
       yo.querySelector("[data-texto]").textContent = texto;
@@ -468,6 +574,7 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
             pintarRespuesta(p, d.respuesta);
             burbujaLucki(p);
             var primera = log.lastElementChild;
+            if (d.recomendacion) { callar(); burbujaLucki(guia(d.recomendacion)); }
             var fuentes = Array.isArray(d.fuentes) ? d.fuentes : [];
             if (fuentes.length) burbujaLucki(relacionado(fuentes));
             historial.push({ rol: "usuario", texto: texto }, { rol: "asistente", texto: d.respuesta });
