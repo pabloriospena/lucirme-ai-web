@@ -1,12 +1,13 @@
 ---
-// Una marca pide patrocinar un camino (lib/patrocinio-camino.ts). No cobra al enviar: guarda la solicitud y se revisa.
-// En vista previa, sin la tabla, muestra la confirmación y no guarda nada.
+// Una marca patrocina un camino (lib/patrocinio-camino.ts). Guarda sus datos y la lleva a pagar, sin revisión previa.
+// En vista previa, sin la tabla, lleva al pago de ejemplo y no guarda nada.
 import LayoutV2 from "../../../layouts/LayoutV2.astro";
 import { AUTORIZACION } from "../../../data/autorizacion.ts";
 import { enVistaPrevia } from "../../../data/en-venta.ts";
 import { nuevosVisibles } from "../../../data/caminos-nuevos.ts";
 import {
-  diaLargo, PATROCINIO_CAMINO, RUTA_INFORME_CAMINO, RUTA_PAGAR_CAMINO, RUTA_PATROCINAR_CAMINO, semanasDisponibles, textoSemana,
+  diaLargo, MARCAS_EXCLUIDAS, PATROCINIO_CAMINO, RUTA_INFORME_CAMINO, RUTA_PAGAR_CAMINO, RUTA_PATROCINAR_CAMINO, semanasDisponibles,
+  textoSemana,
 } from "../../../data/patrocinio-camino.ts";
 import { RUTA_PATROCINAR } from "../../../data/pruebas.ts";
 import { registrarAutorizacion } from "../../../lib/autorizaciones.ts";
@@ -14,7 +15,6 @@ import { hoyColombia } from "../../../lib/avance.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { contar } from "../../../lib/limite.ts";
 import { isLikelySpam } from "../../../lib/spam-filter.ts";
-import { avisarSolicitud } from "../../../lib/aviso-solicitud.ts";
 import { enPesos } from "../../../lib/patrocinios.ts";
 import {
   guardarSolicitudCamino, hayPatrociniosCamino, leerSolicitudCamino, semanasOcupadas, type Errores,
@@ -47,18 +47,16 @@ if (Astro.request.method === "POST") {
   if (leido.bien) {
     const ip = Astro.request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "sin-ip";
     if (!hay) {
-      if (enVistaPrevia()) listo = true;
-      else aviso = "Ahora no podemos recibir solicitudes. Vuelve a intentarlo más tarde.";
+      if (enVistaPrevia()) return Astro.redirect(`${RUTA_PAGAR_CAMINO}/ejemplo`, 303);
+      aviso = "Ahora no podemos recibir patrocinios. Vuelve a intentarlo más tarde.";
     } else if (ocupadas.has(`${leido.datos.camino} ${leido.datos.semana}`)) {
       errores.semana = "Esa semana ya está apartada para este camino. Elige otra.";
     } else if ((await contar(`patrocinio:${ip}`, 3600)) > 5) {
       aviso = "Recibimos varias solicitudes desde tu conexión. Vuelve a intentarlo en una hora.";
     } else {
-      await guardarSolicitudCamino(sql(), leido.datos);
+      const id = await guardarSolicitudCamino(sql(), leido.datos);
       await registrarAutorizacion(leido.datos.correo, "patrocinio");
-      const titulo = caminos.find((c) => c.slug === leido.datos.camino)?.titulo ?? leido.datos.camino;
-      await avisarSolicitud({ clase: "camino", marca: leido.datos.marca, detalle: `${titulo}. ${textoSemana(leido.datos.semana)}.` });
-      return Astro.redirect(`${RUTA_PATROCINAR_CAMINO}?listo=1`, 303);
+      return Astro.redirect(`${RUTA_PAGAR_CAMINO}/${id}`, 303);
     }
   }
 }
@@ -89,9 +87,8 @@ const inval = (n: string) => (errores[n] ? "true" : undefined);
 
       {listo ? (
         <section role="status" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6" data-listo>
-          <h2 class="text-2xl font-bold text-v2-texto">Recibimos tu solicitud</h2>
-          <p class="text-base leading-6 text-v2-cuerpo">La revisamos y te escribimos al correo que dejaste para pagar {enPesos(PATROCINIO_CAMINO.montoCop)} en pesos con Wompi. Hoy no se cobró nada.</p>
-          {enVistaPrevia() && !hay && <p role="note" class="text-sm font-semibold text-v2-suave">Vista previa: no se guardó ni se envió nada.</p>}
+          <h2 class="text-2xl font-bold text-v2-texto">Recibimos tus datos</h2>
+          <p class="text-base leading-6 text-v2-cuerpo">No se cobró nada.</p>
           <a href="/recursos#banda-paso-a-paso" class="inline-flex min-h-[52px] items-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Ver los caminos</a>
         </section>
       ) : (
@@ -164,9 +161,14 @@ const inval = (n: string) => (errores[n] ? "true" : undefined);
               <span class="text-sm leading-5 text-v2-texto">{AUTORIZACION.patrocinio} <a href="/privacidad" class="font-semibold text-v2-accion underline underline-offset-2">Política de privacidad</a>.</span>
             </label>
             {errores.autorizo && <p class="text-xs text-v2-error">{errores.autorizo}</p>}
+            <label class="flex cursor-pointer items-start gap-3 rounded-2xl border-[0.8px] border-v2-control bg-v2-superficie p-3.5">
+              <input type="checkbox" name="condiciones" required class="mt-0.5 h-5 w-5 flex-none cursor-pointer" checked={escrito?.get("condiciones") === "on"} />
+              <span class="text-sm leading-5 text-v2-texto">Acepto las <a href="/terminos/patrocinio#caminos" class="font-semibold text-v2-accion underline underline-offset-2">condiciones del patrocinio</a> y confirmo que mi marca no es de {MARCAS_EXCLUIDAS}.</span>
+            </label>
+            {errores.condiciones && <p class="text-xs text-v2-error">{errores.condiciones}</p>}
             <div class="flex flex-col gap-2">
-              <button type="submit" data-accion-principal class="inline-flex min-h-[52px] cursor-pointer items-center justify-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Enviar a revisión</button>
-              <p class="text-sm leading-5 text-v2-cuerpo">Hoy no pagas nada. Primero revisamos tu solicitud.</p>
+              <button type="submit" data-accion-principal class="inline-flex min-h-[52px] cursor-pointer items-center justify-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Continuar al pago</button>
+              <p class="text-sm leading-5 text-v2-cuerpo">En el siguiente paso pagas con Wompi. Tu camino sale el lunes que elijas, sin esperar aprobación. Cada semana se puede pagar hasta el viernes anterior.</p>
             </div>
           </form>
           <p class="text-base leading-6 text-v2-cuerpo">¿Quieres que la gente pruebe tu producto y te diga qué piensa? <a href={RUTA_PATROCINAR} class="font-semibold text-v2-accion underline">Patrocina en Descubre</a>.</p>
@@ -181,7 +183,7 @@ const inval = (n: string) => (errores[n] ? "true" : undefined);
           <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href="/camino/consulta-a-propuesta?patrocinio=despues">La semana siguiente, desde el {diaLargo("2027-01-11")}</a>
           <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href={`${RUTA_INFORME_CAMINO}/ejemplo`}>Informe de la marca</a>
           <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href={`${RUTA_PAGAR_CAMINO}/ejemplo`}>Pago de la marca</a>
-          <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href="/equipo/patrocinios?muestra=si">Panel para aprobar</a>
+          <a class="inline-flex min-h-11 items-center font-semibold text-v2-accion" href="/equipo/patrocinios?muestra=si">Panel para bajar un patrocinio</a>
         </nav>
       )}
     </main>

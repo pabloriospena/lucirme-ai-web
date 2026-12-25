@@ -9,7 +9,7 @@ export const PATROCINIO_CAMINO = {
   puntos: 150,
   primeraSemana: "2027-01-04",
   semanasALaVista: 6,
-  /** Días mínimos entre la solicitud y el lunes, para revisarla y cobrar. */
+  /** Días entre el último día para pagar y el lunes: con 3 se paga hasta el viernes y quedan dos días para bajarlo. */
   anticipacion: 3,
   maxFrase: 90,
   maxMarca: 40,
@@ -39,6 +39,11 @@ export const sumarDias = (dia: string, n: number) => new Date(aFecha(dia).getTim
 export const finDeSemana = (lunes: string) => sumarDias(lunes, PATROCINIO_CAMINO.dias - 1);
 export const diaLargo = (dia: string) => new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", timeZone: "UTC" }).format(aFecha(dia));
 export const textoSemana = (lunes: string) => `Del ${diaLargo(lunes)} al ${diaLargo(finDeSemana(lunes))}`;
+
+/** Último día (fecha de Colombia) en que se puede pagar la semana de ese lunes. */
+export const cierreDeSemana = (lunes: string) => sumarDias(lunes, -PATROCINIO_CAMINO.anticipacion);
+/** Lo que la marca acepta antes de pagar. Sale también en las condiciones. */
+export const MARCAS_EXCLUIDAS = "apuestas, préstamos, inversiones con ganancias prometidas ni contenido adulto";
 
 /** Lunes que se pueden pedir hoy (fecha de Colombia, AAAA-MM-DD). */
 export const semanasDisponibles = (hoy: string): string[] => {

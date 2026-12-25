@@ -5,7 +5,7 @@
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { hayEjemplos, NOMBRE_SECCION, PATROCINIO, RUTA_DESCUBRE, RUTA_PATROCINAR } from "../../data/pruebas.ts";
 import { enPesos } from "../../lib/patrocinios.ts";
-import { PATROCINIO_CAMINO, RUTA_PATROCINAR_CAMINO } from "../../data/patrocinio-camino.ts";
+import { MARCAS_EXCLUIDAS, PATROCINIO_CAMINO, RUTA_PATROCINAR_CAMINO } from "../../data/patrocinio-camino.ts";
 
 type Punto = string | { propuesta: string };
 const secciones: { id: string; titulo: string; puntos: Punto[] }[] = [
@@ -71,12 +71,15 @@ const secciones: { id: string; titulo: string; puntos: Punto[] }[] = [
 // Caminos patrocinados (Notion, Plan · Caminos patrocinados, 25 dic 2026). Sin revisión del asesor legal todavía.
 const reglasCamino = [
   `Cuesta ${enPesos(PATROCINIO_CAMINO.montoCop)} por ${PATROCINIO_CAMINO.dias} días, de lunes a domingo, en un solo pago con Wompi.`,
-  "Envías tu solicitud sin pagar. La revisamos, podemos aceptarla o no y, si la aceptamos, te enviamos el enlace de pago.",
-  "Cada camino tiene un solo patrocinador por semana. La semana queda confirmada cuando Wompi confirma el pago.",
+  "Llenas el formulario y pagas en el mismo momento. No hay aprobación previa: tu patrocinio sale el lunes que elijas.",
+  `Cada semana se puede pagar hasta el viernes anterior a las 11:59 p. m. de Bogotá.`,
+  "Cada camino tiene un solo patrocinador por semana. La semana queda apartada cuando Wompi confirma el pago.",
+  `No se aceptan marcas, productos ni enlaces de ${MARCAS_EXCLUIDAS}. Tampoco nada que vaya contra la ley, engañe o pida contraseñas, datos de pago o datos sensibles.`,
+  "Podemos quitar un patrocinio en cualquier momento, antes o durante su semana. Si lo quitamos, te devolvemos todo el pago.",
   "Esa semana todos los pasos y el laboratorio quedan gratis para quien tenga cuenta. El domingo a las 11:59 p. m. de Bogotá los pasos Premium vuelven a Premium.",
   "Tu marca sale en la etiqueta del camino y en una tarjeta con tu frase y tu enlace. No cambia el contenido del camino ni compra una opinión.",
   "Recibes sumas de visitas, avance por paso y clics a tu enlace. No recibes nombres, correos ni datos de contacto. No garantizamos un número de personas.",
-  "Te devolvemos todo el pago si no publicamos tu patrocinio o si lo cancelas antes del lunes en que empieza. Después no hay devolución.",
+  "También te devolvemos todo si pagaste una semana que ya no estaba disponible o si lo cancelas antes del lunes en que empieza. Si lo cancelas después, no hay devolución.",
 ];
 const vistaPrevia = hayEjemplos();
 ---
@@ -118,7 +121,7 @@ const vistaPrevia = hayEjemplos();
         <ul class="list-disc space-y-2 pl-5">
           {reglasCamino.map((r) => <li>{r}</li>)}
         </ul>
-        <p><a href={RUTA_PATROCINAR_CAMINO} class="text-v2-accion underline underline-offset-2">Pedir el patrocinio de un camino</a></p>
+        <p><a href={RUTA_PATROCINAR_CAMINO} class="text-v2-accion underline underline-offset-2">Patrocinar un camino</a></p>
       </section>
 
       <section id="contacto" class="space-y-3">
