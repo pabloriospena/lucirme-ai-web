@@ -26,11 +26,12 @@ import Segmentos from "../../components/equipo/Segmentos.astro";
 import ParaSeguir from "../../components/v2/ParaSeguir.astro";
 import { muestraPersona, paraSeguirPersona, usuarioDe, type ParaSeguir as DatosParaSeguir } from "../../lib/sugerencias.ts";
 import { capturar } from "../../lib/medicion.ts";
-import { armarRuta, parametros, siguienteDeRuta, type Respuestas } from "../../data/ruta-personas.ts";
+import { armarRuta, parametros, siguienteDeRuta, siguientesDeRuta, type Respuestas } from "../../data/ruta-personas.ts";
 import { leerRuta } from "../../lib/ruta-db.ts";
 import { estadoPremium, leerPremium, monedaDe, textoPremium, tienePremium, type MiPremium } from "../../lib/premium.ts";
 import { hoyBogota, sumarDias } from "../../lib/pagos-teams.ts";
 import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
+import { nuevosComoCaminos, todosLosCaminos } from "../../data/caminos-45.ts";
 import { textoPrecio } from "../../data/precios.ts";
 import { codigoDe } from "../../lib/invitaciones.ts";
 import { canjeDisponible, misCanjes, PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
@@ -139,6 +140,10 @@ const estadosRuta: Record<string, string> = pedidaMuestra && miRuta
   ? Object.fromEntries(miRuta.pasos.slice(0, estado === "terminado" ? miRuta.pasos.length : estado === "mitad" ? 3 : 1).map((x) => [x.paso.slug, "aplicada"]))
   : sesion.estados ?? {};
 const sigueRuta = miRuta && siguienteDeRuta(miRuta, estadosRuta);
+// Terminada la ruta, el primer camino de sus temas que aún no empieza.
+const despuesDeRuta = miRuta && !sigueRuta
+  ? siguientesDeRuta(miRuta.respuestas).map((s) => todosLosCaminos().find((c) => c.slug === s)).find((c) => c && !pasosGratis(c).some((p) => estadosRuta[p.slug] === "aplicada"))
+  : undefined;
 const hechosRuta = miRuta ? miRuta.pasos.filter((x) => estadosRuta[x.paso.slug] === "aplicada").length : 0;
 const avisoRuta = Astro.url.searchParams.get("ruta");
 
@@ -244,7 +249,12 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
                 <div><a href={sigueRuta.url} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={evento("siguiente-paso-ruta")}>Seguir mi ruta</a></div>
               </div>
             ) : (
-              <p class="font-semibold">Terminaste los pasos gratis de tu ruta.</p>
+              <div class="flex flex-col gap-2">
+                <p class="font-semibold">Terminaste los pasos gratis de tu ruta.</p>
+                {despuesDeRuta && (
+                  <div><a href={urlCamino(despuesDeRuta)} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={evento("siguiente-camino-ruta")}>Sigue con {despuesDeRuta.titulo}</a></div>
+                )}
+              </div>
             )}
             <div class="flex flex-wrap items-center gap-x-4">
               <a href={`/empezar/ruta?${parametros(miRuta.respuestas)}`} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Ver mi ruta completa</a>
@@ -292,7 +302,7 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
         }
 
         {
-          terminado && (
+          terminado && !sigue && (
             <div class={tarjeta}>
               <h3 class={h2}>Terminaste todos los caminos.</h3>
               <p class="text-sm leading-5 text-v2-cuerpo">Revisa los recursos nuevos cuando quieras.</p>
@@ -320,7 +330,7 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
 
         {
           hayAvance &&
-            CAMINOS.map((c) => {
+            [...CAMINOS, ...nuevosComoCaminos().filter((c) => caminoEmpezado(c, progreso) || leidosEn(c, leidos) > 0)].map((c) => {
               const hechos = aplicadosEn(c, progreso);
               const completo = caminoTerminado(c, progreso);
               const nLeidos = leidosEn(c, leidos);

@@ -2,7 +2,8 @@
 // La respuesta se arma aquí, sin modelo, para no enviar el avance a un tercero y no inventar cifras.
 // Solo pasos aplicados, racha diaria, puntos y paso que sigue. Sin nombre ni correo, sin comparar con nadie.
 // La activación está solo en vista previa hasta que exista el texto de Habeas Data.
-import { CAMINOS, pasosGratis } from "../data/caminos.ts";
+import { pasosGratis } from "../data/caminos.ts";
+import { caminosConAvance } from "../data/caminos-45.ts";
 import { aplicadosEn, caminoEmpezado, siguientePaso, todosTerminados, type SesionV2 } from "./cuenta-v2.ts";
 
 export const avanceEnLuckiActivo = () => process.env.VERCEL_ENV === "preview" || Boolean(import.meta.env?.DEV);
@@ -20,7 +21,7 @@ export const respuestaDeAvance = (s: SesionV2): string | undefined => {
   // Sin logros leídos no se sabe cómo va: mejor decirlo que mostrar ceros.
   if (!s.avance) return "Ahora no puedo leer tu avance. Míralo en [Mi cuenta](/v2/mi-cuenta).";
   const frases: string[] = [];
-  const empezados = CAMINOS.filter((c) => caminoEmpezado(c, s.progreso));
+  const empezados = caminosConAvance().filter((c) => caminoEmpezado(c, s.progreso));
   if (!empezados.length) {
     frases.push("Todavía no has marcado pasos como aplicados. [Elige un camino](/#caminos) y empieza por el primero.");
   } else {

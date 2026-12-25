@@ -18,6 +18,8 @@ import MapaCamino from "./MapaCamino.astro";
 import OfertaCamino from "./OfertaCamino.astro";
 import { caminoPagoDe } from "../../data/caminos-pago.ts";
 import { CAMINOS_VISIBLES } from "../../data/caminos-con-ejemplos.ts";
+import { todosLosCaminos } from "../../data/caminos-45.ts";
+import { caminosDespues } from "../../data/ruta-personas.ts";
 import { CAMINOS, conteoCamino, esGratis, esPago, pasosGratis, resumenPasos, urlCamino, type Camino, type PasoCamino } from "../../data/caminos.ts";
 import { codigoDe } from "../../lib/invitaciones.ts";
 import { costoDe, faltan, SIN_SALDO } from "../../lib/puntos.ts";
@@ -31,7 +33,7 @@ interface Props {
   muestra?: string | null;
   // false cuando la página ya tiene otro botón de color para quien no tiene cuenta (lista de espera).
   invitarCuenta?: boolean;
-  // true cuando el camino todavía no guarda el avance: ningún paso se bloquea y no se habla de avance.
+  // true en los caminos nuevos: ningún paso se bloquea, el avance cuenta solo lo gratis y lo de Premium va como fila.
   libre?: boolean;
 }
 const { camino, sesion, muestra = null, invitarCuenta = true, libre = false } = Astro.props;
@@ -51,7 +53,9 @@ const base = camino.base ?? 1;
 const conEtiquetas = camino.slug === "claude" || camino.slug === "evidencia";
 const gratisDe = (p: PasoCamino) => conEtiquetas && !esPago(p);
 const numeroDe = (i: number) => base + i;
-const ultimoNumero = numeroDe(pasos.length - 1);
+// En los caminos nuevos, el avance es de los pasos gratis, que van primero.
+const cuentan = libre ? pasos.filter((p) => !p.soloPremium) : pasos;
+const ultimoNumero = numeroDe(cuentan.length - 1);
 const abiertos = pasos.filter((p) => !p.proximamente);
 const hayPendientes = abiertos.length < pasos.length;
 const enPremium = pasos.filter((p) => p.soloPremium).length;
@@ -72,8 +76,8 @@ if (muestra === "estados" && mapa) {
 } else if (sesion.conSesion) {
   estados = pasos.map((p) => (sinEstado(p) ? undefined : (sesion.estados?.[p.slug] as EstadoPaso | undefined)));
 }
-const terminado = !hayPendientes && (muestra === "fin" || (muestra !== "estados" && sesion.conSesion && aplicadosEn(camino, sesion.progreso) >= pasos.length));
-const aplicados = terminado ? pasos.length : estados.filter((e) => e === "aplicada").length;
+const terminado = !hayPendientes && (muestra === "fin" || (muestra !== "estados" && sesion.conSesion && aplicadosEn(camino, sesion.progreso) >= cuentan.length));
+const aplicados = terminado ? cuentan.length : estados.slice(0, cuentan.length).filter((e) => e === "aplicada").length;
 
 // Los productos de pago seguidos al final se agrupan en un solo aviso, como en el cierre de Presentaciones.
 let primerPagoSeguido = pasos.length;
@@ -86,10 +90,10 @@ const ajustar = (p: PasoCamino) => ({ ...p, principal: conCuenta ? p.principal =
 const grupo = hayGrupo ? pasos.slice(primerPagoSeguido).map(ajustar) : [];
 
 // Paso que toca: el primero disponible que todavía no está aplicado.
-const aplicadaI = (i: number) => terminado || estados[i] === "aplicada";
+const aplicadaI = (i: number) => !(libre && pasos[i].soloPremium) && (terminado || estados[i] === "aplicada");
 let actual = -1;
 for (let i = 0; i < hasta; i += 1) {
-  if (!pasos[i].proximamente && !aplicadaI(i)) { actual = i; break; }
+  if (!pasos[i].proximamente && !(libre && pasos[i].soloPremium) && !aplicadaI(i)) { actual = i; break; }
 }
 const tocaGrupo = !terminado && actual === -1 && hayGrupo;
 const numeroActual = tocaGrupo ? numeroDe(primerPagoSeguido) : numeroDe(actual);
@@ -97,12 +101,15 @@ const pasoActual = actual >= 0 ? pasos[actual] : undefined;
 const tituloActual = tocaGrupo ? "Elige cómo seguir" : (pasoActual?.titulo ?? "");
 const hrefActual = tocaGrupo ? "#paso-actual" : (pasoActual?.urlCorta ?? pasoActual?.url ?? "#paso-actual");
 const apoyoActual = tocaGrupo ? "Ya aplicaste lo gratis. Elige cómo seguir con el producto que más te sirva." : (pasoActual?.descripcion ?? "");
-const hayContinuar = !libre && conCuenta && !terminado && (tocaGrupo || Boolean(pasoActual));
+const hayContinuar = conCuenta && !terminado && (tocaGrupo || Boolean(pasoActual));
 const alDia = !libre && conCuenta && !terminado && !hayContinuar && hayPendientes && abiertos.length > 0;
 
 // Sigue con otro camino ofrece los dos que vienen después en los siete visibles, Claude y Evidencia incluidos.
 const indice = CAMINOS_VISIBLES.findIndex((c) => c.slug === camino.slug);
-const otros = [1, 2, 3].map((n) => CAMINOS_VISIBLES[(indice + n) % CAMINOS_VISIBLES.length]).filter((c) => c.slug !== camino.slug).slice(0, 2);
+// Un camino nuevo ofrece los que siguen en su tema.
+const otros = libre
+  ? caminosDespues(camino.slug).map((s) => todosLosCaminos().find((c) => c.slug === s)).filter((c): c is Camino => Boolean(c)).slice(0, 2)
+  : [1, 2, 3].map((n) => CAMINOS_VISIBLES[(indice + n) % CAMINOS_VISIBLES.length]).filter((c) => c.slug !== camino.slug).slice(0, 2);
 
 // Meta semanal y racha suave: con fechas reales si hay sesión, de muestra si es la vista de muestra.
 const avance = muestra ? avanceMuestra("mitad") : sesion.conSesion ? sesion.avance : undefined;
@@ -155,9 +162,9 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
             )}
           </header>
 
-          {terminado && indice >= 0 && (
+          {terminado && (indice >= 0 || libre) && (
             <>
-              <CierreCamino total={pasos.length} titulo={camino.titulo} />
+              <CierreCamino total={cuentan.length} titulo={camino.titulo} gratis={cuentan.length < pasos.length} />
               <section aria-labelledby="t-siguiente" class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-tarjeta p-5 sm:p-6">
                 <h2 id="t-siguiente" class="text-2xl font-bold leading-8 text-v2-texto">Sigue con {otros[0].titulo}</h2>
                 <p class="text-lg leading-7 text-v2-cuerpo">{otros[0].enfoque}</p>
@@ -178,7 +185,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
 
           <slot name="accion" />
 
-          {!conCuenta && invitarCuenta && !libre && (
+          {!conCuenta && invitarCuenta && (
             <section aria-labelledby="t-cuenta" class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-tarjeta p-5 sm:p-6">
               <h2 id="t-cuenta" class="text-2xl font-bold leading-8 text-v2-texto">Crea tu cuenta y guarda tu avance</h2>
               <p class="text-lg leading-7 text-v2-cuerpo">Es gratis y entras con Google o con un código que llega a tu correo. Ves en qué paso vas y qué sigue.</p>
@@ -248,6 +255,12 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
           </section>
           )}
 
+          {!conCuenta && (
+            <p class="text-base leading-6 text-v2-cuerpo">
+              ¿Este es el tuyo? <a href="/empezar" class="font-semibold text-v2-accion underline" onclick={`if (window.posthog) { window.posthog.capture('camino_empezar_click', { camino: '${camino.slug}' }); }`}>Responde cinco preguntas</a> y mira por dónde empezar según tu perfil.
+            </p>
+          )}
+
           <LabCaminoCierre camino={camino.slug} />
 
           <slot />
@@ -264,16 +277,16 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
 
         <aside aria-label="Para ti" class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
           <h2 class="text-[22px] font-bold text-v2-texto lg:sr-only">Para ti</h2>
-          {libre ? null : conCuenta ? (
+          {conCuenta ? (
             <>
               {/* El mapa ya trae la barra del camino. */}
-              {!mapa && <TuAvance aplicados={aplicados} total={pasos.length} titulo={camino.titulo} />}
+              {!mapa && <TuAvance aplicados={aplicados} total={cuentan.length} titulo={camino.titulo} />}
               {avance && <RachaPuntos avance={avance} muestra={Boolean(muestra)} />}
             </>
           ) : (
             <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5">
               <h2 class="text-sm font-bold uppercase tracking-[0.6px] text-v2-suave">Tu avance</h2>
-              <div class="flex gap-1" aria-hidden="true">{pasos.map(() => <span class="h-2.5 flex-1 rounded-full bg-v2-barra-fondo" />)}</div>
+              <div class="flex gap-1" aria-hidden="true">{cuentan.map(() => <span class="h-2.5 flex-1 rounded-full bg-v2-barra-fondo" />)}</div>
               <p class="text-base leading-6 text-v2-cuerpo">Con tu cuenta, aquí ves lo que ya aplicaste.</p>
             </section>
           )}

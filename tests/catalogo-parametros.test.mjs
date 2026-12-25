@@ -115,6 +115,7 @@ test("catálogo: la ruta y el plan de Teams leen sus listas de aquí", () => {
 const foto = JSON.parse(readFileSync(new URL("./fixtures/plan-hoy.json", import.meta.url), "utf8"));
 
 // La foto se volvió a tomar el 23 dic 2026, al entrar el plan de carrera a la venta: sale como paso de pago y no dentro de la guía gratis.
+// Las rutas se volvieron a tomar el 24 dic 2026, cuando la ruta pasó a usar los 45 caminos. La parte de Teams no cambió.
 test("ruta de personas: las mismas respuestas dan la misma ruta que antes", () => {
   const respuestas = respuestasDePrueba();
   assert.equal(respuestas.length, foto.rutas.length);

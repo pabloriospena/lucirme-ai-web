@@ -16,6 +16,7 @@ import ChatInicio from "../components/v2/ChatInicio.astro";
 import ExplicacionInicio from "../components/v2/ExplicacionInicio.astro";
 import { BANDAS } from "../data/recursos.ts";
 import { CAMINOS, pasosGratis } from "../data/caminos.ts";
+import { nuevosComoCaminos } from "../data/caminos-45.ts";
 import { POSES } from "../data/personaje.ts";
 import { claseAbierta } from "../data/clase-abierta.ts";
 import { aplicadosEn, hayProgreso, leerSesion, siguientePaso, todosTerminados } from "../lib/cuenta-v2.ts";
@@ -117,7 +118,8 @@ const clase = claseAbierta();
           <section id="caminos" aria-labelledby="t-caminos" class="flex scroll-mt-6 flex-col gap-4">
             <h2 id="t-caminos" class="text-2xl font-bold text-v2-texto">Tus caminos</h2>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {CAMINOS.map((c) => <TarjetaCamino camino={c} aplicados={aplicadosEn(c, progreso)} />)}
+              {/* Los cinco de siempre y los nuevos que la persona ya empezó. */}
+              {[...CAMINOS, ...nuevosComoCaminos().filter((c) => aplicadosEn(c, progreso) > 0)].map((c) => <TarjetaCamino camino={c} aplicados={aplicadosEn(c, progreso)} />)}
             </div>
           </section>
         ) : (

@@ -5,7 +5,7 @@
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import type { Db } from "./cuenta-datos.ts";
 import { esGratis } from "../data/caminos.ts";
-import { CAMINOS_VISIBLES } from "../data/caminos-con-ejemplos.ts";
+import { todosLosCaminos } from "../data/caminos-45.ts";
 import { IAS, RITMOS, SEGMENTOS, TEMAS_RUTA } from "../data/ruta-personas.ts";
 
 /** Debajo de esto, un conteo se muestra pero no se lee como patrón. */
@@ -49,7 +49,7 @@ export const leerPatrones = async (db: Db): Promise<Patrones> => {
     hechos.get(a.usuario_id)!.add(a.contenido_slug);
   }
   // Los mismos caminos y pasos gratis con que se arma la ruta (corte A), Claude y Evidencia incluidos.
-  const caminos: CaminoPatron[] = CAMINOS_VISIBLES.map((c) => {
+  const caminos: CaminoPatron[] = todosLosCaminos().map((c) => {
     const gratis = c.pasos.filter((p) => esGratis(p) && !p.proximamente).map((p) => p.slug);
     const suyos = rutas.filter((r: any) => (r.caminos ?? [])[0] === c.slug);
     const hechosDe = (u: string) => gratis.filter((s) => hechos.get(u)?.has(s)).length;
@@ -81,12 +81,13 @@ export const patronesDeMuestra = (): Patrones => {
   return {
     rutas: 46,
     porSegmento: [{ clave: "empresa", texto: "Trabajo en una empresa", n: 21 }, { clave: "producto", texto: "Producto o proyectos", n: 12 }, { clave: "negocio", texto: "Tengo mi negocio", n: 9 }, { clave: "buscando", texto: "Estoy buscando trabajo o estudiando", n: 4 }],
-    porTema: TEMAS_RUTA.map((t, i) => ({ clave: t.clave, texto: t.tema, n: [18, 14, 22, 5, 7, 10][i] })).sort((a, b) => b.n - a.n),
+    porTema: TEMAS_RUTA.map((t, i) => ({ clave: t.clave, texto: t.tema, n: [18, 14, 22, 5, 7, 10, 9, 4, 8][i] })).sort((a, b) => b.n - a.n),
     porIa: [{ clave: "chatgpt", texto: "ChatGPT", n: 25 }, { clave: "gemini", texto: "Gemini", n: 9 }, { clave: "claude", texto: "Claude", n: 6 }, { clave: "copilot", texto: "Copilot", n: 4 }, { clave: "ninguna", texto: "Todavía ninguna", n: 2 }],
     porRitmo: [{ clave: "1h", texto: "1 hora", n: 24 }, { clave: "15m", texto: "15 minutos", n: 15 }, { clave: "2h", texto: "Más de 2 horas", n: 7 }],
     temaPorIa: {
       presentar: ia(10, 3, 2, 2, 1), estudiar: ia(6, 5, 2, 1, 0), prompts: ia(12, 4, 3, 2, 1),
       imagenes: ia(3, 1, 0, 1, 0), carrera: ia(4, 1, 1, 0, 1), producto: ia(5, 2, 2, 1, 0),
+      automatizar: ia(5, 2, 1, 1, 0), crear: ia(2, 1, 1, 0, 0), clientes: ia(5, 2, 0, 0, 1),
     },
     caminos: [
       { slug: "claude", titulo: "Claude", conRuta: 31, empezaron: 22, terminaron: 6 },

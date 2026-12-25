@@ -4,7 +4,8 @@
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import OfertaAtajosVisuales from "../../components/v2/OfertaAtajosVisuales.astro";
 import SemanaRacha from "../../components/v2/SemanaRacha.astro";
-import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
+import { pasosGratis, urlCamino } from "../../data/caminos.ts";
+import { caminosConAvance } from "../../data/caminos-45.ts";
 import { POSES } from "../../data/personaje.ts";
 import { PUNTOS, type Avance } from "../../lib/avance.ts";
 import { avanceMuestra, idClerk, leerSesion, type SesionV2 } from "../../lib/cuenta-v2.ts";
@@ -15,7 +16,7 @@ import { hayPuntosPorGanar } from "../../lib/pruebas.ts";
 
 const muestra = Astro.url.searchParams.get("muestra");
 const slug = muestra ? "ruta-product-paso-2" : (Astro.url.searchParams.get("paso") ?? "");
-const camino = CAMINOS.find((c) => pasosGratis(c).some((p) => p.slug === slug));
+const camino = caminosConAvance().find((c) => pasosGratis(c).some((p) => p.slug === slug));
 if (!camino) return Astro.redirect("/");
 const gratis = pasosGratis(camino);
 

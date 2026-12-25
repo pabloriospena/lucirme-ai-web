@@ -1,11 +1,13 @@
 // Ruta personal sin IA (Personas, corte A, 17 dic 2026). Fuente: Notion, Definición · Flujo y plan para personas,
 // secciones 3.2 (preguntas) y 3.3 (seis reglas). Misma respuesta, misma ruta, cero costo por persona.
-// Pablo cambia las reglas pidiéndolo. Cuando haya un camino nuevo, se suma una fila a TEMAS_RUTA.
+// Pablo cambia las reglas pidiéndolo. Cuando haya un camino nuevo, se suma a su tema en CAMINOS_POR_TEMA.
+// Desde el 24 dic 2026 la ruta usa los 45 caminos: nueve temas, un primer camino según en qué trabaja la persona
+// y qué IA usa, y los demás del tema como lo que sigue.
 // Textos en voz de la web: español neutro, tuteando. Nombres de caminos y pasos salen de caminos.ts y caminos-con-ejemplos.ts.
-// Desde el 19 dic 2026 (Plan con IA, cortes 1 y 2) los caminos se leen del catálogo único (catalogo.ts) y los topes
+// Los caminos salen de caminos-45.ts y, desde el 19 dic 2026 (Plan con IA, cortes 1 y 2), los topes
 // de los parámetros de Pablo (parametros.ts): cuántos caminos lleva la ruta (P3) y cuántos pasos por semana (P4).
 import { esGratis, esPago, urlCamino, type Camino, type PasoCamino } from "./caminos.ts";
-import { caminosDelCatalogo } from "./catalogo.ts";
+import { todosLosCaminos } from "./caminos-45.ts";
 import { PARAMETROS, type Parametros } from "./parametros.ts";
 import { TEMAS, type Tema } from "./temas.ts";
 
@@ -20,14 +22,18 @@ export const SEGMENTOS = [
   { clave: "buscando", texto: "Estoy buscando trabajo o estudiando" },
 ] as const;
 
-// Los seis temas de la web, en el orden de la tabla de la regla 1. `meta` arma la línea de por qué esta ruta.
-export const TEMAS_RUTA: { clave: string; tema: Tema; meta: string }[] = [
+// Los seis temas de la web y tres de la ruta, en el orden de la tabla de la regla 1. `meta` arma la línea de por qué esta
+// ruta. Los tres últimos son opciones de la pregunta 2 y no son temas del catálogo de recursos.
+export const TEMAS_RUTA: { clave: string; tema: Tema | (string & {}); meta: string }[] = [
   { clave: "presentar", tema: TEMAS[0], meta: "presentar y comunicar mejor" },
   { clave: "estudiar", tema: TEMAS[1], meta: "estudiar e investigar con tus documentos" },
   { clave: "prompts", tema: TEMAS[2], meta: "usar la IA en tu día a día" },
   { clave: "imagenes", tema: TEMAS[3], meta: "crear imágenes y contenido visual" },
   { clave: "carrera", tema: TEMAS[4], meta: "avanzar en tu carrera" },
   { clave: "producto", tema: TEMAS[5], meta: "decidir con evidencia" },
+  { clave: "automatizar", tema: "Automatizar tareas", meta: "automatizar tareas que se repiten" },
+  { clave: "crear", tema: "Crear sin programar", meta: "crear sin programar" },
+  { clave: "clientes", tema: "Clientes y negocio", meta: "conseguir clientes y ordenar tu negocio" },
 ];
 
 export const IAS = [
@@ -86,17 +92,45 @@ export const sinRespuestas = (r: Respuestas) => !r.segmento && !r.temas.length &
 // Las seis reglas (sección 3.3)
 // ---------------------------------------------------------------------------------------------
 
-// Regla 1. Tema a camino, con su "si además".
+// Los caminos de cada tema, en el orden en que se proponen.
+export const CAMINOS_POR_TEMA: Record<string, string[]> = {
+  presentar: ["presentaciones", "escribir-sin-sonar-a-ia"],
+  estudiar: ["informacion-y-sintesis", "estudiar-para-un-examen", "asistente-documentos", "preparar-clases", "como-funciona-la-ia"],
+  prompts: ["claude", "chatgpt-bien-usado", "gemini-trabajo", "que-ia-usar", "ia-con-cuidado", "correo-y-agenda", "reuniones", "decisiones-diarias"],
+  imagenes: ["imagenes-y-videos", "fotos-con-ia", "videos-capcut", "voz-musica-avatar", "disenos-canva"],
+  carrera: ["carrera-profesional", "certificados-gratis", "portafolio-ia", "ia-y-tu-cargo", "ingreso-extra"],
+  producto: ["evidencia", "product-management", "tus-cifras", "excel-con-ia"],
+  automatizar: ["automatizar", "agentes-en-el-celular", "agentes-desde-cero", "skills", "claude-duet"],
+  crear: ["primera-herramienta", "claude-code", "antigravity", "web"],
+  clientes: ["marketing", "consulta-a-propuesta", "que-la-ia-te-recomiende", "ingresos-y-egresos", "empresa-lista"],
+};
+/** Sirven a cualquier persona: se proponen aparte, sin depender de sus respuestas. */
+export const PARA_TODOS = ["que-no-te-enganen", "que-sabe-la-ia-de-ti"];
+
+// El camino de la IA que la persona ya usa. Sin respuesta, Claude.
+const POR_IA: Record<string, string> = { chatgpt: "chatgpt-bien-usado", gemini: "gemini-trabajo", copilot: "que-ia-usar", ninguna: "ia-con-cuidado" };
+const caminoDeIa = (ia?: string) => (ia && POR_IA[ia]) || "claude";
+
+// El primer camino de cada tema según en qué trabaja. `otro` vale cuando no respondió la pregunta 1.
+const PRIMERO: Record<string, { negocio: string; empresa: string; producto: string; buscando: string; otro: string }> = {
+  presentar: { negocio: "presentaciones", empresa: "presentaciones", producto: "presentaciones", buscando: "presentaciones", otro: "presentaciones" },
+  estudiar: { negocio: "asistente-documentos", empresa: "informacion-y-sintesis", producto: "informacion-y-sintesis", buscando: "estudiar-para-un-examen", otro: "informacion-y-sintesis" },
+  imagenes: { negocio: "videos-capcut", empresa: "imagenes-y-videos", producto: "imagenes-y-videos", buscando: "imagenes-y-videos", otro: "imagenes-y-videos" },
+  carrera: { negocio: "ingreso-extra", empresa: "ia-y-tu-cargo", producto: "portafolio-ia", buscando: "carrera-profesional", otro: "carrera-profesional" },
+  producto: { negocio: "tus-cifras", empresa: "excel-con-ia", producto: "product-management", buscando: "evidencia", otro: "evidencia" },
+  automatizar: { negocio: "automatizar", empresa: "automatizar", producto: "agentes-desde-cero", buscando: "automatizar", otro: "automatizar" },
+  crear: { negocio: "primera-herramienta", empresa: "primera-herramienta", producto: "claude-code", buscando: "web", otro: "primera-herramienta" },
+  clientes: { negocio: "marketing", empresa: "empresa-lista", producto: "consulta-a-propuesta", buscando: "ingreso-extra", otro: "marketing" },
+};
+
+// Regla 1. Tema a camino, con su "si además". En el día a día manda la IA que usa.
 const caminosDeTema = (tema: string, r: Respuestas): string[] => {
-  switch (tema) {
-    case "presentar": return ["presentaciones"];
-    case "estudiar": return r.ia === "claude" ? ["informacion-y-sintesis", "claude"] : ["informacion-y-sintesis"];
-    case "prompts": return ["claude"];
-    case "imagenes": return ["imagenes-y-videos"];
-    case "carrera": return ["carrera-profesional"];
-    case "producto": return r.segmento === "producto" ? ["product-management", "evidencia"] : ["evidencia"];
-    default: return [];
-  }
+  if (tema === "prompts") return [caminoDeIa(r.ia)];
+  const primero = PRIMERO[tema]?.[(r.segmento as "negocio" | "empresa" | "producto" | "buscando") ?? "otro"];
+  if (!primero) return [];
+  if (tema === "estudiar" && r.ia === "claude") return [primero, "claude"];
+  if (tema === "producto" && r.segmento === "producto") return [primero, "evidencia"];
+  return [primero];
 };
 
 export const caminosDeRuta = (r: Respuestas, p: Parametros = PARAMETROS): string[] => {
@@ -110,12 +144,31 @@ export const caminosDeRuta = (r: Respuestas, p: Parametros = PARAMETROS): string
     const desde = TEMAS_RUTA.findIndex((x) => x.clave === r.temas[1]);
     for (let i = 1; i < TEMAS_RUTA.length && lista.length < max; i++) caminosDeTema(TEMAS_RUTA[(desde + i) % TEMAS_RUTA.length].clave, r).forEach(sumar);
   }
-  // Regla 6. Sin un tema que dé camino, la ruta es Claude.
-  if (!lista.length) lista.push("claude");
+  // Regla 6. Sin un tema que dé camino, la ruta es la de la IA que usa.
+  if (!lista.length) lista.push(caminoDeIa(r.ia));
   // Regla 3. Segmento.
   if (r.segmento === "buscando" && !r.temas.includes("carrera")) lista.splice(1, 0, "carrera-profesional");
-  else if (r.segmento === "negocio" && r.temas.length === 1 && !lista.slice(0, 2).includes("claude")) lista.splice(1, 0, "claude");
+  else if (r.segmento === "negocio" && r.temas.length === 1 && !lista.slice(0, 2).includes(caminoDeIa(r.ia))) lista.splice(1, 0, caminoDeIa(r.ia));
   return [...new Set(lista)].slice(0, max);
+};
+
+/** Qué proponer después de un camino: el resto de su tema, empezando por el que va detrás. Primero los temas elegidos. */
+export const caminosDespues = (slug: string, temas: string[] = []): string[] => {
+  const tiene = (t: string) => CAMINOS_POR_TEMA[t]?.includes(slug);
+  const tema = temas.find(tiene) ?? Object.keys(CAMINOS_POR_TEMA).find(tiene);
+  const lista = tema ? CAMINOS_POR_TEMA[tema] : PARA_TODOS;
+  const i = lista.indexOf(slug);
+  const delTema = [...lista.slice(i + 1), ...lista.slice(0, Math.max(i, 0))];
+  // Después, lo de sus otros temas, para que siempre haya algo que seguir.
+  const resto = (temas.length ? temas : ["prompts"]).flatMap((t) => CAMINOS_POR_TEMA[t] ?? []);
+  return [...new Set([...delTema, ...resto])].filter((s) => s !== slug);
+};
+
+/** Lo que sigue a una ruta: los demás caminos de sus temas. */
+export const siguientesDeRuta = (r: Respuestas): string[] => {
+  const enRuta = new Set(caminosDeRuta(r));
+  const temas = r.temas.length ? r.temas : r.segmento === "buscando" ? ["carrera"] : r.segmento === "negocio" ? ["clientes"] : ["prompts"];
+  return [...new Set(temas.flatMap((t) => CAMINOS_POR_TEMA[t] ?? []))].filter((s) => !enRuta.has(s));
 };
 
 export interface PasoRuta { camino: Camino; paso: PasoCamino; numero: number; url: string }
@@ -137,7 +190,7 @@ const gratisDe = (c: Camino) => c.pasos.filter((p) => esGratis(p) && !p.proximam
 const pagoDe = (c: Camino) => c.pasos.find(esPago);
 
 export const armarRuta = (r: Respuestas, p: Parametros = PARAMETROS): Ruta => {
-  const disponibles = caminosDelCatalogo();
+  const disponibles = todosLosCaminos();
   const caminos = caminosDeRuta(r, p).map((s) => disponibles.find((c) => c.slug === s)).filter((c): c is Camino => Boolean(c));
   const porSemana = (r.ritmo && p.personas.pasosPorSemana[r.ritmo]) || 1;
   const pasos: PasoRuta[] = caminos.flatMap((c) => gratisDe(c).map((p) => ({ camino: c, paso: p, numero: numeroDe(c, p), url: p.url })));
@@ -160,14 +213,15 @@ export const armarRuta = (r: Respuestas, p: Parametros = PARAMETROS): Ruta => {
 };
 
 const porque = (r: Respuestas, generica: boolean) => {
-  if (generica && !r.ritmo) return "Te armamos la ruta de Claude, el camino más completo. Si respondes las preguntas, tu ruta se ajusta a ti.";
+  const deInicio = caminoDeIa(r.ia) === "claude" ? "Te armamos la ruta de Claude, el camino más completo." : "Te armamos la ruta según la IA que usas.";
+  if (generica && !r.ritmo) return `${deInicio} Si respondes las preguntas, tu ruta se ajusta a ti.`;
   const metas = r.temas.map((t) => TEMAS_RUTA.find((x) => x.clave === t)!.meta);
   const tiempo = RITMOS.find((x) => x.clave === r.ritmo)?.texto.toLowerCase();
   const partes = [
     metas.length ? `quieres ${metas.join(" y ")}` : r.segmento === "buscando" ? "estás buscando trabajo o estudiando" : r.segmento === "negocio" ? "tienes tu negocio" : "",
     tiempo ? `le das ${tiempo} a la semana` : "",
   ].filter(Boolean);
-  return partes.length ? `Porque ${partes.join(" y ")}.` : "Te armamos la ruta de Claude, el camino más completo.";
+  return partes.length ? `Porque ${partes.join(" y ")}.` : deInicio;
 };
 
 // Siguiente paso de la ruta: el primero sin aplicar, en el orden de la ruta. Con él, Mi cuenta sabe en qué semana va.

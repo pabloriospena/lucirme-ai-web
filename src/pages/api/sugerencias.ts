@@ -7,7 +7,7 @@ import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { idClerk, RUTA_ENTRAR, RUTA_MI_CUENTA } from "../../lib/cuenta-v2.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
 import { accesoEquipo, iniciarProyecto } from "../../lib/equipos.ts";
-import { actuar, direccionDe, slugDe, usuarioDe, type Accion, type EspacioSugerencia } from "../../lib/sugerencias.ts";
+import { actuar, catalogoPersonas, direccionDe, slugDe, usuarioDe, type Accion, type EspacioSugerencia } from "../../lib/sugerencias.ts";
 import { capturar, capturarTeams } from "../../lib/medicion.ts";
 import { catalogoCompleto, CATALOGO } from "../../data/catalogo.ts";
 
@@ -85,7 +85,7 @@ export const GET: APIRoute = async ({ locals, url, redirect }) => {
   const id = url.searchParams.get("id");
   try {
     const db = sql();
-    const cat = d.espacio === "empresas" ? await catalogoCompleto(db).catch(() => CATALOGO) : CATALOGO;
+    const cat = d.espacio === "empresas" ? await catalogoCompleto(db).catch(() => CATALOGO) : catalogoPersonas();
     const destino = await direccionDe(db, d.espacio, d.id, id, cat);
     if (!destino) return redirect(d.volver, 303);
     const r = await actuar(db, d.espacio, d.id, id, "abrir");

@@ -16,11 +16,11 @@
 //    Administrador la ve y la usa en este corte. Lo de uno no se ve ni se toca desde otro.
 // Recibe la conexión como parámetro para poder probarse con una base local.
 import { CATALOGO, publicadas, type AccesoPieza, type Pieza } from "../data/catalogo.ts";
-import { pasosGratis } from "../data/caminos.ts";
-import { CAMINOS_VISIBLES as CAMINOS } from "../data/caminos-con-ejemplos.ts";
+import { pasosGratis, urlCamino } from "../data/caminos.ts";
+import { nuevosComoCaminos, todosLosCaminos } from "../data/caminos-45.ts";
 import { PARAMETROS, type Parametros } from "../data/parametros.ts";
-import { TEMAS_RUTA } from "../data/ruta-personas.ts";
-import type { Tema } from "../data/temas.ts";
+import { CAMINOS_POR_TEMA, caminosDespues, TEMAS_RUTA } from "../data/ruta-personas.ts";
+import { TEMAS, type Tema } from "../data/temas.ts";
 
 type Db = (partes: TemplateStringsArray, ...valores: any[]) => Promise<any[]>;
 
@@ -71,6 +71,24 @@ export const slugDe = (piezaId: string) => piezaId.slice(piezaId.indexOf(":") + 
 const fecha = (v: unknown) => (v ? new Date(v as string) : undefined);
 
 // ---------------------------------------------------------------------------------------------
+// Caminos nuevos como piezas de personas (24 dic 2026). Van aquí y no en el catálogo para no cambiar el plan de Teams.
+// ---------------------------------------------------------------------------------------------
+
+// El tema de la web que le corresponde a un camino por el tema de la ruta en que está. Los tres temas propios de la ruta
+// no son temas de la web.
+const temasDeCamino = (slug: string): Tema[] =>
+  TEMAS_RUTA.filter((t) => (TEMAS as readonly string[]).includes(t.tema) && CAMINOS_POR_TEMA[t.clave]?.includes(slug)).map((t) => t.tema as Tema);
+
+export const catalogoPersonas = (): Pieza[] => [
+  ...CATALOGO,
+  ...nuevosComoCaminos().flatMap((c) => {
+    const base = { temas: temasDeCamino(c.slug), areas: [], ias: [], espacios: ["personas" as const], requiere: [], sigue: [], estado: "publicada" as const, fuente: "caminos-nuevos.ts" };
+    const pasos = c.pasos.map((p): Pieza => ({ ...base, id: `paso:${p.slug}`, tipo: "paso", titulo: p.titulo, resumen: p.descripcion, url: p.url, camino: c.slug, acceso: p.soloPremium ? "premium" : "gratis" }));
+    return [{ ...base, id: `camino:${c.slug}`, tipo: "camino" as const, titulo: c.titulo, resumen: c.enfoque, url: urlCamino(c), acceso: "gratis" as const, incluye: pasos.map((p) => p.id) }, ...pasos];
+  }),
+];
+
+// ---------------------------------------------------------------------------------------------
 // Progreso (sección 3.5): tramos de cada tipo de pieza, calculados al leer
 // ---------------------------------------------------------------------------------------------
 
@@ -95,7 +113,7 @@ export const avanceDe = (pieza: Pieza, f: Pick<FilaSugerencia, "abierta_at" | "u
     return { hecho: h, total: 1, tramos: ["Aplicar el paso"], siguiente: h ? undefined : { texto: "Abrir el paso", accion: "abrir" } };
   }
   if (pieza.tipo === "camino") {
-    const c = CAMINOS.find((x) => x.slug === slug);
+    const c = todosLosCaminos().find((x) => x.slug === slug);
     const pasos = c ? pasosGratis(c).filter((p) => !p.proximamente) : [];
     const hecho = pasos.filter((p) => aplicada(m, p.slug)).length;
     return { hecho, total: Math.max(pasos.length, 1), tramos: pasos.map((p) => p.titulo), siguiente: hecho < pasos.length ? { texto: "Seguir el camino", accion: "abrir" } : undefined };
@@ -205,7 +223,7 @@ export const candidatasPersona = (d: DatosPersona, cat: Pieza[] = publicadas(), 
   }
   // 2. Al terminar la parte gratis de un camino: su producto de pago, con candado (P6, P7).
   if (pp.sugerirAlTerminarCamino) {
-    for (const c of CAMINOS) {
+    for (const c of todosLosCaminos()) {
       const gratis = pasosGratis(c).filter((x) => !x.proximamente);
       if (!gratis.length || !gratis.every((x) => d.aplicados.some((a) => a.slug === x.slug))) continue;
       // Si el camino se terminó con el último paso, su producto va primero: es lo que acaba de pasar.
@@ -214,6 +232,20 @@ export const candidatasPersona = (d: DatosPersona, cat: Pieza[] = publicadas(), 
         .map((prod) => ({ pieza: prod, por: `Porque terminaste la parte gratis de ${c.titulo}. Esto sigue donde quedaste.` }));
       if (recien) out.unshift(...prods);
       else out.push(...prods);
+    }
+    // Y apenas termina un camino, el que sigue de su tema, gratis y sin empezar.
+    const hechos = new Set(d.aplicados.map((a) => a.slug));
+    const todos = todosLosCaminos();
+    const terminado = todos.find((c) => {
+      const gratis = pasosGratis(c).filter((x) => !x.proximamente);
+      return gratis.some((x) => x.slug === ultimo.slug) && gratis.every((x) => hechos.has(x.slug));
+    });
+    if (terminado) {
+      const sigue = caminosDespues(terminado.slug, d.temas)
+        .map((s) => todos.find((c) => c.slug === s))
+        .find((c) => c && !pasosGratis(c).some((x) => hechos.has(x.slug)));
+      const pieza = sigue && cat.find((x) => x.id === `camino:${sigue.slug}`);
+      if (pieza) out.unshift({ pieza, por: `Porque terminaste la parte gratis de ${terminado.titulo}. Este es el camino que sigue.` });
     }
   }
   // 3. Tras 7 días sin avanzar: lo más corto de su tema (P7).
@@ -412,7 +444,8 @@ export const medidoPersona = async (db: Db, usuarioId: string) => {
     progreso: Object.fromEntries(progreso.map((f) => [f.contenido_slug as string, f.estado as string])),
     compras: derechos.map((d) => d.contenido_slug as string),
   };
-  const aplicados = progreso.filter((f) => f.estado === "aplicada" && CAMINOS.some((c) => c.pasos.some((x) => x.slug === f.contenido_slug)))
+  const conAvance = todosLosCaminos();
+  const aplicados = progreso.filter((f) => f.estado === "aplicada" && conAvance.some((c) => c.pasos.some((x) => x.slug === f.contenido_slug)))
     .map((f) => ({ slug: f.contenido_slug as string, at: new Date(f.actualizado_at as string) }));
   const ultimoAvance = progreso[0] ? new Date(progreso[0].actualizado_at as string) : undefined;
   return { m, aplicados, ultimoAvance, temas: ((ruta[0]?.temas as string[]) ?? []), ia: (ruta[0]?.ia as string | undefined) ?? undefined };
@@ -426,8 +459,9 @@ export const usuarioDe = async (db: Db, clerkUserId: string) => {
 /** S4 y S6 de Mi cuenta. Sin cuenta en la base, no hay sugerencias (y sin IA: P12). */
 export const paraSeguirPersona = async (db: Db, usuarioId: string, ahora = new Date()) => {
   const d = await medidoPersona(db, usuarioId);
-  const cat = publicadas();
-  return ponerAlDia(db, "personas", usuarioId, CATALOGO, d.m, () => candidatasPersona({ temas: d.temas, ia: d.ia, aplicados: d.aplicados, ultimoAvance: d.ultimoAvance, ahora }, cat), ahora);
+  const todo = catalogoPersonas();
+  const cat = publicadas(todo);
+  return ponerAlDia(db, "personas", usuarioId, todo, d.m, () => candidatasPersona({ temas: d.temas, ia: d.ia, aplicados: d.aplicados, ultimoAvance: d.ultimoAvance, ahora }, cat), ahora);
 };
 
 // ---------------------------------------------------------------------------------------------

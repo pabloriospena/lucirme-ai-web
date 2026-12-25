@@ -2,6 +2,7 @@
 // qué contenidos tiene la persona y en qué estado. Los estados solo avanzan, nunca retroceden.
 import { RECURSOS } from "../data/recursos.ts";
 import { CAMINOS, pasosGratis } from "../data/caminos.ts";
+import { caminosConAvance, pasoGratisNuevo } from "../data/caminos-45.ts";
 import { SLUGS_RUTA_CLAUDE } from "../data/ruta-claude.ts";
 import { sql } from "./db.ts";
 import { comprasDeCuentaNueva } from "./pagos/cuenta-nueva.ts";
@@ -30,6 +31,8 @@ export const contenidoValido = (slug: string) => {
     const p = c.pasos.find((x) => x.slug === slug);
     if (p) return { slug, tipo: TIPOS[p.tipo] ?? "guia", tema: null };
   }
+  // Pasos gratis de los caminos nuevos (24 dic 2026).
+  if (pasoGratisNuevo(slug)) return { slug, tipo: "guia", tema: null };
   return undefined;
 };
 
@@ -113,11 +116,12 @@ const registrarAplicado = async (id: string, slug: string) => {
   const db = sql();
   const filas = await db`select contenido_slug from progreso where usuario_id = ${id} and estado = 'aplicada'`;
   const aplicados = new Set(filas.map((f) => f.contenido_slug as string));
-  for (const c of CAMINOS) {
+  const caminos = caminosConAvance();
+  for (const c of caminos) {
     const gratis = pasosGratis(c);
     if (gratis.some((p) => p.slug === slug) && gratis.every((p) => aplicados.has(p.slug))) {
       await registrarLogro(id, `camino:${c.slug}`, "camino", c.slug);
     }
   }
-  return nuevo && CAMINOS.some((c) => pasosGratis(c).some((p) => p.slug === slug));
+  return nuevo && caminos.some((c) => pasosGratis(c).some((p) => p.slug === slug));
 };
