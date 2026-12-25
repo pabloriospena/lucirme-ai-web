@@ -64,7 +64,7 @@ export const SALUDO_PERSONAS = [
 const cuatro = (orden: Orden): Opcion[] => orden.orden.slice(0, 4);
 /** Las cuatro más tocadas, el botón para ver las demás y los botones de siempre. Con algún proyecto abierto, Descubre. */
 export const opcionesInicio = (orden: Orden, conDescubre: boolean): Opcion[] => [
-  ...cuatro(orden), "otras", "resolver", "cuanto", "equipo", "como", ...(conDescubre ? (["puntos"] as Opcion[]) : []),
+  ...cuatro(orden), "otras", "resolver", "cuanto", ...(conDescubre ? (["puntos"] as Opcion[]) : []),
 ];
 
 /** Los cinco problemas con los que se elige camino. Los usa también /recursos. */
@@ -81,7 +81,7 @@ export const etiquetas = (d: DatosChat): Record<Opcion, string> => ({
   como: "¿Cómo funciona?",
   cuanto: "¿Cuánto cuesta?",
   equipo: "Es para mi equipo",
-  puntos: "Prueba, invita y redime",
+  puntos: "Gana puntos probando proyectos",
   plata: "Saber en qué se me va la plata",
   excel: "Ordenar un Excel",
   correo: "Poner al día mi correo",

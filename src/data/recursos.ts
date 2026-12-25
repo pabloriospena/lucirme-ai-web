@@ -485,7 +485,7 @@ export const RECURSOS: Recurso[] = [
     slug: "reunion-claridad",
     url: "/recursos/reunion-claridad",
     titulo: "De la reunión a decisiones claras",
-    descripcion: "Convierte una conversación larga en decisiones, responsables y próximos pasos con NotebookLM.",
+    descripcion: "Convierte una conversación larga en decisiones, responsables y próximos pasos con Gemini Notebook.",
     banda: "guias-herramientas",
     formato: "Herramienta",
     tema: "Estudiar e investigar con tus documentos",

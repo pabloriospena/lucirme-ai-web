@@ -1,5 +1,5 @@
 // Caminos según demanda, los otros veintiuno (growth, 23 dic 2026). Mismas reglas que caminos-demanda.ts.
-import { camino, premium, type CaminoNuevo, type PasoNuevo } from "./caminos-nuevos-base.ts";
+import { camino, gratisDeLaBase, premium, type CaminoNuevo, type PasoNuevo } from "./caminos-nuevos-base.ts";
 
 const BUSCAN = "Las IA que la gente está buscando";
 const CREAR = "Crear";
@@ -806,11 +806,7 @@ export const CAMINOS_DEMANDA_2: CaminoNuevo[] = [
         "Qué no abrir.",
         "Preguntarle a la IA sin pegar datos.",
       ]),
-      premium("Si ya caíste", "Qué hacer en la primera hora.", [
-        "A quién llamar.",
-        "Qué cambiar y qué guardar.",
-        "Dónde denunciar en tu país.",
-      ]),
+      gratisDeLaBase("Si ya caíste", "Qué hacer en la primera hora."),
     ],
   ),
   camino(

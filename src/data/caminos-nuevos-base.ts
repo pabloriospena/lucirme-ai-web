@@ -33,3 +33,6 @@ export const camino = (datos: Omit<CaminoNuevo, "pasos">, pasos: Omit<PasoNuevo,
 
 /** Paso de Premium: aquí solo va su adelanto. */
 export const premium = (titulo: string, lograr: string, adelanto: string[]) => ({ titulo, lograr, adelanto, soloPremium: true, secciones: [] as Seccion[] });
+
+/** Paso gratis que se abre a todos y cuyo texto vive en contenido_pago. No lleva aviso de Premium. */
+export const gratisDeLaBase = (titulo: string, lograr: string) => ({ titulo, lograr, textoEnBase: true, secciones: [] as Seccion[] });

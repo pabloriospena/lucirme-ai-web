@@ -101,7 +101,7 @@ export const PROMPTS: PromptItem[] = [
     cuando: "No alcanzas a leer todo",
     pegar: "El documento",
     recibes: "Cinco ideas, datos clave, vacíos y dónde verificarlos",
-    herramienta: "NotebookLM",
+    herramienta: "Gemini Notebook",
     titulo: "Sintetiza un documento largo",
     descripcion: "Saca lo esencial de un documento denso, con cada idea ubicada en el texto.",
     tema: "Estudiar e investigar con tus documentos",

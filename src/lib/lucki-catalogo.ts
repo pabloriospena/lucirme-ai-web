@@ -82,7 +82,9 @@ export function pasoDeCamino(direccion: string): PasoAbierto | undefined {
     const base = c.base ?? 1;
     const cuenta = contarPasos(c);
     const tarjetaPaso = (n: number, etiqueta: string, boton: string): Tarjeta => ({
-      titulo: `${c.titulo}, ${todos[n].titulo}`,
+      sobre: c.titulo,
+      titulo: todos[n].titulo,
+      leyenda: cuenta.premium && cuenta.total > cuenta.gratis ? "Las barras amarillas son de Premium." : undefined,
       url: todos[n].url,
       boton,
       etiqueta,

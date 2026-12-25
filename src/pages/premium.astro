@@ -15,7 +15,7 @@ import { idClerk, leerSesion, RUTA_ENTRAR } from "../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../lib/db.ts";
 import { formato, mesesCobrados } from "../lib/pagos-teams.ts";
 import {
-  enlacePolarPremium, leerPremium, MESES_PREMIUM, monedaDe, PRECIO_PREMIUM, textoPremium, tienePremium, valorPremium, wompiPremiumListo,
+  enlacePolarPremium, leerPremium, MESES_PREMIUM, monedaDe, PRECIO_PREMIUM, tienePremium, valorPremium, wompiPremiumListo,
 } from "../lib/premium.ts";
 
 const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"), Astro.url.searchParams.get("moneda"));
@@ -75,6 +75,7 @@ const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-bor
           <span class="text-[13px] font-bold text-v2-accion">Premium</span>
           <h1 id="t-premium" class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] md:text-[40px] md:tracking-[-1px]">Ábrelo todo con Premium</h1>
           <p class="text-lg text-v2-cuerpo">Todo el contenido de pago de los caminos, la sesión en vivo de cada semana y todas sus grabaciones.</p>
+          {primeraSesionPremium() && <p class="text-base font-semibold text-v2-texto">Al suscribirte abres de una vez los pasos Premium y los laboratorios. La primera sesión en vivo es el miércoles 13 de enero de 2027.</p>}
           <ul class="flex flex-col gap-2.5">
             {incluye.map((i) => (
               <li class="flex items-start gap-2.5 text-base leading-6">
@@ -146,6 +147,11 @@ const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-bor
         <section id="laboratorios" class={tarjeta} aria-labelledby="t-laboratorios">
           <h2 id="t-laboratorios" class="text-[22px] font-bold">Laboratorios con Premium</h2>
           <p class="text-v2-cuerpo">Pones tus datos y sales con algo tuyo. Lo básico es gratis con tu cuenta. Premium abre la parte avanzada.</p>
+          {hayLabsDeCamino() && (
+            <p class="rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4 text-v2-cuerpo">
+              Un ejemplo. En <a href="/laboratorios/camino/que-no-te-enganen" class="font-bold text-v2-accion underline">Cuatro mensajes</a>, el laboratorio de Que no te engañen con IA, practicas con material inventado, revisas la respuesta, la ajustas, la pones en aprietos y la repites con lo tuyo.
+            </p>
+          )}
           <ul class="grid gap-x-6 md:grid-cols-2">
             {laboratorios.map((l) => (
               <li class="border-t-[0.8px] border-v2-borde py-3">
@@ -181,7 +187,6 @@ const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-bor
           ))}
         </div>
       </section>
-      <p class="text-sm text-v2-suave">Precio en {moneda === "COP" ? "pesos colombianos" : "dólares"}: {textoPremium(moneda)}.</p>
     </main>
   </div>
 </LayoutV2>

@@ -116,7 +116,7 @@ const NUDGES: Record<string, Nudge> = {
   skills: { lleva: "una skill probada que otra persona puede usar", lab: "Tres visitas, un solo formato" },
   "agentes-desde-cero": { lleva: "un agente pequeño, probado con casos difíciles, que pide permiso cuando debe", lab: "No todo necesita un agente" },
   "como-funciona-la-ia": { lleva: "notar cuándo la IA se está inventando algo y leer un anuncio sin dejarte llevar", lab: "Tres experimentos" },
-  "que-no-te-enganen": { lleva: "mirar un mensaje sospechoso con método y saber qué hacer si ya caíste", lab: "Cuatro mensajes" },
+  "que-no-te-enganen": { lleva: "mirar un mensaje sospechoso con método", lab: "Cuatro mensajes" },
   "que-sabe-la-ia-de-ti": { lleva: "dejar conectado solo lo que usas y tener claro qué nunca pegas", lab: "Cuenta lo mismo sin decir quién eres" },
   "estudiar-para-un-examen": { lleva: "llegar al examen con lo que fallabas ya repasado", lab: "Que te pregunte" },
   "decisiones-diarias": { lleva: "decidir después de ver el argumento contrario, con la semana en una sola vista", lab: "Arreglar o comprar" },
@@ -134,4 +134,6 @@ export const nudgeDe = (camino: string) => {
 };
 
 /** Último paso gratis de un camino nuevo. */
-export const ultimoGratis = (pasos: { numero: number; soloPremium?: boolean }[]) => pasos.filter((p) => !p.soloPremium).at(-1)?.numero;
+export const ultimoGratis = (pasos: { numero: number; soloPremium?: boolean; textoEnBase?: boolean }[]) =>
+  // El paso de emergencia (texto en la base) no lleva invitación a Premium.
+  pasos.filter((p) => !p.soloPremium && !p.textoEnBase).at(-1)?.numero;

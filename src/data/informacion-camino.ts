@@ -68,9 +68,9 @@ export const PASOS_INFORMACION: PasoGuiadoDatos[] = [
     slug: "informacion-paso-6",
     titulo: "Tu radar semanal de información",
     lograr:
-      "Un cuaderno de NotebookLM con tus fuentes de la semana y una síntesis con lo nuevo, lo que se contradice y lo que te toca hacer.",
+      "Un cuaderno de Gemini Notebook con tus fuentes de la semana y una síntesis con lo nuevo, lo que se contradice y lo que te toca hacer.",
     porque:
-      "Juntas en un solo lugar lo que lees de tu tema cada semana y sales con una síntesis de una página, con fuentes, que puedes compartir con tu equipo. Toma 50 minutos la primera vez y 15 las siguientes. Necesitas una cuenta de Google, NotebookLM y, si quieres la versión con correo, Claude con el conector de Gmail.",
+      "Juntas en un solo lugar lo que lees de tu tema cada semana y sales con una síntesis de una página, con fuentes, que puedes compartir con tu equipo. Toma 50 minutos la primera vez y 15 las siguientes. Necesitas una cuenta de Google, Gemini Notebook y, si quieres la versión con correo, Claude con el conector de Gmail.",
     secciones: [
       {
         titulo: "Misión 1. Elige tu tema y tus fuentes",
@@ -80,7 +80,7 @@ export const PASOS_INFORMACION: PasoGuiadoDatos[] = [
       },
       {
         titulo: "Misión 2. Arma el cuaderno",
-        parrafos: ["Crea un cuaderno en NotebookLM con el nombre del tema y la fecha. Sube las fuentes. Pega este prompt."],
+        parrafos: ["Crea un cuaderno en Gemini Notebook con el nombre del tema y la fecha. Sube las fuentes. Pega este prompt."],
         prompt: {
           id: "n6-m2",
           texto:
@@ -115,7 +115,7 @@ export const PASOS_INFORMACION: PasoGuiadoDatos[] = [
       {
         titulo: "Antes de confiar",
         parrafos: [
-          "NotebookLM responde con lo que subiste. Si una fuente es mala, la síntesis también. Prefiere la fuente original a la noticia que la cita.",
+          "Gemini Notebook responde con lo que subiste. Si una fuente es mala, la síntesis también. Prefiere la fuente original a la noticia que la cita.",
         ],
       },
       {
@@ -124,7 +124,7 @@ export const PASOS_INFORMACION: PasoGuiadoDatos[] = [
       },
     ],
     ejemplo:
-      "Santiago trabaja en una cooperativa y sigue las noticias de pagos digitales. Sube siete fuentes. NotebookLM le muestra que dos artículos dan cifras distintas del mismo informe. Santiago abre el informe y usa la cifra original.",
+      "Santiago trabaja en una cooperativa y sigue las noticias de pagos digitales. Sube siete fuentes. Gemini Notebook le muestra que dos artículos dan cifras distintas del mismo informe. Santiago abre el informe y usa la cifra original.",
     comprobacion: "Abre dos citas y revisa que digan lo mismo que el resumen.",
   },
 ];

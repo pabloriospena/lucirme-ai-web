@@ -31,6 +31,10 @@ export const avanceDe = (p: Pasos, hechos = 0, texto?: string): Avance => {
 };
 
 export interface Tarjeta {
+  // Línea sobre el título, por ejemplo el nombre del camino.
+  sobre?: string;
+  // Qué significan las barras de otro color.
+  leyenda?: string;
   titulo: string;
   url: string;
   boton: string;

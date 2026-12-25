@@ -379,7 +379,7 @@ const datosCliente = {
               {p.clave === "autonomo" || p.clave === "asincrono" ? (
                 <div class="mt-auto flex flex-col gap-1">
                   <p class="text-[28px] font-extrabold leading-tight text-v2-texto"><span data-precio-plan={p.clave}>{formato(PRECIO_PLAN[p.clave as "autonomo" | "asincrono"][moneda], moneda)}</span> <span class="text-sm font-semibold text-v2-cuerpo">al mes</span></p>
-                  <p class="text-sm leading-6 text-v2-cuerpo" data-precio-nota={p.clave}>{moneda === "COP" ? (p.clave === "asincrono" ? "En pesos con Wompi, por adelantado desde 3 meses. 12 meses al precio de 10." : "En pesos con Wompi, por adelantado 1, 3 o 12 meses. 12 meses al precio de 10.") : "En dólares con Polar, cada mes."}</p>
+                  <p class="text-sm leading-6 text-v2-cuerpo" data-precio-nota={p.clave}>{moneda === "COP" ? (p.clave === "asincrono" ? "En pesos con Wompi, por adelantado desde 3 meses. 12 meses al precio de 10." : "En pesos con Wompi, por adelantado 1, 3 o 12 meses. 12 meses al precio de 10.") : p.clave === "asincrono" ? "En dólares con Polar, cada mes. Compromiso de 3 meses." : "En dólares con Polar, cada mes."}</p>
                 </div>
               ) : (
                 <p class="mt-auto text-sm leading-6 text-v2-cuerpo">El valor depende de tu equipo y del ritmo que quieran. Lo cuadramos en una conversación.</p>
@@ -764,7 +764,8 @@ const datosCliente = {
       const fmt = (v: number) => (moneda === "COP" ? `${new Intl.NumberFormat("es-CO").format(v)} COP` : `${v} USD`);
       $$("[data-precio-plan]").forEach((el) => { el.textContent = fmt(planes[el.dataset.precioPlan!][moneda] + extraMes); });
       if (moneda === "USD") $$("[data-precio-nota]").forEach((el) => {
-        el.textContent = n > 10 ? "En dólares con Polar, cada mes. Para más de 10 personas lo armamos contigo." : "En dólares con Polar, cada mes.";
+        const base = el.dataset.precioNota === "asincrono" ? "En dólares con Polar, cada mes. Compromiso de 3 meses." : "En dólares con Polar, cada mes.";
+        el.textContent = n > 10 ? `${base} Para más de 10 personas lo armamos contigo.` : base;
       });
     });
 

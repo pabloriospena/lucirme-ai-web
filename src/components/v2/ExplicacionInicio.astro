@@ -5,12 +5,10 @@
 import { PRECIO_PREMIUM } from "../../lib/premium.ts";
 import { formato } from "../../lib/pagos-teams.ts";
 import { claseAbierta } from "../../data/clase-abierta.ts";
-import { primeraSesionPremium } from "../../data/sesion-premium.ts";
 import { PREGUNTA_PAGAR_IA } from "../../data/pregunta-ia.ts";
 import FormularioClaseCorreo from "./FormularioClaseCorreo.astro";
 
 const clase = claseAbierta();
-const estreno = primeraSesionPremium();
 const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
 const pasos = [
   { t: "Eliges qué resolver", d: "Respondes cinco preguntas y te mostramos por dónde empezar." },
@@ -78,7 +76,7 @@ const evento = (b: string) => `if (window.posthog) { window.posthog.capture('cta
     <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">{clase ? "Próxima sesión gratis en vivo" : "Sesiones en vivo"}</span>
     <h2 id="t-proxima-sesion" class={h2}>{clase ? clase.titulo : "Aprende en vivo con Pablo"}</h2>
     <p class="text-base leading-6 text-v2-cuerpo">
-      {clase ? `${clase.cuando} Ven con una tarea que repites cada semana.` : "Clases cortas para aplicar IA a tu trabajo. En vivo son gratis."} Las sesiones Premium son todos los miércoles a las 7 p. m. hora de Colombia.{estreno && ` ${estreno}`}
+      {clase ? `${clase.cuando} Ven con una tarea que repites cada semana.` : "Clases cortas para aplicar IA a tu trabajo. En vivo son gratis."}
     </p>
     <div class="w-full max-w-[460px]">
       <FormularioClaseCorreo id="inicio-clase" lugar="inicio-debajo-del-chat" estatico />

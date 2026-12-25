@@ -102,7 +102,7 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
   const cierre = yaPregunto(historial) ? "\n\nYa hiciste tu pregunta. Ahora recomienda, no preguntes más." : "";
   // Si escribe desde un paso, se le dice al modelo en cuál está. Sale del catálogo, no de lo que mande el navegador.
   const abierto = typeof datos?.paso === "string" ? pasoDeCamino(datos.paso) : undefined;
-  const donde = abierto ? `\n\nLa persona está ahora en este paso. ${abierto.actual.titulo}.` : "";
+  const donde = abierto ? `\n\nLa persona está ahora en este paso. ${abierto.camino}, ${abierto.actual.titulo}.` : "";
 
   const pedir = (conJson: boolean) =>
     fetch("https://api.groq.com/openai/v1/chat/completions", {

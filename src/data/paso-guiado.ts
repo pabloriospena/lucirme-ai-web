@@ -30,6 +30,8 @@ export interface PasoGuiadoDatos {
   laboratorio?: string;
   /** Paso que solo abre Premium. */
   soloPremium?: boolean;
+  /** Paso gratis cuyo texto vive en la base (contenido_pago). */
+  textoEnBase?: boolean;
   /** Lo que ve quien no tiene Premium, en vez del texto del paso, que vive en la base. */
   adelanto?: string[];
 }
