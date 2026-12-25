@@ -1,18 +1,20 @@
-// Caminos patrocinados (db/039). La marca envía la solicitud sin pagar, quien administra la acepta y Wompi confirma el
-// pago. Las microSaaS propias no se cobran. Mientras dure su semana, el camino se abre gratis. Cobro solo con Wompi:
-// Polar no permite vender patrocinios. Recibe la conexión para poder probarse con una base local.
+// Caminos patrocinados (db/039 y db/040). La marca llena el formulario y paga; Wompi confirma y la semana queda suya sin
+// revisión previa. Quien administra puede bajarlo y devolver el pago. Las microSaaS propias no se cobran. Mientras dure
+// su semana, el camino se abre gratis. Cobro solo con Wompi: Polar no permite vender patrocinios. Recibe la conexión
+// para poder probarse con una base local.
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "./cuenta-datos.ts";
 import { hoyColombia } from "./avance.ts";
 import { esHttps } from "./preguntas.ts";
 import { enVistaPrevia } from "../data/en-venta.ts";
 import {
-  finDeSemana, PATROCINIO_CAMINO, PUNTOS_EXTRA_PATROCINIO, semanasDisponibles, sumarDias, type Marca,
+  finDeSemana, PATROCINIO_CAMINO, PUNTOS_EXTRA_PATROCINIO, semanasDisponibles, sumarDias, textoSemana, type Marca,
 } from "../data/patrocinio-camino.ts";
 
 export interface Patrocinio extends Marca {
   id: string; camino: string; semana: string; estado: "recibida" | "aceptada" | "descartada"; montoCop: number;
-  pagado: boolean; anulado: boolean; contacto: string; correo: string; informe: string;
+  pagado: boolean; anulado: boolean; bajado: boolean; devuelto: boolean; pagoId: string; contacto: string; correo: string;
+  informe: string;
 }
 export type Errores = Record<string, string>;
 
@@ -25,7 +27,8 @@ export const hayPatrociniosCamino = async (db: Db) =>
 const aPatrocinio = (f: Record<string, any>): Patrocinio => ({
   id: f.id, camino: f.camino, semana: f.semana, estado: f.estado, propia: f.propia, marca: f.marca, frase: f.frase, enlace: f.enlace,
   contacto: f.contacto ?? "", correo: f.correo ?? "", montoCop: Number(f.monto_cop), pagado: Boolean(f.pagado_at),
-  anulado: Boolean(f.anulado_at), informe: f.informe,
+  anulado: Boolean(f.anulado_at), bajado: Boolean(f.bajado_at), devuelto: Boolean(f.devuelto_at),
+  pagoId: String(f.pago_id ?? "").replace(/^wompi:/, ""), informe: f.informe,
 });
 
 /** Todo lo que no está descartado, lo más nuevo primero. */
@@ -33,7 +36,7 @@ const todos = async (db: Db): Promise<Patrocinio[]> => {
   if (!(await hayPatrociniosCamino(db))) return [];
   const filas = await db`
     select id, camino, to_char(semana, 'YYYY-MM-DD') as semana, estado, propia, marca, frase, enlace, contacto, correo,
-      monto_cop, pagado_at, anulado_at, informe
+      monto_cop, pagado_at, anulado_at, bajado_at, devuelto_at, pago_id, informe
     from patrocinios_camino where estado <> 'descartada' order by created_at desc limit 200`;
   return filas.map(aPatrocinio);
 };
@@ -47,7 +50,7 @@ export const recientes = async (db: Db, hoy = hoyColombia()): Promise<Patrocinio
   if (!(await hayPatrociniosCamino(db))) return [];
   const filas = await db`
     select id, camino, to_char(semana, 'YYYY-MM-DD') as semana, estado, propia, marca, frase, enlace, contacto, correo,
-      monto_cop, pagado_at, anulado_at, informe
+      monto_cop, pagado_at, anulado_at, bajado_at, devuelto_at, pago_id, informe
     from patrocinios_camino
     where estado = 'aceptada' and anulado_at is null and (propia or pagado_at is not null)
       and semana between ${sumarDias(hoy, -13)}::date and ${hoy}::date
@@ -84,7 +87,8 @@ export const leerSolicitudCamino = (f: Campos, caminos: string[], hoy = hoyColom
   if (!esHttps(datos.enlace)) errores.enlace = "El enlace debe empezar por https.";
   if (!datos.contacto) errores.contacto = "Escribe tu nombre.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.correo)) errores.correo = "Escribe un correo válido.";
-  if (f.get("autorizo") === null) errores.autorizo = "Marca la casilla para enviar tu solicitud.";
+  if (f.get("autorizo") === null) errores.autorizo = "Marca la casilla para continuar.";
+  if (f.get("condiciones") === null) errores.condiciones = "Acepta las condiciones para continuar.";
   return { datos, errores, bien: Object.keys(errores).length === 0 };
 };
 export type DatosSolicitud = ReturnType<typeof leerSolicitudCamino>["datos"];
@@ -99,20 +103,17 @@ export const guardarSolicitudCamino = async (db: Db, d: DatosSolicitud) =>
 
 const OCUPADA = "Ese camino ya tiene patrocinador esa semana.";
 
-/** Aparta la semana. Devuelve el motivo si no se puede. */
-export const aceptarSolicitud = async (db: Db, id: string): Promise<string> => {
-  if (!ES_UUID.test(id)) return "Esa solicitud no existe.";
-  try {
-    const filas = await db`update patrocinios_camino set estado = 'aceptada', updated_at = now()
-      where id = ${id} and estado = 'recibida' returning id`;
-    return filas.length ? "" : "Esa solicitud ya se atendió.";
-  } catch (e) {
-    if (String((e as Error).message).includes("patrocinios_camino_semana")) return OCUPADA;
-    throw e;
-  }
-};
+/** El freno: quita un patrocinio pagado y libera la semana. La devolución del dinero se hace a mano en Wompi. */
+export const bajarCamino = async (db: Db, id: string) =>
+  ES_UUID.test(id) && (await db`update patrocinios_camino set anulado_at = now(), bajado_at = now(), updated_at = now()
+    where id = ${id} and estado = 'aceptada' and not propia and pagado_at is not null and anulado_at is null returning id`).length > 0;
 
-/** Descarta una solicitud, o cancela un patrocinio que todavía no está pagado o es propio. */
+/** Se anota cuando el dinero ya volvió a la marca: de un patrocinio bajado o de un pago que llegó sin semana libre. */
+export const marcarDevuelto = async (db: Db, id: string) =>
+  ES_UUID.test(id) && (await db`update patrocinios_camino set devuelto_at = now(), updated_at = now()
+    where id = ${id} and pagado_at is not null and devuelto_at is null and (bajado_at is not null or estado = 'recibida') returning id`).length > 0;
+
+/** Descarta una solicitud sin pagar, o cancela un patrocinio propio. Uno pagado se baja con bajarCamino. */
 export const descartarCamino = async (db: Db, id: string) =>
   ES_UUID.test(id) && (await db`update patrocinios_camino set estado = 'descartada', updated_at = now()
     where id = ${id} and estado <> 'descartada' and pagado_at is null returning id`).length > 0;
@@ -166,24 +167,72 @@ export const urlPagoCamino = (p: { id: string; montoCop: number; correo: string 
   return u.href;
 };
 
-/** Aviso de Wompi ya autenticado. Un pago aprobado por el valor exacto confirma la semana; si se anula, se libera. */
-export const aplicarPagoCamino = async (db: Db, t: any): Promise<string> => {
+export interface ResultadoPago {
+  estado: "referencia-ajena" | "sin-tabla" | "sin-cambio" | "sin-aprobar" | "monto-distinto" | "anulado" | "pagado" |
+    "sin-cupo" | "pago-repetido";
+  /** La solicitud, cuando hay que avisar: se pagó, se pagó sin semana libre o se pagó dos veces. */
+  solicitud?: Patrocinio;
+}
+
+/**
+ * Aviso de Wompi ya autenticado. Un pago aprobado por el valor exacto aparta la semana sin revisión previa. Si la semana
+ * ya no se puede dar (otra marca la tiene, ya pasó o la solicitud se descartó), el pago queda anotado para devolverlo.
+ * Si Wompi anula la transacción, la semana se libera.
+ */
+export const aplicarPagoCamino = async (db: Db, t: any, hoy = hoyColombia()): Promise<ResultadoPago> => {
   const id = REFERENCIA.exec(String(t?.reference ?? ""))?.[1];
-  if (!id) return "referencia-ajena";
-  if (!(await hayPatrociniosCamino(db))) return "sin-tabla";
+  if (!id) return { estado: "referencia-ajena" };
+  if (!(await hayPatrociniosCamino(db))) return { estado: "sin-tabla" };
   const pago = `wompi:${String(t?.id ?? "")}`;
   if (t?.status === "VOIDED") {
-    const filas = await db`update patrocinios_camino set anulado_at = now(), updated_at = now()
-      where id = ${id} and pago_id = ${pago} and anulado_at is null returning id`;
-    return filas.length ? "anulado" : "sin-cambio";
+    const filas = await db`update patrocinios_camino set anulado_at = coalesce(anulado_at, now()), devuelto_at = now(), updated_at = now()
+      where id = ${id} and pago_id = ${pago} and devuelto_at is null returning id`;
+    return { estado: filas.length ? "anulado" : "sin-cambio" };
   }
-  if (t?.status !== "APPROVED") return "sin-aprobar";
+  if (t?.status !== "APPROVED") return { estado: "sin-aprobar" };
   const centavos = Number(t?.amount_in_cents);
-  if (t?.currency !== "COP" || !Number.isSafeInteger(centavos)) return "monto-distinto";
-  const filas = await db`update patrocinios_camino set pago_id = ${pago}, pagado_at = now(), updated_at = now()
-    where id = ${id} and estado = 'aceptada' and not propia and pago_id is null and monto_cop::bigint * 100 = ${centavos}::bigint
-    returning id`;
-  return filas.length ? "pagado" : "sin-cambio";
+  if (t?.currency !== "COP" || !Number.isSafeInteger(centavos)) return { estado: "monto-distinto" };
+  const avisar = async (estado: ResultadoPago["estado"]) => ({ estado, solicitud: await patrocinioPorId(db, id) });
+  const [s] = await db`select estado, pago_id, propia, monto_cop, to_char(semana, 'YYYY-MM-DD') as semana
+    from patrocinios_camino where id = ${id}`;
+  if (!s || s.propia || Number(s.monto_cop) * 100 !== centavos) return { estado: "sin-cambio" };
+  if (s.pago_id) return s.pago_id === pago ? { estado: "sin-cambio" } : avisar("pago-repetido");
+  // Queda en 'recibida' con el pago anotado: el panel la muestra para devolver.
+  const sinCupo = async () => {
+    const filas = await db`update patrocinios_camino set estado = 'recibida', pago_id = ${pago}, pagado_at = now(), updated_at = now()
+      where id = ${id} and pago_id is null returning id`;
+    return filas.length ? avisar("sin-cupo") : { estado: "sin-cambio" as const };
+  };
+  if (s.estado === "descartada" || finDeSemana(String(s.semana)) < hoy) return sinCupo();
+  try {
+    const filas = await db`update patrocinios_camino set estado = 'aceptada', pago_id = ${pago}, pagado_at = now(), updated_at = now()
+      where id = ${id} and pago_id is null returning id`;
+    return filas.length ? avisar("pagado") : { estado: "sin-cambio" };
+  } catch (e) {
+    if (!String((e as Error).message).includes("patrocinios_camino_semana")) throw e;
+    return sinCupo();
+  }
+};
+
+/** El correo para quien administra cuando entra un pago de un camino. Es el aviso para usar el freno. */
+export const avisoDePago = (r: ResultadoPago, titulo: string, transaccion: string) => {
+  const p = r.solicitud;
+  if (!p) return null;
+  const base = `${titulo}. ${textoSemana(p.semana)}.`;
+  const de = (asunto: string, titular: string, detalle: string) => ({ clase: "camino" as const, marca: p.marca, asunto, titular, detalle });
+  if (r.estado === "pagado") {
+    return de(`Patrocinio pagado: ${p.marca}`, "Pagaron un patrocinio y sale sin revisión.",
+      `${base} Si no lo quieres, bájalo en el panel y devuelve el pago.`);
+  }
+  if (r.estado === "sin-cupo") {
+    return de(`Devuelve un pago: ${p.marca}`, "Pagaron un patrocinio que no puede salir.",
+      `${base} La semana ya no estaba disponible. Devuelve el pago de la transacción ${transaccion}.`);
+  }
+  if (r.estado === "pago-repetido") {
+    return de(`Pago repetido: ${p.marca}`, "Pagaron dos veces el mismo patrocinio.",
+      `${base} Devuelve el segundo pago, transacción ${transaccion}.`);
+  }
+  return null;
 };
 
 // ---- Cifras del informe ----

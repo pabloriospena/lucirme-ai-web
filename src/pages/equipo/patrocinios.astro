@@ -1,11 +1,11 @@
 ---
-// Caminos patrocinados: aprobar solicitudes, copiar el enlace de pago y poner las microSaaS propias. Solo para quien
-// administra. ?muestra=si enseña ejemplos en vista previa, sin leer ni guardar.
+// Caminos patrocinados: ver quién pagó, bajar un patrocinio (el freno), anotar devoluciones y poner las microSaaS
+// propias. Solo para quien administra. ?muestra=si enseña ejemplos en vista previa, sin leer ni guardar.
 import LayoutEquipo from "../../layouts/LayoutEquipo.astro";
 import { enVistaPrevia } from "../../data/en-venta.ts";
 import { nuevosVisibles } from "../../data/caminos-nuevos.ts";
 import {
-  PATROCINIO_CAMINO, PROPIAS, RUTA_INFORME_CAMINO, RUTA_PAGAR_CAMINO, semanasDisponibles, textoSemana,
+  diaLargo, finDeSemana, PATROCINIO_CAMINO, PROPIAS, RUTA_INFORME_CAMINO, semanasDisponibles, textoSemana,
 } from "../../data/patrocinio-camino.ts";
 import { hoyColombia } from "../../lib/avance.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
@@ -13,7 +13,7 @@ import { esAdmin } from "../../lib/portal.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
 import { enPesos } from "../../lib/patrocinios.ts";
 import {
-  aceptarSolicitud, crearPropia, descartarCamino, hayPatrociniosCamino, listarPatrocinios, type Patrocinio,
+  bajarCamino, crearPropia, descartarCamino, hayPatrociniosCamino, listarPatrocinios, marcarDevuelto, type Patrocinio,
 } from "../../lib/patrocinio-camino.ts";
 import { clasePastilla, enlace, secundario, seccion, titulo } from "../../lib/portal-vista.ts";
 
@@ -25,10 +25,14 @@ let lista: Patrocinio[] = [];
 let listo = true;
 let fallo = "";
 if (muestra) {
-  const base = { estado: "aceptada", anulado: false, contacto: "Persona de ejemplo", correo: "marca@ejemplo.com", informe: "ejemplo" } as const;
+  const base = {
+    estado: "aceptada", anulado: false, bajado: false, devuelto: false, pagoId: "ejemplo-123", contacto: "Persona de ejemplo",
+    correo: "marca@ejemplo.com", informe: "ejemplo",
+  } as const;
   lista = [
-    { ...base, id: "e1", estado: "recibida", camino: "tus-cifras", semana: semanas[1], propia: false, marca: "Marca de ejemplo", frase: "Lleva tus cuentas sin hojas sueltas.", enlace: "https://ejemplo.co", montoCop: PATROCINIO_CAMINO.montoCop, pagado: false },
-    { ...base, id: "ejemplo", camino: "reuniones", semana: semanas[0], propia: false, marca: "Tienda de ejemplo", frase: "Agenda sin vueltas.", enlace: "https://ejemplo.co", montoCop: PATROCINIO_CAMINO.montoCop, pagado: false },
+    { ...base, id: "ejemplo", camino: "reuniones", semana: semanas[0], propia: false, marca: "Tienda de ejemplo", frase: "Agenda sin vueltas.", enlace: "https://ejemplo.co", montoCop: PATROCINIO_CAMINO.montoCop, pagado: true },
+    { ...base, id: "e2", camino: "tus-cifras", semana: semanas[1], propia: false, marca: "Marca quitada de ejemplo", frase: "Lleva tus cuentas sin hojas sueltas.", enlace: "https://ejemplo.co", montoCop: PATROCINIO_CAMINO.montoCop, pagado: true, anulado: true, bajado: true },
+    { ...base, id: "e1", estado: "recibida", camino: "tus-cifras", semana: semanas[2], propia: false, marca: "Marca de ejemplo", frase: "Frase de ejemplo.", enlace: "https://ejemplo.co", montoCop: PATROCINIO_CAMINO.montoCop, pagado: false, pagoId: "" },
     { ...base, id: "e3", ...PROPIAS["consulta-a-propuesta"], camino: "consulta-a-propuesta", semana: semanas[0], montoCop: 0, pagado: false },
   ];
 } else {
@@ -42,16 +46,28 @@ if (muestra) {
     const f = await Astro.request.formData();
     const accion = String(f.get("accion") ?? "");
     const id = String(f.get("id") ?? "");
-    if (accion === "aceptar") fallo = await aceptarSolicitud(db, id);
+    if (accion === "bajar") await bajarCamino(db, id);
+    else if (accion === "devuelto") await marcarDevuelto(db, id);
     else if (accion === "descartar") await descartarCamino(db, id);
     else if (accion === "propia") fallo = await crearPropia(db, f, caminos.map((c) => c.slug));
     if (!fallo) return Astro.redirect("/equipo/patrocinios", 303);
   }
   lista = await listarPatrocinios(db);
 }
-const textoEstado = (p: Patrocinio) =>
-  p.anulado ? "Pago anulado" : p.estado === "recibida" ? "Por revisar" : p.propia ? "Propia" : p.pagado ? "Pagado" : "Falta el pago";
-const completa = (ruta: string) => new URL(ruta, Astro.url.origin).href;
+const hoy = hoyColombia();
+/** Hay plata de la marca que todavía no volvió. */
+const porDevolver = (p: Patrocinio) => p.pagado && !p.devuelto && (p.bajado || p.estado === "recibida");
+const terminado = (p: Patrocinio) => finDeSemana(p.semana) < hoy;
+const enPie = (p: Patrocinio) => p.estado === "aceptada" && !p.anulado && !p.propia && p.pagado;
+const textoEstado = (p: Patrocinio) => {
+  if (porDevolver(p)) return p.bajado ? "Bajado, falta devolver" : "Pagado sin semana, falta devolver";
+  if (p.devuelto) return "Devuelto";
+  if (p.anulado) return "Pago anulado";
+  if (p.propia) return "Propia";
+  if (!p.pagado) return "Sin pagar";
+  if (terminado(p)) return "Terminado";
+  return p.semana <= hoy ? "Publicado" : `Sale el ${diaLargo(p.semana)}`;
+};
 const campo = "min-h-11 w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-base text-v2-texto";
 const etiqueta = "flex flex-col gap-1 text-sm font-semibold";
 ---
@@ -66,26 +82,39 @@ const etiqueta = "flex flex-col gap-1 text-sm font-semibold";
     <section class={seccion}>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-bold">{p.marca}</h2>
-        <span class={clasePastilla(p.pagado || p.propia ? "En curso" : "")}>{textoEstado(p)}</span>
+        <span class={clasePastilla(enPie(p) || (p.propia && !p.anulado) ? "En curso" : "")}>{textoEstado(p)}</span>
       </div>
       <p class="text-sm text-v2-cuerpo">{nombre(p.camino)}. {textoSemana(p.semana)}. {p.propia ? "Sin cobro." : `${enPesos(p.montoCop)}.`}</p>
       <p class="text-sm text-v2-cuerpo">{p.frase}</p>
       <p class="break-all text-sm text-v2-cuerpo">{p.enlace}</p>
       {!p.propia && <p class="break-words text-sm text-v2-suave">{p.contacto}, {p.correo}.</p>}
-      {p.estado === "aceptada" && !p.propia && !p.pagado && !p.anulado && (
-        <Fragment>
-          <p class="text-sm text-v2-cuerpo">Envíale este enlace para pagar.</p>
-          <a href={`${RUTA_PAGAR_CAMINO}/${p.id}`} class={`${enlace} break-all`}>{completa(`${RUTA_PAGAR_CAMINO}/${p.id}`)}</a>
-        </Fragment>
-      )}
       {p.estado === "aceptada" && (
         <a href={`${RUTA_INFORME_CAMINO}/${p.informe}`} class={enlace}>Informe de la marca</a>
       )}
-      {!p.pagado && (
+      {porDevolver(p) && (
+        <div class="flex flex-col gap-2">
+          <p class="break-all text-sm text-v2-cuerpo">Devuelve {enPesos(p.montoCop)}. Transacción de Wompi {p.pagoId}.</p>
+          <p class="text-sm text-v2-cuerpo">Con tarjeta, anúlala en el detalle de la transacción en Wompi; si no deja, pide la reversión a soporte de Wompi. Con Nequi o PSE, transfiere tú la plata a la marca.</p>
+          <form method="post">
+            <input type="hidden" name="id" value={p.id} />
+            <button type="submit" name="accion" value="devuelto" class={secundario} disabled={muestra}>Ya devolví la plata</button>
+          </form>
+        </div>
+      )}
+      {enPie(p) && !terminado(p) && (
+        <details>
+          <summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-bold text-v2-error">Bajar este patrocinio</summary>
+          <form method="post" class="flex flex-col gap-2 pt-2">
+            <input type="hidden" name="id" value={p.id} />
+            <p class="text-sm text-v2-cuerpo">Deja de verse de inmediato, la semana queda libre y tienes que devolver {enPesos(p.montoCop)}.</p>
+            <button type="submit" name="accion" value="bajar" class={`${secundario} self-start`} disabled={muestra}>Sí, bajarlo</button>
+          </form>
+        </details>
+      )}
+      {!p.pagado && !p.anulado && (
         <form method="post" class="flex flex-wrap gap-3">
           <input type="hidden" name="id" value={p.id} />
-          {p.estado === "recibida" && <button type="submit" name="accion" value="aceptar" class={secundario} disabled={muestra}>Aceptar y apartar la semana</button>}
-          <button type="submit" name="accion" value="descartar" class={secundario} disabled={muestra}>{p.estado === "recibida" ? "Descartar" : "Cancelar"}</button>
+          <button type="submit" name="accion" value="descartar" class={secundario} disabled={muestra}>{p.propia ? "Cancelar" : "Descartar"}</button>
         </form>
       )}
     </section>
