@@ -5,7 +5,7 @@ import { leerSesion } from "../../lib/cuenta-v2.ts";
 import { avanceEnLuckiActivo, preguntaPorSuAvance, respuestaDeAvance } from "../../lib/lucki-avance.ts";
 import { catalogoLucki, pasoDeCamino } from "../../lib/lucki-catalogo.ts";
 import {
-  SISTEMA_GUIA, catalogoParaModelo, esPreguntaDeLaboratorios, leerRespuestaModelo, respuestaLaboratorios, tarjetaDe, yaPregunto,
+  SISTEMA_GUIA, catalogoParaModelo, esPreguntaDeLaboratorios, leerRespuestaModelo, respuestaLaboratorios, sinTema, tarjetaDe, yaPregunto,
 } from "../../lib/lucki.ts";
 import { anotarSinRespuesta } from "../../lib/lucki-sin-respuesta.ts";
 import { siguientePaso, hayProgreso } from "../../lib/cuenta-v2.ts";
@@ -152,8 +152,10 @@ export const POST: APIRoute = async ({ request, clientAddress, locals }) => {
           .map((e) => ({ titulo: e.t.titulo.replace(/^Prompt: /, ""), url: e.t.url }))
           .filter((f) => !vistas.has(f.url) && vistas.add(f.url))
           .slice(0, 2);
-    await anotarSinRespuesta(leida.tema);
-    return json({ respuesta: puntuar(respuesta), fuentes, recomendacion: leida.recomendacion ? tarjetaDe(leida.recomendacion) : undefined });
+    const anotado = await anotarSinRespuesta(leida.tema);
+    // Si no hay nada que ofrecer sobre el tema, se dice claro y no se sigue preguntando por él.
+    const nada = Boolean(leida.tema) && !leida.recomendacion && !fuentes.length;
+    return json({ respuesta: nada ? sinTema(anotado) : puntuar(respuesta), fuentes, recomendacion: leida.recomendacion ? tarjetaDe(leida.recomendacion) : undefined });
   } catch (e) {
     console.error("chat:", e);
     return json({ error: "No pude responder ahora. Intenta de nuevo en un momento." }, 502);
