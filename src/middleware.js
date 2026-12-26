@@ -9,6 +9,7 @@ import { COOKIE_INTERNO, COOKIE_REGISTRO, visita } from "./lib/visita.ts";
 import { COOKIE_CORREOS, aceptarCorreosAlRegistrarse } from "./lib/casilla-registro.ts";
 import { personaDe } from "./lib/cuenta-peticion.ts";
 import { usuarioId } from "./lib/progreso-db.ts";
+import { anotarApertura } from "./lib/recursos-aperturas.ts";
 
 // Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
 // porque en Vercel el middleware responde 404 cuando la ruta no existe.
@@ -184,4 +185,14 @@ const atender = (context, next) => {
   return withRobotsHeader(pathname, () => clerk(context, next));
 };
 
-export const onRequest = (context, next) => visita.run(datosDeVisita(context), () => atender(context, next));
+// Lo más abierto de /recursos: se anota después de armar la página. Las prerenderizadas no tienen petición que mirar.
+const atenderYContar = async (context, next) => {
+  const respuesta = await atender(context, next);
+  if (respuesta && !context.isPrerendered) {
+    const ip = (context.request.headers.get("x-forwarded-for") || "anon").split(",")[0].trim();
+    await anotarApertura(context.request, respuesta.status, visita.getStore()?.interno === true, ip);
+  }
+  return respuesta;
+};
+
+export const onRequest = (context, next) => visita.run(datosDeVisita(context), () => atenderYContar(context, next));
