@@ -3,6 +3,7 @@
 // Wompi o con puntos y lo descarga. Sin intervención de nadie. Los archivos se leen en memoria y no se guardan.
 // Todo se arma en el servidor. Antes de pagar, la parte pagada no llega al navegador.
 import CasillaAutorizacion from "../../components/v2/CasillaAutorizacion.astro";
+import CompartirComparativo from "../../components/v2/CompartirComparativo.astro";
 import ResultadoComparativo from "../../components/v2/ResultadoComparativo.astro";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { verificarPagoServicio, hayCobroServicio, PRECIOS_SERVICIO } from "../../lib/autoservicio/cobro.ts";
@@ -136,6 +137,9 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
         <ResultadoComparativo parcial datos={vistaParcial(pruebaSinCuenta)} />
         <p class="pt-2 text-sm font-semibold text-v2-suave">Y después de pagar se ve así.</p>
         <ResultadoComparativo datos={pruebaSinCuenta} />
+        <div class="flex flex-wrap items-center gap-3">
+          <CompartirComparativo datos={pruebaSinCuenta} titulo={compra || pruebaSinCuenta.proveedores.join(", ")} />
+        </div>
       </section>
     )}
 
@@ -145,7 +149,10 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
         {fila.desbloqueado_por ? (
           <>
             <ResultadoComparativo datos={fila.resultado as Comparativo} />
-            <a href={`/api/comparador/excel?c=${fila.id}`} class={`${primario} self-start`}>Descargar en Excel</a>
+            <div class="flex flex-wrap items-center gap-3">
+              <a href={`/api/comparador/excel?c=${fila.id}`} class={primario}>Descargar en Excel</a>
+              <CompartirComparativo datos={fila.resultado as Comparativo} titulo={String(fila.titulo)} />
+            </div>
           </>
         ) : (
           <>

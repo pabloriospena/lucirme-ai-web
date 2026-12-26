@@ -210,3 +210,26 @@ export const vistaParcial = (c: Comparativo): VistaParcial => ({
   alertas: c.alertas.length,
   primeraAlerta: c.alertas[0]?.titulo ?? null,
 });
+
+/** Resumen en texto plano para enviar por WhatsApp o correo. Sale del dispositivo de la persona, sin enlaces a su comparativo. */
+export const textoParaCompartir = (c: Comparativo, titulo: string) => {
+  const totales = c.filas.find((f) => f.concepto === "Total de la compra")?.valores ?? [];
+  return [
+    `Comparativo de cotizaciones: ${titulo}`,
+    c.resumen,
+    ["Totales", ...c.proveedores.map((p, i) => `- ${p}: ${totales[i] ?? NO_INDICA}`)].join("\n"),
+    c.alertas.length ? ["Para revisar antes de decidir", ...c.alertas.map((a) => `- ${a.titulo}`)].join("\n") : "",
+    c.avisos.join("\n"),
+    "Hecho con el comparador de LuciRMe AI: https://lucirme.com/comparador-proveedores",
+  ].filter(Boolean).join("\n\n");
+};
+
+/** Enlaces que abren WhatsApp o el correo con el resumen ya escrito. La persona elige a quién. */
+export const enlacesParaCompartir = (c: Comparativo, titulo: string) => {
+  const texto = textoParaCompartir(c, titulo);
+  const asunto = `Comparativo de cotizaciones: ${titulo.slice(0, 80)}`;
+  return {
+    whatsapp: `https://wa.me/?text=${encodeURIComponent(texto)}`,
+    correo: `mailto:?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(texto.replace(/\n/g, "\r\n"))}`,
+  };
+};

@@ -6,7 +6,7 @@ import { jsPDF } from "jspdf";
 import { Document, Packer, Paragraph } from "docx";
 import * as XLSX from "xlsx";
 import { ErrorLectura, leerArchivos, sinTexto } from "../src/lib/comparador/archivos.ts";
-import { armarComparativo, vistaParcial } from "../src/lib/comparador/comparativo.ts";
+import { armarComparativo, enlacesParaCompartir, vistaParcial } from "../src/lib/comparador/comparativo.ts";
 import { compararCotizaciones } from "../src/lib/comparador/lector.ts";
 
 const pdf = (lineas) => {
@@ -93,4 +93,16 @@ test("sin llave de IA responde con un mensaje que se puede mostrar", async () =>
     if (antes.g) process.env.GEMINI_API_KEY = antes.g;
     if (antes.q) process.env.GROQ_API_KEY = antes.q;
   }
+});
+
+test("arma el resumen para enviar por WhatsApp o correo con los totales y lo que hay que revisar", async () => {
+  const c = armarComparativo(leido, await leerArchivos(await tres()));
+  const { whatsapp, correo } = enlacesParaCompartir(c, "1.000 cajas & cintas");
+  const texto = new URL(whatsapp).searchParams.get("text");
+  assert.match(texto, /^Comparativo de cotizaciones: 1\.000 cajas & cintas\n/);
+  assert.ok(texto.includes(c.resumen));
+  assert.match(texto, /- Cajas Andinas: \$ 2\.679\.000\n- Empaques Sol: \$ 2\.450\.000\n- Carton Norte: \$ 2\.200\.000, falta sumar lo que no indica/);
+  assert.match(texto, /- Piden todo por adelantado/);
+  assert.ok(correo.startsWith("mailto:?subject=Comparativo%20de%20cotizaciones%3A%201.000%20cajas%20%26%20cintas&body="));
+  assert.equal(decodeURIComponent(correo.split("&body=")[1]), texto.replace(/\n/g, "\r\n"));
 });
