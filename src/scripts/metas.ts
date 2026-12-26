@@ -615,11 +615,32 @@ function elegirRituales(): Hijo[] {
   ];
 }
 
-function compartirRituales() {
+/** El enlace que viaja con la imagen abre directo los rituales. */
+const SITIO_RITUALES = "https://lucirme.com/metas/mi-ano?v=rituales";
+
+function hojaRituales() {
   hoja(
     h("h2", { style: "margin-top:0" }, "Compartir en mi estado"),
-    panelCompartir(() => historiaRituales(R), "mis-rituales.png", "Imagen de mis rituales de fin de año", textoRituales(R), "rituales"),
+    panelCompartir(() => historiaRituales(R), "mis-rituales.png", "Imagen de mis rituales de fin de año", textoRituales(R), "rituales", SITIO_RITUALES),
     h("div", { style: "margin-top:10px" }, btn("Cerrar", cerrarHoja)));
+}
+
+/** La imagen como archivo, sin esperas, porque el celular solo abre el menú de compartir justo al tocar. */
+function archivoRituales() {
+  const [, datos] = historiaRituales(R).toDataURL("image/png").split(",");
+  return new File([Uint8Array.from(atob(datos), (c) => c.charCodeAt(0))], "mis-rituales.png", { type: "image/png" });
+}
+
+/** Un toque abre el menú del celular con la imagen. Donde no se puede, sale la hoja con las otras opciones. */
+async function compartirRituales() {
+  try {
+    const files = [archivoRituales()];
+    if (!navigator.canShare?.({ files })) return hojaRituales();
+    await navigator.share({ files, text: `${textoRituales(R)} ${SITIO_RITUALES}` });
+    medir("metas_compartida", { que: "rituales", red: "menu" });
+  } catch (e) {
+    if ((e as Error).name !== "AbortError") hojaRituales();
+  }
 }
 
 /** El aviso del 31, en el calendario de la persona. */
@@ -636,6 +657,8 @@ function avisoRituales() {
 
 function rituales(): Hijo[] {
   if (!R.length || eligiendo) return elegirRituales();
+  // Para que la imagen salga con su letra y su logo al primer toque.
+  void listas();
   const n = hechos(R);
   return [
     link("Volver", salirDeRituales),
@@ -643,13 +666,15 @@ function rituales(): Hijo[] {
     tarjeta("deep", null, h("div", { class: "row between" },
       h("div", null, h("h3", { role: "status" }, comoVanRituales(R)), h("p", { style: "margin:0;font-size:14px" }, "Disponible hasta el 5 de enero.")),
       anillo(n / R.length, 96, "#FBBF24", String(n), `de ${R.length}`, "rgba(255,255,255,.18)"))),
+    h("div", { style: "margin-bottom:14px" }, btn("Compartir mis rituales", compartirRituales, "main")),
     h("div", { class: "stack" }, R.map((r) => h("button", { type: "button", class: "opt ritual", style: "--c:#0F766E", "aria-pressed": String(r.hecho), onclick: () => {
       r.hecho = !r.hecho;
       guardarRituales();
       pintar();
     } }, textoDeRitual(r, enCatalogo(r.id), r.hecho), h("span", { class: "mark" }, chulo())))),
     h("div", { class: "stack", style: "margin-top:20px" },
-      btn("Compartir en mi estado", compartirRituales, "main"),
+      btn("Compartir mis rituales", compartirRituales, "main"),
+      link("Ver otras formas de compartir", hojaRituales),
       hoy() <= EL_31 ? btn("Recordármelo el 31", avisoRituales) : null,
       btn("Cambiar mi lista", () => { eligiendo = R.map((r) => ({ ...r })); pintar(); })),
     h("p", { class: "muted", style: "text-align:center" }, "Tu lista se guarda en este navegador."),
@@ -901,10 +926,9 @@ async function copiar(texto: string, nota: HTMLElement) {
 }
 
 /** En el celular, el menú de compartir adjunta la imagen. */
-function panelCompartir(dibujar: () => HTMLCanvasElement, nombre: string, alt: string, texto: string, que: string) {
+function panelCompartir(dibujar: () => HTMLCanvasElement, nombre: string, alt: string, texto: string, que: string, sitio = "https://lucirme.com/metas") {
   const imagen = bloqueImagen(dibujar, nombre, alt);
   const nota = h("p", { class: "muted", role: "status" });
-  const sitio = "https://lucirme.com/metas";
   const u = encodeURIComponent(sitio);
   const red = (etiqueta: string, href: string) => {
     const a = enlace(etiqueta, href, "btn small", true);
