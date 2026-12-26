@@ -355,3 +355,17 @@ test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () =>
   assert.ok(ics.includes("DESCRIPTION:Comer las doce uvas\\, Bailar."));
   assert.deepEqual(misRituales("x"), []);
 });
+
+test("reporte de un problema, con lo mínimo y sin correo inventado", async () => {
+  const { leerReporte, enviarReporte } = await import("../src/lib/metas/reporte.ts");
+  assert.deepEqual(leerReporte({ texto: " " }), { falta: "texto" });
+  assert.deepEqual(leerReporte({ texto: "No abre", correo: "nada" }), { falta: "correo" });
+  const r = leerReporte({ texto: "No abre la foto", pantalla: "Cargar foto", metas: ["x"] });
+  assert.deepEqual(r, { texto: "No abre la foto", correo: "", pantalla: "Cargar foto" });
+  let cuerpo = "";
+  assert.equal(await enviarReporte("https://hook", r, async (_u, o) => { cuerpo = o.body; return new Response("ok"); }, new Date("2026-12-26T15:00:00Z")), true);
+  assert.ok(cuerpo.startsWith('{"tipo":"reporte_problema"'));
+  assert.ok(cuerpo.includes("26 de diciembre de 2026"));
+  assert.equal(await enviarReporte("https://hook", r, async () => new Response("no", { status: 500 })), false);
+  assert.equal(await enviarReporte("https://hook", r, async () => { throw new Error("red"); }), false);
+});

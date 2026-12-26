@@ -1208,6 +1208,40 @@ function pantallaImportar() {
   ];
 }
 
+// ---------- reportar un problema ----------
+const PANTALLA_DICE: Partial<Record<Vista, string>> = { nueva: "Crear", cantidad: "Cantidad", recordar: "Recordatorio", inicio: "Hoy", detalle: "Detalle", diplomas: "Diplomas", compartir: "Compartir", planes: "Planes", regalo: "Regalo", plan: "Mi plan", canjear: "Canjear código", foto: "Cargar foto", revisar: "Revisar foto", rituales: "Rituales" };
+
+function hojaReporte(pantalla: string) {
+  const nota = h("p", { class: "muted", role: "alert" });
+  const que = h("textarea", { id: "reporte", rows: "4", maxlength: "1000" }) as HTMLTextAreaElement;
+  const correo = h("input", { type: "email", id: "reporte-correo", maxlength: "120", autocomplete: "email" }) as HTMLInputElement;
+  const trampa = h("input", { type: "text", name: "sitio", tabindex: "-1", autocomplete: "off", "aria-hidden": "true", style: "position:absolute;left:-9999px" }) as HTMLInputElement;
+  const enviar = btn("Enviar reporte", async () => {
+    if (que.value.trim().length < 3) { nota.textContent = "Escribe qué pasó para enviarlo."; return que.focus(); }
+    if (correo.value.trim() && !/^\S+@\S+\.\S+$/.test(correo.value.trim())) { nota.textContent = "Revisa tu correo."; return correo.focus(); }
+    enviar.disabled = true;
+    nota.textContent = "Enviando tu reporte.";
+    const r = await fetch("/api/metas/reportar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: que.value, correo: correo.value, pantalla, sitio: trampa.value }) }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok || !d?.ok) { enviar.disabled = false; nota.textContent = d?.error || "No pudimos enviarlo. Intenta de nuevo."; return; }
+    medir("metas_reporte", { pantalla });
+    hoja(
+      h("h2", { style: "margin-top:0" }, "Gracias. Recibimos tu reporte."),
+      d.simulado ? h("p", null, "En la vista previa no se envía el correo.") : correo.value.trim() ? h("p", null, "Si hace falta, te escribimos a ese correo.") : null,
+      btn("Cerrar", cerrarHoja, "main"));
+  }, "main") as HTMLButtonElement;
+  hoja(
+    h("h2", { style: "margin-top:0" }, "Reportar un problema"),
+    h("label", { class: "campo", for: "reporte" }, "¿Qué pasó?"), que,
+    h("label", { class: "campo", for: "reporte-correo" }, "Tu correo, si quieres respuesta"), correo,
+    trampa, nota,
+    h("div", { class: "stack", style: "margin-top:14px" }, enviar, btn("Cancelar", cerrarHoja)));
+  que.focus({ preventScroll: true });
+}
+
+const pieReporte = () => (U.vista === "cargando" ? null : h("p", { style: "text-align:center;margin-top:24px" },
+  link("Reportar un problema", () => hojaReporte(PANTALLA_DICE[U.vista] ?? U.vista))));
+
 // ---------- pintar ----------
 const PANTALLAS: Record<Vista, () => Hijo[]> = {
   cargando: () => [h("p", { class: "muted", role: "status" }, "Cargando tus metas")],
@@ -1222,7 +1256,7 @@ function pintar() {
   if (U.vista === "plan" && !S.plan) U.vista = "planes";
   if (U.vista === "revisar" && !F.length) U.vista = "foto";
   if (U.vista === "rituales" && !hayRituales(hoy())) U.vista = S.items.length ? "inicio" : "nueva";
-  app.replaceChildren(...(PANTALLAS[U.vista]() as any[]).flat(Infinity).filter(Boolean));
+  app.replaceChildren(...([PANTALLAS[U.vista](), pieReporte()] as any[]).flat(Infinity).filter(Boolean));
   const pestanas: [Vista, string][] = [["inicio", "Hoy"], ["diplomas", "Diplomas"], ["compartir", "Compartir"]];
   barra.hidden = !pestanas.some(([v]) => v === U.vista);
   barra.replaceChildren(h("div", null, pestanas.map(([v, l]) => h("button", { type: "button", "aria-current": U.vista === v ? "page" : null, onclick: () => ir(v, v === "compartir" ? { compartirId: "" } : {}) }, l))));
@@ -1258,6 +1292,10 @@ async function arrancar() {
   U.nombre = S.nombre;
   if (vista === "importar") U.vista = "importar";
   pintar();
+  if (new URLSearchParams(location.search).get("reportar") === "1") {
+    history.replaceState(history.state, "", direccion(U.vista));
+    hojaReporte("Portada");
+  }
   if (S.items.length) regreso();
 }
 arrancar();
