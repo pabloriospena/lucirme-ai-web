@@ -97,10 +97,10 @@ export const POLAR_METAS: Record<ClavePlan, { producto: string; enlace: string }
 export const planDePolar = (productoId: string) =>
   (Object.keys(POLAR_METAS) as ClavePlan[]).find((k) => POLAR_METAS[k].producto === productoId);
 
-/** La cuenta viaja en reference_id, que Polar guarda con la orden. Solo compras para uno mismo. */
-export const urlCobroPolarMetas = (p: { plan: ClavePlan; usuarioId: string; email: string }) => {
+/** La cuenta, y si es un regalo, viajan en reference_id, que Polar copia a la orden. */
+export const urlCobroPolarMetas = (p: { plan: ClavePlan; regalo: boolean; usuarioId: string; email: string }) => {
   const u = new URL(POLAR_METAS[p.plan].enlace);
-  u.searchParams.set("reference_id", `mt_${p.plan}_yo_${p.usuarioId.replaceAll("-", "")}_${randomBytes(4).toString("hex")}`);
+  u.searchParams.set("reference_id", `mt_${p.plan}_${p.regalo ? "regalo" : "yo"}_${p.usuarioId.replaceAll("-", "")}_${randomBytes(4).toString("hex")}`);
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) u.searchParams.set("customer_email", p.email);
   return u.href;
 };
@@ -117,14 +117,15 @@ export const aplicarPagoPolarMetas = async (
   const transaccion = `polar_${e.transaccion}`;
   if (e.tipo === "revertida") {
     await db`update metas_pases set estado = 'revertida' where transaccion = ${transaccion}`;
-    return { estado: "revertido", plan, regalo: false };
+    return { estado: "revertido", plan };
   }
   const m = REFERENCIA.exec(referencia);
+  const regalo = m?.[2] === "regalo";
   let usuarioId: string | null = m ? conGuiones(m[3]) : null;
   if (usuarioId && !(await db`select 1 from usuarios where id = ${usuarioId}`).length) usuarioId = null;
   usuarioId ??= (await db`select id from usuarios where lower(email) = ${e.email} limit 1`)[0]?.id ?? null;
-  const nuevo = await abrirPase(db, { transaccion, usuarioId, correo: e.email, plan, centavos: PLANES[plan].usd * 100, regalo: false });
-  return { estado: nuevo ? "aplicado" : "repetido", usuarioId: usuarioId ?? undefined, plan, regalo: false };
+  const nuevo = await abrirPase(db, { transaccion, usuarioId, correo: e.email, plan, centavos: PLANES[plan].usd * 100, regalo });
+  return { estado: nuevo ? "aplicado" : "repetido", usuarioId: usuarioId ?? undefined, plan, regalo };
 };
 
 /** Pregunta a Wompi por una transacción al volver del checkout, por si el aviso no ha llegado. */

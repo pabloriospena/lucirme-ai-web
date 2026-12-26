@@ -337,7 +337,9 @@ test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () =>
   assert.equal(hayRituales("2026-12-26"), true);
   assert.equal(hayRituales("2027-01-05"), true);
   assert.equal(hayRituales("2027-01-06"), false);
-  assert.equal(RITUALES.length, 14);
+  assert.equal(RITUALES.length, 25);
+  assert.equal(RITUALES.filter((r) => r.espiritual).length, 13);
+  for (const id of ["uvas", "sahumerio", "incienso", "vela", "bano", "sal"]) assert.ok(RITUALES.find((r) => r.id === id)?.cuidado, id);
   assert.equal(new Set(RITUALES.map((r) => r.id)).size, RITUALES.length);
   const lista = misRituales([{ id: "uvas", nombre: "Comer las doce uvas", hecho: true }, { id: "x", nombre: "comer las doce uvas" }, { id: "", nombre: "Sin id" }, { id: "mio-1", nombre: "  Bailar  " }, null]);
   assert.deepEqual(lista, [{ id: "uvas", nombre: "Comer las doce uvas", hecho: true }, { id: "mio-1", nombre: "Bailar", hecho: false }]);
@@ -354,12 +356,26 @@ test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () =>
   assert.deepEqual(misRituales("x"), []);
 });
 
+test("reporte de un problema, con lo mínimo y sin correo inventado", async () => {
+  const { leerReporte, enviarReporte } = await import("../src/lib/metas/reporte.ts");
+  assert.deepEqual(leerReporte({ texto: " " }), { falta: "texto" });
+  assert.deepEqual(leerReporte({ texto: "No abre", correo: "nada" }), { falta: "correo" });
+  const r = leerReporte({ texto: "No abre la foto", pantalla: "Cargar foto", metas: ["x"] });
+  assert.deepEqual(r, { texto: "No abre la foto", correo: "", pantalla: "Cargar foto" });
+  let cuerpo = "";
+  assert.equal(await enviarReporte("https://hook", r, async (_u, o) => { cuerpo = o.body; return new Response("ok"); }, new Date("2026-12-26T15:00:00Z")), true);
+  assert.ok(cuerpo.startsWith('{"tipo":"reporte_problema"'));
+  assert.ok(cuerpo.includes("26 de diciembre de 2026"));
+  assert.equal(await enviarReporte("https://hook", r, async () => new Response("no", { status: 500 })), false);
+  assert.equal(await enviarReporte("https://hook", r, async () => { throw new Error("red"); }), false);
+});
+
 test("pago en dólares con Polar, una sola vez, por la cuenta o por el correo", async () => {
   const { db, usuario } = await base();
   const ana = await usuario("ana");
   const { aplicarPagoPolarMetas, POLAR_METAS, urlCobroPolarMetas, planDePolar } = await import("../src/lib/metas/cobro.ts");
   assert.deepEqual(Object.values(PLANES).map((p) => p.usd), [9, 14, 19]);
-  const url = new URL(urlCobroPolarMetas({ plan: "familia", usuarioId: ana, email: "ana@correo.co" }));
+  const url = new URL(urlCobroPolarMetas({ plan: "familia", regalo: false, usuarioId: ana, email: "ana@correo.co" }));
   assert.equal(url.origin, "https://buy.polar.sh");
   assert.equal(url.searchParams.get("customer_email"), "ana@correo.co");
   const referencia = url.searchParams.get("reference_id");
@@ -383,4 +399,23 @@ test("pago en dólares con Polar, una sola vez, por la cuenta o por el correo", 
   const nueva = await usuario("nueva");
   await reclamar(db, nueva, ["nueva@correo.co"], HOY);
   assert.equal((await leerEstado(db, nueva, HOY)).plan.id, "personal");
+});
+
+test("un regalo pagado en dólares deja un código para quien paga, sin darle el plan", async () => {
+  const { db, usuario } = await base();
+  const ana = await usuario("ana");
+  const beto = await usuario("beto");
+  const { aplicarPagoPolarMetas, POLAR_METAS, urlCobroPolarMetas } = await import("../src/lib/metas/cobro.ts");
+  const referencia = new URL(urlCobroPolarMetas({ plan: "personal", regalo: true, usuarioId: ana, email: "ana@correo.co" })).searchParams.get("reference_id");
+  assert.match(referencia, /^mt_personal_regalo_/);
+  const pago = { tipo: "aprobada", transaccion: "orden-r1", productoId: POLAR_METAS.personal.producto, email: "ana@correo.co" };
+  const r = await aplicarPagoPolarMetas(db, pago, referencia);
+  assert.deepEqual([r.estado, r.regalo, r.usuarioId], ["aplicado", true, ana]);
+  const deAna = await leerEstado(db, ana, HOY);
+  assert.equal(deAna.plan, null);
+  assert.equal(deAna.regalos.length, 1);
+  assert.ok((await canjear(db, beto, deAna.regalos[0].codigo, HOY)).ok);
+  assert.equal((await leerEstado(db, beto, HOY)).plan.id, "personal");
+  await aplicarPagoPolarMetas(db, { ...pago, tipo: "revertida" });
+  assert.equal((await leerEstado(db, beto, HOY)).plan, null);
 });

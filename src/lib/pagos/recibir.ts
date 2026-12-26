@@ -61,7 +61,7 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
     const pago = polar.leer(cuerpo);
     if (pago && planDePolar(pago.productoId)) {
       const r = await aplicarPagoPolarMetas(sql(), pago, String((cuerpo as any)?.data?.metadata?.reference_id ?? ""));
-      if (r.usuarioId && r.estado === "aplicado") await capturar("metas_pago", r.usuarioId, { plan: r.plan, regalo: false, moneda: "usd" });
+      if (r.usuarioId && r.estado === "aplicado") await capturar("metas_pago", r.usuarioId, { plan: r.plan, regalo: r.regalo, moneda: "usd" });
       return json({ ok: true, metas: r.estado });
     }
   }
