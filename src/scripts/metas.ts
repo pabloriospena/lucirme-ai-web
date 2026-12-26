@@ -606,13 +606,20 @@ function elegirRituales(): Hijo[] {
     pintar();
   }, "main") as HTMLButtonElement;
   seguir.disabled = !e.length;
+  const propios = e.filter((r) => !enCatalogo(r.id));
+  const irA = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
   return [
     link("Volver", () => (R.length ? (eligiendo = null, pintar()) : salirDeRituales())),
     h("h1", null, "¿Qué rituales vas a hacer este fin de año?"),
     h("p", null, "Marca los que quieras y añade los tuyos. Esta sección está disponible hasta el 5 de enero."),
-    h("div", { class: "stack" },
-      RITUALES.map((r) => opcion(r.id, r.nombre)),
-      e.filter((r) => !enCatalogo(r.id)).map((r) => opcion(r.id, r.nombre))),
+    h("div", { class: "row", style: "margin-bottom:8px" },
+      chip("Espirituales", false, () => irA("espirituales")),
+      chip("Añadir uno mío", false, () => { irA("otro-ritual"); otro.focus({ preventScroll: true }); })),
+    h("h2", null, "De siempre"),
+    h("div", { class: "stack" }, RITUALES.filter((r) => !r.espiritual).map((r) => opcion(r.id, r.nombre))),
+    h("h2", { id: "espirituales" }, "Espirituales"),
+    h("div", { class: "stack" }, RITUALES.filter((r) => r.espiritual).map((r) => opcion(r.id, r.nombre))),
+    propios.length ? [h("h2", null, "Los tuyos"), h("div", { class: "stack" }, propios.map((r) => opcion(r.id, r.nombre)))] : null,
     h("label", { class: "campo", for: "otro-ritual" }, "Añade uno tuyo"),
     otro,
     h("div", { style: "margin-top:12px" }, btn("Añadir", agregar, "small")),

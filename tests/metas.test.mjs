@@ -337,7 +337,9 @@ test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () =>
   assert.equal(hayRituales("2026-12-26"), true);
   assert.equal(hayRituales("2027-01-05"), true);
   assert.equal(hayRituales("2027-01-06"), false);
-  assert.equal(RITUALES.length, 14);
+  assert.equal(RITUALES.length, 25);
+  assert.equal(RITUALES.filter((r) => r.espiritual).length, 13);
+  for (const id of ["uvas", "sahumerio", "incienso", "vela", "bano", "sal"]) assert.ok(RITUALES.find((r) => r.id === id)?.cuidado, id);
   assert.equal(new Set(RITUALES.map((r) => r.id)).size, RITUALES.length);
   const lista = misRituales([{ id: "uvas", nombre: "Comer las doce uvas", hecho: true }, { id: "x", nombre: "comer las doce uvas" }, { id: "", nombre: "Sin id" }, { id: "mio-1", nombre: "  Bailar  " }, null]);
   assert.deepEqual(lista, [{ id: "uvas", nombre: "Comer las doce uvas", hecho: true }, { id: "mio-1", nombre: "Bailar", hecho: false }]);
