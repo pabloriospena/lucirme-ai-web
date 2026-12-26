@@ -31,6 +31,8 @@ let aceptaRegalo = false;
 let aceptaFoto = false;
 let leyendo = false;
 let guardandoFoto = false;
+/** Lo que falló al leer la última foto. Queda en pantalla hasta intentar otra. */
+let problemaFoto = "";
 /** Los tipos marcados en el primer paso. */
 let E: ClaveTipo[] = [];
 /** Lo leído de la foto que todavía no se guarda. */
@@ -435,6 +437,7 @@ async function reducir(archivo: File): Promise<Blob> {
 async function cargarFoto(archivo: File) {
   if (leyendo) return;
   leyendo = true;
+  problemaFoto = "";
   pintar();
   let problema = "";
   try {
@@ -454,6 +457,7 @@ async function cargarFoto(archivo: File) {
     problema = e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos leer la foto. Revisa tu conexión.";
   }
   leyendo = false;
+  problemaFoto = problema;
   if (problema) { pintar(); toast(problema); }
   else if (U.vista === "foto") ir("revisar");
   else pintar();
@@ -477,8 +481,9 @@ function pantallaFoto() {
         h("input", { type: "checkbox", id: "acepta-foto", checked: aceptaFoto, onchange: (e: Event) => { aceptaFoto = (e.target as HTMLInputElement).checked; } }),
         h("span", null, raiz.dataset.foto!, " ", enlace("Política de privacidad", "/privacidad", "", true), ".")),
       entrada,
+      problemaFoto && !leyendo ? h("p", { class: "aviso", role: "alert", style: "margin-top:16px" }, problemaFoto) : null,
       h("div", { style: "margin-top:20px" }, leyendo
-        ? h("p", { class: "aviso", role: "status" }, "Leyendo tu foto. Puede tardar unos segundos.")
+        ? h("p", { class: "aviso", role: "status" }, "Leyendo tu foto. Puede tardar hasta un minuto, no cierres esta pantalla.")
         : btn("Tomar o elegir la foto", () => (aceptaFoto ? entrada.click() : toast("Marca la casilla para leer tu foto.")), "main")),
     ],
   ];

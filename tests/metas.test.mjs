@@ -216,6 +216,37 @@ test("lo leído de una foto queda en la forma de la app, sin repetidos ni frases
   assert.equal(await leerFoto(new Uint8Array([0xff, 0xd8, 0xff]), "image/jpeg", async () => ({ ok: false, status: 500 })), null);
 });
 
+test("si el primer modelo de la foto se demora, se le pide al segundo sin esperar a que falle", async () => {
+  const { leerFoto } = await import("../src/lib/metas/foto.ts");
+  const foto = new Uint8Array([0xff, 0xd8, 0xff]);
+  const bien = { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "pensando", thought: true }, { text: '{"items":[{"texto":"Leer 12 libros","clase":"meta","tipo":"leer","cantidad":12}]}' }] } }] }) };
+  const pedidos = [];
+  const lento = (url, o) => {
+    pedidos.push({ url: String(url), cuerpo: JSON.parse(o.body), corte: o.signal });
+    if (!String(url).includes("lite")) return new Promise((_, mal) => o.signal.addEventListener("abort", () => mal(new Error("cortado"))));
+    return Promise.resolve(bien);
+  };
+  assert.equal((await leerFoto(foto, "image/jpeg", lento, 20))[0].titulo, "Leer 12 libros");
+  assert.equal(pedidos.length, 2);
+  assert.equal(pedidos[0].corte.aborted, true);
+  assert.deepEqual(pedidos[0].cuerpo.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+  assert.equal("temperature" in pedidos[0].cuerpo.generationConfig, false);
+  // Si responde a tiempo, no se pide dos veces.
+  let veces = 0;
+  await leerFoto(foto, "image/jpeg", async () => { veces++; return bien; }, 20);
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(veces, 1);
+  // Un modelo que no acepta el ajuste de pensar poco responde sin él.
+  const sinAjuste = [];
+  const r = await leerFoto(foto, "image/jpeg", async (_, o) => {
+    const g = JSON.parse(o.body).generationConfig;
+    sinAjuste.push("thinkingConfig" in g);
+    return g.thinkingConfig ? { ok: false, status: 400 } : bien;
+  }, 5000);
+  assert.equal(r.length, 1);
+  assert.deepEqual(sinAjuste, [true, false]);
+});
+
 test("la cortesía queda en Familia para su correo verificado, una sola vez", async () => {
   const { db } = await base();
   const { reclamar, paseDe } = await import("../src/lib/metas/datos.ts");
