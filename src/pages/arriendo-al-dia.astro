@@ -3,7 +3,7 @@
 // indexar y fuera del menú y del sitemap. Precio aprobado el 24 dic 2026. El ejemplo es inventado y lo dice en la página.
 import ResultadoArriendo from "../components/v2/ResultadoArriendo.astro";
 import LayoutV2 from "../layouts/LayoutV2.astro";
-import { PRECIOS_SERVICIO } from "../lib/autoservicio/cobro.ts";
+import { GRATIS_ARRIENDO, PRECIOS_SERVICIO } from "../lib/autoservicio/cobro.ts";
 import { PUNTOS_ARRIENDO } from "../lib/arriendo-canje.ts";
 import { hoyBogota, sumarMeses, type Contrato } from "../lib/arriendo/contrato.ts";
 import { leerSesion } from "../lib/cuenta-v2.ts";
@@ -40,15 +40,15 @@ const ejemplo: Contrato = {
 
 const pasos = [
   ["Subes el contrato que ya firmaste", "Un PDF, un Word o fotos de cada página. No tienes que digitar nada."],
-  ["Ves una parte gratis", "Aparecen las partes, el canon, cuándo termina el periodo y cuántos puntos conviene revisar."],
-  ["Lo abres y te queda listo", "La fecha límite para avisar, el reajuste, la carta para descargar y los recordatorios para tu calendario."],
+  ["Ves el resultado completo", `La fecha límite para avisar, el reajuste, las cláusulas por revisar y la carta. Tus primeros ${GRATIS_ARRIENDO} contratos son gratis.`],
+  ["Lo guardas y lo compartes", "Guarda el resumen en tu Drive, envía las fechas por WhatsApp o correo y ponlas en tu calendario."],
 ];
 
 const preguntas = [
   ["¿Para quién es?", "Para quienes arriendan una o varias viviendas por su cuenta en Colombia, sin inmobiliaria, o le llevan el arriendo a un familiar."],
   ["¿Sirve para locales u oficinas?", "No por ahora. Tienen reglas distintas y solo leemos contratos de vivienda."],
-  ["¿Cuánto vale?", `Cada contrato completo vale ${PRECIO}. Primero ves una parte gratis y decides si lo abres.`],
-  ["¿Puedo pagar con puntos?", `Sí, con ${PUNTOS} puntos de tu cuenta. ${condicionInvitados(PUNTOS_ARRIENDO)}`],
+  ["¿Cuánto vale?", `Con tu cuenta, los primeros ${GRATIS_ARRIENDO} contratos son gratis. Desde el siguiente, cada contrato completo vale ${PRECIO}: primero ves una parte y decides si lo abres.`],
+  ["¿Puedo pagar con puntos?", `Sí, después de los gratis, con ${PUNTOS} puntos de tu cuenta por contrato. ${condicionInvitados(PUNTOS_ARRIENDO)}`],
   ["¿Quién lee el contrato?", "Una herramienta de inteligencia artificial saca los datos y las fechas se calculan con ellos. Puede equivocarse al leer, así que compara contra tu contrato. Puedes corregir las fechas y el canon."],
   ["¿Qué pasa con mi contrato?", "El archivo se lee y no se guarda. Guardamos en tu cuenta los datos que salen de él, como nombres, dirección, canon y fechas, y puedes borrarlos cuando quieras."],
   ["¿Es asesoría legal?", "No. Te ordena las fechas y te muestra qué dice la ley sobre puntos comunes. Si hay un conflicto o quieres terminar un contrato, habla con un abogado."],
@@ -76,7 +76,7 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
         <a href={CREAR} class={primario}>Subir mi contrato</a>
         <a href="#ejemplo" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion underline underline-offset-4">Ver un ejemplo</a>
       </div>
-      <p class="text-sm leading-5 text-v2-cuerpo">Ves una parte gratis. El resultado completo vale {PRECIO} o {PUNTOS} puntos por contrato.</p>
+      <p class="text-sm leading-5 text-v2-cuerpo">Tus primeros {GRATIS_ARRIENDO} contratos son gratis. Después, {PRECIO} o {PUNTOS} puntos por contrato.</p>
     </header>
 
     <section aria-labelledby="t-como" class="flex flex-col gap-4">

@@ -240,6 +240,15 @@ export const vistaParcial = (c: Contrato, hoy = hoyBogota()): VistaParcial => {
   };
 };
 
+/** El mensaje corto para WhatsApp o correo. Sin nombres de las partes: solo la vivienda y las fechas. */
+export const resumenFechas = (c: Contrato, f: Fechas) => [
+  `Arriendo${c.direccion ? ` de ${c.direccion}` : ""}`,
+  `Fecha límite para avisar que no sigue: ${fechaLarga(f.proximoLimite)} (para que no se prorrogue después del ${fechaLarga(f.proximoVence)}).`,
+  `Próximo reajuste del canon: ${fechaLarga(f.reajuste.fecha)}${f.reajuste.aplica !== null
+    ? `, hasta ${porciento(f.reajuste.aplica)}${f.reajuste.nuevo !== null ? ` (de ${pesos(f.reajuste.base!)} a ${pesos(f.reajuste.nuevo)})` : ""}`
+    : `. El tope es el IPC de ${f.reajuste.anioIpc}, que se publica en enero de ${f.reajuste.anioIpc + 1}`}.`,
+].join("\n");
+
 // ---------- Lo que la IA devuelve y lo que la persona corrige ----------
 const texto = (v: unknown, max = 160) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const limpio = (v: unknown, max = 160) => {

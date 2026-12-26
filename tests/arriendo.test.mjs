@@ -2,8 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { jsPDF } from "jspdf";
-import { calcular, calendario, cartaReajuste, corregir, normalizarContrato, puntosARevisar, salidas, sinDatos, sumarMeses, vistaParcial } from "../src/lib/arriendo/contrato.ts";
+import { calcular, calendario, cartaReajuste, corregir, normalizarContrato, puntosARevisar, resumenFechas, salidas, sinDatos, sumarMeses, vistaParcial } from "../src/lib/arriendo/contrato.ts";
 import { abrirContrato, leerContrato } from "../src/lib/arriendo/lector.ts";
+import { resumenPdf } from "../src/lib/arriendo/pdf.ts";
 import { cartaWord } from "../src/lib/arriendo/word.ts";
 import { PRECIOS_SERVICIO } from "../src/lib/autoservicio/cobro.ts";
 import { ErrorLectura } from "../src/lib/comparador/archivos.ts";
@@ -114,4 +115,13 @@ test("lee un PDF con la IA simulada y rechaza lo que no es vivienda", async () =
 
 test("el precio propuesto va fijo en el cobro", () => {
   assert.deepEqual(PRECIOS_SERVICIO.arriendo, { uno: 1_990_000 });
+});
+
+test("compartir: el mensaje no lleva nombres y el PDF se arma", () => {
+  const c = normalizarContrato(leido(), paginas);
+  const f = calcular(c, HOY);
+  const m = resumenFechas(c, f);
+  assert.ok(m.includes("31 de diciembre de 2026") && m.includes("Apartamento 301"));
+  assert.equal(/Ana|Luis/.test(m), false);
+  assert.equal(resumenPdf(c, f, HOY).subarray(0, 5).toString(), "%PDF-");
 });

@@ -2,8 +2,9 @@
 // Resultado de Arriendo al Día. Con `parcial` es lo que se ve antes de pagar, y lo demás no llega al navegador.
 import {
   calcular, calendario, cartaReajuste, diasEntre, fechaLarga, hoyBogota, pesos, porciento, puntosARevisar, salidas,
-  vistaParcial, type Contrato,
+  resumenFechas, vistaParcial, type Contrato,
 } from "../../lib/arriendo/contrato.ts";
+import { resumenPdf } from "../../lib/arriendo/pdf.ts";
 import { cartaWord } from "../../lib/arriendo/word.ts";
 
 interface Props { contrato: Contrato; parcial?: boolean; hoy?: string }
@@ -15,6 +16,10 @@ const carta = f ? cartaReajuste(c, f, hoy) : null;
 const word = carta ? `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${(await cartaWord(carta)).toString("base64")}` : "";
 const ics = f ? `data:text/calendar;charset=utf-8,${encodeURIComponent(calendario(c, f, hoy))}` : "";
 const faltanDias = f ? diasEntre(hoy, f.proximoLimite) : 0;
+const pdf = f ? `data:application/pdf;base64,${resumenPdf(c, f, hoy).toString("base64")}` : "";
+const mensaje = f ? resumenFechas(c, f) : "";
+const whatsapp = `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
+const correo = `mailto:?subject=${encodeURIComponent("Fechas del contrato de arriendo")}&body=${encodeURIComponent(mensaje)}`;
 
 const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
 const h3 = "text-lg font-bold text-v2-texto";
@@ -103,8 +108,41 @@ const datos = [
         </div>
         <p class="text-sm leading-5 text-v2-cuerpo">Envíala por correo certificado, o por el medio de notificación que diga tu contrato, y guarda la constancia.</p>
       </section>
+
+      {/* ph-no-capture: los enlaces llevan datos del contrato y no deben quedar en la medición. */}
+      <section class="ph-no-capture flex flex-col gap-3" data-compartir>
+        <h3 class={h3}>Guárdalo o compártelo</h3>
+        <div class="flex flex-wrap gap-3">
+          <button type="button" class={secundario} data-drive>Guardar en Drive</button>
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" class={secundario}>Enviar por WhatsApp</a>
+          <a href={correo} class={secundario}>Enviar por correo</a>
+          <a href={pdf} download="resumen-arriendo.pdf" class={secundario} data-pdf>Descargar en PDF</a>
+        </div>
+        <p class="text-sm leading-5 text-v2-cuerpo">WhatsApp y correo abren un mensaje con las fechas, que revisas antes de enviar. Para el resumen completo, usa el PDF. En el celular, Guardar en Drive abre las opciones para compartir: elige Drive.</p>
+        <p class="hidden text-sm font-semibold leading-5 text-v2-texto" role="status" data-nota-drive>El PDF quedó en tus descargas. Súbelo a <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer" class="text-v2-accion underline underline-offset-4">tu Drive</a>.</p>
+      </section>
     </>
   )}
 
   <p class="text-sm leading-5 text-v2-suave">Calculado con lo que se leyó de tu contrato y con la Ley 820 de 2003 para vivienda urbana. Compara los datos con el contrato. No reemplaza la asesoría de un abogado.</p>
 </div>
+
+<script>
+  // En el celular se comparte el PDF y Drive sale entre las opciones. En el computador se descarga para subirlo.
+  document.querySelectorAll<HTMLElement>("[data-compartir]").forEach((caja) => {
+    caja.querySelector("[data-drive]")?.addEventListener("click", async () => {
+      const enlace = caja.querySelector<HTMLAnchorElement>("a[data-pdf]")!;
+      const bytes = Uint8Array.from(atob(enlace.href.split(",")[1]), (x) => x.charCodeAt(0));
+      const archivos = [new File([bytes], enlace.download, { type: "application/pdf" })];
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: archivos })) {
+        try {
+          return await navigator.share({ files: archivos });
+        } catch (e) {
+          if ((e as Error).name === "AbortError") return;
+        }
+      }
+      enlace.click();
+      caja.querySelector("[data-nota-drive]")!.classList.remove("hidden");
+    });
+  });
+</script>

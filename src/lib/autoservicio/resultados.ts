@@ -74,6 +74,31 @@ export const abrirConSaldo = async (db: Db, usuarioId: string, servicio: string,
   return "ya-abierto";
 };
 
+/** Cuántos resultados gratis ya usó la persona en un servicio. Queda contado aunque borre el resultado. */
+export const gratisUsados = async (db: Db, usuarioId: string, servicio: string): Promise<number> =>
+  (await db`select count(*)::int as n from servicio_pagos where usuario_id = ${usuarioId} and servicio = ${servicio}
+    and transaccion like 'gratis-%'`)[0].n as number;
+
+/**
+ * Abre uno de los `total` resultados gratis de la cuenta. Cada gratis usado queda como un pago de 0 pesos con una
+ * transacción numerada del 1 al total, así dos solicitudes a la vez no pueden pasarse del cupo.
+ */
+export const abrirGratis = async (db: Db, usuarioId: string, servicio: string, id: string, total: number): Promise<ResultadoApertura> => {
+  const f = await leerResultado(db, usuarioId, servicio, id);
+  if (!f) return "no-existe";
+  if (f.desbloqueado_por) return "ya-abierto";
+  for (let n = 1; n <= total; n++) {
+    const transaccion = `gratis-${servicio}-${usuarioId}-${n}`;
+    const [puesto] = await db`insert into servicio_pagos (transaccion, usuario_id, servicio, tipo, centavos, usado_en)
+      values (${transaccion}, ${usuarioId}, ${servicio}, 'uno', 0, ${id}) on conflict (transaccion) do nothing returning transaccion`;
+    if (!puesto) continue;
+    if (await abrir(db, usuarioId, servicio, id, "pago")) return "abierto";
+    await db`delete from servicio_pagos where transaccion = ${transaccion}`;
+    return "ya-abierto";
+  }
+  return "sin-saldo";
+};
+
 /** Abre con puntos. Si ya estaba abierto no gasta, y si no se pudo abrir devuelve los puntos. */
 export const abrirConPuntos = async (
   db: Db,

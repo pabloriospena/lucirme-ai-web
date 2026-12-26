@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { leerSaldo } from "../src/lib/puntos.ts";
 import { aplicarPagoServicio, esReferenciaServicio, urlCobroServicio, verificarPagoServicio } from "../src/lib/autoservicio/cobro.ts";
-import { abrirConPuntos, abrirConSaldo, actualizarResultado, estadoCuenta, generadosHoy, guardarResultado, leerResultado } from "../src/lib/autoservicio/resultados.ts";
+import { abrirConPuntos, abrirConSaldo, abrirGratis, actualizarResultado, estadoCuenta, generadosHoy, gratisUsados, guardarResultado, leerResultado } from "../src/lib/autoservicio/resultados.ts";
 import { CANJE_PROPUESTA } from "../src/lib/propuesta-canje.ts";
 import { normalizar, vistaParcial } from "../src/lib/propuesta/propuesta.ts";
 import { documentoWord, normalizarMarca } from "../src/lib/propuesta/word.ts";
@@ -120,4 +120,25 @@ test("el documento de Word sale con la marca de la persona y sin logo inválido"
   assert.equal(normalizarMarca({ logo: "javascript:alert(1)" }).logo, "");
   const doc = await documentoWord(propuesta, normalizarMarca({ nombre: "Estudio Uno", contacto: "uno@correo.co", logo: png }));
   assert.equal(doc.subarray(0, 2).toString(), "PK");
+});
+
+test("gratis: cada cuenta abre 3, borrar no devuelve el cupo y el cuarto queda cerrado", async () => {
+  const { db, usuario } = await base();
+  const u = await usuario("g1");
+  const nuevo = () => guardarResultado(db, u.id, "arriendo", "Contrato", {});
+  const ids = [await nuevo(), await nuevo(), await nuevo(), await nuevo()];
+  assert.equal(await abrirGratis(db, u.id, "arriendo", ids[0], 3), "abierto");
+  assert.equal(await abrirGratis(db, u.id, "arriendo", ids[0], 3), "ya-abierto");
+  assert.equal(await gratisUsados(db, u.id, "arriendo"), 1);
+  await db`delete from servicio_resultados where id = ${ids[0]}`;
+  assert.equal(await abrirGratis(db, u.id, "arriendo", ids[1], 3), "abierto");
+  assert.equal(await abrirGratis(db, u.id, "arriendo", ids[2], 3), "abierto");
+  assert.equal(await abrirGratis(db, u.id, "arriendo", ids[3], 3), "sin-saldo");
+  assert.equal(await gratisUsados(db, u.id, "arriendo"), 3);
+  assert.equal((await leerResultado(db, u.id, "arriendo", ids[3])).desbloqueado_por, null);
+  // Los gratis no cuentan como pagos sin usar ni como plata recibida.
+  assert.equal((await estadoCuenta(db, u.id, "arriendo")).creditos, 0);
+  assert.equal((await db`select coalesce(sum(centavos), 0)::int as n from servicio_pagos`)[0].n, 0);
+  const otra = await usuario("g2");
+  assert.equal(await abrirGratis(db, otra.id, "arriendo", ids[3], 3), "no-existe");
 });
