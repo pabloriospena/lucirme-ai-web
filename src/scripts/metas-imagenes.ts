@@ -161,3 +161,54 @@ export function regalo(codigo: string, plan: ClavePlan, para: string, mensaje: s
   x.fillText("lucirme.com/metas", 540, 1235);
   return c;
 }
+
+/** Historia para el estado de WhatsApp con los rituales y los que ya se hicieron. */
+export function historiaRituales(lista: { nombre: string; hecho: boolean }[], nombre: string) {
+  const [c, x] = lienzo(1080, 1920, "#0F3D3A");
+  x.fillStyle = "#FFFFFF";
+  x.font = F(800, 84);
+  lineas(x, "Mis rituales de fin de año", 540, 180, 900, 96);
+  x.fillStyle = "#99F6E4";
+  x.font = F(600, 40);
+  x.fillText(nombre || `${lista.filter((r) => r.hecho).length} de ${lista.length} hechos`, 540, 372);
+  const caben = lista.length > 11 ? 10 : lista.length;
+  let y = 430;
+  for (const r of lista.slice(0, caben)) {
+    caja(x, 80, y, 920, 92, "#FFFFFF", 24);
+    x.beginPath();
+    x.arc(140, y + 46, 25, 0, Math.PI * 2);
+    if (r.hecho) {
+      x.fillStyle = "#0F766E";
+      x.fill();
+      x.strokeStyle = "#FFFFFF";
+      x.lineWidth = 7;
+      x.lineCap = "round";
+      x.beginPath();
+      x.moveTo(128, y + 47);
+      x.lineTo(137, y + 56);
+      x.lineTo(154, y + 37);
+      x.stroke();
+    } else {
+      x.strokeStyle = "#CBD5E1";
+      x.lineWidth = 5;
+      x.stroke();
+    }
+    x.textAlign = "left";
+    x.fillStyle = "#0F172A";
+    x.font = F(700, 40);
+    x.fillText(r.nombre, 195, y + 60, 780);
+    x.textAlign = "center";
+    y += 106;
+  }
+  if (lista.length > caben) {
+    x.fillStyle = "#D9F4EF";
+    x.font = F(600, 40);
+    x.fillText(`Y ${lista.length - caben} más`, 540, y + 40);
+  }
+  caja(x, 80, 1650, 920, 210, "#FFFFFF", 30);
+  ponerLogo(x, 540, 1668, 420);
+  x.fillStyle = "#0F766E";
+  x.font = F(700, 40);
+  x.fillText("lucirme.com/metas", 540, 1832);
+  return c;
+}

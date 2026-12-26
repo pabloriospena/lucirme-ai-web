@@ -6,16 +6,18 @@ import {
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, puedeCrear, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
   textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
-import { diploma, historia, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
+import { EL_31, MAX_RITUALES, RITUALES, comoVanRituales, hayRituales, hechos, misRituales, type MiRitual } from "../lib/metas/rituales.ts";
+import { diploma, historia, historiaRituales, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
 
 const CLAVE = "lucirme-metas";
 const CLAVE_REGALO = "lucirme-metas-regalo";
 const CLAVE_VISITA = "lucirme-metas-visita";
 const CLAVE_FOTO = "lucirme-metas-foto";
+const CLAVE_RITUALES = "lucirme-metas-rituales";
 const APP = "/metas/mi-ano";
 
-type Vista = "cargando" | "importar" | "nueva" | "cantidad" | "recordar" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear" | "foto" | "revisar";
-const VISTAS: Vista[] = ["nueva", "cantidad", "recordar", "calendario", "inicio", "detalle", "diplomas", "compartir", "planes", "regalo", "plan", "canjear", "foto", "revisar"];
+type Vista = "cargando" | "importar" | "nueva" | "cantidad" | "recordar" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear" | "foto" | "revisar" | "rituales";
+const VISTAS: Vista[] = ["nueva", "cantidad", "recordar", "calendario", "inicio", "detalle", "diplomas", "compartir", "planes", "regalo", "plan", "canjear", "foto", "revisar", "rituales"];
 interface Borrador { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number }
 
 const raiz = document.getElementById("metas-app")!;
@@ -36,6 +38,9 @@ let E: ClaveTipo[] = [];
 /** Lo leído de la foto que todavía no se guarda. */
 interface DeFoto { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number; escrita: boolean; usar: boolean }
 let F: DeFoto[] = [];
+/** Los rituales elegidos, guardados en este navegador, y lo que se está marcando al elegirlos. */
+let R: MiRitual[] = [];
+let eligiendo: MiRitual[] | null = null;
 let ocupado = false;
 let demoToast = 0;
 const U = {
@@ -263,6 +268,7 @@ function nueva() {
       h("span", { class: "swatch", style: "--c:#0F766E" }),
       h("span", null, h("b", null, F.length ? "Ver lo que leímos de tu foto" : "Cargar desde una foto"),
         h("small", null, F.length ? "Tienes cosas de tu lista por guardar" : "Escríbelos a mano, toma la foto y revisa"))),
+    entradaRituales(),
     h("div", { class: "tabs" },
       chip("Una meta", U.clase === "meta", () => { U.clase = "meta"; pintar(); }),
       chip("Un propósito", U.clase === "proposito", () => { U.clase = "proposito"; pintar(); })),
@@ -555,6 +561,91 @@ function pantallaRevisar() {
   ];
 }
 
+// ---------- rituales de fin de año ----------
+const leerRituales = () => {
+  try { return misRituales(JSON.parse(localStorage.getItem(CLAVE_RITUALES) ?? "[]")); } catch { return []; }
+};
+const guardarRituales = () => {
+  try { if (R.length) localStorage.setItem(CLAVE_RITUALES, JSON.stringify(R)); else localStorage.removeItem(CLAVE_RITUALES); } catch {}
+};
+const salirDeRituales = () => { eligiendo = null; if (S.items.length) ir("inicio"); else ir("nueva"); };
+
+function elegirRituales(): Hijo[] {
+  const e = (eligiendo ??= R.map((r) => ({ ...r })));
+  const marcado = (id: string) => e.some((r) => r.id === id);
+  const alternar = (id: string, nombre: string) => {
+    const n = e.findIndex((r) => r.id === id);
+    if (n >= 0) e.splice(n, 1);
+    else if (e.length >= MAX_RITUALES) return toast("Ya tienes muchos. Quita uno para sumar otro.");
+    else e.push({ id, nombre, hecho: false });
+    pintar();
+  };
+  const opcion = (id: string, nombre: string, para: string) => h("button", { type: "button", class: "opt", "aria-pressed": String(marcado(id)), onclick: () => alternar(id, nombre) },
+    h("span", { class: "swatch", style: "--c:#EA580C" }), h("span", null, h("b", null, nombre), h("small", null, para)));
+  const otro = h("input", { type: "text", id: "otro-ritual", maxlength: "40", placeholder: "Cambiar las sábanas" }) as HTMLInputElement;
+  const agregar = () => {
+    const nombre = otro.value.trim();
+    if (nombre.length < 2) return otro.focus();
+    if (e.some((r) => r.nombre.toLowerCase() === nombre.toLowerCase())) return toast("Ese ya está en tu lista.");
+    alternar(`mio-${azar()}`, nombre);
+  };
+  otro.addEventListener("keydown", (ev) => { if ((ev as KeyboardEvent).key === "Enter") agregar(); });
+  const seguir = btn(e.length ? `Guardar mis ${e.length === 1 ? "rituales" : `${e.length} rituales`}` : "Guardar", () => {
+    R = misRituales(e);
+    eligiendo = null;
+    guardarRituales();
+    medir("metas_rituales_elegidos", { cuantos: R.length });
+    pintar();
+  }, "main") as HTMLButtonElement;
+  seguir.disabled = !e.length;
+  return [
+    link("Volver", () => (R.length ? (eligiendo = null, pintar()) : salirDeRituales())),
+    h("h1", null, "¿Qué rituales vas a hacer?"),
+    h("p", null, "Marca los que quieras para este fin de año y suma los tuyos."),
+    h("div", { class: "stack" },
+      RITUALES.map((r) => opcion(r.id, r.nombre, r.para)),
+      e.filter((r) => !RITUALES.some((x) => x.id === r.id)).map((r) => opcion(r.id, r.nombre, "Tuyo"))),
+    h("label", { class: "campo", for: "otro-ritual" }, "Agregar otro"),
+    otro,
+    h("div", { style: "margin-top:12px" }, btn("Agregar", agregar, "small")),
+    h("div", { class: "seguir" }, seguir),
+  ];
+}
+
+function compartirRituales() {
+  hoja(
+    h("h2", { style: "margin-top:0" }, "Súbelo a tu estado"),
+    panelCompartir(() => historiaRituales(R, S.nombre.trim()), "mis-rituales.png", "Imagen de mis rituales de fin de año",
+      `Mis rituales de fin de año. Llevo ${hechos(R)} de ${R.length}. Arma los tuyos.`, "rituales"),
+    h("div", { style: "margin-top:10px" }, btn("Cerrar", cerrarHoja)));
+}
+
+function rituales(): Hijo[] {
+  if (!R.length || eligiendo) return elegirRituales();
+  return [
+    link("Volver", salirDeRituales),
+    h("h1", null, "Mis rituales de fin de año"),
+    h("p", { role: "status" }, comoVanRituales(R, hoy())),
+    h("div", { class: "stack" }, R.map((r) => h("button", { type: "button", class: "opt ritual", style: "--c:#0F766E", "aria-pressed": String(r.hecho), onclick: () => {
+      r.hecho = !r.hecho;
+      guardarRituales();
+      pintar();
+    } }, h("b", null, r.nombre), h("span", { class: "mark" }, chulo())))),
+    h("div", { class: "stack", style: "margin-top:20px" },
+      btn("Compartir en mi estado", compartirRituales, "main"),
+      btn("Cambiar mi lista", () => { eligiendo = R.map((r) => ({ ...r })); pintar(); })),
+    h("p", { class: "muted", style: "text-align:center" }, "Se guarda en este navegador. Esta sección está hasta el 5 de enero."),
+  ];
+}
+
+/** La entrada a los rituales, mientras dura la temporada. */
+const entradaRituales = () => (hayRituales(hoy())
+  ? h("button", { type: "button", class: "opt", style: "margin-bottom:12px", onclick: () => ir("rituales") },
+      h("span", { class: "swatch", style: "--c:#EA580C" }),
+      h("span", null, h("b", null, "Rituales de fin de año"),
+        h("small", null, !R.length ? "Elige los tuyos y márcalos" : hoy() >= EL_31 ? `Hiciste ${hechos(R)} de ${R.length}` : `Llevas ${hechos(R)} de ${R.length}`)))
+  : null);
+
 // ---------- calendario ----------
 function descargar(nombre: string, datos: Blob) {
   const url = URL.createObjectURL(datos);
@@ -646,6 +737,7 @@ function inicio() {
       h("div", { class: "muted" }, `Idea de hoy para ${i0.titulo.toLowerCase()}`),
       h("p", { style: "font-weight:700;font-size:18px;color:var(--ink);margin:6px 0 0" }, ideaDe(i0, hoy(), U.salto)),
       link("Otra idea", () => { U.salto++; pintar(); })),
+    entradaRituales(),
     h("h2", null, "Mis propósitos"),
     props.map((i) => tarjeta("", tinte(i),
       h("div", { class: "row between" }, h("div", null, h("h3", null, i.titulo), h("div", { class: "muted" }, comoVa(i, hoy())), enCasa(i)), botonMarcar(i)),
@@ -1067,7 +1159,7 @@ const PANTALLAS: Record<Vista, () => Hijo[]> = {
   cargando: () => [h("p", { class: "muted", role: "status" }, "Cargando tus metas")],
   importar: pantallaImportar, nueva, cantidad: pasoCantidad, recordar, calendario, inicio, detalle,
   diplomas: pantallaDiplomas, compartir: pantallaCompartir, planes, regalo: pantallaRegalo, plan: pantallaPlan, canjear: pantallaCanjear,
-  foto: pantallaFoto, revisar: pantallaRevisar,
+  foto: pantallaFoto, revisar: pantallaRevisar, rituales,
 };
 function pintar() {
   if (["inicio", "detalle", "diplomas", "compartir", "calendario"].includes(U.vista) && !S.items.length) U.vista = "nueva";
@@ -1075,6 +1167,7 @@ function pintar() {
   if (U.vista === "regalo" && !S.regalos.length) U.vista = "planes";
   if (U.vista === "plan" && !S.plan) U.vista = "planes";
   if (U.vista === "revisar" && !F.length) U.vista = "foto";
+  if (U.vista === "rituales" && !hayRituales(hoy())) U.vista = S.items.length ? "inicio" : "nueva";
   app.replaceChildren(...(PANTALLAS[U.vista]() as any[]).flat(Infinity).filter(Boolean));
   const pestanas: [Vista, string][] = [["inicio", "Hoy"], ["diplomas", "Diplomas"], ["compartir", "Compartir"]];
   barra.hidden = !pestanas.some(([v]) => v === U.vista);
@@ -1095,6 +1188,7 @@ async function arrancar() {
     if (r) { U.para = String(r.para ?? "").slice(0, 30); U.mensaje = String(r.mensaje ?? "").slice(0, 90); }
   } catch {}
   F = leerBorradorFoto();
+  R = leerRituales();
   pintar();
   let vista: Vista | null = null;
   if (MODO === "cuenta") {

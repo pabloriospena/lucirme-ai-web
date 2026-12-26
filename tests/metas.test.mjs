@@ -274,3 +274,17 @@ test("con plan no hay límite de metas y propósitos", async () => {
   await aplicarPagoMetas(db, tx(cobro(ana, "personal")), HOY);
   for (let i = 0; i < 15; i++) assert.equal((await crearItem(db, ana, leer, HOY)).ok, true);
 });
+
+test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () => {
+  const { RITUALES, hayRituales, misRituales, comoVanRituales } = await import("../src/lib/metas/rituales.ts");
+  assert.equal(hayRituales("2026-12-26"), true);
+  assert.equal(hayRituales("2027-01-05"), true);
+  assert.equal(hayRituales("2027-01-06"), false);
+  assert.equal(new Set(RITUALES.map((r) => r.id)).size, RITUALES.length);
+  const lista = misRituales([{ id: "uvas", nombre: "Las 12 uvas", hecho: true }, { id: "x", nombre: "las 12 uvas" }, { id: "", nombre: "Sin id" }, { id: "mio-1", nombre: "  Bailar  " }, null]);
+  assert.deepEqual(lista, [{ id: "uvas", nombre: "Las 12 uvas", hecho: true }, { id: "mio-1", nombre: "Bailar", hecho: false }]);
+  assert.match(comoVanRituales(lista, "2026-12-28"), /^Llevas 1 de 2/);
+  assert.match(comoVanRituales(lista, "2026-12-31"), /^Hiciste 1 de 2/);
+  assert.equal(comoVanRituales(lista.map((r) => ({ ...r, hecho: true })), "2026-12-31"), "Hiciste todos tus rituales!");
+  assert.deepEqual(misRituales("x"), []);
+});
