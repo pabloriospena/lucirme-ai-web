@@ -72,6 +72,14 @@ const funnelDe = async (db: Db, lista: string[]) => {
   };
 };
 
+// Al Peso (db/042): los movimientos, correcciones y topes. Se borra solo con la cuenta.
+const alPesoDe = async (db: Db, clerkUserId: string) => {
+  const [t] = await db`select to_regclass('al_peso') is not null as hay`;
+  if (!t?.hay) return null;
+  const [f] = await db`select a.datos from al_peso a join usuarios u on u.id = a.usuario_id where u.clerk_user_id = ${clerkUserId}`;
+  return f?.datos ?? null;
+};
+
 // correos: solo los verificados de la cuenta, para no entregar datos de otra persona.
 // La tabla de laboratorios puede no estar todavía en una base.
 const laboratoriosDe = async (db: Db, clerkUserId: string) => {
@@ -99,6 +107,7 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     canjes: await canjesDe(db, clerkUserId),
     pruebas: await pruebasDe(db, clerkUserId),
     laboratorios: await laboratoriosDe(db, clerkUserId),
+    alPeso: await alPesoDe(db, clerkUserId),
     accesos,
     personasInvitadas: (invitaciones[0]?.n as number) ?? 0,
     casillas,

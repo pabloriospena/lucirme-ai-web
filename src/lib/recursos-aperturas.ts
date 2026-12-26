@@ -11,7 +11,7 @@ const MINIMO = 3;
 /** La dirección de catálogo que cuenta para una página. Un paso cuenta para su camino. */
 export const recursoDe = (pathname: string): string | undefined =>
   /^(\/camino\/[a-z0-9-]+|\/ruta-(?:claude|evidencia|product|web))(?:\/|$)/.exec(pathname)?.[1]
-  ?? /^(\/(?:recursos|laboratorios)\/[a-z0-9-]+|\/(?:comparador-proveedores|propuesta-express|arriendo-al-dia))\/?$/.exec(pathname)?.[1];
+  ?? /^(\/(?:recursos|laboratorios)\/[a-z0-9-]+|\/(?:comparador-proveedores|propuesta-express|arriendo-al-dia|al-peso))\/?$/.exec(pathname)?.[1];
 
 /** Las cinco direcciones que se muestran, entre las que existen en el catálogo. */
 export function ordenarAperturas(aperturas: Record<string, number>, existen: Set<string>): string[] {

@@ -12,6 +12,8 @@ export const PRECIOS_SERVICIO: Record<string, Partial<Record<TipoPago, number>>>
   comparativo: { uno: 4_000_000 },
   // Arriendo al Día a 19.900 COP por contrato, aprobado el 24 dic 2026. Sin plan del mes.
   arriendo: { uno: 1_990_000 },
+  // Al Peso: un mes de alertas del banco a 19.900 COP. Propuesto, falta el sí de Pablo al precio.
+  alpeso: { mes: 1_990_000 },
 };
 /** Contratos de Arriendo al Día que cada cuenta abre gratis, en total (pedido el 25 dic 2026). */
 export const GRATIS_ARRIENDO = 3;

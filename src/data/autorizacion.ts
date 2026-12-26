@@ -15,7 +15,8 @@
 // 21 dic 2026 (Notion, Definición · Descubre, sección 7). Los anteriores no cambian.
 // 22 dic 2026 (embudo): clases suma el nombre y el tema propuesto, y se agrega inscripcionCuenta. Sin revisión del asesor legal.
 // proyecto (24 dic 2026): ideas de proyectos en /proyectos/nuevo, sin revisión del asesor legal todavía.
-export const AUTORIZACION_VERSION = "2026-12-24";
+// alpeso (26 dic 2026): Al Peso guarda los movimientos que la persona anota o trae del banco, sin revisión del asesor legal todavía.
+export const AUTORIZACION_VERSION = "2026-12-26";
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
 
@@ -44,6 +45,7 @@ export const AUTORIZACION = {
   patrocinio: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi negocio para revisar esta solicitud y escribirme sobre ella. Confirmo que puedo usar las imágenes que envío. Puedo pedir que borren mis datos cuando quiera.",
   cotizacion: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi empresa para preparar la cotización y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
   briefAliado: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de esta empresa para preparar la cotización y escribirme sobre ella. Confirmo que la empresa sabe que comparto sus datos. Puedo pedir que borren mis datos cuando quiera.",
+  alpeso: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los movimientos que anote o traiga de las alertas de mi banco para armar mi tablero. Puedo borrarlos o pedir que los borren cuando quiera.",
   arriendo: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos que salgan de los contratos que suba, y a procesar esos contratos con herramientas de inteligencia artificial para leerlos. Confirmo que puedo compartirlos. Puedo borrarlos o pedir que los borren cuando quiera.",
   comparador: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los comparativos que cree, y a procesar las cotizaciones que suba con herramientas de inteligencia artificial para armarlos. Confirmo que puedo compartir lo que subo. Puedo pedir que borren mis datos cuando quiera.",
   propuesta: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y las propuestas que cree, y a procesar las notas y audios que envíe con herramientas de inteligencia artificial para armarlas. Confirmo que puedo compartir lo que envío. Puedo pedir que borren mis datos cuando quiera.",

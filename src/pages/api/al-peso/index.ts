@@ -1,0 +1,78 @@
+// Al Peso con cuenta: leer lo guardado (GET) y hacer un cambio (POST). Solo con sesión.
+import type { APIRoute } from "astro";
+import { enVistaPrevia } from "../../../data/en-venta.ts";
+import { leerAlertas } from "../../../lib/alpeso/alertas.ts";
+import { borrarTodo, codigoDe, guardarAccion, hayAlPeso, leerEstado } from "../../../lib/alpeso/datos.ts";
+import { validar, type Accion } from "../../../lib/alpeso/movimientos.ts";
+import { registrarAutorizacion } from "../../../lib/autorizaciones.ts";
+import { estadoCuenta, hayAutoservicio } from "../../../lib/autoservicio/resultados.ts";
+import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
+import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { contar } from "../../../lib/limite.ts";
+import { capturar } from "../../../lib/medicion.ts";
+import { usuarioId } from "../../../lib/progreso-db.ts";
+
+export const prerender = false;
+
+const abrir = async (locals: unknown) => {
+  if (!hayBaseDeDatos()) return undefined;
+  const p = await personaDe(locals).catch(() => undefined);
+  if (!p) return undefined;
+  const db = sql();
+  if (!(await hayAlPeso(db).catch(() => false))) return undefined;
+  return { db, p, id: await usuarioId(p) };
+};
+
+/** Traer del banco es lo que se paga. En vista previa está abierto para probarlo. */
+const planDe = async (db: ReturnType<typeof sql>, id: string) =>
+  enVistaPrevia() || Boolean((await hayAutoservicio(db)) && (await estadoCuenta(db, id, "alpeso")).planHasta);
+
+const dominio = () => (process.env.AL_PESO_CORREO || "").trim();
+
+export const GET: APIRoute = async ({ locals }) => {
+  const s = await abrir(locals);
+  if (!s) return json({ error: "sin-cuenta" }, 401);
+  const { estado, confirmacion } = await leerEstado(s.db, s.id);
+  const plan = await planDe(s.db, s.id);
+  const correo = plan && dominio() ? `${await codigoDe(s.db, s.id)}@${dominio()}` : null;
+  return json({ estado, plan, correo, confirmacion });
+};
+
+export const POST: APIRoute = async ({ locals, request }) => {
+  const s = await abrir(locals);
+  if (!s) return json({ error: "Vuelve a entrar para guardar." }, 401);
+  // Solo JSON: un formulario de otra web no puede mandarlo.
+  if (!request.headers.get("content-type")?.includes("application/json")) return json({ error: "datos-invalidos" }, 400);
+  if ((await contar(`alpeso:m:${s.id}`, 60)) > 90) return json({ error: "Muchos cambios seguidos. Espera un momento." }, 429);
+  const texto = await request.text();
+  if (texto.length > 250_000) return json({ error: "Es demasiado texto de una vez." }, 413);
+  let c: any;
+  try { c = JSON.parse(texto); } catch { return json({ error: "datos-invalidos" }, 400); }
+
+  let accion: Accion;
+  let noLeidos = 0;
+  if (c.accion === "alertas") {
+    if (!(await planDe(s.db, s.id))) return json({ error: "Traer las alertas del banco es parte del mes de pago." }, 402);
+    const leido = leerAlertas(String(c.texto ?? ""));
+    noLeidos = leido.noLeidos;
+    accion = { accion: "agregar", nuevos: leido.movimientos };
+  } else if (c.accion === "anotar") {
+    const nuevo = validar({ ...c.mov, origen: "mano" });
+    if (!nuevo) return json({ error: "Revisa el valor y la fecha." }, 400);
+    accion = { accion: "agregar", nuevos: [nuevo] };
+  } else if (c.accion === "categoria") accion = { accion: "categoria", id: String(c.id), categoria: String(c.categoria) };
+  else if (c.accion === "borrar") accion = { accion: "borrar", id: String(c.id) };
+  else if (c.accion === "tope") accion = { accion: "tope", categoria: String(c.categoria), monto: Number(c.monto) };
+  else if (c.accion === "borrarTodo") {
+    await borrarTodo(s.db, s.id);
+    return json({ estado: (await leerEstado(s.db, s.id)).estado, agregados: 0, repetidos: 0, noLeidos: 0 });
+  } else return json({ error: "datos-invalidos" }, 400);
+
+  const primera = accion.accion === "agregar" && !(await leerEstado(s.db, s.id)).estado.movimientos.length;
+  const hecho = await guardarAccion(s.db, s.id, accion);
+  if (primera && hecho.agregados) {
+    await registrarAutorizacion(s.p.email, "alpeso");
+    await capturar("alpeso_primer_movimiento", s.id, { desde: c.accion }, s.p.email);
+  }
+  return json({ ...hecho, noLeidos });
+};

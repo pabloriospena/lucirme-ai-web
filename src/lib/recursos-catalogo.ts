@@ -60,6 +60,7 @@ const OTRAS_PALABRAS: Record<string, string> = {
   "/comparador-proveedores": "excel compras precios cotizacion",
   "/propuesta-express": "cotizar cotizacion cliente vender",
   "/arriendo-al-dia": "arrendamiento contrato alquiler",
+  "/al-peso": "gastos ingresos plata presupuesto bancolombia finanzas personales",
 };
 
 // Las que no viven en recursos.ts: productos que funcionan solos, colecciones y guías sueltas.
@@ -67,6 +68,7 @@ const PRODUCTOS: Item[] = [
   { id: "/comparador-proveedores", url: "/comparador-proveedores", tipo: "h", titulo: "Comparador de proveedores", detalle: "Sube las cotizaciones y compáralas en una tabla.", nota: "Ves una parte gratis. El completo es de pago", claves: "", temas: ["clientes"] },
   { id: "/propuesta-express", url: "/propuesta-express", tipo: "h", titulo: "Propuesta Express", detalle: "De las notas de tu llamada a una propuesta lista para enviar.", nota: "Ves el comienzo gratis. La completa es de pago", claves: "", temas: ["clientes"] },
   { id: "/arriendo-al-dia", url: "/arriendo-al-dia", tipo: "h", titulo: "Arriendo al Día", detalle: "Sube tu contrato y mira fechas, reajuste y carta.", nota: "Tus primeros contratos son gratis", claves: "", temas: ["clientes"] },
+  { id: "/al-peso", url: "/al-peso", tipo: "h", titulo: "Al Peso", detalle: "Tus gastos e ingresos del mes en un solo tablero.", nota: "Anotar es gratis. Traer del banco es de pago", claves: "", temas: ["cuidarte"] },
 ];
 
 const GUIAS_APARTE: { url: string; titulo: string; detalle: string; tema: string }[] = [
@@ -159,4 +161,4 @@ export const PARA_TI: Record<string, string[]> = {
 };
 
 /** Las herramientas que se ven antes de pedir todas. */
-export const HERRAMIENTAS_A_LA_VISTA = ["/comparador-proveedores", "/propuesta-express", "/arriendo-al-dia", "/recursos/cv-con-ia"];
+export const HERRAMIENTAS_A_LA_VISTA = ["/comparador-proveedores", "/propuesta-express", "/arriendo-al-dia", "/al-peso", "/recursos/cv-con-ia"];

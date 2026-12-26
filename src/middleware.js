@@ -32,6 +32,7 @@ const PRIVATE_PREFIXES = [
   "/portal/",
   "/propuesta-express/",
   "/comparador-proveedores/",
+  "/al-peso/",
   "/equipo/",
   // Planes y páginas comerciales anteriores. Se conservan, pero sin indexar (decisión de Pablo, 27 nov 2026).
   "/empresas/",
@@ -44,6 +45,7 @@ const PRIVATE_EXACT = [
   "/aliados",
   "/acompanamiento",
   "/comparador-proveedores",
+  "/al-peso",
   "/propuesta-express",
   "/propuesta",
   "/portal",

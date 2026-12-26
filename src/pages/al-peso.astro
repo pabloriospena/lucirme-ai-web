@@ -1,0 +1,118 @@
+---
+// Portada de Al Peso, gastos e ingresos del mes. El tablero está en /al-peso/tablero. Se llega por enlace o desde
+// Recursos, sin indexar y fuera del menú y del sitemap. El ejemplo es inventado y lo dice en la página.
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import { enVistaPrevia } from "../data/en-venta.ts";
+import { ejemplo } from "../lib/alpeso/ejemplo.ts";
+import { hoyColombia, moverMes, nombreMes, pesos, resumenMes } from "../lib/alpeso/movimientos.ts";
+import { vistaResumen } from "../lib/alpeso/vista.ts";
+import { PRECIOS_SERVICIO } from "../lib/autoservicio/cobro.ts";
+import { leerSesion } from "../lib/cuenta-v2.ts";
+
+export const prerender = false;
+
+const PRECIO = `$ ${(PRECIOS_SERVICIO.alpeso.mes! / 100).toLocaleString("es-CO")} COP`;
+const sesion = await leerSesion(Astro);
+const TABLERO = "/al-peso/tablero";
+// El reenvío solo se ofrece cuando hay dónde recibirlo. En vista previa se muestra para revisarlo.
+const reenvio = enVistaPrevia() || Boolean((process.env.AL_PESO_CORREO || "").trim());
+
+// El último mes completo del ejemplo, para que no salga a medias.
+const hoy = hoyColombia();
+const mes = moverMes(hoy.slice(0, 7), -1);
+const demo = ejemplo(hoy);
+const categorias = resumenMes(demo.movimientos, mes).porCategoria.slice(0, 5);
+const mayor = categorias[0]?.[1] ?? 1;
+
+const pasos = [
+  reenvio
+    ? ["Entran tus movimientos", "Reenvías las alertas de tu banco con un filtro o las pegas. El efectivo lo anotas en dos toques."]
+    : ["Traes tus movimientos", "Pegas las alertas de tu banco, varias a la vez. El efectivo lo anotas en dos toques."],
+  ["Ves tu mes", "Cuánto entró, cuánto salió, cuánto te queda y en qué se va."],
+  ["Te adelantas", "Aparecen los pagos que se repiten y los topes que pusiste te avisan antes de pasarte."],
+];
+
+const preguntas = [
+  ["¿Cuánto vale?", `Anotar a mano y ver tu tablero es gratis con tu cuenta. Traer las alertas del banco vale ${PRECIO} al mes. Pagas un mes a la vez y no se renueva solo.`],
+  ["¿Con qué bancos sirve?", "Hoy lee las alertas de Bancolombia. Lo de otros bancos y el efectivo lo anotas a mano."],
+  ["¿Entran a mi correo?", reenvio
+    ? "No. Al Peso no tiene la clave ni el permiso de tu correo. Tú decides qué le llega, con un filtro que reenvía solo las alertas del banco, o pegándolas."
+    : "No. Al Peso no tiene la clave ni el permiso de tu correo. Solo lee las alertas que tú pegas."],
+  ["¿Qué guarda?", "El valor, la fecha, a quién y la categoría. No guarda el correo ni números de cuenta o de tarjeta. Borras todo cuando quieras."],
+  ["¿Y si pone mal una categoría?", "La cambias y queda aprendida. La próxima vez que pagues en el mismo sitio, la pone donde dijiste."],
+];
+
+const tarjeta = "rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const h2 = "text-[22px] font-bold text-v2-texto sm:text-[28px]";
+const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+---
+
+<LayoutV2
+  sesion={sesion}
+  title="Al Peso, tus gastos e ingresos del mes | LuciRMe AI"
+  description="Tus gastos e ingresos en un tablero, con lo que entró, lo que salió, en qué se va y los pagos que vienen."
+  noindex
+  sinAvance
+  sinChat
+>
+  <div class="mx-auto flex w-full max-w-[960px] flex-col gap-10 px-4 py-6 sm:px-8">
+    <header class="flex flex-col items-start gap-4 rounded-[32px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-8">
+      <p class="text-sm font-semibold text-v2-cuerpo">Al Peso, tu plata peso por peso</p>
+      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto sm:text-[44px]">Mira en qué se va tu plata sin llenar hojas de cálculo</h1>
+      <p class="text-lg leading-7 text-v2-texto">Junta lo que dicen las alertas de tu banco con lo que pagas en efectivo y te muestra el mes en una sola pantalla.</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href={TABLERO} class={primario}>Abrir mi tablero</a>
+        <a href="#ejemplo" class="inline-flex min-h-11 items-center text-base font-bold text-v2-accion underline underline-offset-4">Ver un ejemplo</a>
+      </div>
+      <p class="text-sm leading-5 text-v2-cuerpo">Anotar a mano es gratis. Traer las alertas del banco vale {PRECIO} al mes.</p>
+    </header>
+
+    <section id="ejemplo" aria-labelledby="t-ejemplo" class="flex scroll-mt-24 flex-col gap-4">
+      <div class="flex flex-col gap-1">
+        <p class="text-xs font-bold uppercase tracking-[0.6px] text-v2-accion">Ejemplo con datos inventados</p>
+        <h2 id="t-ejemplo" class={h2}>Así se ve {nombreMes(mes)}</h2>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-3" set:html={vistaResumen(demo, mes)} />
+      <div class={`${tarjeta} flex flex-col gap-3`}>
+        <h3 class="text-lg font-bold text-v2-texto">En qué se va</h3>
+        <ul class="flex flex-col gap-3">
+          {categorias.map(([nombre, valor]) => (
+            <li class="flex flex-col gap-1">
+              <div class="flex items-baseline justify-between gap-3 text-[15px] text-v2-texto"><span class="font-semibold">{nombre}</span><span class="tabular-nums">{pesos(valor)}</span></div>
+              <div class="h-2.5 overflow-hidden rounded-full bg-v2-barra-fondo"><div class="h-full rounded-full bg-v2-accion" style={`width:${((valor / mayor) * 100).toFixed(1)}%`}></div></div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-como" class="flex flex-col gap-4">
+      <h2 id="t-como" class={h2}>Cómo funciona</h2>
+      <ol class="grid gap-3 md:grid-cols-3">
+        {pasos.map(([nombre, texto], i) => (
+          <li class={`${tarjeta} flex items-start gap-3 !p-4`}>
+            <span aria-hidden="true" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-v2-marca-tinte text-base font-bold text-v2-accion">{i + 1}</span>
+            <div class="flex flex-col gap-1">
+              <h3 class="text-base font-bold text-v2-texto">{nombre}</h3>
+              <p class="text-sm leading-5 text-v2-cuerpo">{texto}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section aria-labelledby="t-preguntas" class="flex flex-col gap-4">
+      <h2 id="t-preguntas" class={h2}>Preguntas frecuentes</h2>
+      <div class="flex flex-col divide-y divide-v2-borde rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-5">
+        {preguntas.map(([p, r]) => (
+          <details class="py-2">
+            <summary class="flex min-h-11 cursor-pointer items-center text-base font-bold text-v2-texto">{p}</summary>
+            <p class="pb-2 text-[15px] leading-6 text-v2-cuerpo">{r}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <a href={TABLERO} class={`${primario} self-center`}>Abrir mi tablero</a>
+  </div>
+</LayoutV2>
