@@ -205,7 +205,7 @@ test("lo leído de una foto queda en la forma de la app, sin repetidos ni frases
     ["llamar", "Llamar a mi mamá", 0, 3, true],
     ["mio", "Correr", 0, 3, false],
   ]);
-  assert.equal(normalizar({ items: Array.from({ length: 30 }, (_, i) => ({ texto: `cosa ${i}`, clase: "meta" })) }).length, 12);
+  assert.equal(normalizar({ items: Array.from({ length: 30 }, (_, i) => ({ texto: `cosa ${i}`, clase: "meta" })) }).length, 30);
   assert.deepEqual(normalizar(null), []);
   assert.equal(mimeDe(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), "image/jpeg");
   assert.equal(mimeDe(new Uint8Array([0x25, 0x50, 0x44, 0x46])), null);
@@ -262,4 +262,15 @@ test("de la foto, las horas y veces a la semana quedan como el año", async () =
     { texto: "Gimnasio", clase: "meta", tipo: "ejercicio" },
   ] });
   assert.deepEqual(r.map((x) => [x.meta, x.escrita]), [[156, true], [156, false]]);
+});
+
+test("con plan no hay límite de metas y propósitos", async () => {
+  const lleno = { ...estadoVacio(), plan: { id: "personal" } };
+  let e = lleno;
+  for (let i = 0; i < 15; i++) e = operar(e, { accion: "crear", item: validarDatos(leer) });
+  assert.equal(e.items.length, 15);
+  const { db, usuario } = await base();
+  const ana = await usuario("limite");
+  await aplicarPagoMetas(db, tx(cobro(ana, "personal")), HOY);
+  for (let i = 0; i < 15; i++) assert.equal((await crearItem(db, ana, leer, HOY)).ok, true);
 });

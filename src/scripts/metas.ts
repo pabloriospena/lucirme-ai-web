@@ -1,6 +1,6 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
-import { ATAJOS_DIAS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, SEMANAS, TIPOS, TODOS_LOS_DIAS, TOPE_CON_PLAN, VECES, esPlan, esTipo, precio, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import { ATAJOS_DIAS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, SEMANAS, TIPOS, TODOS_LOS_DIAS, VECES, esPlan, esTipo, precio, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, puedeCrear, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
@@ -49,7 +49,7 @@ const U = {
   cifras: false,
   plan: "personal" as ClavePlan,
   esRegalo: false,
-  porque: "" as "" | "meta" | "proposito" | "diploma" | "tope",
+  porque: "" as "" | "meta" | "proposito" | "diploma",
   codigo: "",
   para: "",
   mensaje: "",
@@ -222,20 +222,19 @@ const miNombre = () => S.nombre.trim() || "Yo";
 // ---------- crear ----------
 const puntos = (n: number) => h("div", { class: "dots", "aria-label": `Paso ${n} de 3`, role: "img" }, [1, 2, 3].map((i) => h("i", { class: i <= n ? "on" : "" })));
 
-/** ¿Cabe en el plan lo que se quiere crear? Gratis es una meta y un propósito. */
+/** ¿Se puede crear todo esto? Con plan no hay límite, gratis es una meta y un propósito. */
 const caben = (tipos: ClaveTipo[]) => {
+  if (S.plan) return true;
   const mias = S.items.filter((i) => i.mia).map((i) => tipoDe(i.tipo).clase);
   const nuevas = tipos.map((t) => tipoDe(t).clase);
-  if (S.plan) return mias.length + nuevas.length <= TOPE_CON_PLAN;
   return (["meta", "proposito"] as const).every((c) => !nuevas.includes(c) || mias.filter((x) => x === c).length + nuevas.filter((x) => x === c).length <= 1);
 };
 
 function marcar(k: ClaveTipo) {
   const clase = tipoDe(k).clase;
   if (E.includes(k)) E = E.filter((x) => x !== k);
-  else if (!puedeCrear(S, clase)) return ir("planes", { porque: S.plan ? "tope" : clase, esRegalo: false });
+  else if (!puedeCrear(S, clase)) return ir("planes", { porque: clase, esRegalo: false });
   else if (caben([...E, k])) E = [...E, k];
-  else if (S.plan) return toast("Llegaste al máximo de tu plan.");
   else {
     // Sin plan queda la última que se tocó de cada clase.
     E = [...E.filter((x) => tipoDe(x).clase !== clase), k];
@@ -370,7 +369,7 @@ async function crear() {
 }
 async function crearBorradores() {
   if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
-  if (!caben(U.borradores.map((b) => b.tipo))) return ir("planes", { porque: S.plan ? "tope" : "meta", esRegalo: false });
+  if (!caben(U.borradores.map((b) => b.tipo))) return ir("planes", { porque: "meta", esRegalo: false });
   const nombre = U.nombre.trim();
   if (nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre }))) return;
   const antes = new Set(S.items.map((i) => i.id));
@@ -409,7 +408,7 @@ const guardarBorradorFoto = () => {
 const leerBorradorFoto = (): DeFoto[] => {
   try {
     const x = JSON.parse(localStorage.getItem(CLAVE_FOTO) ?? "[]");
-    return Array.isArray(x) ? x.filter((i) => esTipo(i?.tipo) && typeof i.titulo === "string").slice(0, 12) : [];
+    return Array.isArray(x) ? x.filter((i) => esTipo(i?.tipo) && typeof i.titulo === "string").slice(0, 50) : [];
   } catch { return []; }
 };
 
@@ -524,7 +523,7 @@ function pantallaRevisar() {
     link("Volver", () => ir("nueva")),
     h("h1", null, "Revisa lo que leímos"),
     h("p", null, "Corrige lo que haga falta. Solo se guarda lo marcado, y la foto no quedó guardada."),
-    !S.plan ? h("div", { class: "aviso" }, "Gratis puedes tener una meta y un propósito. Para guardar más, ", link("mira los planes", () => ir("planes", { porque: "tope", esRegalo: false })), ".") : null,
+    !S.plan ? h("div", { class: "aviso" }, "Gratis puedes tener una meta y un propósito. Para guardar más, ", link("mira los planes", () => ir("planes", { porque: "", esRegalo: false })), ".") : null,
     F.map((x, n) => {
       const t = tipoDe(x.tipo);
       const esMeta = t.clase === "meta";
@@ -532,7 +531,7 @@ function pantallaRevisar() {
         h("label", { class: "consent", style: "margin-top:0" },
           h("input", { type: "checkbox", class: "usar", checked: x.usar, onchange: (e: Event) => {
             x.usar = (e.target as HTMLInputElement).checked;
-            if (x.usar && !cabenFoto(F)) { x.usar = false; cambiar(); return toast(S.plan ? "Llegaste al máximo de tu plan." : "Gratis es una meta y un propósito."); }
+            if (x.usar && !cabenFoto(F)) { x.usar = false; cambiar(); return toast("Gratis es una meta y un propósito."); }
             cambiar();
           } }),
           h("span", null, `Guardar este ${esMeta ? "como meta" : "como propósito"}`)),
@@ -624,7 +623,7 @@ function botonMarcar(i: Item) {
   return h("button", { type: "button", class: "marcar", "aria-pressed": String(on), "aria-label": `${on ? "Desmarcar hoy" : "Marcar hoy"} ${i.titulo}`, onclick: () => marcarHoy(i) }, chulo());
 }
 const botonCompartir = (i: Item) => link("Compartir", () => ir("compartir", { compartirId: i.id }));
-const sumarNueva = (clase: "meta" | "proposito") => (puedeCrear(S, clase) ? ((E = []), ir("nueva", { clase, borradores: [] })) : ir("planes", { porque: S.plan ? "tope" : clase, esRegalo: false }));
+const sumarNueva = (clase: "meta" | "proposito") => (puedeCrear(S, clase) ? ((E = []), ir("nueva", { clase, borradores: [] })) : ir("planes", { porque: clase, esRegalo: false }));
 const irAPlan = () => (S.plan ? ir("plan") : ir("planes", { porque: "", esRegalo: false }));
 
 function inicio() {
@@ -894,7 +893,6 @@ function planes() {
   const porque = U.porque === "meta" ? "Gratis tienes una meta. Para sumar más, elige un plan."
     : U.porque === "proposito" ? "Gratis tienes un propósito. Para sumar más, elige un plan."
       : U.porque === "diploma" ? "Con un plan descargas y compartes todos tus diplomas."
-        : U.porque === "tope" ? "Llegaste a las 10 metas y propósitos de tu plan."
           : `Pagas una vez y tienes acceso hasta ${HASTA_TEXTO}.`;
   const p = U.plan;
   const yaLoTiene = !U.esRegalo && S.plan && asientos(S.plan) >= PLANES[p].asientos;
@@ -985,7 +983,7 @@ function pantallaPlan() {
   };
   return [
     h("h1", null, `Tu plan ${p.nombre} está activo`),
-    h("p", null, `Acceso hasta ${HASTA_TEXTO}. Puedes tener hasta 10 metas y propósitos y descargar todos tus diplomas.`),
+    h("p", null, `Acceso hasta ${HASTA_TEXTO}. Crea las metas y propósitos que quieras y descarga todos tus diplomas.`),
     p.asientos > 1 ? tarjeta("tint", "--c:#0F766E",
       h("h3", null, plan.id === "pareja" ? "Tu pareja" : "Tu familia"),
       h("div", { class: "row", style: "margin:10px 0" }, plan.miembros.map((m) => h("span", { class: "chip" }, m.yo ? "Tú" : m.nombre))),

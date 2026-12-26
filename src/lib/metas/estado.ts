@@ -1,7 +1,7 @@
 // Metas y propósitos del año: las cuentas de avance, hitos, límites y recordatorios, y los cambios sobre lo guardado.
 // Funciones puras con el día como texto AAAA-MM-DD, para que el servidor y el navegador digan lo mismo.
 import {
-  DIAS, FRECUENCIAS_ANTERIORES, HASTA, IDEAS, NIVELES, PLANES, SEMANAS, TODOS_LOS_DIAS, TOPE_CON_PLAN, VECES, esTipo, tipoDe,
+  DIAS, FRECUENCIAS_ANTERIORES, HASTA, IDEAS, NIVELES, PLANES, SEMANAS, TODOS_LOS_DIAS, VECES, esTipo, tipoDe,
   type ClavePlan, type ClaveTipo,
 } from "./catalogo.ts";
 
@@ -143,11 +143,9 @@ export const textoNivel = (items: Item[]) => {
 
 // ---------- límites ----------
 export const asientos = (plan: PlanActivo | null) => (plan ? PLANES[plan.id].asientos : 0);
-export const puedeCrear = (estado: Pick<Estado, "items" | "plan">, clase: "meta" | "proposito") => {
-  const mias = estado.items.filter((i) => i.mia);
-  if (estado.plan) return mias.length < TOPE_CON_PLAN;
-  return !mias.some((i) => tipoDe(i.tipo).clase === clase);
-};
+/** Con plan no hay límite. Gratis es una meta y un propósito. */
+export const puedeCrear = (estado: Pick<Estado, "items" | "plan">, clase: "meta" | "proposito") =>
+  Boolean(estado.plan) || !estado.items.some((i) => i.mia && tipoDe(i.tipo).clase === clase);
 
 // ---------- validación ----------
 export const limpiar = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");

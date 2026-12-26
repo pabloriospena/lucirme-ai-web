@@ -4,7 +4,7 @@ import { SEMANAS, VECES, esTipo, tipoDe, type ClaveTipo } from "./catalogo.ts";
 import { limpiar } from "./estado.ts";
 
 export const MAX_FOTO = 4 * 1024 * 1024;
-export const MAX_LEIDOS = 12;
+export const MAX_LEIDOS = 50;
 
 export interface Leido { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number; escrita: boolean }
 

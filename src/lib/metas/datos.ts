@@ -1,7 +1,7 @@
 // Lo que cada cuenta guarda en Metas y propósitos. Recibe la conexión como parámetro para probarse con una base local.
 // Con plan de pareja o familia, lo marcado como compartido lo ven y lo llenan todos los del mismo pase.
 import type { Db } from "../cuenta-datos.ts";
-import { PLANES, TOPE_CON_PLAN, tipoDe, type ClavePlan } from "./catalogo.ts";
+import { PLANES, tipoDe, type ClavePlan } from "./catalogo.ts";
 import {
   diasEntre, esDia, limpiar, planVigente, validarCantidad, validarDatos,
   type Avance, type Estado, type Item, type PlanActivo,
@@ -117,9 +117,8 @@ export const crearItem = async (db: Db, usuarioId: string, item: unknown, hoy: s
   if (!d) return mal("datos-invalidos");
   const mias = await db`select datos from metas_items where usuario_id = ${usuarioId}`;
   const clase = tipoDe(d.tipo).clase;
-  if (await paseDe(db, usuarioId, hoy)) {
-    if (mias.length >= TOPE_CON_PLAN) return mal("tope");
-  } else if (mias.some((m) => tipoDe(m.datos.tipo).clase === clase)) return mal("sin-plan");
+  // Con plan no hay límite.
+  if (!(await paseDe(db, usuarioId, hoy)) && mias.some((m) => tipoDe(m.datos.tipo).clase === clase)) return mal("sin-plan");
   const [f] = await db`insert into metas_items (usuario_id, datos) values (${usuarioId}, ${JSON.stringify(d)}::jsonb) returning id`;
   return bien({ id: f.id, primero: mias.length === 0 });
 };
@@ -217,7 +216,7 @@ export const importar = async (db: Db, usuarioId: string, c: any, hoy: string): 
   if (n) return bien();
   if (c.nombre && !(await nombreDe(db, usuarioId))) await guardarNombre(db, usuarioId, c.nombre);
   let avances = 0;
-  for (const item of Array.isArray(c.items) ? c.items.slice(0, TOPE_CON_PLAN) : []) {
+  for (const item of Array.isArray(c.items) ? c.items : []) {
     const r = await crearItem(db, usuarioId, item, hoy);
     if (!r.ok || !r.id) continue;
     for (const a of Array.isArray(item.avances) ? item.avances : []) {

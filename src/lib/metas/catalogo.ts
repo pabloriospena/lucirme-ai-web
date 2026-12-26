@@ -72,16 +72,13 @@ export const HASTA = "2027-12-31";
 export const HASTA_TEXTO = "el 31 de diciembre de 2027";
 
 export const PLANES = {
-  personal: { nombre: "Personal", centavos: 2_990_000, asientos: 1, linea: "Para ti. Hasta 10 metas y propósitos, con todos tus diplomas." },
+  personal: { nombre: "Personal", centavos: 2_990_000, asientos: 1, linea: "Para ti. Metas y propósitos sin límite, con todos tus diplomas." },
   pareja: { nombre: "Pareja", centavos: 4_490_000, asientos: 2, linea: "Dos cuentas y metas que llenan entre los dos." },
   familia: { nombre: "Familia", centavos: 6_990_000, asientos: 5, linea: "Hasta cinco personas, con metas y propósitos de la casa." },
 } as const;
 export type ClavePlan = keyof typeof PLANES;
 export const esPlan = (p: unknown): p is ClavePlan => typeof p === "string" && Object.hasOwn(PLANES, p);
 export const precio = (p: ClavePlan) => `${(PLANES[p].centavos / 100).toLocaleString("es-CO")} COP`;
-
-/** Cuántas metas y propósitos propios permite un plan. Gratis es uno de cada uno. */
-export const TOPE_CON_PLAN = 10;
 
 /** Los días de un recordatorio, de lunes a domingo. 0 es domingo. */
 export const DIAS: [number, string, string][] = [[1, "L", "lunes"], [2, "M", "martes"], [3, "M", "miércoles"], [4, "J", "jueves"], [5, "V", "viernes"], [6, "S", "sábado"], [0, "D", "domingo"]];
