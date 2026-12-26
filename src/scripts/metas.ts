@@ -14,6 +14,7 @@ const CLAVE_REGALO = "lucirme-metas-regalo";
 const CLAVE_VISITA = "lucirme-metas-visita";
 const CLAVE_FOTO = "lucirme-metas-foto";
 const CLAVE_RITUALES = "lucirme-metas-rituales";
+const CLAVE_RECORRIDO = "lucirme-metas-recorrido";
 const APP = "/metas/mi-ano";
 
 type Vista = "cargando" | "importar" | "nueva" | "cantidad" | "recordar" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear" | "foto" | "revisar" | "rituales";
@@ -118,7 +119,8 @@ const app = h("div", { class: "app" });
 const barra = h("nav", { class: "tabbar", hidden: true });
 const toasts = h("div", { role: "status" });
 const capa = h("div", null);
-raiz.append(app, barra, toasts, capa);
+const guia = h("div", null);
+raiz.append(app, barra, guia, toasts, capa);
 
 function cerrarToast() {
   clearTimeout(demoToast);
@@ -134,6 +136,7 @@ function hoja(...hijos: Hijo[]) {
   capa.replaceChildren(h("div", { class: "sheet-bg", onclick: (e: Event) => { if (e.target === e.currentTarget) cerrarHoja(); } },
     h("div", { class: "sheet", role: "dialog", "aria-modal": "true" }, ...hijos)));
   capa.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
+  dibujarRecorrido();
 }
 function cerrarHoja() {
   capa.replaceChildren();
@@ -781,9 +784,9 @@ function inicio() {
   const enCasa = (i: Item) => (i.compartida ? h("div", { class: "muted" }, i.mia ? "Compartida en casa" : "Compartida contigo") : null);
   return [
     U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
-    tarjeta("deep", null, h("div", { class: "row between" },
+    senalar(tarjeta("deep", null, h("div", { class: "row between" },
       h("div", null, h("h3", null, S.nombre ? `Hola, ${S.nombre.trim()}` : "Hola"), h("p", { style: "margin:0;font-size:14px" }, textoNivel(S.items))),
-      anillo(razonDelAno(S.items, hoy()), 96, "#FB923C", "Mi", "año", "rgba(255,255,255,.18)"))),
+      anillo(razonDelAno(S.items, hoy()), 96, "#FB923C", "Mi", "año", "rgba(255,255,255,.18)"))), "ano"),
     h("div", { class: "stats" },
       h("div", { class: "stat" }, h("b", null, dias), dias === 1 ? "día seguido" : "días seguidos"),
       h("div", { class: "stat" }, h("b", null, n), n === 1 ? "diploma" : "diplomas"),
@@ -792,13 +795,13 @@ function inicio() {
       h("div", { class: "muted" }, `Idea de hoy para ${i0.titulo.toLowerCase()}`),
       h("p", { style: "font-weight:700;font-size:18px;color:var(--ink);margin:6px 0 0" }, ideaDe(i0, hoy(), U.salto)),
       link("Otra idea", () => { U.salto++; pintar(); })),
-    entradaRituales(),
-    h("h2", null, "Mis propósitos"),
+    senalar(entradaRituales(), "rituales"),
+    senalar(h("h2", null, "Mis propósitos"), "hoy"),
     props.map((i) => tarjeta("", tinte(i),
       h("div", { class: "row between" }, h("div", null, h("h3", null, i.titulo), h("div", { class: "muted" }, comoVa(i, hoy())), enCasa(i)), botonMarcar(i)),
       filaSemana(i),
       h("div", { class: "row" }, link("Ver y editar", () => ir("detalle", { id: i.id })), botonCompartir(i)))),
-    btn(props.length ? "Sumar un propósito" : "Crear un propósito", () => sumarNueva("proposito"), "small"),
+    senalar(btn(props.length ? "Sumar un propósito" : "Crear un propósito", () => sumarNueva("proposito"), "small"), "sumar"),
     h("h2", null, "Mis metas"),
     metas.map((i) => tarjeta("", tinte(i),
       h("h3", null, i.titulo), enCasa(i),
@@ -815,6 +818,7 @@ function inicio() {
       enlace("Página de inicio", "/metas", "link")),
     MODO === "local" ? h("p", { class: "muted", style: "text-align:center" }, "Esto queda guardado en este navegador. ",
       enlace("Entra con tu cuenta", `${raiz.dataset.entrar}?redirect_url=${encodeURIComponent(`${APP}?v=inicio`)}`, ""), " para tenerlo en todos tus equipos.") : null,
+    h("p", { style: "text-align:center" }, link("Ver recorrido", verRecorrido)),
     h("p", { class: "muted", style: "text-align:center" }, "LuciRMe AI, lucirme.com"),
   ];
 }
@@ -1208,6 +1212,58 @@ function pantallaImportar() {
   ];
 }
 
+// ---------- recorrido corto ----------
+// La primera vez en el inicio pregunta si quiere ver dónde está todo. No tapa la pantalla y se salta en cualquier paso.
+let pasoRecorrido = -1;
+let recorridoVisto = (() => { try { return localStorage.getItem(CLAVE_RECORRIDO) === "1"; } catch { return true; } })();
+const pasosRecorrido = (): [string, string][] => [
+  ["ano", "Aquí ves tu nivel y cómo va tu año."],
+  ["hoy", "Marca tus propósitos de hoy y anota los avances de tus metas."],
+  ["sumar", "Con estos botones sumas más propósitos y metas."],
+  ...(hayRituales(hoy()) ? [["rituales", "Aquí está tu lista de rituales para el 31."] as [string, string]] : []),
+  ["nav", "Abajo están tus diplomas y la imagen para compartir."],
+];
+const senalar = <T extends Node | null>(el: T, paso: string) => { if (el) (el as unknown as HTMLElement).dataset.recorrido = paso; return el; };
+
+function terminarRecorrido() {
+  recorridoVisto = true;
+  pasoRecorrido = -1;
+  try { localStorage.setItem(CLAVE_RECORRIDO, "1"); } catch {}
+  dibujarRecorrido();
+}
+function verRecorrido() {
+  recorridoVisto = false;
+  pasoRecorrido = 0;
+  dibujarRecorrido(true);
+}
+function dibujarRecorrido(moverse = false) {
+  raiz.querySelectorAll(".senalado").forEach((e) => e.classList.remove("senalado"));
+  const toca = U.vista === "inicio" && !recorridoVisto && !capa.firstChild;
+  app.classList.toggle("con-recorrido", toca);
+  if (!toca) return guia.replaceChildren();
+  const pasos = pasosRecorrido();
+  const paso = pasos[pasoRecorrido];
+  const destino = paso && (paso[0] === "nav" ? barra : app.querySelector<HTMLElement>(`[data-recorrido="${paso[0]}"]`));
+  if (destino) {
+    destino.classList.add("senalado");
+    if (moverse && paso[0] !== "nav") destino.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  }
+  const ultimo = pasoRecorrido === pasos.length - 1;
+  const seguir = btn(!paso ? "Mostrarme" : ultimo ? "Listo" : "Siguiente", () => {
+    if (ultimo) return terminarRecorrido();
+    pasoRecorrido++;
+    dibujarRecorrido(true);
+    guia.querySelector<HTMLElement>(".btn")?.focus({ preventScroll: true });
+  }, "small teal");
+  guia.replaceChildren(h("div", { class: "recorrido", role: "region", "aria-label": "Recorrido" },
+    h("p", { "aria-live": "polite" }, paso ? paso[1] : "¿Te muestro dónde está todo?"),
+    h("div", { class: "row between" },
+      ultimo ? h("small", null, `${pasos.length} de ${pasos.length}`) : link("Saltar", terminarRecorrido),
+      paso && !ultimo ? h("small", null, `${pasoRecorrido + 1} de ${pasos.length}`) : null,
+      seguir)));
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && guia.firstChild) terminarRecorrido(); });
+
 // ---------- reportar un problema ----------
 const PANTALLA_DICE: Partial<Record<Vista, string>> = { nueva: "Crear", cantidad: "Cantidad", recordar: "Recordatorio", inicio: "Hoy", detalle: "Detalle", diplomas: "Diplomas", compartir: "Compartir", planes: "Planes", regalo: "Regalo", plan: "Mi plan", canjear: "Canjear código", foto: "Cargar foto", revisar: "Revisar foto", rituales: "Rituales" };
 
@@ -1260,6 +1316,7 @@ function pintar() {
   const pestanas: [Vista, string][] = [["inicio", "Hoy"], ["diplomas", "Diplomas"], ["compartir", "Compartir"]];
   barra.hidden = !pestanas.some(([v]) => v === U.vista);
   barra.replaceChildren(h("div", null, pestanas.map(([v, l]) => h("button", { type: "button", "aria-current": U.vista === v ? "page" : null, onclick: () => ir(v, v === "compartir" ? { compartirId: "" } : {}) }, l))));
+  dibujarRecorrido();
 }
 
 function regreso() {
