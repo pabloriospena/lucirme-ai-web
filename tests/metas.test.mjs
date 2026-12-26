@@ -149,6 +149,32 @@ test("regalo, cupos de pareja y lo compartido", async () => {
   assert.equal((await leerEstado(db, ana, HOY)).items.length, 0, "quien no está en el pase no ve nada");
 });
 
+test("al pasar a otro grupo, lo compartido vuelve a ser privado", async () => {
+  const { db, usuario } = await base();
+  const [ana, beto, cata] = [await usuario("ana"), await usuario("beto"), await usuario("cata")];
+  await aplicarPagoMetas(db, tx(cobro(ana, "pareja")));
+  const codigoPareja = (await leerEstado(db, ana, HOY)).plan.codigo;
+  await canjear(db, beto, codigoPareja, HOY);
+  const { id } = await crearItem(db, beto, leer, HOY);
+  await compartirItem(db, beto, id, true, HOY);
+  assert.equal((await leerEstado(db, ana, HOY)).items.length, 1);
+  // Volver a poner el mismo código no cambia nada.
+  await canjear(db, beto, codigoPareja, HOY);
+  assert.equal((await leerEstado(db, ana, HOY)).items.length, 1);
+
+  await aplicarPagoMetas(db, tx(cobro(cata, "familia"), { id: "2-abc-2" }));
+  assert.equal((await canjear(db, beto, (await leerEstado(db, cata, HOY)).plan.codigo, HOY)).ok, true);
+  assert.equal((await leerEstado(db, cata, HOY)).items.length, 0, "el grupo nuevo no ve lo que se compartió antes");
+  assert.equal((await leerEstado(db, beto, HOY)).items[0].compartida, false);
+
+  // También al subir de plan pagando.
+  const propia = await crearItem(db, ana, leer, HOY);
+  await compartirItem(db, ana, propia.id, true, HOY);
+  await aplicarPagoMetas(db, tx(cobro(ana, "familia"), { id: "3-abc-3" }));
+  assert.equal((await leerEstado(db, ana, HOY)).plan.id, "familia");
+  assert.equal((await leerEstado(db, ana, HOY)).items[0].compartida, false);
+});
+
 test("personas sin cuenta en familia, propósito una vez al día e importar lo del navegador", async () => {
   const { db, usuario } = await base();
   const [ana, dani] = [await usuario("ana"), await usuario("dani")];
