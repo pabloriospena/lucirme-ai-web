@@ -609,13 +609,20 @@ function elegirRituales(): Hijo[] {
     pintar();
   }, "main") as HTMLButtonElement;
   seguir.disabled = !e.length;
+  const propios = e.filter((r) => !enCatalogo(r.id));
+  const irA = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
   return [
     link("Volver", () => (R.length ? (eligiendo = null, pintar()) : salirDeRituales())),
     h("h1", null, "¿Qué rituales vas a hacer este fin de año?"),
     h("p", null, "Marca los que quieras y añade los tuyos. Esta sección está disponible hasta el 5 de enero."),
-    h("div", { class: "stack" },
-      RITUALES.map((r) => opcion(r.id, r.nombre)),
-      e.filter((r) => !enCatalogo(r.id)).map((r) => opcion(r.id, r.nombre))),
+    h("div", { class: "row", style: "margin-bottom:8px" },
+      chip("Espirituales", false, () => irA("espirituales")),
+      chip("Añadir uno mío", false, () => { irA("otro-ritual"); otro.focus({ preventScroll: true }); })),
+    h("h2", null, "De siempre"),
+    h("div", { class: "stack" }, RITUALES.filter((r) => !r.espiritual).map((r) => opcion(r.id, r.nombre))),
+    h("h2", { id: "espirituales" }, "Espirituales"),
+    h("div", { class: "stack" }, RITUALES.filter((r) => r.espiritual).map((r) => opcion(r.id, r.nombre))),
+    propios.length ? [h("h2", null, "Los tuyos"), h("div", { class: "stack" }, propios.map((r) => opcion(r.id, r.nombre)))] : null,
     h("label", { class: "campo", for: "otro-ritual" }, "Añade uno tuyo"),
     otro,
     h("div", { style: "margin-top:12px" }, btn("Añadir", agregar, "small")),
@@ -623,11 +630,32 @@ function elegirRituales(): Hijo[] {
   ];
 }
 
-function compartirRituales() {
+/** El enlace que viaja con la imagen abre directo los rituales. */
+const SITIO_RITUALES = "https://lucirme.com/metas/mi-ano?v=rituales";
+
+function hojaRituales() {
   hoja(
     h("h2", { style: "margin-top:0" }, "Compartir en mi estado"),
-    panelCompartir(() => historiaRituales(R), "mis-rituales.png", "Imagen de mis rituales de fin de año", textoRituales(R), "rituales"),
+    panelCompartir(() => historiaRituales(R), "mis-rituales.png", "Imagen de mis rituales de fin de año", textoRituales(R), "rituales", SITIO_RITUALES),
     h("div", { style: "margin-top:10px" }, btn("Cerrar", cerrarHoja)));
+}
+
+/** La imagen como archivo, sin esperas, porque el celular solo abre el menú de compartir justo al tocar. */
+function archivoRituales() {
+  const [, datos] = historiaRituales(R).toDataURL("image/png").split(",");
+  return new File([Uint8Array.from(atob(datos), (c) => c.charCodeAt(0))], "mis-rituales.png", { type: "image/png" });
+}
+
+/** Un toque abre el menú del celular con la imagen. Donde no se puede, sale la hoja con las otras opciones. */
+async function compartirRituales() {
+  try {
+    const files = [archivoRituales()];
+    if (!navigator.canShare?.({ files })) return hojaRituales();
+    await navigator.share({ files, text: `${textoRituales(R)} ${SITIO_RITUALES}` });
+    medir("metas_compartida", { que: "rituales", red: "menu" });
+  } catch (e) {
+    if ((e as Error).name !== "AbortError") hojaRituales();
+  }
 }
 
 /** El aviso del 31, en el calendario de la persona. */
@@ -644,6 +672,8 @@ function avisoRituales() {
 
 function rituales(): Hijo[] {
   if (!R.length || eligiendo) return elegirRituales();
+  // Para que la imagen salga con su letra y su logo al primer toque.
+  void listas();
   const n = hechos(R);
   return [
     link("Volver", salirDeRituales),
@@ -651,13 +681,15 @@ function rituales(): Hijo[] {
     tarjeta("deep", null, h("div", { class: "row between" },
       h("div", null, h("h3", { role: "status" }, comoVanRituales(R)), h("p", { style: "margin:0;font-size:14px" }, "Disponible hasta el 5 de enero.")),
       anillo(n / R.length, 96, "#FBBF24", String(n), `de ${R.length}`, "rgba(255,255,255,.18)"))),
+    h("div", { style: "margin-bottom:14px" }, btn("Compartir mis rituales", compartirRituales, "main")),
     h("div", { class: "stack" }, R.map((r) => h("button", { type: "button", class: "opt ritual", style: "--c:#0F766E", "aria-pressed": String(r.hecho), onclick: () => {
       r.hecho = !r.hecho;
       guardarRituales();
       pintar();
     } }, textoDeRitual(r, enCatalogo(r.id), r.hecho), h("span", { class: "mark" }, chulo())))),
     h("div", { class: "stack", style: "margin-top:20px" },
-      btn("Compartir en mi estado", compartirRituales, "main"),
+      btn("Compartir mis rituales", compartirRituales, "main"),
+      link("Ver otras formas de compartir", hojaRituales),
       hoy() <= EL_31 ? btn("Recordármelo el 31", avisoRituales) : null,
       btn("Cambiar mi lista", () => { eligiendo = R.map((r) => ({ ...r })); pintar(); })),
     h("p", { class: "muted", style: "text-align:center" }, "Tu lista se guarda en este navegador."),
@@ -910,10 +942,9 @@ async function copiar(texto: string, nota: HTMLElement) {
 }
 
 /** En el celular, el menú de compartir adjunta la imagen. */
-function panelCompartir(dibujar: () => HTMLCanvasElement, nombre: string, alt: string, texto: string, que: string) {
+function panelCompartir(dibujar: () => HTMLCanvasElement, nombre: string, alt: string, texto: string, que: string, sitio = "https://lucirme.com/metas") {
   const imagen = bloqueImagen(dibujar, nombre, alt);
   const nota = h("p", { class: "muted", role: "status" });
-  const sitio = "https://lucirme.com/metas";
   const u = encodeURIComponent(sitio);
   const red = (etiqueta: string, href: string) => {
     const a = enlace(etiqueta, href, "btn small", true);
@@ -1243,6 +1274,40 @@ function dibujarRecorrido(moverse = false) {
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && guia.firstChild) terminarRecorrido(); });
 
+// ---------- reportar un problema ----------
+const PANTALLA_DICE: Partial<Record<Vista, string>> = { nueva: "Crear", cantidad: "Cantidad", recordar: "Recordatorio", inicio: "Hoy", detalle: "Detalle", diplomas: "Diplomas", compartir: "Compartir", planes: "Planes", regalo: "Regalo", plan: "Mi plan", canjear: "Canjear código", foto: "Cargar foto", revisar: "Revisar foto", rituales: "Rituales" };
+
+function hojaReporte(pantalla: string) {
+  const nota = h("p", { class: "muted", role: "alert" });
+  const que = h("textarea", { id: "reporte", rows: "4", maxlength: "1000" }) as HTMLTextAreaElement;
+  const correo = h("input", { type: "email", id: "reporte-correo", maxlength: "120", autocomplete: "email" }) as HTMLInputElement;
+  const trampa = h("input", { type: "text", name: "sitio", tabindex: "-1", autocomplete: "off", "aria-hidden": "true", style: "position:absolute;left:-9999px" }) as HTMLInputElement;
+  const enviar = btn("Enviar reporte", async () => {
+    if (que.value.trim().length < 3) { nota.textContent = "Escribe qué pasó para enviarlo."; return que.focus(); }
+    if (correo.value.trim() && !/^\S+@\S+\.\S+$/.test(correo.value.trim())) { nota.textContent = "Revisa tu correo."; return correo.focus(); }
+    enviar.disabled = true;
+    nota.textContent = "Enviando tu reporte.";
+    const r = await fetch("/api/metas/reportar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: que.value, correo: correo.value, pantalla, sitio: trampa.value }) }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok || !d?.ok) { enviar.disabled = false; nota.textContent = d?.error || "No pudimos enviarlo. Intenta de nuevo."; return; }
+    medir("metas_reporte", { pantalla });
+    hoja(
+      h("h2", { style: "margin-top:0" }, "Gracias. Recibimos tu reporte."),
+      d.simulado ? h("p", null, "En la vista previa no se envía el correo.") : correo.value.trim() ? h("p", null, "Si hace falta, te escribimos a ese correo.") : null,
+      btn("Cerrar", cerrarHoja, "main"));
+  }, "main") as HTMLButtonElement;
+  hoja(
+    h("h2", { style: "margin-top:0" }, "Reportar un problema"),
+    h("label", { class: "campo", for: "reporte" }, "¿Qué pasó?"), que,
+    h("label", { class: "campo", for: "reporte-correo" }, "Tu correo, si quieres respuesta"), correo,
+    trampa, nota,
+    h("div", { class: "stack", style: "margin-top:14px" }, enviar, btn("Cancelar", cerrarHoja)));
+  que.focus({ preventScroll: true });
+}
+
+const pieReporte = () => (U.vista === "cargando" ? null : h("p", { style: "text-align:center;margin-top:24px" },
+  link("Reportar un problema", () => hojaReporte(PANTALLA_DICE[U.vista] ?? U.vista))));
+
 // ---------- pintar ----------
 const PANTALLAS: Record<Vista, () => Hijo[]> = {
   cargando: () => [h("p", { class: "muted", role: "status" }, "Cargando tus metas")],
@@ -1257,7 +1322,7 @@ function pintar() {
   if (U.vista === "plan" && !S.plan) U.vista = "planes";
   if (U.vista === "revisar" && !F.length) U.vista = "foto";
   if (U.vista === "rituales" && !hayRituales(hoy())) U.vista = S.items.length ? "inicio" : "nueva";
-  app.replaceChildren(...(PANTALLAS[U.vista]() as any[]).flat(Infinity).filter(Boolean));
+  app.replaceChildren(...([PANTALLAS[U.vista](), pieReporte()] as any[]).flat(Infinity).filter(Boolean));
   const pestanas: [Vista, string][] = [["inicio", "Hoy"], ["diplomas", "Diplomas"], ["compartir", "Compartir"]];
   barra.hidden = !pestanas.some(([v]) => v === U.vista);
   barra.replaceChildren(h("div", null, pestanas.map(([v, l]) => h("button", { type: "button", "aria-current": U.vista === v ? "page" : null, onclick: () => ir(v, v === "compartir" ? { compartirId: "" } : {}) }, l))));
@@ -1296,6 +1361,10 @@ async function arrancar() {
   // Si el pago en dólares ya quedó aplicado, no hay nada pendiente que avisar.
   if (S.plan && new URLSearchParams(location.search).get("pago") === "pendiente") U.aviso = "";
   pintar();
+  if (new URLSearchParams(location.search).get("reportar") === "1") {
+    history.replaceState(history.state, "", direccion(U.vista));
+    hojaReporte("Portada");
+  }
   if (S.items.length) regreso();
 }
 arrancar();

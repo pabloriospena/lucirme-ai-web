@@ -172,7 +172,7 @@ export function historiaRituales(lista: { nombre: string; hecho: boolean }[]) {
   x.fillStyle = "#FBBF24";
   x.font = F(700, 44);
   x.fillText(n ? `Hechos ${n} de ${lista.length}` : "Para recibir el 2027", 540, 370);
-  const filas = lista.slice(0, 14);
+  const filas = [...lista.filter((r) => r.hecho), ...lista.filter((r) => !r.hecho)].slice(0, 14);
   const alto = Math.min(128, 1110 / filas.length);
   const letra = Math.min(44, Math.round(alto * 0.42));
   const radio = Math.min(28, alto * 0.34);

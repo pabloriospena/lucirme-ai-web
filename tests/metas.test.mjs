@@ -337,7 +337,9 @@ test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () =>
   assert.equal(hayRituales("2026-12-26"), true);
   assert.equal(hayRituales("2027-01-05"), true);
   assert.equal(hayRituales("2027-01-06"), false);
-  assert.equal(RITUALES.length, 14);
+  assert.equal(RITUALES.length, 25);
+  assert.equal(RITUALES.filter((r) => r.espiritual).length, 13);
+  for (const id of ["uvas", "sahumerio", "incienso", "vela", "bano", "sal"]) assert.ok(RITUALES.find((r) => r.id === id)?.cuidado, id);
   assert.equal(new Set(RITUALES.map((r) => r.id)).size, RITUALES.length);
   const lista = misRituales([{ id: "uvas", nombre: "Comer las doce uvas", hecho: true }, { id: "x", nombre: "comer las doce uvas" }, { id: "", nombre: "Sin id" }, { id: "mio-1", nombre: "  Bailar  " }, null]);
   assert.deepEqual(lista, [{ id: "uvas", nombre: "Comer las doce uvas", hecho: true }, { id: "mio-1", nombre: "Bailar", hecho: false }]);
@@ -352,6 +354,20 @@ test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () =>
   assert.ok(ics.includes("DTSTART:20261231T180000\r\n"));
   assert.ok(ics.includes("DESCRIPTION:Comer las doce uvas\\, Bailar."));
   assert.deepEqual(misRituales("x"), []);
+});
+
+test("reporte de un problema, con lo mínimo y sin correo inventado", async () => {
+  const { leerReporte, enviarReporte } = await import("../src/lib/metas/reporte.ts");
+  assert.deepEqual(leerReporte({ texto: " " }), { falta: "texto" });
+  assert.deepEqual(leerReporte({ texto: "No abre", correo: "nada" }), { falta: "correo" });
+  const r = leerReporte({ texto: "No abre la foto", pantalla: "Cargar foto", metas: ["x"] });
+  assert.deepEqual(r, { texto: "No abre la foto", correo: "", pantalla: "Cargar foto" });
+  let cuerpo = "";
+  assert.equal(await enviarReporte("https://hook", r, async (_u, o) => { cuerpo = o.body; return new Response("ok"); }, new Date("2026-12-26T15:00:00Z")), true);
+  assert.ok(cuerpo.startsWith('{"tipo":"reporte_problema"'));
+  assert.ok(cuerpo.includes("26 de diciembre de 2026"));
+  assert.equal(await enviarReporte("https://hook", r, async () => new Response("no", { status: 500 })), false);
+  assert.equal(await enviarReporte("https://hook", r, async () => { throw new Error("red"); }), false);
 });
 
 test("pago en dólares con Polar, una sola vez, por la cuenta o por el correo", async () => {
