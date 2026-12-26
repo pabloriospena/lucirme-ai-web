@@ -1,0 +1,33 @@
+---
+// Una fila de /recursos: guía o herramienta, con lo que conviene saber antes de abrirla.
+import type { Item } from "../../lib/recursos-catalogo.ts";
+
+interface Props {
+  item: Item;
+  /** Dónde está la fila, para medir desde dónde se abre. */
+  lugar: string;
+  numero?: number;
+  oculta?: boolean;
+}
+const { item, lugar, numero, oculta = false } = Astro.props;
+const herramienta = item.tipo === "h";
+---
+
+<li class="border-t-[0.8px] border-v2-borde" hidden={oculta}>
+  <a href={item.url} class="flex min-h-16 items-center gap-3 py-2.5 text-v2-texto hover:text-v2-accion" data-abrir={item.id} data-lugar={lugar}>
+    {numero ? (
+      <span class="grid h-7 w-7 flex-none place-items-center rounded-full border-[0.8px] border-v2-borde text-[13px] tabular-nums text-v2-cuerpo">{numero}</span>
+    ) : (
+      <span aria-hidden="true" class:list={["grid h-11 w-11 flex-none place-items-center rounded-[12px] border-[0.8px]", herramienta ? "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion" : "border-v2-borde text-v2-cuerpo"]}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={herramienta ? "M4 20h4L19 9l-4-4L4 16zM13 7l4 4" : "M5 4h14v16H5zM9 9h6M9 13h6"} /></svg>
+      </span>
+    )}
+    <span class="flex min-w-0 flex-1 flex-col">
+      <span class:list={["text-xs font-bold", herramienta ? "text-v2-accion" : "text-v2-suave"]}>{herramienta ? "Herramienta" : "Guía"}</span>
+      <span class="text-base font-bold leading-[1.35]">{item.titulo}</span>
+      <span class="line-clamp-2 text-sm leading-5 text-v2-suave">{item.detalle}</span>
+      <span class="text-sm leading-5 text-v2-suave">{item.nota}</span>
+    </span>
+    <span aria-hidden="true" class="flex-none text-xl text-v2-accion">›</span>
+  </a>
+</li>

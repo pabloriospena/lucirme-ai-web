@@ -1,42 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filasDeRecursos } from "../src/lib/recursos-elegir.ts";
 import { puntosPorProbar } from "../src/lib/pruebas.ts";
 import { minimoInvitacion, repartir } from "../src/lib/puntos.ts";
 import { ejemploMesPremium, PUNTOS_MES_PREMIUM } from "../src/lib/premium-puntos.ts";
-
-test("recursos muestra ocho filas con su primer paso", () => {
-  const filas = filasDeRecursos();
-  assert.equal(filas.length, 8);
-  assert.deepEqual(filas.map((f) => f.paso.url), [
-    "/recursos/presentaciones-con-ia", "/recursos/guia-notebooklm", "/ruta-claude/paso-0", "/ruta-product/paso-0",
-    "/ruta-evidencia/paso-0", "/camino/carrera-profesional/paso-1", "/recursos/crear-imagenes-ia", "/ruta-web/paso-1",
-  ]);
-  assert.deepEqual(filas.map((f) => f.paso.numero), [1, 1, 0, 0, 0, 1, 1, 1]);
-  assert.ok(filas.every((f) => f.etiqueta && f.paraQuien && f.estado === "sin-empezar"));
-});
-
-test("el camino empezado sube y sigue por el paso que falta", () => {
-  const [primera, segunda] = filasDeRecursos({ "ruta-claude-paso-0": "aplicada", "web-paso-2": "leida" });
-  assert.equal(primera.slug, "claude");
-  assert.equal(primera.estado, "en-curso");
-  assert.equal(primera.paso.numero, 1);
-  assert.equal(segunda.slug, "presentaciones");
-});
-
-test("lo de pago que está a la venta muestra su precio", () => {
-  const antes = process.env.VERCEL_ENV;
-  process.env.VERCEL_ENV = "production";
-  const pago = Object.fromEntries(filasDeRecursos().map((f) => [f.slug, f.pago.join(" ")]));
-  process.env.VERCEL_ENV = antes;
-  if (antes === undefined) delete process.env.VERCEL_ENV;
-  assert.match(pago["imagenes-y-videos"], /5 USD/);
-  assert.match(pago.presentaciones, /Bot de presentaciones, 5 USD/);
-  assert.match(pago["carrera-profesional"], /5 USD/, "el plan de carrera salió de la guía gratis y se vende");
-  assert.match(pago.claude, /5 USD/);
-  assert.match(pago.presentaciones, /solo en Premium/);
-  assert.equal(pago.web, "3 pasos más, solo en Premium.");
-});
 
 test("el ejemplo de la ventana alcanza para un mes y con menos invitados no", () => {
   assert.equal(minimoInvitacion(PUNTOS_MES_PREMIUM), 400);
