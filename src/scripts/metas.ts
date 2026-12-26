@@ -1,10 +1,10 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
-import { HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, RECORDATORIOS, TIPOS, TOPE_CON_PLAN, VECES, esPlan, esTipo, precio, tipoDe, type ClavePlan, type ClaveRecordatorio, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import { ATAJOS_DIAS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, SEMANAS, TIPOS, TODOS_LOS_DIAS, VECES, esPlan, esTipo, precio, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
-  hitosDe, ideaDe, logrados, lunes, numero, operar, puedeCrear, racha, razon, razonDelAno, ritmo, sumarDias, textoAvance,
-  textoNivel, total, urlGoogleCalendar, validarDatos, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
+  diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, puedeCrear, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
+  textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
 import { diploma, historia, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
 
@@ -31,6 +31,8 @@ let aceptaRegalo = false;
 let aceptaFoto = false;
 let leyendo = false;
 let guardandoFoto = false;
+/** Los tipos marcados en el primer paso. */
+let E: ClaveTipo[] = [];
 /** Lo leído de la foto que todavía no se guarda. */
 interface DeFoto { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number; escrita: boolean; usar: boolean }
 let F: DeFoto[] = [];
@@ -39,17 +41,19 @@ let demoToast = 0;
 const U = {
   vista: "cargando" as Vista,
   clase: "meta" as "meta" | "proposito",
-  borrador: null as Borrador | null,
+  borradores: [] as Borrador[],
+  /** Lo recién creado, para ponerlo en el calendario. */
+  nuevos: [] as string[],
   id: "",
   compartirId: "",
   cifras: false,
   plan: "personal" as ClavePlan,
   esRegalo: false,
-  porque: "" as "" | "meta" | "proposito" | "diploma" | "tope",
+  porque: "" as "" | "meta" | "proposito" | "diploma",
   codigo: "",
   para: "",
   mensaje: "",
-  freq: "diario" as ClaveRecordatorio,
+  dias: [...TODOS_LOS_DIAS] as number[],
   hora: "070000",
   salto: 0,
   nombre: "",
@@ -144,7 +148,7 @@ const leerLocal = (): Estado => {
   try {
     const x = JSON.parse(localStorage.getItem(CLAVE) ?? "null");
     if (x && Array.isArray(x.items)) {
-      return { ...estadoVacio(), ...x, items: x.items.filter((i: any) => validarDatos(i) && Array.isArray(i.avances)) };
+      return { ...estadoVacio(), ...x, items: x.items.filter((i: any) => validarDatos(i) && Array.isArray(i.avances)).map((i: any) => ({ ...i, ...validarDatos(i) })) };
     }
   } catch {}
   return estadoVacio();
@@ -218,79 +222,137 @@ const miNombre = () => S.nombre.trim() || "Yo";
 // ---------- crear ----------
 const puntos = (n: number) => h("div", { class: "dots", "aria-label": `Paso ${n} de 3`, role: "img" }, [1, 2, 3].map((i) => h("i", { class: i <= n ? "on" : "" })));
 
+/** ¿Se puede crear todo esto? Con plan no hay límite, gratis es una meta y un propósito. */
+const caben = (tipos: ClaveTipo[]) => {
+  if (S.plan) return true;
+  const mias = S.items.filter((i) => i.mia).map((i) => tipoDe(i.tipo).clase);
+  const nuevas = tipos.map((t) => tipoDe(t).clase);
+  return (["meta", "proposito"] as const).every((c) => !nuevas.includes(c) || mias.filter((x) => x === c).length + nuevas.filter((x) => x === c).length <= 1);
+};
+
+function marcar(k: ClaveTipo) {
+  const clase = tipoDe(k).clase;
+  if (E.includes(k)) E = E.filter((x) => x !== k);
+  else if (!puedeCrear(S, clase)) return ir("planes", { porque: clase, esRegalo: false });
+  else if (caben([...E, k])) E = [...E, k];
+  else {
+    // Sin plan queda la última que se tocó de cada clase.
+    E = [...E.filter((x) => tipoDe(x).clase !== clase), k];
+    pintar();
+    return toast("Gratis es una meta y un propósito. Con un plan eliges varias.");
+  }
+  pintar();
+}
+
+function seguirCon() {
+  ir("cantidad", { borradores: E.map((k) => {
+    const t = tipoDe(k);
+    const antes = U.borradores.find((b) => b.tipo === k);
+    return antes ?? { tipo: k, titulo: PROPIOS.includes(k) ? "" : t.nombre, meta: t.opciones?.[1][1] ?? 0, porSemana: t.semana ?? 0 };
+  }) });
+}
+
 function nueva() {
+  const seguir = btn(E.length > 1 ? `Seguir con ${E.length}` : "Seguir", seguirCon, "main") as HTMLButtonElement;
+  seguir.disabled = !E.length;
   return [
     link(S.items.length ? "Volver a mis metas" : "Volver al inicio", () => (S.items.length ? ir("inicio") : location.assign("/metas"))),
     puntos(1),
     h("h1", null, "¿Qué quieres este año?"),
-    h("div", { class: "tabs" },
-      chip("Una meta", U.clase === "meta", () => { U.clase = "meta"; pintar(); }),
-      chip("Un propósito", U.clase === "proposito", () => { U.clase = "proposito"; pintar(); })),
-    h("p", null, U.clase === "meta" ? "Algo con un número, para ver cuánto llevas." : "Algo que quieres vivir más seguido."),
     h("button", { type: "button", class: "opt", style: "margin-bottom:12px", onclick: () => ir(F.length ? "revisar" : "foto") },
       h("span", { class: "swatch", style: "--c:#0F766E" }),
       h("span", null, h("b", null, F.length ? "Ver lo que leímos de tu foto" : "Cargar desde una foto"),
         h("small", null, F.length ? "Tienes cosas de tu lista por guardar" : "Escríbelos a mano, toma la foto y revisa"))),
+    h("div", { class: "tabs" },
+      chip("Una meta", U.clase === "meta", () => { U.clase = "meta"; pintar(); }),
+      chip("Un propósito", U.clase === "proposito", () => { U.clase = "proposito"; pintar(); })),
+    h("p", null, `${U.clase === "meta" ? "Algo con un número, para ver cuánto llevas." : "Algo que quieres vivir más seguido."} Puedes marcar varias, de las dos pestañas.`),
     h("div", { class: "stack" }, (Object.entries(TIPOS) as [ClaveTipo, Tipo][]).filter(([, t]) => t.clase === U.clase).map(([k, t]) =>
-      h("button", {
-        type: "button", class: "opt", onclick: () => {
-          if (!puedeCrear(S, t.clase)) return ir("planes", { porque: S.plan ? "tope" : t.clase, esRegalo: false });
-          ir("cantidad", { borrador: { tipo: k, titulo: PROPIOS.includes(k) ? "" : t.nombre, meta: t.opciones?.[1][1] ?? 0, porSemana: t.semana ?? 0 } });
-        },
-      }, h("span", { class: "swatch", style: `--c:${t.color}` }), h("span", null, h("b", null, t.nombre), h("small", null, t.detalle))))),
+      h("button", { type: "button", class: "opt", "aria-pressed": String(E.includes(k)), onclick: () => marcar(k) },
+        h("span", { class: "swatch", style: `--c:${t.color}` }), h("span", null, h("b", null, t.nombre), h("small", null, t.detalle))))),
+    h("div", { class: "seguir" }, seguir),
+  ];
+}
+
+const listo = (d: Borrador) => (tipoDe(d.tipo).clase === "proposito" ? d.porSemana > 0 : d.meta > 0) && d.titulo.trim().length > 0;
+
+/** La cantidad de una meta o las veces de un propósito. */
+function ajustes(d: Borrador, n: number, alCambiar: () => void): Hijo[] {
+  const t = tipoDe(d.tipo);
+  const esProp = t.clase === "proposito";
+  const titulo = (ejemplo: string) => campoTexto(`titulo-${n}`, esProp ? "Mi propósito" : "Mi meta es", {
+    maxlength: "40", placeholder: ejemplo, value: d.titulo,
+    oninput: (e: Event) => { d.titulo = (e.target as HTMLInputElement).value; alCambiar(); },
+  });
+  if (esProp) {
+    return [
+      PROPIOS.includes(d.tipo) ? titulo("Regar mis plantas") : null,
+      h("label", { class: "campo" }, "Veces por semana"),
+      h("div", { class: "row" }, VECES.map((v) => chip(v === 7 ? "Todos los días" : String(v), d.porSemana === v, () => { d.porSemana = v; pintar(); }))),
+      h("p", { class: "muted", style: "margin:10px 0 0" }, `${veces(d.porSemana)}. ${ritmo(d)}`),
+    ];
+  }
+  // En las metas semanales se escribe lo de una semana y se guarda lo del año.
+  const factor = t.semanal ? SEMANAS : 1;
+  const textoRitmo = () => (d.meta > 0 ? ritmo(d) : "Escribe un número mayor que cero.");
+  const paso = h("p", { class: "muted", style: "margin:10px 0 0" }, textoRitmo());
+  const chips = t.opciones!.map(([etiqueta, v]) => chip(`${etiqueta} ${numero(v / factor)}`, d.meta === v, () => { d.meta = v; pintar(); }));
+  const cifra = t.dinero ? "O escribe la cifra en pesos" : t.semanal ? `O escribe el número de ${t.unidad![1]} a la semana` : "O escribe el número";
+  return [
+    d.tipo === "propia" ? titulo("Visitar pueblos") : null,
+    h("div", { class: "row", style: "margin:14px 0 0" }, chips),
+    h("label", { class: "campo", for: `cifra-${n}` }, cifra),
+    h("input", {
+      type: "number", id: `cifra-${n}`, inputmode: "decimal", min: t.semanal ? "0.5" : "1", step: "any", value: d.meta ? Math.round((d.meta / factor) * 100) / 100 : "",
+      oninput: (e: Event) => {
+        d.meta = Math.max(0, Number((e.target as HTMLInputElement).value) || 0) * factor;
+        paso.textContent = textoRitmo();
+        chips.forEach((c, i) => c.setAttribute("aria-pressed", String(t.opciones![i][1] === d.meta)));
+        alCambiar();
+      },
+    }),
+    paso,
   ];
 }
 
 function pasoCantidad() {
-  const d = U.borrador!;
-  const t = tipoDe(d.tipo);
-  const esProp = t.clase === "proposito";
-  const lista = () => (esProp ? d.porSemana > 0 : d.meta > 0) && d.titulo.trim().length > 0;
-  const seguir = btn("Seguir", () => ir("recordar", { freq: !esProp ? U.freq : d.porSemana >= 7 ? "diario" : d.porSemana >= 3 ? "tres" : "semana", nombre: U.nombre || S.nombre }), "main") as HTMLButtonElement;
-  seguir.disabled = !lista();
-  const titulo = (ejemplo: string) => campoTexto("titulo", esProp ? "Mi propósito" : "Mi meta es", {
-    maxlength: "40", placeholder: ejemplo, value: d.titulo,
-    oninput: (e: Event) => { d.titulo = (e.target as HTMLInputElement).value; seguir.disabled = !lista(); },
-  });
-  if (esProp) {
-    return [
-      link("Volver", () => ir("nueva")), puntos(2),
-      h("h1", null, "¿Cada cuánto quieres cumplirlo?"),
-      titulo("Regar mis plantas"),
-      h("label", { class: "campo" }, "Veces por semana"),
-      h("div", { class: "row" }, VECES.map((n) => chip(n === 7 ? "Todos los días" : String(n), d.porSemana === n, () => { d.porSemana = n; pintar(); }))),
-      h("div", { style: "margin-top:20px" }, tarjeta("tint", `--c:${t.color}`, h("h3", null, veces(d.porSemana)), h("p", { style: "margin:0" }, ritmo(d)))),
-      seguir,
-    ];
-  }
-  const textoRitmo = () => (d.meta > 0 ? ritmo(d) : "Escribe un número mayor que cero.");
-  const paso = h("p", { style: "margin:0" }, textoRitmo());
-  const chips = t.opciones!.map(([etiqueta, v]) => chip(`${etiqueta} ${numero(v)}`, d.meta === v, () => { d.meta = v; pintar(); }));
+  const lista = U.borradores;
+  const una = lista.length === 1 ? tipoDe(lista[0].tipo) : null;
+  const seguir = btn("Seguir", () => ir("recordar", {
+    dias: lista.length === 1 && lista[0].porSemana ? diasPropuestos(lista[0].porSemana) : [...TODOS_LOS_DIAS], nombre: U.nombre || S.nombre,
+  }), "main") as HTMLButtonElement;
+  const revisar = () => { seguir.disabled = !lista.every(listo); };
+  revisar();
   return [
     link("Volver", () => ir("nueva")), puntos(2),
-    h("h1", null, t.pregunta!),
-    d.tipo === "propia" ? titulo("Visitar pueblos") : null,
-    h("div", { class: "row", style: "margin:14px 0" }, chips),
-    h("label", { class: "campo", for: "cifra" }, t.dinero ? "O escribe la cifra en pesos" : "O escribe el número"),
-    h("input", {
-      type: "number", id: "cifra", inputmode: "decimal", min: "1", value: d.meta || "",
-      oninput: (e: Event) => {
-        d.meta = Math.max(0, Number((e.target as HTMLInputElement).value) || 0);
-        paso.textContent = textoRitmo();
-        chips.forEach((c, i) => c.setAttribute("aria-pressed", String(t.opciones![i][1] === d.meta)));
-        seguir.disabled = !lista();
-      },
-    }),
-    h("div", { style: "margin-top:20px" }, tarjeta("tint", `--c:${t.color}`, paso)),
-    seguir,
+    h("h1", null, !una ? "Ajusta cada una" : una.clase === "proposito" ? "¿Cada cuánto quieres cumplirlo?" : una.pregunta!),
+    lista.map((d, n) => (una
+      ? h("div", { style: "margin-bottom:8px" }, ajustes(d, n, revisar))
+      : tarjeta("tint", `--c:${TIPOS[d.tipo].color}`, h("h3", null, tipoDe(d.tipo).nombre), ajustes(d, n, revisar)))),
+    h("div", { style: "margin-top:20px" }, seguir),
   ];
 }
 
-function elegirRecordatorio(freq: ClaveRecordatorio, hora: string, cambiar: (f: ClaveRecordatorio, h: string) => void) {
+function elegirRecordatorio(dias: number[], hora: string, cambiar: (dias: number[], hora: string) => void) {
+  const elegidos = validarDias(dias);
+  const alternar = (n: number) => {
+    const otros = elegidos.includes(n) ? elegidos.filter((x) => x !== n) : [...elegidos, n];
+    if (!otros.length) return toast("Deja al menos un día.");
+    cambiar(validarDias(otros), hora);
+  };
   return [
-    h("div", { class: "row" }, (Object.entries(RECORDATORIOS) as [ClaveRecordatorio, { texto: string }][]).map(([k, r]) => chip(r.texto, freq === k, () => cambiar(k, hora)))),
+    h("label", { class: "campo" }, "Qué días"),
+    h("div", { class: "dias" }, DIAS.map(([n, letra, nombre]) => h("button", {
+      type: "button", class: "chip", "aria-label": nombre, "aria-pressed": String(elegidos.includes(n)), onclick: () => alternar(n),
+    }, letra))),
+    h("div", { class: "row" }, ATAJOS_DIAS.map(([texto, d]) => chip(texto, validarDias(d).join() === elegidos.join(), () => cambiar(validarDias(d), hora)))),
     h("label", { class: "campo" }, "A qué hora"),
-    h("div", { class: "row" }, HORAS.map(([v, l]) => chip(l, hora === v, () => cambiar(freq, v)))),
+    h("div", { class: "row" }, HORAS.map(([v, l]) => chip(l, hora === v, () => cambiar(elegidos, v)))),
+    h("label", { class: "campo", for: "hora" }, "O escribe otra hora"),
+    h("input", { type: "time", id: "hora", value: `${hora.slice(0, 2)}:${hora.slice(2, 4)}`, onchange: (e: Event) => {
+      const v = (e.target as HTMLInputElement).value;
+      if (v) cambiar(elegidos, validarHora(`${v.slice(0, 2)}${v.slice(3, 5)}00`));
+    } }),
   ];
 }
 
@@ -299,32 +361,43 @@ const casilla = () => h("label", { class: "consent" },
   h("span", null, raiz.dataset.autorizacion!, " ", enlace("Política de privacidad", "/privacidad", "", true), "."));
 const faltaCasilla = () => MODO === "cuenta" && !autorizado && !autorizo;
 
+let creando = false;
 async function crear() {
-  const d = U.borrador!;
+  if (creando) return;
+  creando = true;
+  try { await crearBorradores(); } finally { creando = false; }
+}
+async function crearBorradores() {
   if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
-  const item: DatosItem = { ...d, freq: U.freq, hora: U.hora };
+  if (!caben(U.borradores.map((b) => b.tipo))) return ir("planes", { porque: "meta", esRegalo: false });
   const nombre = U.nombre.trim();
   if (nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre }))) return;
-  const id = azar();
   const antes = new Set(S.items.map((i) => i.id));
-  const r = await hacer(MODO === "cuenta" ? { accion: "crear", item, autorizo } : { accion: "crear", item, id });
-  if (!r) return;
-  const nuevo = S.items.find((i) => !antes.has(i.id));
-  if (!nuevo) return toast("Revisa los datos.");
-  if (MODO === "local") medir("metas_creada", { clase: tipoDe(nuevo.tipo).clase, tipo: nuevo.tipo, con: "navegador" });
-  ir("calendario", { id: nuevo.id, borrador: null });
+  for (const d of [...U.borradores]) {
+    const item: DatosItem = { ...d, dias: U.dias, hora: U.hora };
+    const r = await hacer(MODO === "cuenta" ? { accion: "crear", item, autorizo } : { accion: "crear", item, id: azar() });
+    if (!r) break;
+    U.borradores = U.borradores.filter((x) => x !== d);
+    E = E.filter((x) => x !== d.tipo);
+    if (MODO === "local") medir("metas_creada", { clase: tipoDe(d.tipo).clase, tipo: d.tipo, con: "navegador" });
+  }
+  const nuevos = S.items.filter((i) => !antes.has(i.id));
+  if (!nuevos.length) return toast("Revisa los datos.");
+  ir("calendario", { id: nuevos[0].id, nuevos: nuevos.map((i) => i.id) });
   // Las ideas del año se escriben aparte para no hacer esperar.
-  if (MODO === "cuenta") api({ accion: "ideas", id: nuevo.id }).catch(() => {});
+  if (MODO === "cuenta") void (async () => { for (const i of nuevos) await api({ accion: "ideas", id: i.id }).catch(() => {}); })();
 }
 
 function recordar() {
+  const n = U.borradores.length;
   return [
     link("Volver", () => ir("cantidad")), puntos(3),
     h("h1", null, "¿Cuándo te lo recordamos?"),
-    elegirRecordatorio(U.freq, U.hora, (freq, hora) => { U.freq = freq; U.hora = hora; pintar(); }),
+    n > 1 ? h("p", null, "Sirve para todas. Después puedes cambiar el de cada una.") : null,
+    elegirRecordatorio(U.dias, U.hora, (dias, hora) => { U.dias = dias; U.hora = hora; pintar(); }),
     campoTexto("nombre", "¿Cómo te llamas? Saldrá en tus diplomas", { maxlength: "30", autocomplete: "given-name", value: U.nombre, oninput: (e: Event) => { U.nombre = (e.target as HTMLInputElement).value; } }),
     MODO === "cuenta" && !autorizado ? casilla() : null,
-    h("div", { style: "margin-top:24px" }, btn("Crear", crear, "main")),
+    h("div", { style: "margin-top:24px" }, btn(n > 1 ? `Crear ${n}` : "Crear", crear, "main")),
   ];
 }
 
@@ -335,17 +408,11 @@ const guardarBorradorFoto = () => {
 const leerBorradorFoto = (): DeFoto[] => {
   try {
     const x = JSON.parse(localStorage.getItem(CLAVE_FOTO) ?? "[]");
-    return Array.isArray(x) ? x.filter((i) => esTipo(i?.tipo) && typeof i.titulo === "string").slice(0, 12) : [];
+    return Array.isArray(x) ? x.filter((i) => esTipo(i?.tipo) && typeof i.titulo === "string").slice(0, 50) : [];
   } catch { return []; }
 };
 
-/** ¿Caben en el plan los marcados? Gratis es una meta y un propósito. */
-const cabenFoto = (lista: DeFoto[]) => {
-  const mias = S.items.filter((i) => i.mia).map((i) => tipoDe(i.tipo).clase);
-  const nuevas = lista.filter((x) => x.usar).map((x) => tipoDe(x.tipo).clase);
-  if (S.plan) return mias.length + nuevas.length <= TOPE_CON_PLAN;
-  return (["meta", "proposito"] as const).every((c) => !nuevas.includes(c) || mias.filter((x) => x === c).length + nuevas.filter((x) => x === c).length <= 1);
-};
+const cabenFoto = (lista: DeFoto[]) => caben(lista.filter((x) => x.usar).map((x) => x.tipo));
 
 /** Una foto de celular pesa mucho. Se achica antes de enviarla, sin perder la letra. */
 async function reducir(archivo: File): Promise<Blob> {
@@ -433,7 +500,7 @@ async function guardarDeFoto() {
   const antes = new Set(S.items.map((i) => i.id));
   let guardados = 0;
   for (const x of elegidos) {
-    const item: DatosItem = { tipo: x.tipo, titulo: x.titulo.trim(), meta: x.meta, porSemana: x.porSemana, freq: !x.porSemana || x.porSemana >= 7 ? "diario" : x.porSemana >= 3 ? "tres" : "semana", hora: "070000" };
+    const item: DatosItem = { tipo: x.tipo, titulo: x.titulo.trim(), meta: x.meta, porSemana: x.porSemana, dias: diasPropuestos(x.porSemana), hora: "070000" };
     const r = await hacer(MODO === "cuenta" ? { accion: "crear", item, autorizo } : { accion: "crear", item, id: azar() });
     if (!r) break;
     F = F.filter((y) => y !== x);
@@ -456,7 +523,7 @@ function pantallaRevisar() {
     link("Volver", () => ir("nueva")),
     h("h1", null, "Revisa lo que leímos"),
     h("p", null, "Corrige lo que haga falta. Solo se guarda lo marcado, y la foto no quedó guardada."),
-    !S.plan ? h("div", { class: "aviso" }, "Gratis puedes tener una meta y un propósito. Para guardar más, ", link("mira los planes", () => ir("planes", { porque: "tope", esRegalo: false })), ".") : null,
+    !S.plan ? h("div", { class: "aviso" }, "Gratis puedes tener una meta y un propósito. Para guardar más, ", link("mira los planes", () => ir("planes", { porque: "", esRegalo: false })), ".") : null,
     F.map((x, n) => {
       const t = tipoDe(x.tipo);
       const esMeta = t.clase === "meta";
@@ -464,7 +531,7 @@ function pantallaRevisar() {
         h("label", { class: "consent", style: "margin-top:0" },
           h("input", { type: "checkbox", class: "usar", checked: x.usar, onchange: (e: Event) => {
             x.usar = (e.target as HTMLInputElement).checked;
-            if (x.usar && !cabenFoto(F)) { x.usar = false; cambiar(); return toast(S.plan ? "Llegaste al máximo de tu plan." : "Gratis es una meta y un propósito."); }
+            if (x.usar && !cabenFoto(F)) { x.usar = false; cambiar(); return toast("Gratis es una meta y un propósito."); }
             cambiar();
           } }),
           h("span", null, `Guardar este ${esMeta ? "como meta" : "como propósito"}`)),
@@ -473,8 +540,8 @@ function pantallaRevisar() {
           chip("Meta", esMeta, () => { if (!esMeta) { Object.assign(x, { tipo: "propia", meta: TIPOS.propia.opciones![1][1], porSemana: 0, escrita: false, usar: false }); cambiar(); } }),
           chip("Propósito", !esMeta, () => { if (esMeta) { Object.assign(x, { tipo: "mio", meta: 0, porSemana: 3, escrita: false, usar: false }); cambiar(); } })),
         esMeta ? [
-          h("label", { class: "campo", for: `cifra-${n}` }, `${t.dinero ? "Pesos" : `Número de ${t.unidad![1]}`} en el año${x.escrita ? "" : ", revísalo"}`),
-          h("input", { type: "number", id: `cifra-${n}`, inputmode: "decimal", min: "1", value: x.meta || "", oninput: (e: Event) => { x.meta = Math.max(0, Number((e.target as HTMLInputElement).value) || 0); guardarBorradorFoto(); } }),
+          h("label", { class: "campo", for: `cifra-${n}` }, `${t.dinero ? "Pesos en el año" : t.semanal ? `Número de ${t.unidad![1]} a la semana` : `Número de ${t.unidad![1]} en el año`}${x.escrita ? "" : ", revísalo"}`),
+          h("input", { type: "number", id: `cifra-${n}`, inputmode: "decimal", min: t.semanal ? "0.5" : "1", step: "any", value: x.meta ? Math.round((x.meta / (t.semanal ? SEMANAS : 1)) * 100) / 100 : "", oninput: (e: Event) => { x.meta = Math.max(0, Number((e.target as HTMLInputElement).value) || 0) * (t.semanal ? SEMANAS : 1); guardarBorradorFoto(); } }),
         ] : [
           h("label", { class: "campo" }, "Veces por semana"),
           h("div", { class: "row" }, VECES.map((v) => chip(v === 7 ? "Todos los días" : String(v), x.porSemana === v, () => { x.porSemana = v; cambiar(); }))),
@@ -499,26 +566,41 @@ function descargar(nombre: string, datos: Blob) {
 }
 
 function calendario() {
-  const i = actual();
   const nota = h("p", { class: "muted", role: "status" });
+  const varios = U.nuevos.length > 1 ? S.items.filter((i) => U.nuevos.includes(i.id)) : [];
+  const archivo = (items: Item[]) => btn("Archivo para iPhone u Outlook", () => {
+    descargar("metas-y-propositos.ics", new Blob([archivoCalendario(items, hoy())], { type: "text/calendar" }));
+    nota.textContent = "Abre el archivo descargado para sumarlo a tu calendario.";
+  });
+  if (varios.length) {
+    return [
+      h("h1", null, "Ponlos en tu calendario"),
+      h("p", null, "Tu celular te avisa solo, sin correos."),
+      varios.map((i) => tarjeta("tint", tinte(i), h("h3", null, i.titulo),
+        h("p", null, `${textoDias(i.dias)}, ${i.hora.slice(0, 2)}:${i.hora.slice(2, 4)}`),
+        h("div", { class: "row" },
+          enlace("Google Calendar", urlGoogleCalendar(i, hoy()), "btn small", true),
+          link("Cambiar", () => ir("calendario", { id: i.id, nuevos: [] }))))),
+      h("div", { class: "stack", style: "margin-top:22px" }, archivo(varios), nota, link("Ir a mis metas", () => ir("inicio", { nuevos: [] }))),
+    ];
+  }
+  const i = actual();
   return [
     h("h1", null, "Ponlo en tu calendario"),
     h("p", null, "Tu celular te avisa solo, sin correos."),
     tarjeta("tint", tinte(i), h("h3", null, i.titulo), h("p", { style: "margin:0" }, esProposito(i) ? veces(i.porSemana) : textoAvance(i, hoy()))),
-    i.mia ? elegirRecordatorio(i.freq, i.hora, async (freq, hora) => { U.freq = freq; U.hora = hora; if (await hacer({ accion: "editar", id: i.id, freq, hora })) pintar(); }) : null,
+    i.mia ? elegirRecordatorio(i.dias, i.hora, async (dias, hora) => { if (await hacer({ accion: "editar", id: i.id, dias, hora })) pintar(); }) : null,
     h("div", { class: "stack", style: "margin-top:22px" },
       enlace("Agregar a Google Calendar", urlGoogleCalendar(i, hoy()), "btn main", true),
-      btn("Archivo para iPhone u Outlook", () => {
-        descargar("metas-y-propositos.ics", new Blob([archivoCalendario(i, hoy())], { type: "text/calendar" }));
-        nota.textContent = "Abre el archivo descargado para sumarlo a tu calendario.";
-      }),
+      archivo([i]),
       nota,
+      h("p", { class: "muted" }, "Si cambias los días o la hora, borra el aviso anterior en tu calendario."),
       link("Ir a mis metas", () => ir("inicio"))),
   ];
 }
 
 // ---------- inicio ----------
-const barraMeta = (i: Item) => h("div", { class: "barra", role: "progressbar", "aria-label": i.titulo, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": Math.round(razon(i, hoy()) * 100) }, h("i", { style: `width:${razon(i, hoy()) * 100}%` }));
+const barraMeta = (i: Item) => h("div", { class: "barra", role: "progressbar", "aria-label": i.titulo, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": Math.round(razonBarra(i, hoy()) * 100) }, h("i", { style: `width:${razonBarra(i, hoy()) * 100}%` }));
 
 function filaSemana(i: Item) {
   const primero = lunes(hoy());
@@ -541,7 +623,7 @@ function botonMarcar(i: Item) {
   return h("button", { type: "button", class: "marcar", "aria-pressed": String(on), "aria-label": `${on ? "Desmarcar hoy" : "Marcar hoy"} ${i.titulo}`, onclick: () => marcarHoy(i) }, chulo());
 }
 const botonCompartir = (i: Item) => link("Compartir", () => ir("compartir", { compartirId: i.id }));
-const sumarNueva = (clase: "meta" | "proposito") => (puedeCrear(S, clase) ? ir("nueva", { clase }) : ir("planes", { porque: S.plan ? "tope" : clase, esRegalo: false }));
+const sumarNueva = (clase: "meta" | "proposito") => (puedeCrear(S, clase) ? ((E = []), ir("nueva", { clase, borradores: [] })) : ir("planes", { porque: clase, esRegalo: false }));
 const irAPlan = () => (S.plan ? ir("plan") : ir("planes", { porque: "", esRegalo: false }));
 
 function inicio() {
@@ -599,20 +681,21 @@ function detalle() {
   return [
     link("Volver a mis metas", () => ir("inicio")),
     h("h1", null, i.titulo),
-    h("p", null, esProposito(i) ? `${veces(i.porSemana)}. Llevas ${diasDe(i).length} ${diasDe(i).length === 1 ? "día" : "días"} en total.` : `${textoAvance(i, hoy())}. ${ritmo(i)}`),
+    h("p", null, esProposito(i) ? `${veces(i.porSemana)}. Llevas ${diasDe(i).length} ${diasDe(i).length === 1 ? "día" : "días"} en total.`
+      : esSemanal(i) ? `${textoAvance(i, hoy())}. Llevas ${cantidad(i, total(i))} en total.` : `${textoAvance(i, hoy())}. ${ritmo(i)}`),
     esProposito(i) ? filaSemana(i) : barraMeta(i),
     h("div", { style: "margin:18px 0" }, esProposito(i)
       ? btn(hechoHoy(i, hoy()) ? "Desmarcar hoy" : "Hoy lo cumplí", () => marcarHoy(i), "main")
       : btn("Anotar avance", () => hojaAvance(i), "main")),
     !i.mia ? null : esProposito(i)
       ? [h("label", { class: "campo" }, "Veces por semana"), h("div", { class: "row" }, VECES.map((n) => chip(n === 7 ? "Todos los días" : String(n), i.porSemana === n, async () => { if (await hacer({ accion: "editar", id: i.id, porSemana: n })) pintar(); })))]
-      : [h("label", { class: "campo", for: "editar" }, "Cambiar el número de mi meta"), h("input", {
-          type: "number", id: "editar", inputmode: "decimal", min: "1", value: i.meta,
-          onchange: async (e: Event) => { const v = Number((e.target as HTMLInputElement).value); if (v > 0 && (await hacer({ accion: "editar", id: i.id, meta: v }))) pintar(); },
+      : [h("label", { class: "campo", for: "editar" }, esSemanal(i) ? `Cambiar mis ${tipoDe(i.tipo).unidad![1]} a la semana` : "Cambiar el número de mi meta"), h("input", {
+          type: "number", id: "editar", inputmode: "decimal", min: esSemanal(i) ? "0.5" : "1", step: "any", value: esSemanal(i) ? metaSemanal(i) : i.meta,
+          onchange: async (e: Event) => { const v = Number((e.target as HTMLInputElement).value) * (esSemanal(i) ? SEMANAS : 1); if (v > 0 && (await hacer({ accion: "editar", id: i.id, meta: v }))) pintar(); },
         })],
     h("div", { class: "stack", style: "margin-top:16px" },
       btn(esProposito(i) ? "Compartir este propósito" : "Compartir esta meta", () => ir("compartir", { compartirId: i.id })),
-      btn("Recordatorios", () => ir("calendario", { id: i.id })),
+      btn("Recordatorios", () => ir("calendario", { id: i.id, nuevos: [] })),
       enGrupo && i.mia ? btn(i.compartida ? "Dejar de compartir en casa" : "Compartir en casa", async () => { if (await hacer({ accion: "compartir", id: i.id, compartida: !i.compartida })) pintar(); }) : null),
     h("h2", null, "Mis avances"),
     ultimos.length ? ultimos.slice(0, 30).map((a) => h("div", { class: "entry" },
@@ -668,7 +751,8 @@ async function sumar(i: Item, valor: number, quien: string) {
   if (!nuevo) return;
   const ganado = logrados(nuevo, hoy()).filter((m) => !antes.has(m.clave)).at(-1);
   if (ganado) confeti(36);
-  if (esProposito(nuevo) && !ganado) return toast(`${aliento(nuevo)} ${comoVa(nuevo, hoy())}`);
+  const porSemanas = esProposito(nuevo) || (esSemanal(nuevo) && razon(nuevo, hoy()) < 1);
+  if (porSemanas && !ganado) return toast(`${aliento(nuevo)} ${comoVa(nuevo, hoy())}`);
   const falta = esProposito(nuevo) ? 0 : Math.max(0, nuevo.meta - total(nuevo));
   const quitar = async () => {
     const ultimo = nuevo.avances.filter((a) => a.mio).at(-1);
@@ -679,7 +763,7 @@ async function sumar(i: Item, valor: number, quien: string) {
       h("div", { style: "display:flex;justify-content:center;margin-bottom:12px" },
         anillo(razon(nuevo, hoy()), 120, TIPOS[nuevo.tipo].color, esProposito(nuevo) ? String(diasDe(nuevo).length) : "", esProposito(nuevo) ? "días" : etapa(nuevo, hoy()))),
       h("h1", null, aliento(nuevo)),
-      h("p", null, esProposito(nuevo) ? comoVa(nuevo, hoy()) : falta ? `Llevas ${textoAvance(nuevo, hoy())}. Faltan ${cantidad(nuevo, falta)}.` : `Completaste ${cantidad(nuevo, nuevo.meta)}.`)),
+      h("p", null, porSemanas ? comoVa(nuevo, hoy()) : falta ? `Llevas ${textoAvance(nuevo, hoy())}. Faltan ${cantidad(nuevo, falta)}.` : `Completaste ${cantidad(nuevo, nuevo.meta)}.`)),
     ganado ? tarjeta("tint", tinte(nuevo), h("h3", null, "Ganaste un diploma"), h("p", { style: "margin:0" }, ganado.nombre)) : null,
     h("div", { class: "stack", style: "margin-top:16px" },
       ganado ? btn("Ver mi diploma", () => verDiploma(nuevo, ganado), "main") : btn("Seguir", cerrarHoja, "main"),
@@ -809,7 +893,6 @@ function planes() {
   const porque = U.porque === "meta" ? "Gratis tienes una meta. Para sumar más, elige un plan."
     : U.porque === "proposito" ? "Gratis tienes un propósito. Para sumar más, elige un plan."
       : U.porque === "diploma" ? "Con un plan descargas y compartes todos tus diplomas."
-        : U.porque === "tope" ? "Llegaste a las 10 metas y propósitos de tu plan."
           : `Pagas una vez y tienes acceso hasta ${HASTA_TEXTO}.`;
   const p = U.plan;
   const yaLoTiene = !U.esRegalo && S.plan && asientos(S.plan) >= PLANES[p].asientos;
@@ -900,7 +983,7 @@ function pantallaPlan() {
   };
   return [
     h("h1", null, `Tu plan ${p.nombre} está activo`),
-    h("p", null, `Acceso hasta ${HASTA_TEXTO}. Puedes tener hasta 10 metas y propósitos y descargar todos tus diplomas.`),
+    h("p", null, `Acceso hasta ${HASTA_TEXTO}. Crea las metas y propósitos que quieras y descarga todos tus diplomas.`),
     p.asientos > 1 ? tarjeta("tint", "--c:#0F766E",
       h("h3", null, plan.id === "pareja" ? "Tu pareja" : "Tu familia"),
       h("div", { class: "row", style: "margin:10px 0" }, plan.miembros.map((m) => h("span", { class: "chip" }, m.yo ? "Tú" : m.nombre))),
@@ -988,7 +1071,7 @@ const PANTALLAS: Record<Vista, () => Hijo[]> = {
 };
 function pintar() {
   if (["inicio", "detalle", "diplomas", "compartir", "calendario"].includes(U.vista) && !S.items.length) U.vista = "nueva";
-  if ((U.vista === "cantidad" || U.vista === "recordar") && !U.borrador) U.vista = "nueva";
+  if ((U.vista === "cantidad" || U.vista === "recordar") && !U.borradores.length) U.vista = "nueva";
   if (U.vista === "regalo" && !S.regalos.length) U.vista = "planes";
   if (U.vista === "plan" && !S.plan) U.vista = "planes";
   if (U.vista === "revisar" && !F.length) U.vista = "foto";

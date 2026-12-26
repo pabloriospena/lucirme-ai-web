@@ -13,21 +13,29 @@ export interface Tipo {
   /** Atajos de cantidad: etiqueta y número. */
   opciones?: [string, number][];
   rapidos?: number[];
+  /** La persona la piensa por semana. Se guarda como el total del año, que son 52 semanas. */
+  semanal?: boolean;
   /** Veces por semana que se proponen, solo en propósitos. */
   semana?: number;
 }
+
+export const SEMANAS = 52;
 
 const meta = (nombre: string, detalle: string, color: string, pregunta: string, unidad: [string, string], opciones: number[], rapidos: number[], dinero = false): Tipo => ({
   clase: "meta", nombre, detalle, color, pregunta, unidad, rapidos, dinero,
   opciones: [["Suave", opciones[0]], ["Firme", opciones[1]], ["Grande", opciones[2]]],
 });
+/** Una meta que se pregunta y se muestra por semana, con los atajos en veces u horas a la semana. */
+const porSemana = (nombre: string, detalle: string, color: string, pregunta: string, unidad: [string, string], opciones: number[], rapidos: number[]): Tipo => ({
+  ...meta(nombre, detalle, color, pregunta, unidad, opciones.map((n) => n * SEMANAS), rapidos), semanal: true,
+});
 const proposito = (nombre: string, detalle: string, color: string, semana: number): Tipo => ({ clase: "proposito", nombre, detalle, color, semana });
 
 export const TIPOS = {
   ahorro: meta("Ahorrar", "Un viaje, un colchón, salir de una deuda", "#B45309", "¿Cuánto quieres ahorrar?", ["peso", "pesos"], [1_200_000, 3_600_000, 12_000_000], [10_000, 50_000, 200_000], true),
-  ejercicio: meta("Moverme más", "Caminar, gimnasio, bici", "#C2410C", "¿Cuántas veces en el año?", ["vez", "veces"], [100, 150, 220], [1, 2, 3]),
+  ejercicio: porSemana("Moverme más", "Caminar, gimnasio, bici", "#C2410C", "¿Cuántas veces a la semana?", ["vez", "veces"], [2, 3, 5], [1, 2, 3]),
   leer: meta("Leer más", "Libros terminados", "#1D4ED8", "¿Cuántos libros?", ["libro", "libros"], [6, 12, 24], [1, 2]),
-  idioma: meta("Aprender un idioma", "Horas de estudio", "#0F766E", "¿Cuántas horas en el año?", ["hora", "horas"], [50, 100, 200], [0.5, 1, 2]),
+  idioma: porSemana("Aprender un idioma", "Horas de estudio", "#0F766E", "¿Cuántas horas a la semana?", ["hora", "horas"], [1, 2, 4], [0.5, 1, 2]),
   propia: meta("Otra meta", "La escribes tú", "#7C3AED", "¿Cuántas veces quieres lograrlo?", ["vez", "veces"], [12, 52, 150], [1, 2, 5]),
   familia: proposito("Tiempo con mi familia", "Sin pantallas, de verdad presente", "#BE123C", 3),
   llamar: proposito("Llamar a quienes quiero", "Que no pasen meses", "#A21CAF", 2),
@@ -64,7 +72,7 @@ export const HASTA = "2027-12-31";
 export const HASTA_TEXTO = "el 31 de diciembre de 2027";
 
 export const PLANES = {
-  personal: { nombre: "Personal", centavos: 2_990_000, asientos: 1, linea: "Para ti. Hasta 10 metas y propósitos, con todos tus diplomas." },
+  personal: { nombre: "Personal", centavos: 2_990_000, asientos: 1, linea: "Para ti. Metas y propósitos sin límite, con todos tus diplomas." },
   pareja: { nombre: "Pareja", centavos: 4_490_000, asientos: 2, linea: "Dos cuentas y metas que llenan entre los dos." },
   familia: { nombre: "Familia", centavos: 6_990_000, asientos: 5, linea: "Hasta cinco personas, con metas y propósitos de la casa." },
 } as const;
@@ -72,15 +80,12 @@ export type ClavePlan = keyof typeof PLANES;
 export const esPlan = (p: unknown): p is ClavePlan => typeof p === "string" && Object.hasOwn(PLANES, p);
 export const precio = (p: ClavePlan) => `${(PLANES[p].centavos / 100).toLocaleString("es-CO")} COP`;
 
-/** Cuántas metas y propósitos propios permite un plan. Gratis es uno de cada uno. */
-export const TOPE_CON_PLAN = 10;
-
-export const RECORDATORIOS = {
-  diario: { texto: "Todos los días", regla: "FREQ=DAILY", dias: [0, 1, 2, 3, 4, 5, 6] },
-  tres: { texto: "Lunes, miércoles y viernes", regla: "FREQ=WEEKLY;BYDAY=MO,WE,FR", dias: [1, 3, 5] },
-  semana: { texto: "Cada domingo", regla: "FREQ=WEEKLY;BYDAY=SU", dias: [0] },
-};
-export type ClaveRecordatorio = keyof typeof RECORDATORIOS;
+/** Los días de un recordatorio, de lunes a domingo. 0 es domingo. */
+export const DIAS: [number, string, string][] = [[1, "L", "lunes"], [2, "M", "martes"], [3, "M", "miércoles"], [4, "J", "jueves"], [5, "V", "viernes"], [6, "S", "sábado"], [0, "D", "domingo"]];
+export const TODOS_LOS_DIAS = [0, 1, 2, 3, 4, 5, 6];
+export const ATAJOS_DIAS: [string, number[]][] = [["Todos los días", TODOS_LOS_DIAS], ["Lunes a viernes", [1, 2, 3, 4, 5]], ["Fin de semana", [0, 6]]];
+/** Lo guardado antes de poder elegir los días. */
+export const FRECUENCIAS_ANTERIORES: Record<string, number[]> = { diario: TODOS_LOS_DIAS, tres: [1, 3, 5], semana: [0] };
 export const HORAS: [string, string][] = [["070000", "7 a. m."], ["123000", "12 y media"], ["200000", "8 p. m."]];
 export const VECES = [1, 2, 3, 5, 7];
 export const NIVELES: [number, string][] = [[0, "Inicio"], [5, "En marcha"], [25, "Constante"], [75, "Imparable"]];

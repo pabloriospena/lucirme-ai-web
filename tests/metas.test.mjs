@@ -3,9 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { PLANES } from "../src/lib/metas/catalogo.ts";
+import { PLANES, TIPOS } from "../src/lib/metas/catalogo.ts";
 import {
-  archivoCalendario, comoVa, diaSemana, estadoVacio, hitosDe, logrados, lunes, operar, puedeCrear, racha, razon, urlGoogleCalendar, validarDatos,
+  archivoCalendario, comoVa, diaSemana, estadoVacio, hitosDe, logrados, lunes, operar, puedeCrear, racha, razon, urlGoogleCalendar, validarDatos, textoAvance, razonBarra, textoDias,
 } from "../src/lib/metas/estado.ts";
 import { aplicarPagoMetas, esReferenciaMetas, urlCobroMetas, verificarPagoMetas } from "../src/lib/metas/cobro.ts";
 import {
@@ -205,7 +205,7 @@ test("lo leído de una foto queda en la forma de la app, sin repetidos ni frases
     ["llamar", "Llamar a mi mamá", 0, 3, true],
     ["mio", "Correr", 0, 3, false],
   ]);
-  assert.equal(normalizar({ items: Array.from({ length: 30 }, (_, i) => ({ texto: `cosa ${i}`, clase: "meta" })) }).length, 12);
+  assert.equal(normalizar({ items: Array.from({ length: 30 }, (_, i) => ({ texto: `cosa ${i}`, clase: "meta" })) }).length, 30);
   assert.deepEqual(normalizar(null), []);
   assert.equal(mimeDe(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), "image/jpeg");
   assert.equal(mimeDe(new Uint8Array([0x25, 0x50, 0x44, 0x46])), null);
@@ -226,4 +226,51 @@ test("la cortesía queda en Familia para su correo verificado, una sola vez", as
   assert.equal(p.plan, "familia");
   assert.equal(p.titular, true);
   assert.match(p.codigo, /^M27 [0-9A-F]{4} [0-9A-F]{4}$/);
+});
+
+test("las horas y el ejercicio se piensan por semana y se guardan como el año", () => {
+  const horas = validarDatos({ tipo: "idioma", titulo: "Aprender un idioma", meta: 104, hora: "070000" });
+  let e = operar(estadoVacio(), { accion: "crear", item: horas, id: "h" });
+  e = operar(e, { accion: "avance", id: "h", cantidad: 1.5, dia: HOY });
+  e = operar(e, { accion: "avance", id: "h", cantidad: 3, dia: "2027-03-01" });
+  const [i] = e.items;
+  assert.equal(textoAvance(i, HOY), "1,5 de 2 horas esta semana");
+  assert.equal(comoVa(i, HOY), "Te faltan 0,5 horas para completar la semana.");
+  assert.equal(razonBarra(i, HOY), 0.75);
+  assert.equal(razon(i, HOY), 4.5 / 104);
+  assert.equal(TIPOS.idioma.pregunta, "¿Cuántas horas a la semana?");
+  assert.deepEqual(TIPOS.ejercicio.opciones.map(([, v]) => v / 52), [2, 3, 5]);
+});
+
+test("el recordatorio va en los días y la hora elegidos, y lo anterior se convierte", () => {
+  assert.deepEqual(validarDatos({ ...llamar, freq: "tres" }).dias, [1, 3, 5]);
+  assert.deepEqual(validarDatos({ ...llamar, dias: [6, 2, 2, 9] }).dias, [2, 6]);
+  assert.deepEqual(validarDatos({ ...llamar, dias: [], freq: undefined }).dias, [0, 1, 2, 3, 4, 5, 6]);
+  assert.equal(validarDatos({ ...llamar, hora: "246000" }).hora, "070000");
+  assert.equal(textoDias([2, 6]), "Cada martes y sábado");
+  const item = { ...validarDatos({ ...llamar, dias: [2, 6], hora: "235000" }), id: "x", avances: [], ideas: [], compartida: false, mia: true };
+  const u = new URL(urlGoogleCalendar(item, "2026-12-27"));
+  assert.equal(u.searchParams.get("dates"), "20270102T235000/20270103T000500");
+  assert.equal(u.searchParams.get("recur"), "RRULE:FREQ=WEEKLY;BYDAY=TU,SA;UNTIL=20271231T235959");
+  assert.equal(archivoCalendario([item, { ...item, id: "y" }], HOY).match(/BEGIN:VEVENT/g).length, 2);
+});
+
+test("de la foto, las horas y veces a la semana quedan como el año", async () => {
+  const { normalizar } = await import("../src/lib/metas/foto.ts");
+  const r = normalizar({ items: [
+    { texto: "Inglés 3 horas", clase: "meta", tipo: "idioma", por_semana: 3 },
+    { texto: "Gimnasio", clase: "meta", tipo: "ejercicio" },
+  ] });
+  assert.deepEqual(r.map((x) => [x.meta, x.escrita]), [[156, true], [156, false]]);
+});
+
+test("con plan no hay límite de metas y propósitos", async () => {
+  const lleno = { ...estadoVacio(), plan: { id: "personal" } };
+  let e = lleno;
+  for (let i = 0; i < 15; i++) e = operar(e, { accion: "crear", item: validarDatos(leer) });
+  assert.equal(e.items.length, 15);
+  const { db, usuario } = await base();
+  const ana = await usuario("limite");
+  await aplicarPagoMetas(db, tx(cobro(ana, "personal")), HOY);
+  for (let i = 0; i < 15; i++) assert.equal((await crearItem(db, ana, leer, HOY)).ok, true);
 });

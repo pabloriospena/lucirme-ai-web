@@ -45,7 +45,7 @@ const ponerNombre = async (s: Sesion) => {
 
 const MENSAJES: Record<Fallo, string> = {
   "datos-invalidos": "Revisa los datos.",
-  tope: "Llegaste al máximo de tu plan.",
+  tope: "Llegaste al máximo de avances.",
   "no-existe": "No lo encontramos. Recarga la página.",
   "sin-plan": "Esto es parte de un plan.",
   "sin-cupo": "Ese plan ya no tiene cupos.",
