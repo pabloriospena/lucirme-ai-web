@@ -70,7 +70,7 @@ const U = {
 
 const hoy = () => new Intl.DateTimeFormat("en-CA").format(new Date());
 const azar = () => Math.random().toString(36).slice(2, 10);
-const medir = (evento: string, props: Record<string, unknown> = {}) => (window as any).posthog?.capture(evento, props);
+const medir = (evento: string, props: Record<string, unknown> = {}, opciones?: Record<string, unknown>) => (window as any).posthog?.capture(evento, props, opciones);
 
 // ---------- DOM ----------
 type Hijo = Node | string | number | false | null | undefined | Hijo[];
@@ -1058,9 +1058,13 @@ function planes() {
     a.addEventListener("click", (e) => {
       if (!acepto()) { e.preventDefault(); return pedirCasilla(); }
       guardarRegalo(true);
+      medirPago("USD", PLANES[p].usd);
     });
     return a;
   };
+  // Sale antes de cambiar de página. Sin cuenta todavía falta registrarse antes de llegar al pago.
+  const medirPago = (moneda: "COP" | "USD", valor: number) =>
+    medir("metas_pago_iniciado", { plan: p, regalo: U.esRegalo, moneda, valor, con_cuenta: MODO === "cuenta" }, { send_instantly: true, transport: "sendBeacon" });
   const acepto = () => (U.esRegalo ? aceptaRegalo : aceptaPago);
   const pedirCasilla = () => toast("Marca la casilla para pagar.");
   const condicion = h("label", { class: "consent" },
@@ -1077,6 +1081,7 @@ function planes() {
     pagar.addEventListener("click", (e) => {
       if (!acepto()) { e.preventDefault(); return pedirCasilla(); }
       guardarRegalo();
+      medirPago("COP", PLANES[p].centavos / 100);
     });
   }
   return [
@@ -1086,9 +1091,9 @@ function planes() {
     h("p", null, porque),
     h("div", { class: "tabs" },
       chip("Para mí", !U.esRegalo, () => { U.esRegalo = false; pintar(); }),
-      chip("Es un regalo", U.esRegalo, () => { U.esRegalo = true; pintar(); })),
+      chip("Es un regalo", U.esRegalo, () => { if (!U.esRegalo) medir("metas_regalo_elegido", { plan: p }); U.esRegalo = true; pintar(); })),
     h("div", { class: "stack" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
-      h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { U.plan = k; pintar(); } },
+      h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: U.esRegalo }); U.plan = k; pintar(); } },
         h("span", null, h("b", null, `${PLANES[k].nombre}, ${precio(k)} o ${precioUsd(k)}`), h("small", null, PLANES[k].linea))))),
     U.esRegalo ? [
       campoTexto("para", "Para quién es", { maxlength: "30", value: U.para, oninput: (e: Event) => { U.para = (e.target as HTMLInputElement).value; } }),
@@ -1317,6 +1322,8 @@ const PANTALLAS: Record<Vista, () => Hijo[]> = {
   diplomas: pantallaDiplomas, compartir: pantallaCompartir, planes, regalo: pantallaRegalo, plan: pantallaPlan, canjear: pantallaCanjear,
   foto: pantallaFoto, revisar: pantallaRevisar, rituales,
 };
+/** La última pantalla pintada, para contar cada entrada a los planes una vez y no en cada repintado. */
+let vistaPintada = "";
 function pintar() {
   if (["inicio", "detalle", "diplomas", "compartir", "calendario"].includes(U.vista) && !S.items.length) U.vista = "nueva";
   if ((U.vista === "cantidad" || U.vista === "recordar") && !U.borradores.length) U.vista = "nueva";
@@ -1324,6 +1331,8 @@ function pintar() {
   if (U.vista === "plan" && !S.plan) U.vista = "planes";
   if (U.vista === "revisar" && !F.length) U.vista = "foto";
   if (U.vista === "rituales" && !hayRituales(hoy())) U.vista = S.items.length ? "inicio" : "nueva";
+  if (U.vista === "planes" && vistaPintada !== "planes") medir("metas_planes_vistos", { plan: U.plan, regalo: U.esRegalo, motivo: U.porque || "directo", con_cuenta: MODO === "cuenta" });
+  vistaPintada = U.vista;
   app.replaceChildren(...([PANTALLAS[U.vista](), pieReporte()] as any[]).flat(Infinity).filter(Boolean));
   const pestanas: [Vista, string][] = [["inicio", "Hoy"], ["diplomas", "Diplomas"], ["compartir", "Compartir"]];
   barra.hidden = !pestanas.some(([v]) => v === U.vista);

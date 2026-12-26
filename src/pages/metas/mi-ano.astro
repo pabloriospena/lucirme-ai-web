@@ -8,9 +8,9 @@ import { enVistaPrevia } from "../../data/en-venta.ts";
 import { personaDe } from "../../lib/cuenta-peticion.ts";
 import { leerSesion, RUTA_ENTRAR, RUTA_MI_CUENTA } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
-import { capturar } from "../../lib/medicion.ts";
 import { verificarPagoMetas } from "../../lib/metas/cobro.ts";
 import { hayMetas } from "../../lib/metas/datos.ts";
+import { medirPagoMetas } from "../../lib/metas/medir.ts";
 import { usuarioId } from "../../lib/progreso-db.ts";
 
 export const prerender = false;
@@ -28,7 +28,7 @@ const transaccion = Astro.url.searchParams.get("id");
 if (yo && transaccion && !Astro.url.searchParams.has("v")) {
   const r = await verificarPagoMetas(sql(), transaccion).catch(() => undefined);
   if (r?.usuarioId === yo && (r.estado === "aplicado" || r.estado === "repetido")) {
-    if (r.estado === "aplicado") await capturar("metas_pago", yo, { plan: r.plan, regalo: r.regalo }, persona!.email);
+    await medirPagoMetas(r, "wompi", transaccion, persona!.email);
     return Astro.redirect(`${APP}?v=${r.regalo ? "regalo" : "plan"}&pago=ok`, 303);
   }
   return Astro.redirect(`${APP}?v=planes&pago=pendiente`, 303);

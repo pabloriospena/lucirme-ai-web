@@ -15,6 +15,7 @@ import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTe
 import { capturar, capturarTeams, type EventoTeams } from "../medicion.ts";
 import { aplicarPagoServicio, esReferenciaServicio } from "../autoservicio/cobro.ts";
 import { aplicarPagoMetas, aplicarPagoPolarMetas, esReferenciaMetas, planDePolar } from "../metas/cobro.ts";
+import { medirPagoMetas } from "../metas/medir.ts";
 import { anotarPolarPremium, aplicarWompiPremium, esAvisoPolarPremium, esReferenciaPremium } from "../premium.ts";
 
 // Eventos de Teams según lo que hizo el aviso. Repetidos o ignorados no se miden.
@@ -53,7 +54,7 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   // Planes de Metas y propósitos: referencia mt_. Ver metas/cobro.ts.
   if (proveedor.id === "wompi" && esReferenciaMetas(String(tx?.reference ?? ""))) {
     const r = await aplicarPagoMetas(sql(), tx);
-    if (r.usuarioId && r.estado === "aplicado") await capturar("metas_pago", r.usuarioId, { plan: r.plan, regalo: r.regalo });
+    await medirPagoMetas(r, "wompi", String(tx?.id ?? ""), String(tx?.customer_email ?? ""));
     return json({ ok: true, metas: r.estado });
   }
   // Planes de Metas pagados en dólares: se reconocen por el producto de Polar. Ver metas/cobro.ts.
@@ -61,7 +62,7 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
     const pago = polar.leer(cuerpo);
     if (pago && planDePolar(pago.productoId)) {
       const r = await aplicarPagoPolarMetas(sql(), pago, String((cuerpo as any)?.data?.metadata?.reference_id ?? ""));
-      if (r.usuarioId && r.estado === "aplicado") await capturar("metas_pago", r.usuarioId, { plan: r.plan, regalo: r.regalo, moneda: "usd" });
+      await medirPagoMetas(r, "polar", pago.transaccion, pago.email);
       return json({ ok: true, metas: r.estado });
     }
   }
