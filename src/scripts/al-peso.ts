@@ -115,7 +115,7 @@ export const iniciar = (raiz: HTMLElement) => {
     campo.value = "";
     nota.value = "";
     pintar();
-    avisar(`Anotado: ${pesos(monto)} en ${categoria}.`);
+    avisar(`Anotado, ${pesos(monto)} en ${categoria}.`);
   };
 
   const traer = async (form: HTMLFormElement) => {
