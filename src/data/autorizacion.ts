@@ -20,7 +20,8 @@
 // correosMetas (28 dic 2026): la casilla opcional de quien crea su cuenta desde Metas, pedida por Pablo. Sin revisión del asesor legal todavía.
 // metasPago y metasRegalo (26 dic 2026): lo que se acepta antes de pagar un plan, sin devoluciones (Pablo, 26 dic 2026).
 // El retracto solo se menciona en el plan propio, porque su acceso empieza al pagar (Ley 1480, artículo 47). Sin revisión del asesor legal todavía.
-export const AUTORIZACION_VERSION = "2026-12-28";
+// alpeso (26 dic 2026): Al Peso guarda los movimientos que la persona anota o trae del banco, sin revisión del asesor legal todavía.
+export const AUTORIZACION_VERSION = "2026-12-29";
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
 
@@ -54,6 +55,7 @@ export const AUTORIZACION = {
   metasPago: "Quiero empezar ya. Acepto que mi acceso empieza apenas pago, que por eso no aplica el derecho de retracto y que no hay devoluciones.",
   metasFoto: "Autorizo que una herramienta de inteligencia artificial de Google lea esta foto para sacar mis metas y propósitos. LuciRMe AI no guarda la foto.",
   metasRegalo: "Acepto que el código de regalo queda listo apenas pago y que no hay devoluciones.",
+  alpeso: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los movimientos que anote o traiga de las alertas de mi banco para armar mi tablero. Puedo borrarlos o pedir que los borren cuando quiera.",
   arriendo: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos que salgan de los contratos que suba, y a procesar esos contratos con herramientas de inteligencia artificial para leerlos. Confirmo que puedo compartirlos. Puedo borrarlos o pedir que los borren cuando quiera.",
   comparador: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los comparativos que cree, y a procesar las cotizaciones que suba con herramientas de inteligencia artificial para armarlos. Confirmo que puedo compartir lo que subo. Puedo pedir que borren mis datos cuando quiera.",
   propuesta: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y las propuestas que cree, y a procesar las notas y audios que envíe con herramientas de inteligencia artificial para armarlas. Confirmo que puedo compartir lo que envío. Puedo pedir que borren mis datos cuando quiera.",
