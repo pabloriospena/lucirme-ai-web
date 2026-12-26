@@ -5,9 +5,8 @@ import { pideCuenta, urlRegistro } from "../src/lib/registro-paso.ts";
 import { CAMINOS_NUEVOS, CAMINOS_NUEVOS_PUBLICADOS } from "../src/data/caminos-nuevos.ts";
 
 test("el primer paso y lo de Premium no piden cuenta", () => {
-  process.env.VERCEL_ENV = "preview"; // se revisan también los que aún no se publican
   for (const c of CAMINOS_NUEVOS) {
-    for (const p of c.pasos) assert.equal(pideCuenta(`/camino/${c.slug}/paso-${p.numero}`), p.numero >= 2 && !p.soloPremium, p.slug);
+    for (const p of c.pasos) assert.equal(pideCuenta(`/camino/${c.slug}/paso-${p.numero}`), CAMINOS_NUEVOS_PUBLICADOS.includes(c.slug) && p.numero >= 2 && !p.soloPremium, p.slug);
     assert.equal(pideCuenta(`/camino/${c.slug}`), false);
   }
   assert.ok(CAMINOS_NUEVOS_PUBLICADOS.length > 0);

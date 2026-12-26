@@ -1,6 +1,6 @@
 // Desde el Paso 2, los pasos gratis de un camino piden cuenta (growth, 24 dic 2026). El primero se lee sin cuenta.
 // Los de Premium no cambian: su vista sin Premium sigue abierta. El Camino Evidencia no tiene pasos gratis después del 1.
-import { caminoNuevoPorSlug, nuevoVisible } from "../data/caminos-nuevos.ts";
+import { caminoNuevoPorSlug, publicadoNuevo } from "../data/caminos-nuevos.ts";
 import { pasoWeb } from "../data/web-camino.ts";
 
 const ANTERIORES = ["presentaciones", "informacion-y-sintesis", "imagenes-y-videos", "carrera-profesional"];
@@ -20,7 +20,8 @@ export const pideCuenta = (pathname: string): boolean => {
   const [, slug, n] = m;
   if (ANTERIORES.includes(slug)) return Number(n) >= 2;
   const camino = caminoNuevoPorSlug(slug);
-  if (!camino || !nuevoVisible(slug)) return false;
+  // Lo que aún no se publica solo existe en vista previa, y allí se revisa entero sin cuenta.
+  if (!camino || !publicadoNuevo(slug)) return false;
   const paso = camino.pasos.find((p) => p.numero === Number(n));
   return Boolean(paso) && paso!.numero >= 2 && !paso!.soloPremium;
 };
