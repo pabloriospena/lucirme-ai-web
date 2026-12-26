@@ -14,7 +14,7 @@ import { caminoNuevoPorSlug } from "../../data/caminos-nuevos.ts";
 import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTeams, type AlAplicar } from "../pagos-teams.ts";
 import { capturar, capturarTeams, type EventoTeams } from "../medicion.ts";
 import { aplicarPagoServicio, esReferenciaServicio } from "../autoservicio/cobro.ts";
-import { aplicarPagoMetas, esReferenciaMetas } from "../metas/cobro.ts";
+import { aplicarPagoMetas, aplicarPagoPolarMetas, esReferenciaMetas, planDePolar } from "../metas/cobro.ts";
 import { anotarPolarPremium, aplicarWompiPremium, esAvisoPolarPremium, esReferenciaPremium } from "../premium.ts";
 
 // Eventos de Teams según lo que hizo el aviso. Repetidos o ignorados no se miden.
@@ -55,6 +55,15 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
     const r = await aplicarPagoMetas(sql(), tx);
     if (r.usuarioId && r.estado === "aplicado") await capturar("metas_pago", r.usuarioId, { plan: r.plan, regalo: r.regalo });
     return json({ ok: true, metas: r.estado });
+  }
+  // Planes de Metas pagados en dólares: se reconocen por el producto de Polar. Ver metas/cobro.ts.
+  if (proveedor.id === "polar") {
+    const pago = polar.leer(cuerpo);
+    if (pago && planDePolar(pago.productoId)) {
+      const r = await aplicarPagoPolarMetas(sql(), pago, String((cuerpo as any)?.data?.metadata?.reference_id ?? ""));
+      if (r.usuarioId && r.estado === "aplicado") await capturar("metas_pago", r.usuarioId, { plan: r.plan, regalo: false, moneda: "usd" });
+      return json({ ok: true, metas: r.estado });
+    }
   }
   // Patrocinio en Descubre: referencia pt_. Abre el proyecto. Ver patrocinios.ts.
   if (proveedor.id === "wompi" && esReferenciaPatrocinio(String(tx?.reference ?? ""))) {
