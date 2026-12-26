@@ -7,6 +7,7 @@
 import { enVistaPrevia } from "./en-venta.ts";
 import { CAMINOS_DEMANDA } from "./caminos-demanda.ts";
 import { CAMINOS_DEMANDA_2 } from "./caminos-demanda-2.ts";
+import { CAMINOS_EMPRESA } from "./caminos-empresa.ts";
 import { camino, premium, type CaminoNuevo } from "./caminos-nuevos-base.ts";
 
 export type { CaminoNuevo, Enlace, PasoNuevo } from "./caminos-nuevos-base.ts";
@@ -856,6 +857,8 @@ export const CAMINOS_NUEVOS: CaminoNuevo[] = [
   ...CAMINOS_DEMANDA,
   ...CAMINOS_DEMANDA_2,
   { grupo: "Trabajo y dinero", ...INGRESOS_Y_EGRESOS },
+  // Fuera de CAMINOS_NUEVOS_PUBLICADOS: solo vista previa hasta el sí de Pablo.
+  ...CAMINOS_EMPRESA,
 ];
 
 export const caminoNuevoPorSlug = (slug?: string) => CAMINOS_NUEVOS.find((c) => c.slug === slug);
