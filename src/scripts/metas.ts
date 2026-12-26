@@ -1016,15 +1016,18 @@ function planes() {
   const p = U.plan;
   const yaLoTiene = !U.esRegalo && S.plan && asientos(S.plan) >= PLANES[p].asientos;
   const etiqueta = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precio(p)}`;
-  const guardarRegalo = () => { try { localStorage.setItem(CLAVE_REGALO, JSON.stringify({ para: U.para, mensaje: U.mensaje })); } catch {} };
+  // En un regalo en dólares quedan anotados los códigos que ya había, para reconocer el nuevo al volver de Polar.
+  const guardarRegalo = (dolares = false) => { try { localStorage.setItem(CLAVE_REGALO, JSON.stringify({ para: U.para, mensaje: U.mensaje, antes: dolares && U.esRegalo ? S.regalos.map((r) => r.codigo) : undefined })); } catch {} };
   const destino = `/api/metas/pagar?plan=${p}${U.esRegalo ? "&regalo=1" : ""}&acepta=1`;
-  // En dólares solo las compras para uno mismo. Los regalos van en pesos.
   const enDolares = () => {
-    if (U.esRegalo || hoy() > HASTA) return null;
-    const texto = `Pagar ${precioUsd(p)} desde otro país`;
-    if (MODO === "local" && PREVIA) return btn(texto, () => (acepto() ? activarEnPrevia(p, false) : pedirCasilla()));
+    if (hoy() > HASTA) return null;
+    const texto = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precioUsd(p)} desde otro país`;
+    if (MODO === "local" && PREVIA) return btn(texto, () => (acepto() ? activarEnPrevia(p, U.esRegalo) : pedirCasilla()));
     const a = enlace(texto, `${destino}&moneda=usd`, "btn");
-    a.addEventListener("click", (e) => { if (!acepto()) { e.preventDefault(); pedirCasilla(); } });
+    a.addEventListener("click", (e) => {
+      if (!acepto()) { e.preventDefault(); return pedirCasilla(); }
+      guardarRegalo(true);
+    });
     return a;
   };
   const acepto = () => (U.esRegalo ? aceptaRegalo : aceptaPago);
@@ -1055,7 +1058,7 @@ function planes() {
       chip("Es un regalo", U.esRegalo, () => { U.esRegalo = true; pintar(); })),
     h("div", { class: "stack" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
       h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { U.plan = k; pintar(); } },
-        h("span", null, h("b", null, `${PLANES[k].nombre}, ${U.esRegalo ? precio(k) : `${precio(k)} o ${precioUsd(k)}`}`), h("small", null, PLANES[k].linea))))),
+        h("span", null, h("b", null, `${PLANES[k].nombre}, ${precio(k)} o ${precioUsd(k)}`), h("small", null, PLANES[k].linea))))),
     U.esRegalo ? [
       campoTexto("para", "Para quién es", { maxlength: "30", value: U.para, oninput: (e: Event) => { U.para = (e.target as HTMLInputElement).value; } }),
       h("label", { class: "campo", for: "mensaje" }, "Tu mensaje"),
@@ -1064,8 +1067,7 @@ function planes() {
     yaLoTiene
       ? h("div", { class: "aviso", style: "margin-top:20px" }, `Ya tienes el plan ${PLANES[S.plan!.id].nombre}. `, link("Ver mi plan", () => ir("plan")))
       : h("div", { style: "margin-top:20px" }, hoy() > HASTA ? null : condicion, h("div", { class: "stack", style: "margin-top:16px" }, pagar, enDolares())),
-    h("p", { class: "muted", style: "margin-top:12px" }, U.esRegalo ? "Los regalos se pagan en pesos colombianos con Wompi. No se renueva."
-      : "En pesos se paga con Wompi y en dólares con Polar. No se renueva."),
+    h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar. No se renueva."),
     S.regalos.length ? [
       h("h2", null, "Mis códigos sin usar"),
       S.regalos.map((r) => h("button", { type: "button", class: "opt", style: "margin-bottom:8px", onclick: () => ir("regalo", { codigo: r.codigo }) },
@@ -1272,6 +1274,23 @@ function regreso() {
   } catch {}
 }
 
+// Polar vuelve siempre a la misma dirección, sea para uno o para regalar. El regalo se reconoce por lo anotado al pagar.
+function volverDeDolares() {
+  let anotado: { antes?: unknown; para?: string; mensaje?: string } | null = null;
+  try { anotado = JSON.parse(localStorage.getItem(CLAVE_REGALO) ?? "null"); } catch {}
+  const antes = anotado?.antes;
+  if (MODO !== "cuenta" || !Array.isArray(antes)) {
+    // Si el pago en dólares ya quedó aplicado, no hay nada pendiente que avisar.
+    if (S.plan) U.aviso = "";
+    return;
+  }
+  const nuevo = S.regalos.find((r) => !antes.includes(r.codigo));
+  if (!nuevo) { U.vista = "planes"; U.esRegalo = true; return; }
+  try { localStorage.setItem(CLAVE_REGALO, JSON.stringify({ para: anotado!.para, mensaje: anotado!.mensaje })); } catch {}
+  Object.assign(U, { vista: "regalo", codigo: nuevo.codigo, aviso: "" });
+  history.replaceState(history.state, "", direccion("regalo"));
+}
+
 async function arrancar() {
   try {
     const r = JSON.parse(localStorage.getItem(CLAVE_REGALO) ?? "null");
@@ -1293,8 +1312,7 @@ async function arrancar() {
   leerDireccion();
   U.nombre = S.nombre;
   if (vista === "importar") U.vista = "importar";
-  // Si el pago en dólares ya quedó aplicado, no hay nada pendiente que avisar.
-  if (S.plan && new URLSearchParams(location.search).get("pago") === "pendiente") U.aviso = "";
+  if (new URLSearchParams(location.search).get("pago") === "pendiente") volverDeDolares();
   pintar();
   if (S.items.length) regreso();
 }

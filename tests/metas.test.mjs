@@ -359,7 +359,7 @@ test("pago en dólares con Polar, una sola vez, por la cuenta o por el correo", 
   const ana = await usuario("ana");
   const { aplicarPagoPolarMetas, POLAR_METAS, urlCobroPolarMetas, planDePolar } = await import("../src/lib/metas/cobro.ts");
   assert.deepEqual(Object.values(PLANES).map((p) => p.usd), [9, 14, 19]);
-  const url = new URL(urlCobroPolarMetas({ plan: "familia", usuarioId: ana, email: "ana@correo.co" }));
+  const url = new URL(urlCobroPolarMetas({ plan: "familia", regalo: false, usuarioId: ana, email: "ana@correo.co" }));
   assert.equal(url.origin, "https://buy.polar.sh");
   assert.equal(url.searchParams.get("customer_email"), "ana@correo.co");
   const referencia = url.searchParams.get("reference_id");
@@ -383,4 +383,23 @@ test("pago en dólares con Polar, una sola vez, por la cuenta o por el correo", 
   const nueva = await usuario("nueva");
   await reclamar(db, nueva, ["nueva@correo.co"], HOY);
   assert.equal((await leerEstado(db, nueva, HOY)).plan.id, "personal");
+});
+
+test("un regalo pagado en dólares deja un código para quien paga, sin darle el plan", async () => {
+  const { db, usuario } = await base();
+  const ana = await usuario("ana");
+  const beto = await usuario("beto");
+  const { aplicarPagoPolarMetas, POLAR_METAS, urlCobroPolarMetas } = await import("../src/lib/metas/cobro.ts");
+  const referencia = new URL(urlCobroPolarMetas({ plan: "personal", regalo: true, usuarioId: ana, email: "ana@correo.co" })).searchParams.get("reference_id");
+  assert.match(referencia, /^mt_personal_regalo_/);
+  const pago = { tipo: "aprobada", transaccion: "orden-r1", productoId: POLAR_METAS.personal.producto, email: "ana@correo.co" };
+  const r = await aplicarPagoPolarMetas(db, pago, referencia);
+  assert.deepEqual([r.estado, r.regalo, r.usuarioId], ["aplicado", true, ana]);
+  const deAna = await leerEstado(db, ana, HOY);
+  assert.equal(deAna.plan, null);
+  assert.equal(deAna.regalos.length, 1);
+  assert.ok((await canjear(db, beto, deAna.regalos[0].codigo, HOY)).ok);
+  assert.equal((await leerEstado(db, beto, HOY)).plan.id, "personal");
+  await aplicarPagoPolarMetas(db, { ...pago, tipo: "revertida" });
+  assert.equal((await leerEstado(db, beto, HOY)).plan, null);
 });
