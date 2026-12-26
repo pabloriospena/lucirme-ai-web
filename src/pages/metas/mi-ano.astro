@@ -1,0 +1,59 @@
+---
+// La app de Metas y propósitos. La página llega vacía y src/scripts/metas.ts la llena.
+// Con sesión, lo guardado está en la cuenta. Sin sesión se guarda en el navegador.
+import "../../styles/metas.css";
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { enVistaPrevia } from "../../data/en-venta.ts";
+import { personaDe } from "../../lib/cuenta-peticion.ts";
+import { leerSesion, RUTA_ENTRAR, RUTA_MI_CUENTA } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { capturar } from "../../lib/medicion.ts";
+import { verificarPagoMetas } from "../../lib/metas/cobro.ts";
+import { hayMetas } from "../../lib/metas/datos.ts";
+import { usuarioId } from "../../lib/progreso-db.ts";
+
+export const prerender = false;
+
+const APP = "/metas/mi-ano";
+const previa = enVistaPrevia();
+const persona = await personaDe(Astro.locals).catch(() => undefined);
+const hayBase = hayBaseDeDatos() && (await hayMetas(sql()).catch(() => false));
+const yo = persona && hayBase
+  ? await usuarioId({ clerkUserId: persona.clerkUserId, email: persona.email }).catch(() => undefined)
+  : undefined;
+
+// Al volver de Wompi llega ?id= con la transacción. El aviso de Wompi también activa el plan por su cuenta.
+const transaccion = Astro.url.searchParams.get("id");
+if (yo && transaccion && !Astro.url.searchParams.has("v")) {
+  const r = await verificarPagoMetas(sql(), transaccion).catch(() => undefined);
+  if (r?.usuarioId === yo && (r.estado === "aplicado" || r.estado === "repetido")) {
+    if (r.estado === "aplicado") await capturar("metas_pago", yo, { plan: r.plan, regalo: r.regalo }, persona!.email);
+    return Astro.redirect(`${APP}?v=${r.regalo ? "regalo" : "plan"}&pago=ok`, 303);
+  }
+  return Astro.redirect(`${APP}?v=planes&pago=pendiente`, 303);
+}
+
+const sesion = await leerSesion(Astro);
+---
+
+<LayoutV2 sesion={sesion} title="Mis metas y propósitos | LuciRMe AI" description="Tus metas y propósitos del año, con su avance y tus diplomas." noindex sinAvance sinChat foco>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" />
+  <div class="metas">
+    <header class="top">
+      <div>
+        <a class="brand" href="/" aria-label="LuciRMe AI, inicio">
+          <img class="logo de-dia" src="/logo-lucirme-ai.svg" alt="LuciRMe AI" width="121" height="34" />
+          <img class="logo de-noche" src="/logo-lucirme-ai-oscuro.svg" alt="LuciRMe AI" width="121" height="34" />
+        </a>
+        <a class="link" href="/metas">Metas y propósitos</a>
+        <a class="link" href={sesion.conSesion ? RUTA_MI_CUENTA : `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(APP)}`}>{sesion.conSesion ? "Mi cuenta" : "Entrar"}</a>
+      </div>
+    </header>
+    <noscript><p style="padding:20px 16px">Activa JavaScript para usar tus metas.</p></noscript>
+    <main id="metas-app" data-modo={yo ? "cuenta" : "local"} data-previa={previa ? "1" : "0"} data-entrar={RUTA_ENTRAR} data-autorizacion={AUTORIZACION.metas} data-foto={AUTORIZACION.metasFoto} data-acepta={AUTORIZACION.metasPago} data-acepta-regalo={AUTORIZACION.metasRegalo}></main>
+  </div>
+  <script>
+    import "../../scripts/metas.ts";
+  </script>
+</LayoutV2>

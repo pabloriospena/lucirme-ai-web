@@ -18,6 +18,8 @@ export type EventoMedicion =
   // prueba_error_formulario se miden en el navegador.
   // Comparador de cotizaciones que funciona solo (24 dic 2026).
   | "comparativo_generado" | "comparativo_abierto"
+  // Metas y propósitos (26 dic 2026). metas_compartida y metas_regreso se miden en el navegador.
+  | "metas_creada" | "metas_primer_avance" | "metas_pago" | "metas_codigo_activado"
   // Compras confirmadas por el aviso del proveedor (pagos/medir-compra.ts).
   | "compra_confirmada"
   | "prueba_empezada" | "prueba_enviada" | "prueba_validada" | "prueba_anulada" | "prueba_aviso_inscrito";

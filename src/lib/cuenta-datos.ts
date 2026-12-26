@@ -72,6 +72,19 @@ const funnelDe = async (db: Db, lista: string[]) => {
   };
 };
 
+// Metas y propósitos (db/043). Lo creado, los avances y los planes se borran con la cuenta. La compra se conserva sin dueño.
+const metasDe = async (db: Db, clerkUserId: string) => {
+  const [t] = await db`select to_regclass('metas_items') is not null as hay`;
+  if (!t?.hay) return null;
+  return {
+    nombre: (await db`select p.nombre from metas_perfil p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkUserId}`)[0]?.nombre ?? null,
+    metas: await db`select i.datos, i.compartida, i.creado_at from metas_items i join usuarios u on u.id = i.usuario_id where u.clerk_user_id = ${clerkUserId} order by i.creado_at`,
+    avances: await db`select i.datos->>'titulo' as titulo, a.cantidad, a.dia::text as dia from metas_avances a join metas_items i on i.id = a.item_id
+      join usuarios u on u.id = a.usuario_id where u.clerk_user_id = ${clerkUserId} order by a.dia`,
+    planes: await db`select p.plan, p.codigo, p.regalo, p.estado, p.creado_at from metas_pases p join usuarios u on u.id = p.comprador_id where u.clerk_user_id = ${clerkUserId}`,
+  };
+};
+
 // correos: solo los verificados de la cuenta, para no entregar datos de otra persona.
 // La tabla de laboratorios puede no estar todavía en una base.
 const laboratoriosDe = async (db: Db, clerkUserId: string) => {
@@ -99,6 +112,7 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     canjes: await canjesDe(db, clerkUserId),
     pruebas: await pruebasDe(db, clerkUserId),
     laboratorios: await laboratoriosDe(db, clerkUserId),
+    metas: await metasDe(db, clerkUserId),
     accesos,
     personasInvitadas: (invitaciones[0]?.n as number) ?? 0,
     casillas,

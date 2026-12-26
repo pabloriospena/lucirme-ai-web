@@ -1,0 +1,189 @@
+---
+// Portada de Metas y propósitos del año. La app está en /metas/mi-ano. Sin indexar y fuera del menú y del sitemap.
+import "../styles/metas.css";
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import { leerSesion } from "../lib/cuenta-v2.ts";
+import { HASTA_TEXTO, PLANES, precio, type ClavePlan } from "../lib/metas/catalogo.ts";
+
+export const prerender = false;
+
+const sesion = await leerSesion(Astro);
+const APP = "/metas/mi-ano";
+const planes = Object.keys(PLANES) as ClavePlan[];
+const regalar = `${APP}?v=planes&regalo=1`;
+
+// Anillo del año, doce tramos como los meses.
+const tramos = Array.from({ length: 12 }, (_, i) => {
+  const p = (grados: number) => {
+    const a = (grados * Math.PI) / 180;
+    return `${(50 + 43 * Math.cos(a)).toFixed(2)} ${(50 + 43 * Math.sin(a)).toFixed(2)}`;
+  };
+  return `M${p(i * 30 - 90 + 3)}A43 43 0 0 1 ${p(i * 30 - 90 + 27)}`;
+});
+const chulo = "M4 13l5 5L20 6";
+const demo: [string, string][] = [["Llamar a mis papás", "#BE123C"], ["Leer 10 páginas", "#1D4ED8"], ["Ahorrar 20.000", "#B45309"]];
+
+const preguntas = [
+  ["¿Es una suscripción?", `No. Es un solo pago con acceso hasta ${HASTA_TEXTO}.`],
+  ["¿Hay devoluciones?", "No. Antes de pagar aceptas que no las hay. En tu plan el acceso empieza de inmediato, así que tampoco aplica el derecho de retracto."],
+  ["¿Puedo escribirlos a mano?", "Sí. Tómale una foto a tu lista, revisas lo que leímos y lo guardas. La foto no se guarda."],
+  ["¿Me llegan correos?", "Los recordatorios van en el calendario de tu celular."],
+  ["¿Tengo que instalar algo?", "No. Se abre en el navegador, en el celular o en el computador."],
+  ["¿Quién ve mis metas?", "Tú. Solo sale lo que decidas compartir, y en pareja o familia, lo que marques como compartido."],
+  ["¿Cómo se regala?", "Eliges el plan, pagas y sale una tarjeta con un código. Quien la recibe lo activa con su cuenta."],
+];
+---
+
+<LayoutV2
+  sesion={sesion}
+  title="Metas y propósitos del año | LuciRMe AI"
+  description="Define tus metas y propósitos, registra cada avance y gana diplomas. Un solo pago con acceso hasta diciembre de 2027."
+  noindex
+  sinAvance
+  sinChat
+>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" />
+  <div class="metas">
+    <div class="top">
+      <div>
+        <span class="brand" style="font-weight:700">Metas y propósitos del año</span>
+        <a class="link" href="#planes">Planes</a>
+        <a class="link" href={`${APP}?v=canjear`}>Tengo un código</a>
+        <a class="link" href={`${APP}?v=inicio`}>Ir a mis metas</a>
+      </div>
+    </div>
+
+    <section class="hero">
+      <div class="wrap two">
+        <div>
+          <h1>Tus metas y propósitos, con seguimiento todo el año</h1>
+          <p>Los defines en un minuto, registras cada avance y ves cuánto llevas. Pagas una sola vez y lo usas hasta {HASTA_TEXTO}.</p>
+          <div class="cta">
+            <a class="btn main" href={`${APP}?v=inicio`}>Empezar gratis</a>
+            <a class="btn" href={regalar}>Regalar un plan</a>
+          </div>
+        </div>
+        <div class="demo" data-demo>
+          <div class="head">
+            <div class="anillo" style="width:92px;height:92px;font-size:18px">
+              <svg viewBox="0 0 100 100" aria-hidden="true">{tramos.map((d) => <path class="tramo" d={d} fill="none" stroke-width="10" stroke-linecap="round" />)}</svg>
+              <b data-cuenta>0 de 3</b>
+            </div>
+            <div><h3>Tu día</h3><div class="muted" role="status" data-dice>Marca lo que ya hiciste</div></div>
+          </div>
+          {demo.map(([texto, color]) => (
+            <button type="button" class="opt" style={`--c:${color}`} aria-pressed="false">
+              <b>{texto}</b>
+              <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d={chulo} /></svg></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <h2>Metas y propósitos</h2>
+        <div class="cols">
+          <div class="card tint" style="--c:#EA580C">
+            <h3>Metas</h3>
+            <p>Para lo que se mide. Defines un número y ves cuánto falta.</p>
+            <ul class="plain-list">{["Ahorrar 3.600.000 pesos", "Leer 12 libros", "Caminar 150 veces"].map((t) => <li>{t}</li>)}</ul>
+            <a class="btn small" href={`${APP}?v=nueva`}>Crear una meta</a>
+          </div>
+          <div class="card tint" style="--c:#0D9488">
+            <h3>Propósitos</h3>
+            <p>Para lo que quieres repetir. Eliges cuántas veces por semana y marcas cada vez.</p>
+            <ul class="plain-list">{["Llamar a quienes quiero", "Dormir a tiempo", "Tiempo con mi familia"].map((t) => <li>{t}</li>)}</ul>
+            <a class="btn small" href={`${APP}?v=nueva&tipo=proposito`}>Crear un propósito</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band soft">
+      <div class="wrap">
+        <h2>Cómo empiezas</h2>
+        <div class="cols">
+          {[["Elige", "Una idea de la lista, la tuya o una foto de lo que escribiste a mano."], ["Define el ritmo", "Un número para el año o las veces por semana."], ["Registra", "Un toque cada vez que avanzas, con recordatorio en tu calendario."]].map(([t, d], i) => (
+            <div class="card"><div class="step-n">{i + 1}</div><h3>{t}</h3><p style="margin:0">{d}</p></div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap two">
+        <div>
+          <h2>Comparte tus metas y tus diplomas</h2>
+          <p>Cada meta, cada diploma y tu plan completo se convierten en una imagen lista para publicar. Tú decides si muestras las cifras.</p>
+          <ul class="nets">{["WhatsApp", "Instagram", "Facebook", "LinkedIn", "X"].map((n) => <li>{n}</li>)}</ul>
+          <a class="btn teal small" href={`${APP}?v=inicio`}>Crear mi primera meta</a>
+        </div>
+        <div class="story">
+          <div style="font:700 22px var(--display)">Mis metas y propósitos</div>
+          <div class="anillo" style="width:130px;height:130px;font-size:26px">
+            <svg viewBox="0 0 100 100" aria-hidden="true">{tramos.map((d, i) => <path d={d} fill="none" stroke={i < 6 ? "#FB923C" : "rgba(255,255,255,.18)"} stroke-width="10" stroke-linecap="round" />)}</svg>
+            <b>Mitad<small>del camino</small></b>
+          </div>
+          <div>Leer 12 libros</div>
+          <div class="foot"><img src="/logo-lucirme-ai.svg" alt="LuciRMe AI" width="92" height="26" />lucirme.com</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band soft">
+      <div class="wrap">
+        <h2>Para sostenerlo</h2>
+        <div class="cols">
+          {[["Recordatorios", "En el calendario de tu celular, a la hora que elijas."], ["Una idea cada día", "Corta y concreta, para dar el siguiente paso."], ["Racha flexible", "Con un día libre por semana, para que un imprevisto no la corte."], ["Diplomas", "En cada hito, con tu nombre y la fecha."]].map(([t, d]) => (
+            <div class="card"><h3>{t}</h3><p style="margin:0">{d}</p></div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="planes">
+      <div class="wrap">
+        <h2>Un pago, acceso hasta {HASTA_TEXTO}</h2>
+        <p>Empiezas gratis con una meta y un propósito. Si quieres más, pagas una sola vez. No se renueva.</p>
+        <p class="muted">Los planes no tienen devoluciones. <a href="/terminos">Términos</a>.</p>
+        <div class="cols">
+          {planes.map((k) => (
+            <div class="card">
+              <h3>{PLANES[k].nombre}</h3>
+              <div class="price">{precio(k)}</div>
+              <p>{PLANES[k].linea}</p>
+              <a class="btn small" href={`${APP}?v=planes&plan=${k}`}>Elegir {PLANES[k].nombre}</a>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="band soft">
+      <div class="wrap two">
+        <div><h2>También se regala</h2><p>Eliges el plan, escribes un mensaje y envías una tarjeta con código.</p></div>
+        <div class="center"><a class="btn teal" href={regalar}>Armar mi regalo</a></div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <h2>Preguntas frecuentes</h2>
+        {preguntas.map(([q, a]) => (<details><summary>{q}</summary><p>{a}</p></details>))}
+      </div>
+    </section>
+  </div>
+  <script>
+    const demo = document.querySelector<HTMLElement>("[data-demo]")!;
+    const botones = [...demo.querySelectorAll<HTMLButtonElement>(".opt")];
+    botones.forEach((b) => b.addEventListener("click", () => {
+      b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+      const n = botones.filter((x) => x.getAttribute("aria-pressed") === "true").length;
+      demo.querySelector("[data-cuenta]")!.textContent = `${n} de 3`;
+      demo.querySelector("[data-dice]")!.textContent = ["Marca lo que ya hiciste", "Buen comienzo", "Falta uno", "Día completo"][n];
+      demo.querySelectorAll(".tramo").forEach((t, i) => t.classList.toggle("on", i < Math.round((n / 3) * 12)));
+    }));
+  </script>
+</LayoutV2>
