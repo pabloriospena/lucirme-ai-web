@@ -1,6 +1,6 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
-import { HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, RECORDATORIOS, TIPOS, VECES, esPlan, precio, tipoDe, type ClavePlan, type ClaveRecordatorio, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import { HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, RECORDATORIOS, TIPOS, TOPE_CON_PLAN, VECES, esPlan, esTipo, precio, tipoDe, type ClavePlan, type ClaveRecordatorio, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
   hitosDe, ideaDe, logrados, lunes, numero, operar, puedeCrear, racha, razon, razonDelAno, ritmo, sumarDias, textoAvance,
@@ -11,10 +11,11 @@ import { diploma, historia, listas, regalo as tarjetaRegalo } from "./metas-imag
 const CLAVE = "lucirme-metas";
 const CLAVE_REGALO = "lucirme-metas-regalo";
 const CLAVE_VISITA = "lucirme-metas-visita";
+const CLAVE_FOTO = "lucirme-metas-foto";
 const APP = "/metas/mi-ano";
 
-type Vista = "cargando" | "importar" | "nueva" | "cantidad" | "recordar" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear";
-const VISTAS: Vista[] = ["nueva", "cantidad", "recordar", "calendario", "inicio", "detalle", "diplomas", "compartir", "planes", "regalo", "plan", "canjear"];
+type Vista = "cargando" | "importar" | "nueva" | "cantidad" | "recordar" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear" | "foto" | "revisar";
+const VISTAS: Vista[] = ["nueva", "cantidad", "recordar", "calendario", "inicio", "detalle", "diplomas", "compartir", "planes", "regalo", "plan", "canjear", "foto", "revisar"];
 interface Borrador { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number }
 
 const raiz = document.getElementById("metas-app")!;
@@ -27,6 +28,12 @@ let autorizo = false;
 /** Lo aceptado antes de pagar, distinto para el plan propio y el regalo. */
 let aceptaPago = false;
 let aceptaRegalo = false;
+let aceptaFoto = false;
+let leyendo = false;
+let guardandoFoto = false;
+/** Lo leído de la foto que todavía no se guarda. */
+interface DeFoto { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number; escrita: boolean; usar: boolean }
+let F: DeFoto[] = [];
 let ocupado = false;
 let demoToast = 0;
 const U = {
@@ -220,6 +227,10 @@ function nueva() {
       chip("Una meta", U.clase === "meta", () => { U.clase = "meta"; pintar(); }),
       chip("Un propósito", U.clase === "proposito", () => { U.clase = "proposito"; pintar(); })),
     h("p", null, U.clase === "meta" ? "Algo con un número, para ver cuánto llevas." : "Algo que quieres vivir más seguido."),
+    h("button", { type: "button", class: "opt", style: "margin-bottom:12px", onclick: () => ir(F.length ? "revisar" : "foto") },
+      h("span", { class: "swatch", style: "--c:#0F766E" }),
+      h("span", null, h("b", null, F.length ? "Ver lo que leímos de tu foto" : "Cargar desde una foto"),
+        h("small", null, F.length ? "Tienes cosas de tu lista por guardar" : "Escríbelos a mano, toma la foto y revisa"))),
     h("div", { class: "stack" }, (Object.entries(TIPOS) as [ClaveTipo, Tipo][]).filter(([, t]) => t.clase === U.clase).map(([k, t]) =>
       h("button", {
         type: "button", class: "opt", onclick: () => {
@@ -314,6 +325,166 @@ function recordar() {
     campoTexto("nombre", "¿Cómo te llamas? Saldrá en tus diplomas", { maxlength: "30", autocomplete: "given-name", value: U.nombre, oninput: (e: Event) => { U.nombre = (e.target as HTMLInputElement).value; } }),
     MODO === "cuenta" && !autorizado ? casilla() : null,
     h("div", { style: "margin-top:24px" }, btn("Crear", crear, "main")),
+  ];
+}
+
+// ---------- desde una foto ----------
+const guardarBorradorFoto = () => {
+  try { if (F.length) localStorage.setItem(CLAVE_FOTO, JSON.stringify(F)); else localStorage.removeItem(CLAVE_FOTO); } catch {}
+};
+const leerBorradorFoto = (): DeFoto[] => {
+  try {
+    const x = JSON.parse(localStorage.getItem(CLAVE_FOTO) ?? "[]");
+    return Array.isArray(x) ? x.filter((i) => esTipo(i?.tipo) && typeof i.titulo === "string").slice(0, 12) : [];
+  } catch { return []; }
+};
+
+/** ¿Caben en el plan los marcados? Gratis es una meta y un propósito. */
+const cabenFoto = (lista: DeFoto[]) => {
+  const mias = S.items.filter((i) => i.mia).map((i) => tipoDe(i.tipo).clase);
+  const nuevas = lista.filter((x) => x.usar).map((x) => tipoDe(x.tipo).clase);
+  if (S.plan) return mias.length + nuevas.length <= TOPE_CON_PLAN;
+  return (["meta", "proposito"] as const).every((c) => !nuevas.includes(c) || mias.filter((x) => x === c).length + nuevas.filter((x) => x === c).length <= 1);
+};
+
+/** Una foto de celular pesa mucho. Se achica antes de enviarla, sin perder la letra. */
+async function reducir(archivo: File): Promise<Blob> {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.round(img.naturalWidth * k);
+    lienzo.height = Math.round(img.naturalHeight * k);
+    lienzo.getContext("2d")!.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    return await new Promise((bien, mal) => lienzo.toBlob((b) => (b ? bien(b) : mal(new Error("sin imagen"))), "image/jpeg", 0.85));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function cargarFoto(archivo: File) {
+  if (leyendo) return;
+  leyendo = true;
+  pintar();
+  let problema = "";
+  try {
+    const foto = await reducir(archivo).catch(() => { throw new Error("No pudimos abrir esa imagen. Usa una foto JPG o PNG."); });
+    const r = await fetch("/api/metas/foto", { method: "POST", headers: { "Content-Type": "image/jpeg", "x-metas-acepta": "1" }, body: foto });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(d.items)) throw new Error(typeof d.error === "string" ? d.error : "No pudimos leer la foto. Intenta de nuevo.");
+    F = [];
+    for (const x of d.items) {
+      const nuevo: DeFoto = { ...x, usar: true };
+      nuevo.usar = cabenFoto([...F, nuevo]);
+      F.push(nuevo);
+    }
+    guardarBorradorFoto();
+    medir("metas_foto_leida", { cuantos: F.length });
+  } catch (e) {
+    problema = e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos leer la foto. Revisa tu conexión.";
+  }
+  leyendo = false;
+  if (problema) { pintar(); toast(problema); }
+  else if (U.vista === "foto") ir("revisar");
+  else pintar();
+}
+
+function pantallaFoto() {
+  const entrada = h("input", { type: "file", id: "foto", accept: "image/*", hidden: true, onchange: (e: Event) => {
+    const archivo = (e.target as HTMLInputElement).files?.[0];
+    if (archivo) cargarFoto(archivo);
+  } }) as HTMLInputElement;
+  const sinCuenta = MODO === "local" && !PREVIA;
+  return [
+    link("Volver", () => ir("nueva")),
+    h("h1", null, "Carga tu lista desde una foto"),
+    h("p", null, "Escribe en papel tus metas y propósitos, uno por línea, y tómale una foto. Antes de guardar revisas lo que leímos."),
+    sinCuenta ? [
+      h("p", null, "Para leer tu foto entra con tu cuenta. Es gratis."),
+      btn("Entrar y cargar mi foto", () => location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=foto`)}`), "main"),
+    ] : [
+      h("label", { class: "consent" },
+        h("input", { type: "checkbox", id: "acepta-foto", checked: aceptaFoto, onchange: (e: Event) => { aceptaFoto = (e.target as HTMLInputElement).checked; } }),
+        h("span", null, raiz.dataset.foto!, " ", enlace("Política de privacidad", "/privacidad", "", true), ".")),
+      entrada,
+      h("div", { style: "margin-top:20px" }, leyendo
+        ? h("p", { class: "aviso", role: "status" }, "Leyendo tu foto. Puede tardar unos segundos.")
+        : btn("Tomar o elegir la foto", () => (aceptaFoto ? entrada.click() : toast("Marca la casilla para leer tu foto.")), "main")),
+    ],
+  ];
+}
+
+async function guardarFoto() {
+  if (guardandoFoto) return;
+  guardandoFoto = true;
+  try { await guardarDeFoto(); } finally { guardandoFoto = false; }
+}
+async function guardarDeFoto() {
+  const elegidos = F.filter((x) => x.usar);
+  if (!elegidos.length) return toast("Marca al menos uno.");
+  if (elegidos.some((x) => !x.titulo.trim() || (tipoDe(x.tipo).clase === "meta" && !(x.meta > 0)))) return toast("Completa el nombre y el número de lo marcado.");
+  if (!cabenFoto(F)) return toast("Desmarca algunos o mira los planes.");
+  if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
+  const nombre = U.nombre.trim();
+  if (nombre && nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre }))) return;
+  const antes = new Set(S.items.map((i) => i.id));
+  let guardados = 0;
+  for (const x of elegidos) {
+    const item: DatosItem = { tipo: x.tipo, titulo: x.titulo.trim(), meta: x.meta, porSemana: x.porSemana, freq: !x.porSemana || x.porSemana >= 7 ? "diario" : x.porSemana >= 3 ? "tres" : "semana", hora: "070000" };
+    const r = await hacer(MODO === "cuenta" ? { accion: "crear", item, autorizo } : { accion: "crear", item, id: azar() });
+    if (!r) break;
+    F = F.filter((y) => y !== x);
+    guardados++;
+    if (MODO === "local") medir("metas_creada", { clase: tipoDe(x.tipo).clase, tipo: x.tipo, con: "foto" });
+  }
+  guardarBorradorFoto();
+  if (!guardados) return;
+  const nuevos = S.items.filter((i) => !antes.has(i.id));
+  ir("inicio");
+  toast("Guardado. Abre cada uno para poner su recordatorio.");
+  // Las ideas del año se escriben aparte, sin hacer esperar.
+  if (MODO === "cuenta") void (async () => { for (const i of nuevos) await api({ accion: "ideas", id: i.id }).catch(() => {}); })();
+}
+
+function pantallaRevisar() {
+  const cambiar = () => { guardarBorradorFoto(); pintar(); };
+  const marcados = F.filter((x) => x.usar).length;
+  return [
+    link("Volver", () => ir("nueva")),
+    h("h1", null, "Revisa lo que leímos"),
+    h("p", null, "Corrige lo que haga falta. Solo se guarda lo marcado, y la foto no quedó guardada."),
+    !S.plan ? h("div", { class: "aviso" }, "Gratis puedes tener una meta y un propósito. Para guardar más, ", link("mira los planes", () => ir("planes", { porque: "tope", esRegalo: false })), ".") : null,
+    F.map((x, n) => {
+      const t = tipoDe(x.tipo);
+      const esMeta = t.clase === "meta";
+      return tarjeta("tint", `--c:${t.color};margin-bottom:12px`,
+        h("label", { class: "consent", style: "margin-top:0" },
+          h("input", { type: "checkbox", class: "usar", checked: x.usar, onchange: (e: Event) => {
+            x.usar = (e.target as HTMLInputElement).checked;
+            if (x.usar && !cabenFoto(F)) { x.usar = false; cambiar(); return toast(S.plan ? "Llegaste al máximo de tu plan." : "Gratis es una meta y un propósito."); }
+            cambiar();
+          } }),
+          h("span", null, `Guardar este ${esMeta ? "como meta" : "como propósito"}`)),
+        campoTexto(`foto-${n}`, "Nombre", { maxlength: "40", value: x.titulo, oninput: (e: Event) => { x.titulo = (e.target as HTMLInputElement).value; guardarBorradorFoto(); } }),
+        h("div", { class: "row", style: "margin:12px 0" },
+          chip("Meta", esMeta, () => { if (!esMeta) { Object.assign(x, { tipo: "propia", meta: TIPOS.propia.opciones![1][1], porSemana: 0, escrita: false, usar: false }); cambiar(); } }),
+          chip("Propósito", !esMeta, () => { if (esMeta) { Object.assign(x, { tipo: "mio", meta: 0, porSemana: 3, escrita: false, usar: false }); cambiar(); } })),
+        esMeta ? [
+          h("label", { class: "campo", for: `cifra-${n}` }, `${t.dinero ? "Pesos" : `Número de ${t.unidad![1]}`} en el año${x.escrita ? "" : ", revísalo"}`),
+          h("input", { type: "number", id: `cifra-${n}`, inputmode: "decimal", min: "1", value: x.meta || "", oninput: (e: Event) => { x.meta = Math.max(0, Number((e.target as HTMLInputElement).value) || 0); guardarBorradorFoto(); } }),
+        ] : [
+          h("label", { class: "campo" }, "Veces por semana"),
+          h("div", { class: "row" }, VECES.map((v) => chip(v === 7 ? "Todos los días" : String(v), x.porSemana === v, () => { x.porSemana = v; cambiar(); }))),
+        ]);
+    }),
+    campoTexto("nombre", "¿Cómo te llamas? Saldrá en tus diplomas", { maxlength: "30", autocomplete: "given-name", value: U.nombre, oninput: (e: Event) => { U.nombre = (e.target as HTMLInputElement).value; } }),
+    MODO === "cuenta" && !autorizado ? casilla() : null,
+    h("div", { class: "stack", style: "margin-top:20px" },
+      btn(marcados === 1 ? "Guardar 1" : `Guardar ${marcados}`, guardarFoto, "main"),
+      link("Borrar lo leído y tomar otra foto", () => { F = []; guardarBorradorFoto(); ir("foto"); })),
   ];
 }
 
@@ -813,12 +984,14 @@ const PANTALLAS: Record<Vista, () => Hijo[]> = {
   cargando: () => [h("p", { class: "muted", role: "status" }, "Cargando tus metas")],
   importar: pantallaImportar, nueva, cantidad: pasoCantidad, recordar, calendario, inicio, detalle,
   diplomas: pantallaDiplomas, compartir: pantallaCompartir, planes, regalo: pantallaRegalo, plan: pantallaPlan, canjear: pantallaCanjear,
+  foto: pantallaFoto, revisar: pantallaRevisar,
 };
 function pintar() {
   if (["inicio", "detalle", "diplomas", "compartir", "calendario"].includes(U.vista) && !S.items.length) U.vista = "nueva";
   if ((U.vista === "cantidad" || U.vista === "recordar") && !U.borrador) U.vista = "nueva";
   if (U.vista === "regalo" && !S.regalos.length) U.vista = "planes";
   if (U.vista === "plan" && !S.plan) U.vista = "planes";
+  if (U.vista === "revisar" && !F.length) U.vista = "foto";
   app.replaceChildren(...(PANTALLAS[U.vista]() as any[]).flat(Infinity).filter(Boolean));
   const pestanas: [Vista, string][] = [["inicio", "Hoy"], ["diplomas", "Diplomas"], ["compartir", "Compartir"]];
   barra.hidden = !pestanas.some(([v]) => v === U.vista);
@@ -838,6 +1011,7 @@ async function arrancar() {
     const r = JSON.parse(localStorage.getItem(CLAVE_REGALO) ?? "null");
     if (r) { U.para = String(r.para ?? "").slice(0, 30); U.mensaje = String(r.mensaje ?? "").slice(0, 90); }
   } catch {}
+  F = leerBorradorFoto();
   pintar();
   let vista: Vista | null = null;
   if (MODO === "cuenta") {

@@ -187,3 +187,43 @@ test("quien pagó se reconoce por el correo del pago", async () => {
   await reclamar(db, fabi, ["fabi@correo.co"], HOY);
   assert.equal((await leerEstado(db, fabi, HOY)).plan.id, "personal");
 });
+
+test("lo leído de una foto queda en la forma de la app, sin repetidos ni frases de daño", async () => {
+  const { normalizar, mimeDe, leerFoto } = await import("../src/lib/metas/foto.ts");
+  const r = normalizar({ items: [
+    { texto: "Ahorrar 3 millones", clase: "meta", tipo: "ahorro", cantidad: 3000000 },
+    { texto: "Leer más", clase: "meta", tipo: "leer" },
+    { texto: "Llamar a mi mamá", clase: "proposito", tipo: "llamar", veces_por_semana: 4 },
+    { texto: "llamar a mi mamá", clase: "proposito", tipo: "llamar" },
+    { texto: "Correr", clase: "proposito", tipo: "ahorro" },
+    { texto: "cortarme", clase: "proposito" },
+    { texto: " ", clase: "meta" },
+  ] });
+  assert.deepEqual(r.map((x) => [x.tipo, x.titulo, x.meta, x.porSemana, x.escrita]), [
+    ["ahorro", "Ahorrar 3 millones", 3000000, 0, true],
+    ["leer", "Leer más", 12, 0, false],
+    ["llamar", "Llamar a mi mamá", 0, 3, true],
+    ["mio", "Correr", 0, 3, false],
+  ]);
+  assert.equal(normalizar({ items: Array.from({ length: 30 }, (_, i) => ({ texto: `cosa ${i}`, clase: "meta" })) }).length, 12);
+  assert.deepEqual(normalizar(null), []);
+  assert.equal(mimeDe(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), "image/jpeg");
+  assert.equal(mimeDe(new Uint8Array([0x25, 0x50, 0x44, 0x46])), null);
+  // Si el primer modelo falla, lo intenta el segundo.
+  let n = 0;
+  const pedir = async () => (++n === 1 ? { ok: false, status: 503 } : { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"items":[{"texto":"Dormir a tiempo","clase":"proposito","tipo":"dormir"}]}' }] } }] }) });
+  assert.equal((await leerFoto(new Uint8Array([0xff, 0xd8, 0xff]), "image/jpeg", pedir))[0].titulo, "Dormir a tiempo");
+  assert.equal(await leerFoto(new Uint8Array([0xff, 0xd8, 0xff]), "image/jpeg", async () => ({ ok: false, status: 500 })), null);
+});
+
+test("la cortesía queda en Familia para su correo verificado, una sola vez", async () => {
+  const { db } = await base();
+  const { reclamar, paseDe } = await import("../src/lib/metas/datos.ts");
+  const [u] = await db`insert into usuarios (clerk_user_id, email) values ('c_pablo', 'pablo@lucirme.com') returning id`;
+  await reclamar(db, u.id, ["Pablo@LuciRMe.com"], "2027-01-02");
+  await reclamar(db, u.id, ["pablo@lucirme.com"], "2027-01-03");
+  const p = await paseDe(db, u.id, "2027-01-03");
+  assert.equal(p.plan, "familia");
+  assert.equal(p.titular, true);
+  assert.match(p.codigo, /^M27 [0-9A-F]{4} [0-9A-F]{4}$/);
+});

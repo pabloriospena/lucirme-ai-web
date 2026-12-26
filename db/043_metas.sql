@@ -52,3 +52,11 @@ create table if not exists metas_avances (
   creado_at timestamptz not null default now()
 );
 create index if not exists metas_avances_de on metas_avances (item_id, creado_at);
+
+-- Cortesía que pidió Pablo (26 dic 2026): su cuenta entra con el plan Familia sin cobro. Se reconoce por el correo
+-- verificado la primera vez que abre la app con sesión. El código de cupos se sortea aquí, porque el repo es público.
+insert into metas_pases (transaccion, comprador_email, plan, centavos, codigo)
+select 'cortesia-pablo-metas', 'pablo@lucirme.com', 'familia', 0,
+  'M27 ' || upper(substr(c, 1, 4)) || ' ' || upper(substr(c, 5, 4))
+from (select replace(gen_random_uuid()::text, '-', '') as c) x
+on conflict (transaccion) do nothing;
