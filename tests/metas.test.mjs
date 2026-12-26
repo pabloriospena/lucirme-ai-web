@@ -369,3 +369,34 @@ test("reporte de un problema, con lo mínimo y sin correo inventado", async () =
   assert.equal(await enviarReporte("https://hook", r, async () => new Response("no", { status: 500 })), false);
   assert.equal(await enviarReporte("https://hook", r, async () => { throw new Error("red"); }), false);
 });
+
+test("pago en dólares con Polar, una sola vez, por la cuenta o por el correo", async () => {
+  const { db, usuario } = await base();
+  const ana = await usuario("ana");
+  const { aplicarPagoPolarMetas, POLAR_METAS, urlCobroPolarMetas, planDePolar } = await import("../src/lib/metas/cobro.ts");
+  assert.deepEqual(Object.values(PLANES).map((p) => p.usd), [9, 14, 19]);
+  const url = new URL(urlCobroPolarMetas({ plan: "familia", usuarioId: ana, email: "ana@correo.co" }));
+  assert.equal(url.origin, "https://buy.polar.sh");
+  assert.equal(url.searchParams.get("customer_email"), "ana@correo.co");
+  const referencia = url.searchParams.get("reference_id");
+  assert.match(referencia, /^mt_familia_yo_[0-9a-f]{32}_[0-9a-f]{8}$/);
+  assert.equal(planDePolar("otro-producto"), undefined);
+  const pago = { tipo: "aprobada", transaccion: "orden-1", productoId: POLAR_METAS.pareja.producto, email: "otro@ejemplo.com" };
+  assert.equal((await aplicarPagoPolarMetas(db, { ...pago, productoId: "x" }, referencia)).estado, "ajena");
+  // El plan sale del producto pagado, aunque la referencia diga otra cosa.
+  assert.equal((await aplicarPagoPolarMetas(db, pago, referencia)).estado, "aplicado");
+  assert.equal((await aplicarPagoPolarMetas(db, pago, referencia)).estado, "repetido");
+  assert.equal((await leerEstado(db, ana, HOY)).plan.id, "pareja");
+  assert.equal((await aplicarPagoPolarMetas(db, { ...pago, tipo: "revertida" })).estado, "revertido");
+  assert.equal((await leerEstado(db, ana, HOY)).plan, null);
+
+  // Sin referencia se reconoce por el correo, y sin cuenta queda esperando a que la persona entre.
+  const otra = { ...pago, transaccion: "orden-2", productoId: POLAR_METAS.personal.producto, email: "ana@correo.co" };
+  assert.equal((await aplicarPagoPolarMetas(db, otra)).usuarioId, ana);
+  assert.equal((await leerEstado(db, ana, HOY)).plan.id, "personal");
+  const sin = { ...pago, transaccion: "orden-3", productoId: POLAR_METAS.personal.producto, email: "nueva@correo.co" };
+  assert.equal((await aplicarPagoPolarMetas(db, sin)).usuarioId, undefined);
+  const nueva = await usuario("nueva");
+  await reclamar(db, nueva, ["nueva@correo.co"], HOY);
+  assert.equal((await leerEstado(db, nueva, HOY)).plan.id, "personal");
+});
