@@ -1,4 +1,4 @@
-// Cobro en pesos con Wompi de los planes de Metas y propósitos. Un solo pago, sin renovación.
+// Cobro de los planes de Metas y propósitos. Un solo pago, sin renovación. En pesos con Wompi y en dólares con Polar.
 // El monto va fijo en catalogo.ts y no sale de la petición. La referencia mt_<plan>_<yo|regalo>_<usuario>_<azar> dice
 // qué abre el pago, y se aplica con el aviso de Wompi y también al volver del checkout.
 import { createHash, randomBytes } from "node:crypto";
@@ -62,12 +62,19 @@ export const aplicarPagoMetas = async (db: Db, t: any): Promise<PagoMetas> => {
   if (!(await db`select 1 from usuarios where id = ${usuarioId}`).length) return { estado: "sin-usuario" };
 
   const correo = String(t?.customer_email ?? "").trim().toLowerCase();
+  const nuevo = await abrirPase(db, { transaccion, usuarioId, correo, plan, centavos: PLANES[plan].centavos, regalo });
+  return { estado: nuevo ? "aplicado" : "repetido", ...base };
+};
+
+/** Guarda lo pagado una sola vez y, si es para quien pagó, lo pone en su cuenta. Devuelve si era nuevo. */
+const abrirPase = async (db: Db, p: { transaccion: string; usuarioId: string | null; correo: string; plan: ClavePlan; centavos: number; regalo: boolean }) => {
+  const { transaccion, usuarioId, correo, plan, centavos, regalo } = p;
   const nuevo = await db`insert into metas_pases (transaccion, comprador_id, comprador_email, plan, centavos, codigo, regalo)
-    values (${transaccion}, ${usuarioId}, ${correo}, ${plan}, ${PLANES[plan].centavos}, ${nuevoCodigo()}, ${regalo})
+    values (${transaccion}, ${usuarioId}, ${correo}, ${plan}, ${centavos}, ${nuevoCodigo()}, ${regalo})
     on conflict (transaccion) do nothing returning id`;
 
   // Lo comprado para uno mismo entra en la cuenta si no tiene un plan con más cupos. Sin entrar, queda como código.
-  if (!regalo) {
+  if (!regalo && usuarioId) {
     const [pase] = await db`select id from metas_pases p where transaccion = ${transaccion} and estado = 'aprobada'
       and not exists (select 1 from metas_miembros x where x.pase_id = p.id)`;
     const [actual] = await db`select p.plan from metas_miembros x join metas_pases p on p.id = x.pase_id
@@ -76,7 +83,48 @@ export const aplicarPagoMetas = async (db: Db, t: any): Promise<PagoMetas> => {
       await entrarAlPase(db, usuarioId, pase.id, true);
     }
   }
-  return { estado: nuevo.length ? "aplicado" : "repetido", ...base };
+  return nuevo.length > 0;
+};
+
+// ---------- Polar, en dólares ----------
+// Productos de pago único creados en Polar el 26 dic 2026, privados y sin códigos de descuento. Los ids y los enlaces
+// no son secretos. El plan sale del producto que Polar dice que se pagó, nunca de la dirección.
+export const POLAR_METAS: Record<ClavePlan, { producto: string; enlace: string }> = {
+  personal: { producto: "91882d03-6407-42eb-91a9-2da9481d6ed5", enlace: "https://buy.polar.sh/polar_cl_BoZVu9xWfDi8uZewmQmdB97hk2d0vwELVtgPI12bS1X" },
+  pareja: { producto: "3c358a14-e131-4187-a366-afdf4636da6d", enlace: "https://buy.polar.sh/polar_cl_nUcahmZJ4V2QD1Pscktka5eu3SQIpDYcYnpvh4RdDL2" },
+  familia: { producto: "510c8676-c42d-4b9e-a729-91b654722e6b", enlace: "https://buy.polar.sh/polar_cl_xn2HzOD3QAMCDeNLpUGftXm7xiZLTFBSzcbMg3B3OgS" },
+};
+export const planDePolar = (productoId: string) =>
+  (Object.keys(POLAR_METAS) as ClavePlan[]).find((k) => POLAR_METAS[k].producto === productoId);
+
+/** La cuenta viaja en reference_id, que Polar guarda con la orden. Solo compras para uno mismo. */
+export const urlCobroPolarMetas = (p: { plan: ClavePlan; usuarioId: string; email: string }) => {
+  const u = new URL(POLAR_METAS[p.plan].enlace);
+  u.searchParams.set("reference_id", `mt_${p.plan}_yo_${p.usuarioId.replaceAll("-", "")}_${randomBytes(4).toString("hex")}`);
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) u.searchParams.set("customer_email", p.email);
+  return u.href;
+};
+
+/**
+ * Aplica un aviso de Polar ya autenticado. La cuenta sale de la referencia y, si no llega, del correo del pago. Sin
+ * cuenta, el pase queda guardado con ese correo y entra cuando la persona abra Metas con él verificado.
+ */
+export const aplicarPagoPolarMetas = async (
+  db: Db, e: { tipo: "aprobada" | "revertida"; transaccion: string; productoId: string; email: string }, referencia = "",
+): Promise<PagoMetas> => {
+  const plan = planDePolar(e.productoId);
+  if (!plan || !e.transaccion) return { estado: "ajena" };
+  const transaccion = `polar_${e.transaccion}`;
+  if (e.tipo === "revertida") {
+    await db`update metas_pases set estado = 'revertida' where transaccion = ${transaccion}`;
+    return { estado: "revertido", plan, regalo: false };
+  }
+  const m = REFERENCIA.exec(referencia);
+  let usuarioId: string | null = m ? conGuiones(m[3]) : null;
+  if (usuarioId && !(await db`select 1 from usuarios where id = ${usuarioId}`).length) usuarioId = null;
+  usuarioId ??= (await db`select id from usuarios where lower(email) = ${e.email} limit 1`)[0]?.id ?? null;
+  const nuevo = await abrirPase(db, { transaccion, usuarioId, correo: e.email, plan, centavos: PLANES[plan].usd * 100, regalo: false });
+  return { estado: nuevo ? "aplicado" : "repetido", usuarioId: usuarioId ?? undefined, plan, regalo: false };
 };
 
 /** Pregunta a Wompi por una transacción al volver del checkout, por si el aviso no ha llegado. */

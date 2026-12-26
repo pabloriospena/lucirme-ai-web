@@ -1,5 +1,6 @@
 // Metas y propósitos del año: tipos, ideas fijas, planes e hitos. Sin dependencias, lo usan el servidor y el navegador.
-// Precios en pesos aprobados por Pablo el 26 dic 2026. El cobro en dólares queda para enero y no se muestra.
+// Precios en pesos (Wompi) y en dólares (Polar, desde otros países), aprobados por Pablo el 26 dic 2026. Los regalos
+// solo se venden en pesos.
 
 export interface Tipo {
   clase: "meta" | "proposito";
@@ -72,13 +73,14 @@ export const HASTA = "2027-12-31";
 export const HASTA_TEXTO = "el 31 de diciembre de 2027";
 
 export const PLANES = {
-  personal: { nombre: "Personal", centavos: 2_990_000, asientos: 1, linea: "Para ti. Metas y propósitos sin límite, con todos tus diplomas." },
-  pareja: { nombre: "Pareja", centavos: 4_490_000, asientos: 2, linea: "Dos cuentas y metas que llenan entre los dos." },
-  familia: { nombre: "Familia", centavos: 6_990_000, asientos: 5, linea: "Hasta cinco personas, con metas y propósitos de la casa." },
+  personal: { nombre: "Personal", centavos: 2_990_000, usd: 9, asientos: 1, linea: "Para ti. Metas y propósitos sin límite, con todos tus diplomas." },
+  pareja: { nombre: "Pareja", centavos: 4_490_000, usd: 14, asientos: 2, linea: "Dos cuentas y metas que llenan entre los dos." },
+  familia: { nombre: "Familia", centavos: 6_990_000, usd: 19, asientos: 5, linea: "Hasta cinco personas, con metas y propósitos de la casa." },
 } as const;
 export type ClavePlan = keyof typeof PLANES;
 export const esPlan = (p: unknown): p is ClavePlan => typeof p === "string" && Object.hasOwn(PLANES, p);
 export const precio = (p: ClavePlan) => `${(PLANES[p].centavos / 100).toLocaleString("es-CO")} COP`;
+export const precioUsd = (p: ClavePlan) => `${PLANES[p].usd} USD`;
 
 /** Los días de un recordatorio, de lunes a domingo. 0 es domingo. */
 export const DIAS: [number, string, string][] = [[1, "L", "lunes"], [2, "M", "martes"], [3, "M", "miércoles"], [4, "J", "jueves"], [5, "V", "viernes"], [6, "S", "sábado"], [0, "D", "domingo"]];
