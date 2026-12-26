@@ -14,6 +14,7 @@ import { caminoNuevoPorSlug } from "../../data/caminos-nuevos.ts";
 import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTeams, type AlAplicar } from "../pagos-teams.ts";
 import { capturar, capturarTeams, type EventoTeams } from "../medicion.ts";
 import { aplicarPagoServicio, esReferenciaServicio } from "../autoservicio/cobro.ts";
+import { aplicarPagoMetas, esReferenciaMetas } from "../metas/cobro.ts";
 import { anotarPolarPremium, aplicarWompiPremium, esAvisoPolarPremium, esReferenciaPremium } from "../premium.ts";
 
 // Eventos de Teams según lo que hizo el aviso. Repetidos o ignorados no se miden.
@@ -48,6 +49,12 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   // Servicios que funcionan solos (Propuesta Express): referencia sv_. Ver autoservicio/cobro.ts.
   if (proveedor.id === "wompi" && esReferenciaServicio(String(tx?.reference ?? ""))) {
     return json({ ok: true, servicio: (await aplicarPagoServicio(sql(), tx)).estado });
+  }
+  // Planes de Metas y propósitos: referencia mt_. Ver metas/cobro.ts.
+  if (proveedor.id === "wompi" && esReferenciaMetas(String(tx?.reference ?? ""))) {
+    const r = await aplicarPagoMetas(sql(), tx);
+    if (r.usuarioId && r.estado === "aplicado") await capturar("metas_pago", r.usuarioId, { plan: r.plan, regalo: r.regalo });
+    return json({ ok: true, metas: r.estado });
   }
   // Patrocinio en Descubre: referencia pt_. Abre el proyecto. Ver patrocinios.ts.
   if (proveedor.id === "wompi" && esReferenciaPatrocinio(String(tx?.reference ?? ""))) {

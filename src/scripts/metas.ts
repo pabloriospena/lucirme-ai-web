@@ -1,0 +1,861 @@
+// La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
+// navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
+import { APERTURA, APERTURA_TEXTO, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, RECORDATORIOS, TIPOS, VECES, esPlan, precio, tipoDe, type ClavePlan, type ClaveRecordatorio, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import {
+  archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
+  hitosDe, ideaDe, logrados, lunes, numero, operar, puedeCrear, racha, razon, razonDelAno, ritmo, sumarDias, textoAvance,
+  textoNivel, total, urlGoogleCalendar, validarDatos, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
+} from "../lib/metas/estado.ts";
+import { diploma, historia, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
+
+const CLAVE = "lucirme-metas";
+const CLAVE_REGALO = "lucirme-metas-regalo";
+const CLAVE_VISITA = "lucirme-metas-visita";
+const APP = "/metas/mi-ano";
+
+type Vista = "cargando" | "importar" | "nueva" | "cantidad" | "recordar" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear";
+const VISTAS: Vista[] = ["nueva", "cantidad", "recordar", "calendario", "inicio", "detalle", "diplomas", "compartir", "planes", "regalo", "plan", "canjear"];
+interface Borrador { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number }
+
+const raiz = document.getElementById("metas-app")!;
+const MODO = raiz.dataset.modo === "cuenta" ? "cuenta" : "local";
+const PREVIA = raiz.dataset.previa === "1";
+const PREVENTA = raiz.dataset.preventa === "1";
+/** En preventa solo se compra, se regala y se activan códigos. */
+const VISTAS_PREVENTA: Vista[] = ["cargando", "planes", "regalo", "plan", "canjear"];
+
+let S: Estado = estadoVacio();
+let autorizado = false;
+let autorizo = false;
+let ocupado = false;
+let demoToast = 0;
+const U = {
+  vista: "cargando" as Vista,
+  clase: "meta" as "meta" | "proposito",
+  borrador: null as Borrador | null,
+  id: "",
+  compartirId: "",
+  cifras: false,
+  plan: "personal" as ClavePlan,
+  esRegalo: false,
+  porque: "" as "" | "meta" | "proposito" | "diploma" | "tope",
+  codigo: "",
+  para: "",
+  mensaje: "",
+  freq: "diario" as ClaveRecordatorio,
+  hora: "070000",
+  salto: 0,
+  nombre: "",
+  aviso: "",
+};
+
+const hoy = () => new Intl.DateTimeFormat("en-CA").format(new Date());
+const azar = () => Math.random().toString(36).slice(2, 10);
+const medir = (evento: string, props: Record<string, unknown> = {}) => (window as any).posthog?.capture(evento, props);
+
+// ---------- DOM ----------
+type Hijo = Node | string | number | false | null | undefined | Hijo[];
+function h(tag: string, props?: Record<string, any> | null, ...hijos: Hijo[]): HTMLElement {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const c of (hijos as any[]).flat(Infinity)) {
+    if (c === null || c === undefined || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+function svg(tag: string, attrs: Record<string, string>, ...hijos: Node[]) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.append(...hijos);
+  return el;
+}
+// Anillo del año, doce tramos como los meses.
+function anillo(valor: number, tam: number, color: string, texto: Hijo, sub?: string | null, pista = "color-mix(in srgb, var(--ink) 12%, transparent)") {
+  const partes: Node[] = [];
+  for (let i = 0; i < 12; i++) {
+    const a0 = ((i * 30 - 90 + 3) * Math.PI) / 180;
+    const a1 = ((i * 30 - 90 + 27) * Math.PI) / 180;
+    const p = (a: number) => `${(50 + 43 * Math.cos(a)).toFixed(2)} ${(50 + 43 * Math.sin(a)).toFixed(2)}`;
+    partes.push(svg("path", { d: `M${p(a0)}A43 43 0 0 1 ${p(a1)}`, fill: "none", style: `stroke:${i < Math.round(valor * 12) ? color : pista}`, "stroke-width": "10", "stroke-linecap": "round" }));
+  }
+  return h("div", { class: "anillo", style: `width:${tam}px;height:${tam}px;font-size:${Math.round(tam * 0.2)}px` },
+    svg("svg", { viewBox: "0 0 100 100", "aria-hidden": "true" }, ...partes), h("b", null, texto, sub ? h("small", null, sub) : null));
+}
+const chulo = () => svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", fill: "none", stroke: "currentColor", "stroke-width": "3.5", "stroke-linecap": "round", "stroke-linejoin": "round" }, svg("path", { d: "M4 13l5 5L20 6" }));
+const btn = (texto: string, onclick: (e: Event) => void, clase = "", extra: Record<string, unknown> = {}) => h("button", { type: "button", class: `btn ${clase}`, onclick, ...extra }, texto);
+const link = (texto: string, onclick: () => void) => h("button", { type: "button", class: "link", onclick }, texto);
+const enlace = (texto: string, href: string, clase = "btn", nueva = false) => h("a", { class: clase, href, ...(nueva ? { target: "_blank", rel: "noopener" } : {}) }, texto);
+const chip = (texto: string, on: boolean, onclick: () => void) => h("button", { type: "button", class: "chip", "aria-pressed": String(on), onclick }, texto);
+const tarjeta = (clase: string, estilo: string | null, ...hijos: Hijo[]) => h("div", { class: `card${clase ? ` ${clase}` : ""}`, style: estilo }, ...hijos);
+const tinte = (i: { tipo: ClaveTipo }) => `--c:${TIPOS[i.tipo].color}`;
+const campoTexto = (id: string, etiqueta: string, props: Record<string, unknown>) => [h("label", { class: "campo", for: id }, etiqueta), h("input", { type: "text", id, ...props })];
+
+const app = h("div", { class: "app" });
+const barra = h("nav", { class: "tabbar", hidden: true });
+const toasts = h("div", { role: "status" });
+const capa = h("div", null);
+raiz.append(app, barra, toasts, capa);
+
+function cerrarToast() {
+  clearTimeout(demoToast);
+  toasts.replaceChildren();
+}
+function toast(texto: string) {
+  cerrarToast();
+  toasts.replaceChildren(h("div", { class: "toast" }, texto));
+  demoToast = window.setTimeout(cerrarToast, 3200);
+}
+function hoja(...hijos: Hijo[]) {
+  cerrarToast();
+  capa.replaceChildren(h("div", { class: "sheet-bg", onclick: (e: Event) => { if (e.target === e.currentTarget) cerrarHoja(); } },
+    h("div", { class: "sheet", role: "dialog", "aria-modal": "true" }, ...hijos)));
+  capa.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
+}
+function cerrarHoja() {
+  capa.replaceChildren();
+  pintar();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && capa.firstChild) cerrarHoja(); });
+function confeti(n = 30) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const colores = ["#0F766E", "#0D9488", "#EA580C", "#FB923C", "#99F6E4", "#0F3D3A"];
+  for (let i = 0; i < n; i++) {
+    const c = h("i", { class: "confetti", style: `left:${Math.random() * 100}vw;animation-delay:${Math.random() * 300}ms;background:${colores[i % 6]}` });
+    raiz.append(c);
+    setTimeout(() => c.remove(), 1900);
+  }
+}
+
+// ---------- guardar ----------
+const leerLocal = (): Estado => {
+  try {
+    const x = JSON.parse(localStorage.getItem(CLAVE) ?? "null");
+    if (x && Array.isArray(x.items)) {
+      return { ...estadoVacio(), ...x, items: x.items.filter((i: any) => validarDatos(i) && Array.isArray(i.avances)) };
+    }
+  } catch {}
+  return estadoVacio();
+};
+const guardarLocal = (e: Estado) => {
+  try { localStorage.setItem(CLAVE, JSON.stringify(e)); }
+  catch { toast("Este navegador no deja guardar. Lo que anotes se pierde al cerrar."); }
+};
+
+async function api(cuerpo?: unknown) {
+  const r = await fetch("/api/metas", cuerpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) } : undefined);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof d.error === "string" && d.error.includes(" ") ? d.error : "No pudimos guardar. Intenta de nuevo.");
+  S = d.estado;
+  autorizado = Boolean(d.autorizado);
+  return d as { id?: string };
+}
+
+/** Hace un cambio en lo guardado. Devuelve false si no se pudo. */
+async function hacer(a: Accion | Record<string, unknown>): Promise<false | { id?: string }> {
+  if (ocupado) return false;
+  ocupado = true;
+  try {
+    if (MODO === "cuenta") return await api(a);
+    S = operar(S, a as Accion, azar);
+    guardarLocal(S);
+    return {};
+  } catch (e) {
+    toast(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos guardar. Revisa tu conexión.");
+    return false;
+  } finally {
+    ocupado = false;
+  }
+}
+
+// ---------- navegación ----------
+function direccion(vista: Vista) {
+  const q = new URLSearchParams({ v: vista });
+  if (vista === "detalle" && U.id) q.set("id", U.id);
+  if (vista === "planes") { q.set("plan", U.plan); if (U.esRegalo) q.set("regalo", "1"); }
+  return `${APP}?${q}`;
+}
+function ir(vista: Vista, mas: Partial<typeof U> = {}) {
+  Object.assign(U, mas, { vista });
+  history.pushState({ v: vista }, "", direccion(vista));
+  cerrarToast();
+  capa.replaceChildren();
+  pintar();
+  window.scrollTo(0, 0);
+}
+function leerDireccion() {
+  const q = new URLSearchParams(location.search);
+  const v = q.get("v") as Vista;
+  U.vista = VISTAS.includes(v) ? v : "inicio";
+  if (q.get("tipo") === "proposito") U.clase = "proposito";
+  const plan = q.get("plan");
+  if (esPlan(plan)) U.plan = plan;
+  if (v === "planes") U.esRegalo = q.get("regalo") === "1";
+  if (q.get("codigo")) U.codigo = q.get("codigo")!.slice(0, 20);
+  if (v === "detalle" && q.get("id")) U.id = q.get("id")!;
+  const pago = q.get("pago");
+  U.aviso = pago === "no" ? "El pago no está disponible en este momento. Intenta más tarde."
+    : pago === "pendiente" ? "Todavía no vemos la aprobación del pago. Recarga en un momento." : "";
+  return pago;
+}
+window.addEventListener("popstate", () => { capa.replaceChildren(); leerDireccion(); pintar(); });
+
+const actual = () => S.items.find((i) => i.id === U.id) ?? S.items[0];
+const miNombre = () => S.nombre.trim() || "Yo";
+
+// ---------- crear ----------
+const puntos = (n: number) => h("div", { class: "dots", "aria-label": `Paso ${n} de 3`, role: "img" }, [1, 2, 3].map((i) => h("i", { class: i <= n ? "on" : "" })));
+
+function nueva() {
+  return [
+    link(S.items.length ? "Volver a mis metas" : "Volver al inicio", () => (S.items.length ? ir("inicio") : location.assign("/metas"))),
+    puntos(1),
+    h("h1", null, "¿Qué quieres este año?"),
+    h("div", { class: "tabs" },
+      chip("Una meta", U.clase === "meta", () => { U.clase = "meta"; pintar(); }),
+      chip("Un propósito", U.clase === "proposito", () => { U.clase = "proposito"; pintar(); })),
+    h("p", null, U.clase === "meta" ? "Algo con un número, para ver cuánto llevas." : "Algo que quieres vivir más seguido."),
+    h("div", { class: "stack" }, (Object.entries(TIPOS) as [ClaveTipo, Tipo][]).filter(([, t]) => t.clase === U.clase).map(([k, t]) =>
+      h("button", {
+        type: "button", class: "opt", onclick: () => {
+          if (!puedeCrear(S, t.clase)) return ir("planes", { porque: S.plan ? "tope" : t.clase, esRegalo: false });
+          ir("cantidad", { borrador: { tipo: k, titulo: PROPIOS.includes(k) ? "" : t.nombre, meta: t.opciones?.[1][1] ?? 0, porSemana: t.semana ?? 0 } });
+        },
+      }, h("span", { class: "swatch", style: `--c:${t.color}` }), h("span", null, h("b", null, t.nombre), h("small", null, t.detalle))))),
+  ];
+}
+
+function pasoCantidad() {
+  const d = U.borrador!;
+  const t = tipoDe(d.tipo);
+  const esProp = t.clase === "proposito";
+  const lista = () => (esProp ? d.porSemana > 0 : d.meta > 0) && d.titulo.trim().length > 0;
+  const seguir = btn("Seguir", () => ir("recordar", { freq: !esProp ? U.freq : d.porSemana >= 7 ? "diario" : d.porSemana >= 3 ? "tres" : "semana", nombre: U.nombre || S.nombre }), "main") as HTMLButtonElement;
+  seguir.disabled = !lista();
+  const titulo = (ejemplo: string) => campoTexto("titulo", esProp ? "Mi propósito" : "Mi meta es", {
+    maxlength: "40", placeholder: ejemplo, value: d.titulo,
+    oninput: (e: Event) => { d.titulo = (e.target as HTMLInputElement).value; seguir.disabled = !lista(); },
+  });
+  if (esProp) {
+    return [
+      link("Volver", () => ir("nueva")), puntos(2),
+      h("h1", null, "¿Cada cuánto quieres cumplirlo?"),
+      titulo("Regar mis plantas"),
+      h("label", { class: "campo" }, "Veces por semana"),
+      h("div", { class: "row" }, VECES.map((n) => chip(n === 7 ? "Todos los días" : String(n), d.porSemana === n, () => { d.porSemana = n; pintar(); }))),
+      h("div", { style: "margin-top:20px" }, tarjeta("tint", `--c:${t.color}`, h("h3", null, veces(d.porSemana)), h("p", { style: "margin:0" }, ritmo(d)))),
+      seguir,
+    ];
+  }
+  const textoRitmo = () => (d.meta > 0 ? ritmo(d) : "Escribe un número mayor que cero.");
+  const paso = h("p", { style: "margin:0" }, textoRitmo());
+  const chips = t.opciones!.map(([etiqueta, v]) => chip(`${etiqueta} ${numero(v)}`, d.meta === v, () => { d.meta = v; pintar(); }));
+  return [
+    link("Volver", () => ir("nueva")), puntos(2),
+    h("h1", null, t.pregunta!),
+    d.tipo === "propia" ? titulo("Visitar pueblos") : null,
+    h("div", { class: "row", style: "margin:14px 0" }, chips),
+    h("label", { class: "campo", for: "cifra" }, t.dinero ? "O escribe la cifra en pesos" : "O escribe el número"),
+    h("input", {
+      type: "number", id: "cifra", inputmode: "decimal", min: "1", value: d.meta || "",
+      oninput: (e: Event) => {
+        d.meta = Math.max(0, Number((e.target as HTMLInputElement).value) || 0);
+        paso.textContent = textoRitmo();
+        chips.forEach((c, i) => c.setAttribute("aria-pressed", String(t.opciones![i][1] === d.meta)));
+        seguir.disabled = !lista();
+      },
+    }),
+    h("div", { style: "margin-top:20px" }, tarjeta("tint", `--c:${t.color}`, paso)),
+    seguir,
+  ];
+}
+
+function elegirRecordatorio(freq: ClaveRecordatorio, hora: string, cambiar: (f: ClaveRecordatorio, h: string) => void) {
+  return [
+    h("div", { class: "row" }, (Object.entries(RECORDATORIOS) as [ClaveRecordatorio, { texto: string }][]).map(([k, r]) => chip(r.texto, freq === k, () => cambiar(k, hora)))),
+    h("label", { class: "campo" }, "A qué hora"),
+    h("div", { class: "row" }, HORAS.map(([v, l]) => chip(l, hora === v, () => cambiar(freq, v)))),
+  ];
+}
+
+const casilla = () => h("label", { class: "consent" },
+  h("input", { type: "checkbox", checked: autorizo, onchange: (e: Event) => { autorizo = (e.target as HTMLInputElement).checked; } }),
+  h("span", null, raiz.dataset.autorizacion!, " ", enlace("Política de privacidad", "/privacidad", "", true), "."));
+const faltaCasilla = () => MODO === "cuenta" && !autorizado && !autorizo;
+
+async function crear() {
+  const d = U.borrador!;
+  if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
+  const item: DatosItem = { ...d, freq: U.freq, hora: U.hora };
+  const nombre = U.nombre.trim();
+  if (nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre }))) return;
+  const id = azar();
+  const antes = new Set(S.items.map((i) => i.id));
+  const r = await hacer(MODO === "cuenta" ? { accion: "crear", item, autorizo } : { accion: "crear", item, id });
+  if (!r) return;
+  const nuevo = S.items.find((i) => !antes.has(i.id));
+  if (!nuevo) return toast("Revisa los datos.");
+  if (MODO === "local") medir("metas_creada", { clase: tipoDe(nuevo.tipo).clase, tipo: nuevo.tipo, con: "navegador" });
+  ir("calendario", { id: nuevo.id, borrador: null });
+  // Las ideas del año se escriben aparte para no hacer esperar.
+  if (MODO === "cuenta") api({ accion: "ideas", id: nuevo.id }).catch(() => {});
+}
+
+function recordar() {
+  return [
+    link("Volver", () => ir("cantidad")), puntos(3),
+    h("h1", null, "¿Cuándo te lo recordamos?"),
+    elegirRecordatorio(U.freq, U.hora, (freq, hora) => { U.freq = freq; U.hora = hora; pintar(); }),
+    campoTexto("nombre", "¿Cómo te llamas? Saldrá en tus diplomas", { maxlength: "30", autocomplete: "given-name", value: U.nombre, oninput: (e: Event) => { U.nombre = (e.target as HTMLInputElement).value; } }),
+    MODO === "cuenta" && !autorizado ? casilla() : null,
+    h("div", { style: "margin-top:24px" }, btn("Crear", crear, "main")),
+  ];
+}
+
+// ---------- calendario ----------
+function descargar(nombre: string, datos: Blob) {
+  const url = URL.createObjectURL(datos);
+  const a = h("a", { href: url, download: nombre }) as HTMLAnchorElement;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function calendario() {
+  const i = actual();
+  const nota = h("p", { class: "muted", role: "status" });
+  return [
+    h("h1", null, "Ponlo en tu calendario"),
+    h("p", null, "Tu celular te avisa solo, sin correos."),
+    tarjeta("tint", tinte(i), h("h3", null, i.titulo), h("p", { style: "margin:0" }, esProposito(i) ? veces(i.porSemana) : textoAvance(i, hoy()))),
+    i.mia ? elegirRecordatorio(i.freq, i.hora, async (freq, hora) => { U.freq = freq; U.hora = hora; if (await hacer({ accion: "editar", id: i.id, freq, hora })) pintar(); }) : null,
+    h("div", { class: "stack", style: "margin-top:22px" },
+      enlace("Agregar a Google Calendar", urlGoogleCalendar(i, hoy()), "btn main", true),
+      btn("Archivo para iPhone u Outlook", () => {
+        descargar("metas-y-propositos.ics", new Blob([archivoCalendario(i, hoy())], { type: "text/calendar" }));
+        nota.textContent = "Abre el archivo descargado para sumarlo a tu calendario.";
+      }),
+      nota,
+      link("Ir a mis metas", () => ir("inicio"))),
+  ];
+}
+
+// ---------- inicio ----------
+const barraMeta = (i: Item) => h("div", { class: "barra", role: "progressbar", "aria-label": i.titulo, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": Math.round(razon(i, hoy()) * 100) }, h("i", { style: `width:${razon(i, hoy()) * 100}%` }));
+
+function filaSemana(i: Item) {
+  const primero = lunes(hoy());
+  const hechos = new Set(diasDe(i));
+  return h("div", { class: "semana", role: "img", "aria-label": textoAvance(i, hoy()) }, ["L", "M", "M", "J", "V", "S", "D"].map((l, n) => {
+    const d = sumarDias(primero, n);
+    return h("div", { class: diaSemana(d) === diaSemana(hoy()) ? "hoy" : "" }, h("i", { class: hechos.has(d) ? "on" : "" }), l);
+  }));
+}
+
+async function marcarHoy(i: Item) {
+  if (hechoHoy(i, hoy())) {
+    if (await hacer({ accion: "desmarcar", id: i.id, dia: hoy() })) { cerrarToast(); pintar(); }
+    return;
+  }
+  await sumar(i, 1, i.compartida ? miNombre() : "");
+}
+function botonMarcar(i: Item) {
+  const on = hechoHoy(i, hoy());
+  return h("button", { type: "button", class: "marcar", "aria-pressed": String(on), "aria-label": `${on ? "Desmarcar hoy" : "Marcar hoy"} ${i.titulo}`, onclick: () => marcarHoy(i) }, chulo());
+}
+const botonCompartir = (i: Item) => link("Compartir", () => ir("compartir", { compartirId: i.id }));
+const sumarNueva = (clase: "meta" | "proposito") => (puedeCrear(S, clase) ? ir("nueva", { clase }) : ir("planes", { porque: S.plan ? "tope" : clase, esRegalo: false }));
+const irAPlan = () => (S.plan ? ir("plan") : ir("planes", { porque: "", esRegalo: false }));
+
+function inicio() {
+  const props = S.items.filter(esProposito);
+  const metas = S.items.filter((i) => !esProposito(i));
+  const i0 = S.items[U.salto % S.items.length];
+  const dias = racha(S.items, hoy());
+  const n = diplomas(S.items, hoy());
+  const enCasa = (i: Item) => (i.compartida ? h("div", { class: "muted" }, i.mia ? "Compartida en casa" : "Compartida contigo") : null);
+  return [
+    U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
+    tarjeta("deep", null, h("div", { class: "row between" },
+      h("div", null, h("h3", null, S.nombre ? `Hola, ${S.nombre.trim()}` : "Hola"), h("p", { style: "margin:0;font-size:14px" }, textoNivel(S.items))),
+      anillo(razonDelAno(S.items, hoy()), 96, "#FB923C", "Mi", "año", "rgba(255,255,255,.18)"))),
+    h("div", { class: "stats" },
+      h("div", { class: "stat" }, h("b", null, dias), dias === 1 ? "día seguido" : "días seguidos"),
+      h("div", { class: "stat" }, h("b", null, n), n === 1 ? "diploma" : "diplomas"),
+      h("div", { class: "stat" }, h("b", null, S.items.length), "en marcha")),
+    tarjeta("tint", "--c:#EA580C",
+      h("div", { class: "muted" }, `Idea de hoy para ${i0.titulo.toLowerCase()}`),
+      h("p", { style: "font-weight:700;font-size:18px;color:var(--ink);margin:6px 0 0" }, ideaDe(i0, hoy(), U.salto)),
+      link("Otra idea", () => { U.salto++; pintar(); })),
+    h("h2", null, "Mis propósitos"),
+    props.map((i) => tarjeta("", tinte(i),
+      h("div", { class: "row between" }, h("div", null, h("h3", null, i.titulo), h("div", { class: "muted" }, comoVa(i, hoy())), enCasa(i)), botonMarcar(i)),
+      filaSemana(i),
+      h("div", { class: "row" }, link("Ver y editar", () => ir("detalle", { id: i.id })), botonCompartir(i)))),
+    btn(props.length ? "Sumar un propósito" : "Crear un propósito", () => sumarNueva("proposito"), "small"),
+    h("h2", null, "Mis metas"),
+    metas.map((i) => tarjeta("", tinte(i),
+      h("h3", null, i.titulo), enCasa(i),
+      h("div", null, textoAvance(i, hoy())),
+      barraMeta(i),
+      h("p", { class: "muted" }, comoVa(i, hoy())),
+      btn("Anotar avance", () => hojaAvance(i), "small teal"),
+      h("div", { class: "row" }, link("Ver y editar", () => ir("detalle", { id: i.id })), botonCompartir(i)))),
+    btn(metas.length ? "Sumar una meta" : "Crear una meta", () => sumarNueva("meta"), "small"),
+    h("div", { class: "row", style: "justify-content:center;margin-top:18px" },
+      link(S.plan ? `Mi plan ${PLANES[S.plan.id].nombre}` : "Planes y regalos", irAPlan),
+      S.plan ? link("Regalar un plan", () => ir("planes", { porque: "", esRegalo: true })) : null,
+      link("Tengo un código", () => ir("canjear")),
+      enlace("Página de inicio", "/metas", "link")),
+    MODO === "local" ? h("p", { class: "muted", style: "text-align:center" }, "Esto queda guardado en este navegador. ",
+      enlace("Entra con tu cuenta", `${raiz.dataset.entrar}?redirect_url=${encodeURIComponent(`${APP}?v=inicio`)}`, ""), " para tenerlo en todos tus equipos.") : null,
+    h("p", { class: "muted", style: "text-align:center" }, "LuciRMe AI, lucirme.com"),
+  ];
+}
+
+function detalle() {
+  const i = actual();
+  const ultimos = [...i.avances].reverse();
+  const confirma = h("div");
+  const enGrupo = asientos(S.plan) > 1;
+  const fecha = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("es-CO", { day: "numeric", month: "long" });
+  return [
+    link("Volver a mis metas", () => ir("inicio")),
+    h("h1", null, i.titulo),
+    h("p", null, esProposito(i) ? `${veces(i.porSemana)}. Llevas ${diasDe(i).length} ${diasDe(i).length === 1 ? "día" : "días"} en total.` : `${textoAvance(i, hoy())}. ${ritmo(i)}`),
+    esProposito(i) ? filaSemana(i) : barraMeta(i),
+    h("div", { style: "margin:18px 0" }, esProposito(i)
+      ? btn(hechoHoy(i, hoy()) ? "Desmarcar hoy" : "Hoy lo cumplí", () => marcarHoy(i), "main")
+      : btn("Anotar avance", () => hojaAvance(i), "main")),
+    !i.mia ? null : esProposito(i)
+      ? [h("label", { class: "campo" }, "Veces por semana"), h("div", { class: "row" }, VECES.map((n) => chip(n === 7 ? "Todos los días" : String(n), i.porSemana === n, async () => { if (await hacer({ accion: "editar", id: i.id, porSemana: n })) pintar(); })))]
+      : [h("label", { class: "campo", for: "editar" }, "Cambiar el número de mi meta"), h("input", {
+          type: "number", id: "editar", inputmode: "decimal", min: "1", value: i.meta,
+          onchange: async (e: Event) => { const v = Number((e.target as HTMLInputElement).value); if (v > 0 && (await hacer({ accion: "editar", id: i.id, meta: v }))) pintar(); },
+        })],
+    h("div", { class: "stack", style: "margin-top:16px" },
+      btn(esProposito(i) ? "Compartir este propósito" : "Compartir esta meta", () => ir("compartir", { compartirId: i.id })),
+      btn("Recordatorios", () => ir("calendario", { id: i.id })),
+      enGrupo && i.mia ? btn(i.compartida ? "Dejar de compartir en casa" : "Compartir en casa", async () => { if (await hacer({ accion: "compartir", id: i.id, compartida: !i.compartida })) pintar(); }) : null),
+    h("h2", null, "Mis avances"),
+    ultimos.length ? ultimos.slice(0, 30).map((a) => h("div", { class: "entry" },
+      h("span", null, `${esProposito(i) ? "Cumplido" : cantidad(i, a.cantidad)}${a.quien ? `, ${a.quien}` : ""}`),
+      h("span", { class: "muted" }, fecha(a.dia))))
+      : h("p", { class: "muted" }, "Tu primer avance aparecerá aquí."),
+    ultimos.length ? link("Borrar el último avance", async () => { if (await hacer({ accion: "quitar", id: i.id, avanceId: ultimos[0].id })) pintar(); }) : null,
+    i.mia ? h("div", null, link(esProposito(i) ? "Borrar este propósito" : "Borrar esta meta", () => {
+      confirma.replaceChildren(tarjeta("", null,
+        h("p", null, "Se borra con todos sus avances."),
+        h("div", { class: "stack" },
+          btn("Sí, borrar", async () => { if (await hacer({ accion: "borrar", id: i.id })) ir(S.items.length ? "inicio" : "nueva", { id: "" }); }),
+          btn("Conservar", () => confirma.replaceChildren()))));
+    })) : null,
+    confirma,
+  ];
+}
+
+// ---------- avances y celebración ----------
+function hojaAvance(i: Item) {
+  const t = tipoDe(i.tipo);
+  let quien = i.compartida ? miNombre() : "";
+  const otra = h("input", { type: "number", id: "otra", inputmode: "decimal", min: "0", placeholder: "Otra cantidad" }) as HTMLInputElement;
+  const fila = h("div", { class: "row" });
+  const personas = [...new Set([miNombre(), ...(S.plan?.miembros.map((m) => m.nombre) ?? []), ...(S.plan?.nombres ?? [])])];
+  const dibujar = () => fila.replaceChildren(...personas.map((p) => chip(p, p === quien, () => { quien = p; dibujar(); })));
+  if (i.compartida) dibujar();
+  hoja(
+    h("h2", { style: "margin-top:0" }, "¿Cuánto avanzaste?"),
+    h("p", { class: "muted" }, `${i.titulo}, ${textoAvance(i, hoy())}`),
+    i.compartida ? [h("label", { class: "campo" }, "Quién avanzó"), fila] : null,
+    h("div", { class: "row", style: "margin:14px 0" }, t.rapidos!.map((q) => h("button", { type: "button", class: "chip", onclick: () => sumar(i, q, quien) }, `Sumar ${cantidad(i, q)}`))),
+    h("label", { class: "campo", for: "otra" }, "O escribe la cantidad"),
+    otra,
+    h("div", { class: "stack", style: "margin-top:18px" },
+      btn("Guardar", () => { const v = Number(otra.value); if (v > 0) sumar(i, v, quien); else otra.focus(); }, "main"),
+      btn("Cancelar", cerrarHoja)));
+}
+
+function aliento(i: Item) {
+  const nombre = S.nombre.trim();
+  if (!esProposito(i) && razon(i, hoy()) >= 1) return `Meta cumplida${nombre ? `, ${nombre}` : ""}.`;
+  const lineas = ["Registrado.", `Buen avance${nombre ? `, ${nombre}` : ""}.`, "Un paso más.", "Va sumando.", "Sigue así."];
+  return lineas[i.avances.length % lineas.length];
+}
+
+async function sumar(i: Item, valor: number, quien: string) {
+  const antes = new Set(logrados(i, hoy()).map((m) => m.clave));
+  if (!(await hacer({ accion: "avance", id: i.id, cantidad: valor, quien, dia: hoy() }))) return;
+  const nuevo = S.items.find((x) => x.id === i.id);
+  capa.replaceChildren();
+  pintar();
+  if (!nuevo) return;
+  const ganado = logrados(nuevo, hoy()).filter((m) => !antes.has(m.clave)).at(-1);
+  if (ganado) confeti(36);
+  if (esProposito(nuevo) && !ganado) return toast(`${aliento(nuevo)} ${comoVa(nuevo, hoy())}`);
+  const falta = esProposito(nuevo) ? 0 : Math.max(0, nuevo.meta - total(nuevo));
+  const quitar = async () => {
+    const ultimo = nuevo.avances.filter((a) => a.mio).at(-1);
+    if (ultimo && (await hacer({ accion: "quitar", id: nuevo.id, avanceId: ultimo.id }))) cerrarHoja();
+  };
+  hoja(
+    h("div", { style: `text-align:center;${tinte(nuevo)}` },
+      h("div", { style: "display:flex;justify-content:center;margin-bottom:12px" },
+        anillo(razon(nuevo, hoy()), 120, TIPOS[nuevo.tipo].color, esProposito(nuevo) ? String(diasDe(nuevo).length) : "", esProposito(nuevo) ? "días" : etapa(nuevo, hoy()))),
+      h("h1", null, aliento(nuevo)),
+      h("p", null, esProposito(nuevo) ? comoVa(nuevo, hoy()) : falta ? `Llevas ${textoAvance(nuevo, hoy())}. Faltan ${cantidad(nuevo, falta)}.` : `Completaste ${cantidad(nuevo, nuevo.meta)}.`)),
+    ganado ? tarjeta("tint", tinte(nuevo), h("h3", null, "Ganaste un diploma"), h("p", { style: "margin:0" }, ganado.nombre)) : null,
+    h("div", { class: "stack", style: "margin-top:16px" },
+      ganado ? btn("Ver mi diploma", () => verDiploma(nuevo, ganado), "main") : btn("Seguir", cerrarHoja, "main"),
+      ganado ? btn("Seguir", cerrarHoja) : null,
+      link("Me equivoqué, borrar este avance", quitar)));
+}
+
+// ---------- imágenes y compartir ----------
+function bloqueImagen(dibujar: () => HTMLCanvasElement, nombre: string, alt: string) {
+  const img = h("img", { class: "preview", alt }) as HTMLImageElement;
+  let archivo: File | null = null;
+  const actualizar = () => {
+    const c = dibujar();
+    img.src = c.toDataURL("image/png");
+    c.toBlob((b) => { if (b) archivo = new File([b], nombre, { type: "image/png" }); }, "image/png");
+  };
+  actualizar();
+  listas().then(actualizar);
+  return { img, actualizar, archivo: () => archivo };
+}
+
+async function copiar(texto: string, nota: HTMLElement) {
+  try { await navigator.clipboard.writeText(texto); nota.textContent = "Texto copiado."; }
+  catch { nota.textContent = texto; }
+}
+
+/** En el celular, el menú de compartir adjunta la imagen. */
+function panelCompartir(dibujar: () => HTMLCanvasElement, nombre: string, alt: string, texto: string, que: string) {
+  const imagen = bloqueImagen(dibujar, nombre, alt);
+  const nota = h("p", { class: "muted", role: "status" });
+  const sitio = "https://lucirme.com/metas";
+  const u = encodeURIComponent(sitio);
+  const red = (etiqueta: string, href: string) => {
+    const a = enlace(etiqueta, href, "btn small", true);
+    a.addEventListener("click", () => medir("metas_compartida", { que, red: etiqueta }));
+    return a;
+  };
+  const bajar = () => { const f = imagen.archivo(); if (f) descargar(nombre, f); return Boolean(f); };
+  let conMenu = false;
+  try { conMenu = Boolean(navigator.canShare?.({ files: [new File([], nombre, { type: "image/png" })] })); } catch {}
+  return [
+    imagen.img,
+    conMenu ? h("div", { style: "margin-bottom:10px" }, btn("Compartir imagen", async () => {
+      const f = imagen.archivo();
+      if (!f) return;
+      try { await navigator.share({ files: [f], text: `${texto} ${sitio}` }); medir("metas_compartida", { que, red: "menu" }); }
+      catch (e) { if ((e as Error).name !== "AbortError") nota.textContent = "No se pudo abrir. Descarga la imagen y súbela."; }
+    }, "main")) : null,
+    h("div", { class: "share" },
+      red("WhatsApp", `https://wa.me/?text=${encodeURIComponent(`${texto} ${sitio}`)}`),
+      btn("Instagram", async () => {
+        const ok = bajar();
+        await copiar(`${texto} ${sitio}`, nota);
+        nota.textContent = ok ? "Imagen descargada y texto copiado. Súbela a tu historia o publicación." : "Mantén presionada la imagen para guardarla.";
+        medir("metas_compartida", { que, red: "Instagram" });
+      }, "small"),
+      red("Facebook", `https://www.facebook.com/sharer/sharer.php?u=${u}`),
+      red("LinkedIn", `https://www.linkedin.com/sharing/share-offsite/?url=${u}`),
+      red("X", `https://x.com/intent/tweet?text=${encodeURIComponent(texto)}&url=${u}`),
+      btn("Copiar texto", () => copiar(`${texto} ${sitio}`, nota), "small")),
+    btn("Descargar imagen", () => { nota.textContent = bajar() ? "Imagen descargada." : "Mantén presionada la imagen para guardarla."; medir("metas_compartida", { que, red: "descarga" }); }, "teal"),
+    h("p", { class: "muted", style: "margin-top:8px" }, "En Facebook, LinkedIn y X adjunta la imagen que descargaste."),
+    nota,
+  ];
+}
+
+function verDiploma(i: Item, m: Hito) {
+  if (!m.gratis && !S.plan) {
+    hoja(
+      h("h2", { style: "margin-top:0" }, "Tu diploma te está esperando"),
+      h("p", null, `${m.nombre} en ${i.titulo.toLowerCase()}. Con un plan lo descargas y lo compartes, junto con todos los que vengan.`),
+      h("div", { class: "stack" },
+        btn("Ver planes", () => ir("planes", { porque: "diploma", esRegalo: false }), "main"),
+        btn("Ahora no", cerrarHoja)));
+    return;
+  }
+  hoja(
+    h("h2", { style: "margin-top:0" }, "Comparte tu diploma"),
+    panelCompartir(() => diploma(i, m, S.nombre.trim(), hoy()), "diploma.png", `Diploma ${m.nombre}`, `Gané el diploma ${m.nombre} en ${i.titulo}. Sigo mis metas y propósitos en lucirme.com.`, "diploma"),
+    h("div", { style: "margin-top:10px" }, btn("Cerrar", cerrarHoja)));
+}
+
+function pantallaDiplomas() {
+  return [
+    h("h1", null, "Mis diplomas"),
+    h("p", null, `${textoNivel(S.items)} El primer diploma de cada meta o propósito es gratis.`),
+    S.items.map((i) => [h("h2", null, i.titulo), hitosDe(i).map((m) => {
+      const on = m.logrado(i, hoy());
+      return h("button", { type: "button", class: "insignia", disabled: !on, onclick: () => verDiploma(i, m) },
+        h("span", { class: "sello" }, chulo()), h("span", null, h("b", null, m.nombre), h("small", null, on ? "Ver y compartir" : "Por ganar")));
+    })]),
+  ];
+}
+
+function pantallaCompartir() {
+  const uno = S.items.find((i) => i.id === U.compartirId);
+  const texto = uno ? `${esProposito(uno) ? "Este es mi propósito." : "Esta es mi meta."} ${uno.titulo}. La sigo en lucirme.com.`
+    : `Estas son mis metas y propósitos. ${S.items.map((i) => i.titulo).join(", ")}. Los sigo en lucirme.com.`;
+  return [
+    h("h1", null, "Compartir"),
+    h("div", { class: "row", style: "margin-bottom:10px" },
+      chip("Todo mi plan", !uno, () => { U.compartirId = ""; pintar(); }),
+      S.items.map((i) => chip(i.titulo, U.compartirId === i.id, () => { U.compartirId = i.id; pintar(); }))),
+    h("div", { class: "row", style: "margin-bottom:16px" },
+      chip("Sin mis cifras", !U.cifras, () => { U.cifras = false; pintar(); }),
+      chip("Con mis cifras", U.cifras, () => { U.cifras = true; pintar(); })),
+    panelCompartir(() => historia(S.items, uno, S.nombre.trim(), U.cifras, hoy()), "mis-metas.png", "Imagen de mis metas y propósitos", texto, uno ? "una" : "todas"),
+  ];
+}
+
+// ---------- planes, regalo y código ----------
+function codigoLocal() {
+  const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const parte = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => abc[b % abc.length]).join("");
+  return `M27 ${parte()} ${parte()}`;
+}
+/** Solo en vista previa sin cuenta: activa sin cobrar. */
+function activarEnPrevia(plan: ClavePlan, comoRegalo: boolean) {
+  if (comoRegalo) S = { ...S, regalos: [{ codigo: codigoLocal(), plan }, ...S.regalos] };
+  else S = { ...S, plan: { id: plan, titular: true, codigo: PLANES[plan].asientos > 1 ? codigoLocal() : null, miembros: [{ nombre: miNombre(), yo: true }], nombres: [] } };
+  guardarLocal(S);
+  confeti(36);
+  ir(comoRegalo ? "regalo" : "plan", { codigo: comoRegalo ? S.regalos[0].codigo : "" });
+}
+
+function planes() {
+  const porque = U.porque === "meta" ? "Gratis tienes una meta. Para sumar más, elige un plan."
+    : U.porque === "proposito" ? "Gratis tienes un propósito. Para sumar más, elige un plan."
+      : U.porque === "diploma" ? "Con un plan descargas y compartes todos tus diplomas."
+        : U.porque === "tope" ? "Llegaste a las 10 metas y propósitos de tu plan."
+          : `Pagas una vez y tienes acceso hasta ${HASTA_TEXTO}.`;
+  const p = U.plan;
+  const yaLoTiene = !U.esRegalo && S.plan && asientos(S.plan) >= PLANES[p].asientos;
+  const etiqueta = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precio(p)}`;
+  const guardarRegalo = () => { try { localStorage.setItem(CLAVE_REGALO, JSON.stringify({ para: U.para, mensaje: U.mensaje })); } catch {} };
+  const destino = `/api/metas/pagar?plan=${p}${U.esRegalo ? "&regalo=1" : ""}`;
+  let pagar: HTMLElement;
+  if (hoy() > HASTA) pagar = h("p", { class: "aviso" }, "Los planes del año ya cerraron.");
+  else if (MODO === "local" && PREVIA) pagar = btn(etiqueta, () => activarEnPrevia(p, U.esRegalo), "main");
+  else {
+    pagar = enlace(etiqueta, destino, "btn main");
+    pagar.addEventListener("click", guardarRegalo);
+  }
+  return [
+    link("Volver", () => (S.items.length && !PREVENTA ? ir("inicio", { porque: "", aviso: "" }) : location.assign("/metas"))),
+    U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
+    h("h1", null, PREVENTA ? "Reserva tu plan" : "Un solo pago"),
+    PREVENTA ? h("div", { class: "aviso" }, `Preventa. Pagas hoy y la app abre ${APERTURA_TEXTO}.`) : null,
+    h("p", null, porque),
+    h("div", { class: "tabs" },
+      chip("Para mí", !U.esRegalo, () => { U.esRegalo = false; pintar(); }),
+      chip("Es un regalo", U.esRegalo, () => { U.esRegalo = true; pintar(); })),
+    h("div", { class: "stack" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
+      h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { U.plan = k; pintar(); } },
+        h("span", null, h("b", null, `${PLANES[k].nombre}, ${precio(k)}`), h("small", null, PLANES[k].linea))))),
+    U.esRegalo ? [
+      campoTexto("para", "Para quién es", { maxlength: "30", value: U.para, oninput: (e: Event) => { U.para = (e.target as HTMLInputElement).value; } }),
+      h("label", { class: "campo", for: "mensaje" }, "Tu mensaje"),
+      h("textarea", { id: "mensaje", rows: "2", maxlength: "90", oninput: (e: Event) => { U.mensaje = (e.target as HTMLTextAreaElement).value; } }, U.mensaje),
+    ] : null,
+    yaLoTiene
+      ? h("div", { class: "aviso", style: "margin-top:20px" }, `Ya tienes el plan ${PLANES[S.plan!.id].nombre}. `, link("Ver mi plan", () => ir("plan")))
+      : h("div", { style: "margin-top:20px" }, pagar),
+    h("p", { class: "muted", style: "margin-top:12px" }, "Precios en pesos colombianos. Se paga con Wompi y no se renueva. ",
+      PREVENTA ? "Tienes 5 días hábiles desde el pago para pedir la devolución. " : null, enlace("Términos", "/terminos", "", true), "."),
+    S.regalos.length ? [
+      h("h2", null, "Mis códigos sin usar"),
+      S.regalos.map((r) => h("button", { type: "button", class: "opt", style: "margin-bottom:8px", onclick: () => ir("regalo", { codigo: r.codigo }) },
+        h("span", null, h("b", null, r.codigo), h("small", null, `Plan ${PLANES[r.plan].nombre}. Ver la tarjeta`)))),
+    ] : null,
+    h("div", { style: "text-align:center;margin-top:8px" }, link("Tengo un código", () => ir("canjear"))),
+  ];
+}
+
+/** Un aviso en el calendario el día que abre la app. */
+const recordarApertura = () => {
+  const dia = APERTURA.replaceAll("-", "");
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: "Abren mis metas y propósitos", dates: `${dia}T090000/${dia}T091500`, details: "Entra a definir tus metas del año. https://lucirme.com/metas/mi-ano" })}`;
+};
+
+const urlCanje = (codigo: string) => `${location.origin}${APP}?v=canjear&codigo=${encodeURIComponent(codigo)}`;
+
+function pantallaRegalo() {
+  const r = S.regalos.find((x) => x.codigo === U.codigo) ?? S.regalos[0];
+  const texto = `Te regalo Metas y propósitos del año, de LuciRMe AI. Tu código es ${r.codigo}. Actívalo aquí ${urlCanje(r.codigo)}`;
+  const imagen = bloqueImagen(() => tarjetaRegalo(r.codigo, r.plan, U.para.trim(), U.mensaje.trim()), "regalo.png", "Tarjeta de regalo con el código");
+  const nota = h("p", { class: "muted", role: "status" });
+  return [
+    h("h1", null, "Tu regalo está listo"),
+    h("p", null, "Envía la tarjeta a quien quieras."),
+    imagen.img,
+    campoTexto("para", "Para quién es", { maxlength: "30", value: U.para, oninput: (e: Event) => { U.para = (e.target as HTMLInputElement).value; imagen.actualizar(); } }),
+    campoTexto("mensaje", "Tu mensaje", { maxlength: "90", value: U.mensaje, oninput: (e: Event) => { U.mensaje = (e.target as HTMLInputElement).value; imagen.actualizar(); } }),
+    h("div", { class: "code", style: "margin-top:16px" }, r.codigo),
+    h("div", { class: "stack" },
+      btn("Descargar tarjeta", () => { const f = imagen.archivo(); if (f) descargar("regalo.png", f); nota.textContent = f ? "Tarjeta descargada." : "Mantén presionada la imagen para guardarla."; }, "teal"),
+      enlace("Enviar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(texto)}`, "btn", true),
+      btn("Copiar texto", () => copiar(texto, nota)), nota,
+      link(S.items.length && !PREVENTA ? "Ir a mis metas" : "Volver al inicio", () => (S.items.length && !PREVENTA ? ir("inicio") : location.assign("/metas")))),
+  ];
+}
+
+function pantallaPlan() {
+  const plan = S.plan!;
+  const p = PLANES[plan.id];
+  const libres = p.asientos - plan.miembros.length - plan.nombres.length;
+  const nombreNuevo = h("input", { type: "text", id: "persona", maxlength: "20", placeholder: "Nombre" }) as HTMLInputElement;
+  const cambiarNombres = async (nombre: string, quitar: boolean) => {
+    if (MODO === "cuenta") { if (!(await hacer({ accion: "nombres", nombre, quitar }))) return; }
+    else {
+      S = { ...S, plan: { ...plan, nombres: quitar ? plan.nombres.filter((x) => x !== nombre) : [...plan.nombres, nombre] } };
+      guardarLocal(S);
+    }
+    pintar();
+  };
+  return [
+    h("h1", null, PREVENTA ? `Tu plan ${p.nombre} quedó reservado` : `Tu plan ${p.nombre} está activo`),
+    h("p", null, PREVENTA
+      ? `La app abre ${APERTURA_TEXTO}. Ese día entras con esta misma cuenta, y tu acceso va hasta ${HASTA_TEXTO}.`
+      : `Acceso hasta ${HASTA_TEXTO}. Puedes tener hasta 10 metas y propósitos y descargar todos tus diplomas.`),
+    PREVENTA ? h("div", { style: "margin-bottom:14px" }, enlace("Recordármelo en Google Calendar", recordarApertura(), "btn main", true)) : null,
+    p.asientos > 1 ? tarjeta("tint", "--c:#0F766E",
+      h("h3", null, plan.id === "pareja" ? "Tu pareja" : "Tu familia"),
+      h("div", { class: "row", style: "margin:10px 0" }, plan.miembros.map((m) => h("span", { class: "chip" }, m.yo ? "Tú" : m.nombre))),
+      plan.codigo ? [
+        h("p", null, libres > 0 ? `Quien tenga cuenta entra con este código y puede sumar en lo que compartas.` : "Tu plan ya no tiene cupos libres."),
+        h("div", { class: "code" }, plan.codigo),
+        libres > 0 ? enlace("Invitar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(`Hagamos juntos las metas y propósitos del año. Entra aquí ${urlCanje(plan.codigo)}`)}`, "btn", true) : null,
+      ] : null,
+      plan.titular && plan.id === "familia" ? [
+        h("label", { class: "campo", for: "persona" }, "Personas sin cuenta, como un niño"),
+        h("div", { class: "row" }, plan.nombres.map((n) => h("button", { type: "button", class: "chip", onclick: () => cambiarNombres(n, true) }, `Quitar a ${n}`))),
+        libres > 0 ? [nombreNuevo, h("div", { style: "margin-top:12px" }, btn("Agregar", () => { const v = nombreNuevo.value.trim(); if (v) cambiarNombres(v, false); }, "small"))] : null,
+      ] : null,
+      PREVENTA ? null : h("p", { style: "margin:14px 0 0" }, "Para compartir una meta o un propósito, ábrelo y toca Compartir en casa.")) : null,
+    PREVENTA
+      ? btn("Volver a la página", () => location.assign("/metas"))
+      : btn(S.items.length ? "Ir a mis metas" : "Crear mi primera meta", () => (S.items.length ? ir("inicio") : ir("nueva", { clase: "meta" })), "main"),
+    h("div", { class: "row", style: "justify-content:center;margin-top:12px" },
+      link("Regalar un plan", () => ir("planes", { porque: "", esRegalo: true })),
+      S.regalos.length ? link("Mis códigos sin usar", () => ir("regalo", { codigo: "" })) : null),
+  ];
+}
+
+function pantallaCanjear() {
+  const campo = h("input", { type: "text", id: "codigo", autocapitalize: "characters", placeholder: "M27 ABCD EFGH", value: U.codigo, oninput: (e: Event) => { U.codigo = (e.target as HTMLInputElement).value; } });
+  const nota = h("p", { class: "muted", role: "alert" });
+  const activar = async () => {
+    const limpio = U.codigo.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!/^M27[A-Z0-9]{8}$/.test(limpio)) { nota.textContent = "Revisa el código. Empieza por M27 y tiene dos grupos de cuatro."; return; }
+    const codigo = `M27 ${limpio.slice(3, 7)} ${limpio.slice(7)}`;
+    if (MODO === "cuenta") {
+      if (faltaCasilla()) { nota.textContent = "Marca la casilla para activar tu código."; return; }
+      if (!(await hacer({ accion: "canjear", codigo, autorizo }))) return;
+    } else {
+      const r = S.regalos.find((x) => x.codigo === codigo);
+      const plan = r?.plan ?? "personal";
+      S = { ...S, regalos: S.regalos.filter((x) => x.codigo !== codigo), plan: { id: plan, titular: true, codigo: PLANES[plan].asientos > 1 ? codigo : null, miembros: [{ nombre: miNombre(), yo: true }], nombres: [] } };
+      guardarLocal(S);
+    }
+    confeti(36);
+    ir("plan", { codigo: "" });
+  };
+  const sinCuenta = MODO === "local" && !PREVIA;
+  return [
+    link("Volver", () => (S.items.length && !PREVENTA ? ir("inicio") : location.assign("/metas"))),
+    h("h1", null, "Activa tu código"),
+    h("label", { class: "campo", for: "codigo" }, "Escribe tu código"),
+    campo, nota,
+    sinCuenta ? [
+      h("p", null, "Para activarlo necesitas tu cuenta. Es gratis."),
+      btn("Entrar y activar", () => location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=canjear${U.codigo ? `&codigo=${encodeURIComponent(U.codigo)}` : ""}`)}`), "main"),
+    ] : [
+      MODO === "cuenta" && !autorizado ? casilla() : null,
+      h("div", { style: "margin-top:20px" }, btn("Activar", activar, "main")),
+    ],
+  ];
+}
+
+// ---------- importar lo del navegador a la cuenta ----------
+async function pasarALaCuenta(local: Estado) {
+  if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
+  if (!(await hacer({ accion: "importar", items: local.items, nombre: local.nombre, autorizo }))) return;
+  try { localStorage.removeItem(CLAVE); } catch {}
+  U.vista = "inicio";
+  leerDireccion();
+  pintar();
+}
+function pantallaImportar() {
+  const local = leerLocal();
+  return [
+    h("h1", null, "Guarda lo que ya creaste"),
+    h("p", null, "Esto está en tu navegador. Pásalo a tu cuenta para no perderlo."),
+    local.items.map((i) => tarjeta("tint", tinte(i), h("h3", null, i.titulo), h("p", { style: "margin:0" }, textoAvance(i, hoy())))),
+    casilla(),
+    h("div", { class: "stack", style: "margin-top:20px" },
+      btn("Guardar en mi cuenta", () => pasarALaCuenta(local), "main"),
+      link("Ahora no", () => { U.vista = "inicio"; leerDireccion(); pintar(); })),
+  ];
+}
+
+// ---------- pintar ----------
+const PANTALLAS: Record<Vista, () => Hijo[]> = {
+  cargando: () => [h("p", { class: "muted", role: "status" }, "Cargando tus metas")],
+  importar: pantallaImportar, nueva, cantidad: pasoCantidad, recordar, calendario, inicio, detalle,
+  diplomas: pantallaDiplomas, compartir: pantallaCompartir, planes, regalo: pantallaRegalo, plan: pantallaPlan, canjear: pantallaCanjear,
+};
+function pintar() {
+  if (PREVENTA && !VISTAS_PREVENTA.includes(U.vista)) U.vista = S.plan ? "plan" : "planes";
+  if (["inicio", "detalle", "diplomas", "compartir", "calendario"].includes(U.vista) && !S.items.length) U.vista = "nueva";
+  if ((U.vista === "cantidad" || U.vista === "recordar") && !U.borrador) U.vista = "nueva";
+  if (U.vista === "regalo" && !S.regalos.length) U.vista = "planes";
+  if (U.vista === "plan" && !S.plan) U.vista = "planes";
+  app.replaceChildren(...(PANTALLAS[U.vista]() as any[]).flat(Infinity).filter(Boolean));
+  const pestanas: [Vista, string][] = [["inicio", "Hoy"], ["diplomas", "Diplomas"], ["compartir", "Compartir"]];
+  barra.hidden = !pestanas.some(([v]) => v === U.vista);
+  barra.replaceChildren(h("div", null, pestanas.map(([v, l]) => h("button", { type: "button", "aria-current": U.vista === v ? "page" : null, onclick: () => ir(v, v === "compartir" ? { compartirId: "" } : {}) }, l))));
+}
+
+function regreso() {
+  try {
+    const antes = Number(localStorage.getItem(CLAVE_VISITA));
+    if (antes && Date.now() - antes >= 7 * 86_400_000) medir("metas_regreso", { dias: Math.floor((Date.now() - antes) / 86_400_000) });
+    localStorage.setItem(CLAVE_VISITA, String(Date.now()));
+  } catch {}
+}
+
+async function arrancar() {
+  try {
+    const r = JSON.parse(localStorage.getItem(CLAVE_REGALO) ?? "null");
+    if (r) { U.para = String(r.para ?? "").slice(0, 30); U.mensaje = String(r.mensaje ?? "").slice(0, 90); }
+  } catch {}
+  pintar();
+  let vista: Vista | null = null;
+  if (MODO === "cuenta") {
+    try { await api(); }
+    catch {
+      app.replaceChildren(h("p", null, "No pudimos cargar tus metas."), btn("Intentar de nuevo", () => location.reload(), "main"));
+      return;
+    }
+    const local = leerLocal();
+    if (!PREVENTA && local.items.length && !S.items.some((i) => i.mia)) vista = "importar";
+  } else S = leerLocal();
+  leerDireccion();
+  U.nombre = S.nombre;
+  if (vista === "importar") U.vista = "importar";
+  pintar();
+  if (S.items.length) regreso();
+}
+arrancar();

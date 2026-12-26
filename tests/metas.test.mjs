@@ -1,0 +1,189 @@
+// Metas y propósitos: cuentas de avance, límites, pagos por Wompi, códigos y lo compartido. Contra PGlite.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { PLANES } from "../src/lib/metas/catalogo.ts";
+import {
+  archivoCalendario, comoVa, diaSemana, estadoVacio, hitosDe, logrados, lunes, operar, puedeCrear, racha, razon, urlGoogleCalendar, validarDatos,
+} from "../src/lib/metas/estado.ts";
+import { aplicarPagoMetas, esReferenciaMetas, urlCobroMetas, verificarPagoMetas } from "../src/lib/metas/cobro.ts";
+import {
+  anotarAvance, borrarItem, cambiarNombres, canjear, compartirItem, crearItem, desmarcar, importar, leerEstado, quitarAvance, reclamar,
+} from "../src/lib/metas/datos.ts";
+import { esDelicado, limpiarIdeas, pedirIdeas } from "../src/lib/metas/ideas.ts";
+
+process.env.WOMPI_LLAVE_PUBLICA = "pub_test_abc";
+process.env.WOMPI_SECRETO_INTEGRIDAD = "secreto";
+
+const HOY = "2027-03-10"; // miércoles
+const leer = { tipo: "leer", titulo: "Leer 12 libros", meta: 12, freq: "diario", hora: "070000" };
+const llamar = { tipo: "llamar", titulo: "Llamar a quienes quiero", porSemana: 2, freq: "tres", hora: "200000" };
+
+test("el avance, las semanas y los hitos salen del día, no de la hora", () => {
+  assert.equal(diaSemana(HOY), 3);
+  assert.equal(lunes("2027-03-14"), "2027-03-08");
+  let e = operar(estadoVacio(), { accion: "crear", item: validarDatos(leer), id: "a" });
+  e = operar(e, { accion: "crear", item: validarDatos(llamar), id: "b" });
+  e = operar(e, { accion: "avance", id: "a", cantidad: 3, dia: HOY });
+  e = operar(e, { accion: "avance", id: "b", cantidad: 1, dia: HOY });
+  e = operar(e, { accion: "avance", id: "b", cantidad: 1, dia: HOY });
+  const [a, b] = e.items;
+  assert.equal(razon(a, HOY), 0.25);
+  assert.equal(b.avances.length, 1, "un propósito cuenta una vez por día");
+  assert.equal(razon(b, HOY), 0.5);
+  assert.deepEqual(logrados(a, HOY).map((h) => h.clave), ["primero", "cuarto"]);
+  assert.deepEqual(hitosDe(b).filter((h) => h.gratis).map((h) => h.clave), ["primero"]);
+  assert.equal(racha(e.items, HOY), 1);
+  assert.equal(racha(e.items, "2027-03-11"), 1, "ayer todavía cuenta");
+  assert.equal(comoVa(b, HOY), "Te falta 1 para completar la semana.");
+  assert.equal(operar(e, { accion: "desmarcar", id: "b", dia: HOY }).items[1].avances.length, 0);
+});
+
+test("gratis es una meta y un propósito", () => {
+  let e = operar(estadoVacio(), { accion: "crear", item: validarDatos(leer) });
+  assert.equal(puedeCrear(e, "meta"), false);
+  assert.equal(puedeCrear(e, "proposito"), true);
+  e = operar(e, { accion: "crear", item: validarDatos(leer) });
+  assert.equal(e.items.length, 1);
+  assert.equal(validarDatos({ ...leer, meta: -1 }), null);
+  assert.equal(validarDatos({ ...llamar, porSemana: 4 }), null);
+  assert.equal(validarDatos({ ...leer, titulo: "   " }), null);
+});
+
+test("el recordatorio empieza en 2027, en un día de la regla y termina con el año", () => {
+  const i = { ...validarDatos({ ...llamar, freq: "semana" }), id: "x", avances: [], ideas: [], compartida: false, mia: true };
+  const u = new URL(urlGoogleCalendar(i, "2026-12-27"));
+  assert.equal(u.searchParams.get("dates"), "20270103T200000/20270103T201500");
+  assert.equal(u.searchParams.get("recur"), "RRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20271231T235959");
+  assert.match(archivoCalendario(i, HOY), /DTSTART:20270314T200000/);
+});
+
+test("las ideas delicadas no van a la IA y se limpian las que no sirven", async () => {
+  assert.equal(esDelicado("Bajar 10 kilos"), true);
+  assert.equal(esDelicado("Ahorrar 3.000.000 de pesos"), false);
+  const nunca = async () => assert.fail("no debía llamar");
+  assert.deepEqual(await pedirIdeas({ tipo: "propia", titulo: "Bajar de peso" }, nunca), []);
+  assert.deepEqual(limpiarIdeas(["Lee dos páginas hoy.", "Mira www.x.com ahora", "Haz dieta ya mismo", 7]), ["Lee dos páginas hoy."]);
+});
+
+const base = async () => {
+  const pg = new PGlite();
+  for (const f of readdirSync("db").filter((f) => f.endsWith(".sql")).sort()) {
+    await pg.exec(readFileSync(`db/${f}`, "utf8").replace(/create extension[^;]*;/gi, ""));
+  }
+  const db = async (partes, ...valores) => (await pg.query(partes.reduce((t, p, i) => t + "$" + i + p), valores)).rows;
+  const usuario = async (nombre) => (await db`insert into usuarios (clerk_user_id, email) values (${"c_" + nombre}, ${nombre + "@correo.co"}) returning id`)[0].id;
+  return { db, usuario };
+};
+
+const tx = (url, extra = {}) => ({
+  id: "1-abc-1", status: "APPROVED", currency: "COP",
+  reference: new URL(url).searchParams.get("reference"),
+  amount_in_cents: Number(new URL(url).searchParams.get("amount-in-cents")), ...extra,
+});
+const cobro = (usuarioId, plan, regalo = false) => urlCobroMetas({ plan, regalo, usuarioId, email: "a@b.co", volver: "https://lucirme.com/metas/mi-ano" });
+
+test("los precios aprobados van firmados y la referencia es propia", async () => {
+  assert.deepEqual(Object.values(PLANES).map((p) => p.centavos), [2_990_000, 4_490_000, 6_990_000]);
+  const url = cobro("11111111-2222-3333-4444-555555555555", "familia");
+  assert.equal(new URL(url).searchParams.get("amount-in-cents"), "6990000");
+  assert.equal(esReferenciaMetas(new URL(url).searchParams.get("reference")), true);
+  assert.equal(esReferenciaMetas("sv_propuesta_uno_x"), false);
+  assert.equal(cobro("11111111-2222-3333-4444-555555555555", "oro"), null);
+});
+
+test("el pago activa el plan una sola vez, y una devolución lo cierra", async () => {
+  const { db, usuario } = await base();
+  const ana = await usuario("ana");
+  assert.equal((await crearItem(db, ana, leer, HOY)).ok, true);
+  assert.deepEqual(await crearItem(db, ana, leer, HOY), { ok: false, error: "sin-plan" });
+
+  const url = cobro(ana, "personal");
+  assert.equal((await aplicarPagoMetas(db, tx(url, { amount_in_cents: 100 }))).estado, "monto-distinto");
+  assert.equal((await aplicarPagoMetas(db, tx(url, { status: "DECLINED" }))).estado, "sin-aprobar");
+  const pedir = async () => ({ ok: true, json: async () => ({ data: tx(url) }) });
+  assert.equal((await verificarPagoMetas(db, "1-abc-1", pedir)).estado, "aplicado");
+  assert.equal((await aplicarPagoMetas(db, tx(url))).estado, "repetido");
+  let e = await leerEstado(db, ana, HOY);
+  assert.equal(e.plan.id, "personal");
+  assert.equal(e.plan.codigo, null, "un plan de un cupo no muestra código");
+  assert.equal((await crearItem(db, ana, leer, HOY)).ok, true);
+  assert.equal((await leerEstado(db, ana, "2028-01-01")).plan, null, "el acceso termina con 2027");
+
+  assert.equal((await aplicarPagoMetas(db, tx(url, { status: "VOIDED" }))).estado, "revertido");
+  e = await leerEstado(db, ana, HOY);
+  assert.equal(e.plan, null);
+  assert.equal(e.items.length, 2, "lo anotado no se borra");
+});
+
+test("regalo, cupos de pareja y lo compartido", async () => {
+  const { db, usuario } = await base();
+  const [ana, beto, cata] = [await usuario("ana"), await usuario("beto"), await usuario("cata")];
+  const url = cobro(ana, "pareja", true);
+  await aplicarPagoMetas(db, tx(url));
+  let e = await leerEstado(db, ana, HOY);
+  assert.equal(e.plan, null, "un regalo no activa a quien lo paga");
+  assert.equal(e.regalos.length, 1);
+  const codigo = e.regalos[0].codigo;
+  assert.match(codigo, /^M27 [A-Z2-9]{4} [A-Z2-9]{4}$/);
+
+  assert.deepEqual(await canjear(db, beto, "M27 ZZZZ ZZZZ", HOY), { ok: false, error: "codigo" });
+  assert.equal((await canjear(db, beto, codigo.toLowerCase().replaceAll(" ", ""), HOY)).ok, true);
+  assert.equal((await canjear(db, cata, codigo, HOY)).ok, true);
+  assert.deepEqual(await canjear(db, ana, codigo, HOY), { ok: false, error: "sin-cupo" });
+  assert.equal((await leerEstado(db, ana, HOY)).regalos.length, 0);
+  assert.equal((await leerEstado(db, beto, HOY)).plan.codigo, codigo);
+  assert.equal((await leerEstado(db, cata, HOY)).plan.codigo, null);
+
+  const { id } = await crearItem(db, beto, leer, HOY);
+  assert.equal((await leerEstado(db, cata, HOY)).items.length, 0);
+  assert.deepEqual(await anotarAvance(db, cata, { id, cantidad: 1, dia: HOY }, HOY), { ok: false, error: "no-existe" });
+  assert.equal((await compartirItem(db, beto, id, true, HOY)).ok, true);
+  assert.equal((await anotarAvance(db, cata, { id, cantidad: 2, dia: HOY }, HOY)).ok, true);
+  const visto = (await leerEstado(db, beto, HOY)).items[0];
+  assert.equal(visto.avances[0].cantidad, 2);
+  assert.equal(visto.avances[0].mio, false);
+  assert.deepEqual(await borrarItem(db, cata, id), { ok: false, error: "no-existe" });
+  assert.equal((await quitarAvance(db, cata, { id, avanceId: visto.avances[0].id }, HOY)).ok, true);
+  assert.equal((await leerEstado(db, ana, HOY)).items.length, 0, "quien no está en el pase no ve nada");
+});
+
+test("personas sin cuenta en familia, propósito una vez al día e importar lo del navegador", async () => {
+  const { db, usuario } = await base();
+  const [ana, dani] = [await usuario("ana"), await usuario("dani")];
+  await aplicarPagoMetas(db, tx(cobro(ana, "familia")));
+  for (const n of ["Nico", "Sara", "Juan", "Leo"]) assert.equal((await cambiarNombres(db, ana, { nombre: n }, HOY)).ok, true);
+  assert.deepEqual(await cambiarNombres(db, ana, { nombre: "Otro" }, HOY), { ok: false, error: "sin-cupo" });
+  const codigo = (await leerEstado(db, ana, HOY)).plan.codigo;
+  assert.deepEqual(await canjear(db, dani, codigo, HOY), { ok: false, error: "sin-cupo" });
+  await cambiarNombres(db, ana, { nombre: "Leo", quitar: true }, HOY);
+  assert.equal((await canjear(db, dani, codigo, HOY)).ok, true);
+
+  const eli = await usuario("eli");
+  const local = { nombre: "Eli", items: [{ ...llamar, avances: [{ cantidad: 1, dia: "2027-03-09" }, { cantidad: 1, dia: "2030-01-01" }] }, { ...leer, avances: [] }, leer] };
+  await importar(db, eli, local, HOY);
+  await importar(db, eli, local, HOY);
+  const e = await leerEstado(db, eli, HOY);
+  assert.equal(e.nombre, "Eli");
+  assert.deepEqual(e.items.map((i) => i.tipo), ["llamar", "leer"]);
+  assert.equal(e.items[0].avances.length, 1);
+  const id = e.items[0].id;
+  await anotarAvance(db, eli, { id, dia: HOY }, HOY);
+  await anotarAvance(db, eli, { id, dia: HOY }, HOY);
+  assert.equal((await leerEstado(db, eli, HOY)).items[0].avances.length, 2);
+  await desmarcar(db, eli, { id, dia: HOY }, HOY);
+  assert.equal((await leerEstado(db, eli, HOY)).items[0].avances.length, 1);
+});
+
+test("quien pagó se reconoce por el correo del pago", async () => {
+  const { db, usuario } = await base();
+  const fabi = await usuario("fabi");
+  await db`insert into metas_pases (transaccion, comprador_email, plan, centavos, codigo)
+    values ('enlace-1', 'fabi@correo.co', 'personal', 2990000, 'M27 AAAA BBBB')`;
+  await reclamar(db, fabi, ["otro@correo.co"], HOY);
+  assert.equal((await leerEstado(db, fabi, HOY)).plan, null);
+  await reclamar(db, fabi, ["Fabi@correo.co"], HOY);
+  await reclamar(db, fabi, ["fabi@correo.co"], HOY);
+  assert.equal((await leerEstado(db, fabi, HOY)).plan.id, "personal");
+});
