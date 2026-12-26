@@ -1,12 +1,12 @@
 // Metas y propósitos del año: las cuentas de avance, hitos, límites y recordatorios, y los cambios sobre lo guardado.
 // Funciones puras con el día como texto AAAA-MM-DD, para que el servidor y el navegador digan lo mismo.
 import {
-  HASTA, HORAS, IDEAS, NIVELES, PLANES, RECORDATORIOS, TOPE_CON_PLAN, VECES, esTipo, tipoDe,
-  type ClavePlan, type ClaveRecordatorio, type ClaveTipo,
+  DIAS, FRECUENCIAS_ANTERIORES, HASTA, IDEAS, NIVELES, PLANES, SEMANAS, TODOS_LOS_DIAS, TOPE_CON_PLAN, VECES, esTipo, tipoDe,
+  type ClavePlan, type ClaveTipo,
 } from "./catalogo.ts";
 
 export interface Avance { id: string; cantidad: number; quien: string; dia: string; mio: boolean }
-export interface DatosItem { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number; freq: ClaveRecordatorio; hora: string }
+export interface DatosItem { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number; dias: number[]; hora: string }
 export interface Item extends DatosItem { id: string; compartida: boolean; mia: boolean; ideas: string[]; avances: Avance[] }
 export interface PlanActivo {
   id: ClavePlan;
@@ -46,6 +46,12 @@ export const semanasCumplidas = (i: Item) => {
 export const hechoHoy = (i: Item, hoy: string) => i.avances.some((a) => a.dia === hoy);
 export const total = (i: Item) => Math.round(i.avances.reduce((t, a) => t + a.cantidad, 0) * 100) / 100;
 export const razon = (i: Item, hoy: string) => Math.min(1, esProposito(i) ? diasDeSemana(i, hoy) / i.porSemana : total(i) / i.meta);
+/** Las metas que se piensan por semana, como las horas de estudio. */
+export const esSemanal = (i: { tipo: ClaveTipo }) => Boolean(tipoDe(i.tipo).semanal);
+export const metaSemanal = (i: { meta: number }) => Math.round((i.meta / SEMANAS) * 100) / 100;
+export const sumaSemana = (i: Item, hoy: string) => Math.round(i.avances.filter((a) => lunes(a.dia) === lunes(hoy)).reduce((t, a) => t + a.cantidad, 0) * 100) / 100;
+/** Lo que muestra la barra: la semana en las metas semanales, el año en las demás. */
+export const razonBarra = (i: Item, hoy: string) => (esSemanal(i) ? Math.min(1, sumaSemana(i, hoy) / (i.meta / SEMANAS)) : razon(i, hoy));
 export const razonDelAno = (items: Item[], hoy: string) => (items.length ? items.reduce((t, i) => t + razon(i, hoy), 0) / items.length : 0);
 
 // ---------- textos ----------
@@ -54,13 +60,16 @@ export const numero = (n: number) => nf.format(n);
 export const unidad = (i: { tipo: ClaveTipo }, n: number) => tipoDe(i.tipo).unidad?.[n === 1 ? 0 : 1] ?? "";
 export const cantidad = (i: { tipo: ClaveTipo }, n: number) => `${numero(n)} ${unidad(i, n)}`;
 export const veces = (n: number) => (n === 7 ? "Todos los días" : n === 1 ? "1 vez por semana" : `${n} veces por semana`);
-export const textoAvance = (i: Item, hoy: string) => (esProposito(i) ? `${diasDeSemana(i, hoy)} de ${i.porSemana} esta semana` : `${numero(total(i))} de ${cantidad(i, i.meta)}`);
+export const textoAvance = (i: Item, hoy: string) => (esProposito(i) ? `${diasDeSemana(i, hoy)} de ${i.porSemana} esta semana`
+  : esSemanal(i) ? `${numero(sumaSemana(i, hoy))} de ${cantidad(i, metaSemanal(i))} esta semana`
+    : `${numero(total(i))} de ${cantidad(i, i.meta)}`);
 export const etapa = (i: Item, hoy: string) => {
   const r = razon(i, hoy);
   return r >= 1 ? "Cumplida" : r >= 0.75 ? "Tres cuartos" : r >= 0.5 ? "Mitad" : r >= 0.25 ? "Un cuarto" : "En camino";
 };
 export const ritmo = (i: { tipo: ClaveTipo; meta: number; porSemana: number }) => {
   if (esProposito(i)) return `Unos ${Math.round((i.porSemana * 52) / 12)} días al mes.`;
+  if (esSemanal(i)) return `Más o menos ${cantidad(i, Math.max(1, Math.round(i.meta / 12)))} al mes.`;
   if (tipoDe(i.tipo).dinero) return `Son ${numero(Math.ceil(i.meta / 12 / 1000) * 1000)} pesos al mes.`;
   if (i.meta >= 52) return `Más o menos ${cantidad(i, Math.round(i.meta / 52))} por semana.`;
   if (i.meta >= 12) return `Más o menos ${cantidad(i, Math.round(i.meta / 12))} al mes.`;
@@ -74,6 +83,10 @@ export const comoVa = (i: Item, hoy: string) => {
   }
   const r = razon(i, hoy);
   if (r >= 1) return "Meta cumplida.";
+  if (esSemanal(i)) {
+    const faltan = Math.round((metaSemanal(i) - sumaSemana(i, hoy)) * 10) / 10;
+    return faltan <= 0 ? "Semana completa." : `${faltan === 1 ? "Te falta" : "Te faltan"} ${cantidad(i, faltan)} para completar la semana.`;
+  }
   if (hoy < "2027-01-01") return total(i) > 0 ? "Vas adelantado. Enero todavía no empieza." : "Arranca el 1 de enero. Puedes empezar antes.";
   const esperado = Math.min(1, (diasEntre("2027-01-01", hoy) + 1) / 365);
   if (r >= esperado + 0.05) return "Vas adelante.";
@@ -138,16 +151,22 @@ export const puedeCrear = (estado: Pick<Estado, "items" | "plan">, clase: "meta"
 
 // ---------- validación ----------
 export const limpiar = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
+/** Días del recordatorio sin repetir. Lo guardado con la frecuencia anterior se convierte. */
+export const validarDias = (dias: unknown, frecuencia?: unknown): number[] => {
+  const d = Array.isArray(dias) ? TODOS_LOS_DIAS.filter((n) => dias.includes(n)) : [];
+  return d.length ? d : [...((typeof frecuencia === "string" && Object.hasOwn(FRECUENCIAS_ANTERIORES, frecuencia) && FRECUENCIAS_ANTERIORES[frecuencia]) || TODOS_LOS_DIAS)];
+};
+export const validarHora = (h: unknown): string => (typeof h === "string" && /^([01]\d|2[0-3])[0-5]\d00$/.test(h) ? h : "070000");
 export const validarDatos = (x: any): DatosItem | null => {
   if (!x || !esTipo(x.tipo)) return null;
   const t = tipoDe(x.tipo);
   const titulo = limpiar(x.titulo, 40);
-  const freq: ClaveRecordatorio = Object.hasOwn(RECORDATORIOS, x.freq) ? x.freq : "diario";
-  const hora = HORAS.some(([v]) => v === x.hora) ? x.hora : "070000";
+  const dias = validarDias(x.dias, x.freq);
+  const hora = validarHora(x.hora);
   if (!titulo) return null;
-  if (t.clase === "proposito") return VECES.includes(Number(x.porSemana)) ? { tipo: x.tipo, titulo, meta: 0, porSemana: Number(x.porSemana), freq, hora } : null;
+  if (t.clase === "proposito") return VECES.includes(Number(x.porSemana)) ? { tipo: x.tipo, titulo, meta: 0, porSemana: Number(x.porSemana), dias, hora } : null;
   const meta = Number(x.meta);
-  return Number.isFinite(meta) && meta > 0 && meta <= 1e12 ? { tipo: x.tipo, titulo, meta: Math.round(meta * 100) / 100, porSemana: 0, freq, hora } : null;
+  return Number.isFinite(meta) && meta > 0 && meta <= 1e12 ? { tipo: x.tipo, titulo, meta: Math.round(meta * 100) / 100, porSemana: 0, dias, hora } : null;
 };
 export const validarCantidad = (n: unknown) => {
   const v = Math.round(Number(n) * 100) / 100;
@@ -157,7 +176,7 @@ export const validarCantidad = (n: unknown) => {
 // ---------- cambios sobre lo guardado en el navegador ----------
 export type Accion =
   | { accion: "crear"; item: DatosItem; id?: string }
-  | { accion: "editar"; id: string; meta?: number; porSemana?: number; freq?: string; hora?: string }
+  | { accion: "editar"; id: string; meta?: number; porSemana?: number; dias?: number[]; hora?: string }
   | { accion: "borrar"; id: string }
   | { accion: "compartir"; id: string; compartida: boolean }
   | { accion: "avance"; id: string; cantidad: number; quien?: string; dia: string }
@@ -177,7 +196,7 @@ export const operar = (estado: Estado, a: Accion, azar: () => string = () => Mat
   const cambiar = (f: (i: Item) => Item) => ({ ...estado, items: estado.items.map((i) => (i.id === a.id ? f(i) : i)) });
   if (a.accion === "editar") {
     return cambiar((i) => {
-      const d = validarDatos({ ...i, meta: a.meta ?? i.meta, porSemana: a.porSemana ?? i.porSemana, freq: a.freq ?? i.freq, hora: a.hora ?? i.hora });
+      const d = validarDatos({ ...i, meta: a.meta ?? i.meta, porSemana: a.porSemana ?? i.porSemana, dias: a.dias ?? i.dias, hora: a.hora ?? i.hora });
       return d ? { ...i, ...d } : i;
     });
   }
@@ -195,18 +214,33 @@ export const operar = (estado: Estado, a: Accion, azar: () => string = () => Mat
 };
 
 // ---------- recordatorios de calendario ----------
-const primerDia = (freq: ClaveRecordatorio, hoy: string) => {
+/** Los días que se proponen según cuántas veces por semana. */
+export const diasPropuestos = (porSemana: number): number[] =>
+  porSemana === 1 ? [0] : porSemana === 2 ? [2, 4] : porSemana === 3 ? [1, 3, 5] : porSemana === 5 ? [1, 2, 3, 4, 5] : [...TODOS_LOS_DIAS];
+export const textoDias = (dias: number[]) => {
+  const d = validarDias(dias).join();
+  if (d === TODOS_LOS_DIAS.join()) return "Todos los días";
+  if (d === "1,2,3,4,5") return "Lunes a viernes";
+  if (d === "0,6") return "Fines de semana";
+  const nombres = DIAS.filter(([n]) => dias.includes(n)).map(([, , nombre]) => nombre);
+  return `Cada ${nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0]}`;
+};
+const RRULE_DIAS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+const primerDia = (dias: number[], hoy: string) => {
   let d = hoy < "2027-01-01" ? "2027-01-01" : sumarDias(hoy, 1);
   // El 1 de enero de 2027 es viernes: el primer aviso cae en un día de la regla.
-  while (!RECORDATORIOS[freq].dias.includes(diaSemana(d))) d = sumarDias(d, 1);
-  return d.replaceAll("-", "");
+  while (!dias.includes(diaSemana(d))) d = sumarDias(d, 1);
+  return d;
 };
 const evento = (i: Item, hoy: string) => {
-  const inicio = `${primerDia(i.freq, hoy)}T${i.hora}`;
-  const fin = `${primerDia(i.freq, hoy)}T${String(Number(i.hora) + 1500).padStart(6, "0")}`;
+  const dias = validarDias(i.dias);
+  const hora = validarHora(i.hora);
+  const dia = primerDia(dias, hoy);
+  // Quince minutos después, aunque pase de medianoche.
+  const fin = new Date(Date.parse(`${dia}T${hora.slice(0, 2)}:${hora.slice(2, 4)}:00Z`) + 15 * 60_000).toISOString().replace(/[-:]/g, "").slice(0, 15);
   return {
-    inicio, fin,
-    regla: `${RECORDATORIOS[i.freq].regla};UNTIL=${HASTA.replaceAll("-", "")}T235959`,
+    inicio: `${dia.replaceAll("-", "")}T${hora}`, fin,
+    regla: `${dias.length === 7 ? "FREQ=DAILY" : `FREQ=WEEKLY;BYDAY=${DIAS.filter(([n]) => dias.includes(n)).map(([n]) => RRULE_DIAS[n]).join()}`};UNTIL=${HASTA.replaceAll("-", "")}T235959`,
     titulo: `Mi año. ${i.titulo}`,
     cuerpo: `${esProposito(i) ? "Marca tu propósito de hoy." : "Anota tu avance."} ${ritmo(i)} https://lucirme.com/metas/mi-ano`,
   };
@@ -217,14 +251,16 @@ export const urlGoogleCalendar = (i: Item, hoy: string) => {
   u.search = new URLSearchParams({ action: "TEMPLATE", text: e.titulo, dates: `${e.inicio}/${e.fin}`, details: e.cuerpo, recur: `RRULE:${e.regla}` }).toString();
   return u.href;
 };
-export const archivoCalendario = (i: Item, hoy: string, ahora = new Date()) => {
-  const e = evento(i, hoy);
+/** Un solo archivo con el recordatorio de cada uno. */
+export const archivoCalendario = (items: Item | Item[], hoy: string, ahora = new Date()) => {
   const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LuciRMe AI//Metas y propositos//ES", "BEGIN:VEVENT",
-    `UID:${i.id}@metas.lucirme.com`, `DTSTAMP:${ahora.toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
-    `DTSTART:${e.inicio}`, "DURATION:PT15M", `RRULE:${e.regla}`, `SUMMARY:${esc(e.titulo)}`, `DESCRIPTION:${esc(e.cuerpo)}`,
-    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(e.titulo)}`, "TRIGGER:PT0M", "END:VALARM",
-    "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+  const eventos = [items].flat().flatMap((i) => {
+    const e = evento(i, hoy);
+    return ["BEGIN:VEVENT", `UID:${i.id}@metas.lucirme.com`, `DTSTAMP:${ahora.toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
+      `DTSTART:${e.inicio}`, "DURATION:PT15M", `RRULE:${e.regla}`, `SUMMARY:${esc(e.titulo)}`, `DESCRIPTION:${esc(e.cuerpo)}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(e.titulo)}`, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT"];
+  });
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LuciRMe AI//Metas y propositos//ES", ...eventos, "END:VCALENDAR", ""].join("\r\n");
 };
 
 /** La idea de hoy: las que la IA dejó escritas al crear, o las fijas. */

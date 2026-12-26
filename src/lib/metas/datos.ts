@@ -75,6 +75,7 @@ export const leerEstado = async (db: Db, usuarioId: string, hoy: string): Promis
     nombre: await nombreDe(db, usuarioId),
     items: items.map((f): Item => ({
       ...f.datos,
+      ...validarDatos(f.datos),
       ideas: Array.isArray(f.datos.ideas) ? f.datos.ideas : [],
       id: f.id,
       compartida: f.compartida,
@@ -147,7 +148,7 @@ export const editarItem = async (db: Db, usuarioId: string, c: any): Promise<Hec
   const f = await itemPropio(db, usuarioId, c.id);
   if (!f) return mal("no-existe");
   const d = validarDatos({
-    ...f.datos, meta: c.meta ?? f.datos.meta, porSemana: c.porSemana ?? f.datos.porSemana, freq: c.freq ?? f.datos.freq, hora: c.hora ?? f.datos.hora,
+    ...f.datos, meta: c.meta ?? f.datos.meta, porSemana: c.porSemana ?? f.datos.porSemana, dias: c.dias ?? f.datos.dias, hora: c.hora ?? f.datos.hora,
   });
   if (!d) return mal("datos-invalidos");
   await db`update metas_items set datos = datos || ${JSON.stringify(d)}::jsonb where id = ${f.id}`;
