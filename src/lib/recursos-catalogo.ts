@@ -1,6 +1,5 @@
 // Todo lo que se puede abrir desde /recursos, en una sola lista: guías (caminos y guías sueltas) y herramientas
 // (donde se escriben o se suben datos). Sale de los datos de la web; lo que se publique después entra solo.
-import { PREVENTA } from "./metas/catalogo.ts";
 import { CAMINOS_VISIBLES } from "../data/caminos-con-ejemplos.ts";
 import { pasosGratis, urlCamino, type Camino } from "../data/caminos.ts";
 import { comoCamino } from "../data/caminos-nuevos-vista.ts";
@@ -69,7 +68,7 @@ const PRODUCTOS: Item[] = [
   { id: "/comparador-proveedores", url: "/comparador-proveedores", tipo: "h", titulo: "Comparador de proveedores", detalle: "Sube las cotizaciones y compáralas en una tabla.", nota: "Ves una parte gratis. El completo es de pago", claves: "", temas: ["clientes"] },
   { id: "/propuesta-express", url: "/propuesta-express", tipo: "h", titulo: "Propuesta Express", detalle: "De las notas de tu llamada a una propuesta lista para enviar.", nota: "Ves el comienzo gratis. La completa es de pago", claves: "", temas: ["clientes"] },
   { id: "/arriendo-al-dia", url: "/arriendo-al-dia", tipo: "h", titulo: "Arriendo al Día", detalle: "Sube tu contrato y mira fechas, reajuste y carta.", nota: "Tus primeros contratos son gratis", claves: "", temas: ["clientes"] },
-  { id: "/metas", url: "/metas", tipo: "h", titulo: "Metas y propósitos del año", detalle: "Define lo que quieres lograr, registra cada avance y gana diplomas.", nota: PREVENTA ? "En preventa. Abre el 31 de diciembre" : "Una meta y un propósito son gratis", claves: "", temas: ["cuidarte"] },
+  { id: "/metas", url: "/metas", tipo: "h", titulo: "Metas y propósitos del año", detalle: "Define lo que quieres lograr, registra cada avance y gana diplomas.", nota: "Una meta y un propósito son gratis", claves: "", temas: ["cuidarte"] },
 ];
 
 const GUIAS_APARTE: { url: string; titulo: string; detalle: string; tema: string }[] = [

@@ -16,6 +16,8 @@
 // 22 dic 2026 (embudo): clases suma el nombre y el tema propuesto, y se agrega inscripcionCuenta. Sin revisión del asesor legal.
 // proyecto (24 dic 2026): ideas de proyectos en /proyectos/nuevo, sin revisión del asesor legal todavía.
 // metas (26 dic 2026): Metas y propósitos guarda en la cuenta lo que la persona se propone y sus avances, sin revisión del asesor legal todavía.
+// metasPago y metasRegalo (26 dic 2026): lo que se acepta antes de pagar un plan, sin devoluciones (Pablo, 26 dic 2026).
+// El retracto solo se menciona en el plan propio, porque su acceso empieza al pagar (Ley 1480, artículo 47). Sin revisión del asesor legal todavía.
 export const AUTORIZACION_VERSION = "2026-12-26";
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
@@ -46,6 +48,8 @@ export const AUTORIZACION = {
   cotizacion: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi empresa para preparar la cotización y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
   briefAliado: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de esta empresa para preparar la cotización y escribirme sobre ella. Confirmo que la empresa sabe que comparto sus datos. Puedo pedir que borren mis datos cuando quiera.",
   metas: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y mis metas, propósitos y avances, y a procesar el nombre de cada uno con herramientas de inteligencia artificial para darme ideas. En un plan de pareja o familia, las otras personas ven mi nombre y lo que marque como compartido. Puedo borrarlos o pedir que los borren cuando quiera.",
+  metasPago: "Quiero empezar ya. Acepto que mi acceso empieza apenas pago, que por eso no aplica el derecho de retracto y que no hay devoluciones.",
+  metasRegalo: "Acepto que el código de regalo queda listo apenas pago y que no hay devoluciones.",
   arriendo: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos que salgan de los contratos que suba, y a procesar esos contratos con herramientas de inteligencia artificial para leerlos. Confirmo que puedo compartirlos. Puedo borrarlos o pedir que los borren cuando quiera.",
   comparador: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los comparativos que cree, y a procesar las cotizaciones que suba con herramientas de inteligencia artificial para armarlos. Confirmo que puedo compartir lo que subo. Puedo pedir que borren mis datos cuando quiera.",
   propuesta: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y las propuestas que cree, y a procesar las notas y audios que envíe con herramientas de inteligencia artificial para armarlas. Confirmo que puedo compartir lo que envío. Puedo pedir que borren mis datos cuando quiera.",

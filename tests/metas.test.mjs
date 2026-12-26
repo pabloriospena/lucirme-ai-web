@@ -93,7 +93,7 @@ test("los precios aprobados van firmados y la referencia es propia", async () =>
   assert.equal(cobro("11111111-2222-3333-4444-555555555555", "oro"), null);
 });
 
-test("el pago activa el plan una sola vez, y una devolución lo cierra", async () => {
+test("el pago activa el plan una sola vez, y una anulación lo cierra", async () => {
   const { db, usuario } = await base();
   const ana = await usuario("ana");
   assert.equal((await crearItem(db, ana, leer, HOY)).ok, true);

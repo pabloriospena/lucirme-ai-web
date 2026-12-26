@@ -59,14 +59,6 @@ export const IDEAS: Record<ClaveTipo, string[]> = {
   mio: ["Haz hoy la versión más pequeña de tu propósito.", "Cuéntale a alguien lo que te propusiste.", "Piensa qué te lo pone fácil y déjalo a la mano."],
 };
 
-/**
- * Preventa (Pablo, 26 dic 2026, "Se cobra desde ya"): se paga hoy y la app abre el 31 de diciembre de 2026.
- * Para abrirla se pone PREVENTA en false y se publica.
- */
-export const PREVENTA: boolean = true;
-export const APERTURA = "2026-12-31";
-export const APERTURA_TEXTO = "el 31 de diciembre de 2026";
-
 /** Acceso de todos los planes. */
 export const HASTA = "2027-12-31";
 export const HASTA_TEXTO = "el 31 de diciembre de 2027";

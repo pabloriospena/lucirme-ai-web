@@ -1,6 +1,6 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
-import { APERTURA, APERTURA_TEXTO, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, RECORDATORIOS, TIPOS, VECES, esPlan, precio, tipoDe, type ClavePlan, type ClaveRecordatorio, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import { HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, RECORDATORIOS, TIPOS, VECES, esPlan, precio, tipoDe, type ClavePlan, type ClaveRecordatorio, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
   hitosDe, ideaDe, logrados, lunes, numero, operar, puedeCrear, racha, razon, razonDelAno, ritmo, sumarDias, textoAvance,
@@ -20,13 +20,13 @@ interface Borrador { tipo: ClaveTipo; titulo: string; meta: number; porSemana: n
 const raiz = document.getElementById("metas-app")!;
 const MODO = raiz.dataset.modo === "cuenta" ? "cuenta" : "local";
 const PREVIA = raiz.dataset.previa === "1";
-const PREVENTA = raiz.dataset.preventa === "1";
-/** En preventa solo se compra, se regala y se activan códigos. */
-const VISTAS_PREVENTA: Vista[] = ["cargando", "planes", "regalo", "plan", "canjear"];
 
 let S: Estado = estadoVacio();
 let autorizado = false;
 let autorizo = false;
+/** Lo aceptado antes de pagar, distinto para el plan propio y el regalo. */
+let aceptaPago = false;
+let aceptaRegalo = false;
 let ocupado = false;
 let demoToast = 0;
 const U = {
@@ -644,19 +644,29 @@ function planes() {
   const yaLoTiene = !U.esRegalo && S.plan && asientos(S.plan) >= PLANES[p].asientos;
   const etiqueta = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precio(p)}`;
   const guardarRegalo = () => { try { localStorage.setItem(CLAVE_REGALO, JSON.stringify({ para: U.para, mensaje: U.mensaje })); } catch {} };
-  const destino = `/api/metas/pagar?plan=${p}${U.esRegalo ? "&regalo=1" : ""}`;
+  const destino = `/api/metas/pagar?plan=${p}${U.esRegalo ? "&regalo=1" : ""}&acepta=1`;
+  const acepto = () => (U.esRegalo ? aceptaRegalo : aceptaPago);
+  const pedirCasilla = () => toast("Marca la casilla para pagar.");
+  const condicion = h("label", { class: "consent" },
+    h("input", { type: "checkbox", id: "acepta", checked: acepto(), onchange: (e: Event) => {
+      const marcada = (e.target as HTMLInputElement).checked;
+      if (U.esRegalo) aceptaRegalo = marcada; else aceptaPago = marcada;
+    } }),
+    h("span", null, (U.esRegalo ? raiz.dataset.aceptaRegalo : raiz.dataset.acepta)!, " ", enlace("Términos", "/terminos", "", true), "."));
   let pagar: HTMLElement;
   if (hoy() > HASTA) pagar = h("p", { class: "aviso" }, "Los planes del año ya cerraron.");
-  else if (MODO === "local" && PREVIA) pagar = btn(etiqueta, () => activarEnPrevia(p, U.esRegalo), "main");
+  else if (MODO === "local" && PREVIA) pagar = btn(etiqueta, () => (acepto() ? activarEnPrevia(p, U.esRegalo) : pedirCasilla()), "main");
   else {
     pagar = enlace(etiqueta, destino, "btn main");
-    pagar.addEventListener("click", guardarRegalo);
+    pagar.addEventListener("click", (e) => {
+      if (!acepto()) { e.preventDefault(); return pedirCasilla(); }
+      guardarRegalo();
+    });
   }
   return [
-    link("Volver", () => (S.items.length && !PREVENTA ? ir("inicio", { porque: "", aviso: "" }) : location.assign("/metas"))),
+    link("Volver", () => (S.items.length ? ir("inicio", { porque: "", aviso: "" }) : location.assign("/metas"))),
     U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
-    h("h1", null, PREVENTA ? "Reserva tu plan" : "Un solo pago"),
-    PREVENTA ? h("div", { class: "aviso" }, `Preventa. Pagas hoy y la app abre ${APERTURA_TEXTO}.`) : null,
+    h("h1", null, "Un solo pago"),
     h("p", null, porque),
     h("div", { class: "tabs" },
       chip("Para mí", !U.esRegalo, () => { U.esRegalo = false; pintar(); }),
@@ -671,9 +681,8 @@ function planes() {
     ] : null,
     yaLoTiene
       ? h("div", { class: "aviso", style: "margin-top:20px" }, `Ya tienes el plan ${PLANES[S.plan!.id].nombre}. `, link("Ver mi plan", () => ir("plan")))
-      : h("div", { style: "margin-top:20px" }, pagar),
-    h("p", { class: "muted", style: "margin-top:12px" }, "Precios en pesos colombianos. Se paga con Wompi y no se renueva. ",
-      PREVENTA ? "Tienes 5 días hábiles desde el pago para pedir la devolución. " : null, enlace("Términos", "/terminos", "", true), "."),
+      : h("div", { style: "margin-top:20px" }, hoy() > HASTA ? null : condicion, h("div", { style: "margin-top:16px" }, pagar)),
+    h("p", { class: "muted", style: "margin-top:12px" }, "Precios en pesos colombianos. Se paga con Wompi y no se renueva."),
     S.regalos.length ? [
       h("h2", null, "Mis códigos sin usar"),
       S.regalos.map((r) => h("button", { type: "button", class: "opt", style: "margin-bottom:8px", onclick: () => ir("regalo", { codigo: r.codigo }) },
@@ -682,12 +691,6 @@ function planes() {
     h("div", { style: "text-align:center;margin-top:8px" }, link("Tengo un código", () => ir("canjear"))),
   ];
 }
-
-/** Un aviso en el calendario el día que abre la app. */
-const recordarApertura = () => {
-  const dia = APERTURA.replaceAll("-", "");
-  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: "Abren mis metas y propósitos", dates: `${dia}T090000/${dia}T091500`, details: "Entra a definir tus metas del año. https://lucirme.com/metas/mi-ano" })}`;
-};
 
 const urlCanje = (codigo: string) => `${location.origin}${APP}?v=canjear&codigo=${encodeURIComponent(codigo)}`;
 
@@ -707,7 +710,7 @@ function pantallaRegalo() {
       btn("Descargar tarjeta", () => { const f = imagen.archivo(); if (f) descargar("regalo.png", f); nota.textContent = f ? "Tarjeta descargada." : "Mantén presionada la imagen para guardarla."; }, "teal"),
       enlace("Enviar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(texto)}`, "btn", true),
       btn("Copiar texto", () => copiar(texto, nota)), nota,
-      link(S.items.length && !PREVENTA ? "Ir a mis metas" : "Volver al inicio", () => (S.items.length && !PREVENTA ? ir("inicio") : location.assign("/metas")))),
+      link(S.items.length ? "Ir a mis metas" : "Volver al inicio", () => (S.items.length ? ir("inicio") : location.assign("/metas")))),
   ];
 }
 
@@ -725,11 +728,8 @@ function pantallaPlan() {
     pintar();
   };
   return [
-    h("h1", null, PREVENTA ? `Tu plan ${p.nombre} quedó reservado` : `Tu plan ${p.nombre} está activo`),
-    h("p", null, PREVENTA
-      ? `La app abre ${APERTURA_TEXTO}. Ese día entras con esta misma cuenta, y tu acceso va hasta ${HASTA_TEXTO}.`
-      : `Acceso hasta ${HASTA_TEXTO}. Puedes tener hasta 10 metas y propósitos y descargar todos tus diplomas.`),
-    PREVENTA ? h("div", { style: "margin-bottom:14px" }, enlace("Recordármelo en Google Calendar", recordarApertura(), "btn main", true)) : null,
+    h("h1", null, `Tu plan ${p.nombre} está activo`),
+    h("p", null, `Acceso hasta ${HASTA_TEXTO}. Puedes tener hasta 10 metas y propósitos y descargar todos tus diplomas.`),
     p.asientos > 1 ? tarjeta("tint", "--c:#0F766E",
       h("h3", null, plan.id === "pareja" ? "Tu pareja" : "Tu familia"),
       h("div", { class: "row", style: "margin:10px 0" }, plan.miembros.map((m) => h("span", { class: "chip" }, m.yo ? "Tú" : m.nombre))),
@@ -743,10 +743,8 @@ function pantallaPlan() {
         h("div", { class: "row" }, plan.nombres.map((n) => h("button", { type: "button", class: "chip", onclick: () => cambiarNombres(n, true) }, `Quitar a ${n}`))),
         libres > 0 ? [nombreNuevo, h("div", { style: "margin-top:12px" }, btn("Agregar", () => { const v = nombreNuevo.value.trim(); if (v) cambiarNombres(v, false); }, "small"))] : null,
       ] : null,
-      PREVENTA ? null : h("p", { style: "margin:14px 0 0" }, "Para compartir una meta o un propósito, ábrelo y toca Compartir en casa.")) : null,
-    PREVENTA
-      ? btn("Volver a la página", () => location.assign("/metas"))
-      : btn(S.items.length ? "Ir a mis metas" : "Crear mi primera meta", () => (S.items.length ? ir("inicio") : ir("nueva", { clase: "meta" })), "main"),
+      h("p", { style: "margin:14px 0 0" }, "Para compartir una meta o un propósito, ábrelo y toca Compartir en casa.")) : null,
+    btn(S.items.length ? "Ir a mis metas" : "Crear mi primera meta", () => (S.items.length ? ir("inicio") : ir("nueva", { clase: "meta" })), "main"),
     h("div", { class: "row", style: "justify-content:center;margin-top:12px" },
       link("Regalar un plan", () => ir("planes", { porque: "", esRegalo: true })),
       S.regalos.length ? link("Mis códigos sin usar", () => ir("regalo", { codigo: "" })) : null),
@@ -774,7 +772,7 @@ function pantallaCanjear() {
   };
   const sinCuenta = MODO === "local" && !PREVIA;
   return [
-    link("Volver", () => (S.items.length && !PREVENTA ? ir("inicio") : location.assign("/metas"))),
+    link("Volver", () => (S.items.length ? ir("inicio") : location.assign("/metas"))),
     h("h1", null, "Activa tu código"),
     h("label", { class: "campo", for: "codigo" }, "Escribe tu código"),
     campo, nota,
@@ -817,7 +815,6 @@ const PANTALLAS: Record<Vista, () => Hijo[]> = {
   diplomas: pantallaDiplomas, compartir: pantallaCompartir, planes, regalo: pantallaRegalo, plan: pantallaPlan, canjear: pantallaCanjear,
 };
 function pintar() {
-  if (PREVENTA && !VISTAS_PREVENTA.includes(U.vista)) U.vista = S.plan ? "plan" : "planes";
   if (["inicio", "detalle", "diplomas", "compartir", "calendario"].includes(U.vista) && !S.items.length) U.vista = "nueva";
   if ((U.vista === "cantidad" || U.vista === "recordar") && !U.borrador) U.vista = "nueva";
   if (U.vista === "regalo" && !S.regalos.length) U.vista = "planes";
@@ -850,7 +847,7 @@ async function arrancar() {
       return;
     }
     const local = leerLocal();
-    if (!PREVENTA && local.items.length && !S.items.some((i) => i.mia)) vista = "importar";
+    if (local.items.length && !S.items.some((i) => i.mia)) vista = "importar";
   } else S = leerLocal();
   leerDireccion();
   U.nombre = S.nombre;

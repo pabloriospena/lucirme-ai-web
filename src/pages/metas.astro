@@ -1,10 +1,9 @@
 ---
 // Portada de Metas y propósitos del año. La app está en /metas/mi-ano. Sin indexar y fuera del menú y del sitemap.
-// Con PREVENTA en true (src/lib/metas/catalogo.ts) se compra hoy y la app abre el 31 de diciembre de 2026.
 import "../styles/metas.css";
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import { leerSesion } from "../lib/cuenta-v2.ts";
-import { APERTURA_TEXTO, HASTA_TEXTO, PLANES, PREVENTA, precio, type ClavePlan } from "../lib/metas/catalogo.ts";
+import { HASTA_TEXTO, PLANES, precio, type ClavePlan } from "../lib/metas/catalogo.ts";
 
 export const prerender = false;
 
@@ -12,7 +11,6 @@ const sesion = await leerSesion(Astro);
 const APP = "/metas/mi-ano";
 const planes = Object.keys(PLANES) as ClavePlan[];
 const regalar = `${APP}?v=planes&regalo=1`;
-const empezar = PREVENTA ? { texto: "Reservar mi plan", href: "#planes" } : { texto: "Empezar gratis", href: `${APP}?v=inicio` };
 
 // Anillo del año, doce tramos como los meses.
 const tramos = Array.from({ length: 12 }, (_, i) => {
@@ -26,11 +24,8 @@ const chulo = "M4 13l5 5L20 6";
 const demo: [string, string][] = [["Llamar a mis papás", "#BE123C"], ["Leer 10 páginas", "#1D4ED8"], ["Ahorrar 20.000", "#B45309"]];
 
 const preguntas = [
-  ...(PREVENTA ? [
-    ["¿Cuándo puedo usarla?", `Desde ${APERTURA_TEXTO}. Lo que pagas hoy reserva tu plan, y ese día entras con la cuenta del mismo correo.`],
-    ["¿Cómo son las devoluciones?", "Como pagas antes de que la app abra, puedes pedir la devolución de tu dinero dentro de los 5 días hábiles siguientes al pago. Escribe a pablo@lucirme.com desde el correo de tu cuenta."],
-  ] : []),
   ["¿Es una suscripción?", `No. Es un solo pago con acceso hasta ${HASTA_TEXTO}.`],
+  ["¿Hay devoluciones?", "No. Antes de pagar aceptas que no las hay. En tu plan el acceso empieza de inmediato, así que tampoco aplica el derecho de retracto."],
   ["¿Me llegan correos?", "Los recordatorios van en el calendario de tu celular."],
   ["¿Tengo que instalar algo?", "No. Se abre en el navegador, en el celular o en el computador."],
   ["¿Quién ve mis metas?", "Tú. Solo sale lo que decidas compartir, y en pareja o familia, lo que marques como compartido."],
@@ -53,19 +48,17 @@ const preguntas = [
         <span class="brand" style="font-weight:700">Metas y propósitos del año</span>
         <a class="link" href="#planes">Planes</a>
         <a class="link" href={`${APP}?v=canjear`}>Tengo un código</a>
-        {!PREVENTA && <a class="link" href={`${APP}?v=inicio`}>Ir a mis metas</a>}
-        {PREVENTA && sesion.conSesion && <a class="link" href={`${APP}?v=plan`}>Ver mi plan</a>}
+        <a class="link" href={`${APP}?v=inicio`}>Ir a mis metas</a>
       </div>
     </div>
 
     <section class="hero">
       <div class="wrap two">
         <div>
-          {PREVENTA && <p style="font-weight:700;font-size:16px;color:#99F6E4">Preventa. Pagas hoy y la app abre {APERTURA_TEXTO}.</p>}
           <h1>Tus metas y propósitos, con seguimiento todo el año</h1>
           <p>Los defines en un minuto, registras cada avance y ves cuánto llevas. Pagas una sola vez y lo usas hasta {HASTA_TEXTO}.</p>
           <div class="cta">
-            <a class="btn main" href={empezar.href}>{empezar.texto}</a>
+            <a class="btn main" href={`${APP}?v=inicio`}>Empezar gratis</a>
             <a class="btn" href={regalar}>Regalar un plan</a>
           </div>
         </div>
@@ -95,13 +88,13 @@ const preguntas = [
             <h3>Metas</h3>
             <p>Para lo que se mide. Defines un número y ves cuánto falta.</p>
             <ul class="plain-list">{["Ahorrar 3.600.000 pesos", "Leer 12 libros", "Caminar 150 veces"].map((t) => <li>{t}</li>)}</ul>
-            {!PREVENTA && <a class="btn small" href={`${APP}?v=nueva`}>Crear una meta</a>}
+            <a class="btn small" href={`${APP}?v=nueva`}>Crear una meta</a>
           </div>
           <div class="card tint" style="--c:#0D9488">
             <h3>Propósitos</h3>
             <p>Para lo que quieres repetir. Eliges cuántas veces por semana y marcas cada vez.</p>
             <ul class="plain-list">{["Llamar a quienes quiero", "Dormir a tiempo", "Tiempo con mi familia"].map((t) => <li>{t}</li>)}</ul>
-            {!PREVENTA && <a class="btn small" href={`${APP}?v=nueva&tipo=proposito`}>Crear un propósito</a>}
+            <a class="btn small" href={`${APP}?v=nueva&tipo=proposito`}>Crear un propósito</a>
           </div>
         </div>
       </div>
@@ -124,7 +117,7 @@ const preguntas = [
           <h2>Comparte tus metas y tus diplomas</h2>
           <p>Cada meta, cada diploma y tu plan completo se convierten en una imagen lista para publicar. Tú decides si muestras las cifras.</p>
           <ul class="nets">{["WhatsApp", "Instagram", "Facebook", "LinkedIn", "X"].map((n) => <li>{n}</li>)}</ul>
-          <a class="btn teal small" href={PREVENTA ? "#planes" : `${APP}?v=inicio`}>{PREVENTA ? "Reservar mi plan" : "Crear mi primera meta"}</a>
+          <a class="btn teal small" href={`${APP}?v=inicio`}>Crear mi primera meta</a>
         </div>
         <div class="story">
           <div style="font:700 22px var(--display)">Mis metas y propósitos</div>
@@ -152,19 +145,15 @@ const preguntas = [
     <section class="band" id="planes">
       <div class="wrap">
         <h2>Un pago, acceso hasta {HASTA_TEXTO}</h2>
-        <p>
-          {PREVENTA
-            ? `La app abre ${APERTURA_TEXTO}. Cuando abra, una meta y un propósito son gratis. Si quieres más, pagas una sola vez y no se renueva.`
-            : "Empiezas gratis con una meta y un propósito. Si quieres más, pagas una sola vez. No se renueva."}
-        </p>
-        {PREVENTA && <p class="muted">Tienes 5 días hábiles desde el pago para pedir la devolución. <a href="/terminos">Términos</a>.</p>}
+        <p>Empiezas gratis con una meta y un propósito. Si quieres más, pagas una sola vez. No se renueva.</p>
+        <p class="muted">Los planes no tienen devoluciones. <a href="/terminos">Términos</a>.</p>
         <div class="cols">
           {planes.map((k) => (
             <div class="card">
               <h3>{PLANES[k].nombre}</h3>
               <div class="price">{precio(k)}</div>
               <p>{PLANES[k].linea}</p>
-              <a class="btn small" href={`${APP}?v=planes&plan=${k}`}>{PREVENTA ? "Reservar" : "Elegir"} {PLANES[k].nombre}</a>
+              <a class="btn small" href={`${APP}?v=planes&plan=${k}`}>Elegir {PLANES[k].nombre}</a>
             </div>
           ))}
         </div>

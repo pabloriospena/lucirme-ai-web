@@ -1,5 +1,7 @@
-// Manda a pagar en Wompi un plan de Metas y propósitos (?plan= y ?regalo=1). No cobra nada aquí.
+// Manda a pagar en Wompi un plan de Metas y propósitos (?plan=, ?regalo=1 y ?acepta=1). No cobra nada aquí.
+// Sin haber aceptado que no hay devoluciones no se arma el cobro, y la aceptación queda guardada.
 import type { APIRoute } from "astro";
+import { registrarAutorizacion } from "../../../lib/autorizaciones.ts";
 import { personaDe } from "../../../lib/cuenta-peticion.ts";
 import { RUTA_ENTRAR } from "../../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
@@ -22,6 +24,8 @@ export const GET: APIRoute = async ({ locals, url, redirect }) => {
   if (!persona) return redirect(`${RUTA_ENTRAR}?crear=1&redirect_url=${encodeURIComponent(volver)}`);
   // Sin base o sin las tablas no se cobra, porque el pago no abriría nada.
   if (!hayBaseDeDatos() || !(await hayMetas(sql()).catch(() => false))) return redirect(`${volver}&pago=no`);
+  if (url.searchParams.get("acepta") !== "1") return redirect(volver);
+  if (!(await registrarAutorizacion(persona.email, regalo ? "metasRegalo" : "metasPago"))) return redirect(`${volver}&pago=no`);
   const destino = urlCobroMetas({
     plan, regalo, usuarioId: await usuarioId(persona), email: persona.email, volver: new URL(APP, url.origin).href,
   });

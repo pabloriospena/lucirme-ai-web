@@ -1,7 +1,6 @@
 ---
 // La app de Metas y propósitos. La página llega vacía y src/scripts/metas.ts la llena.
-// Con sesión, lo guardado está en la cuenta. Sin sesión se guarda en el navegador. En preventa solo se compra,
-// se regala y se activan códigos. En vista previa, ?app=1 abre la app completa para recorrerla y ?app=0 la cierra.
+// Con sesión, lo guardado está en la cuenta. Sin sesión se guarda en el navegador.
 import "../../styles/metas.css";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { AUTORIZACION } from "../../data/autorizacion.ts";
@@ -10,7 +9,6 @@ import { personaDe } from "../../lib/cuenta-peticion.ts";
 import { leerSesion, RUTA_ENTRAR, RUTA_MI_CUENTA } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { capturar } from "../../lib/medicion.ts";
-import { PREVENTA } from "../../lib/metas/catalogo.ts";
 import { verificarPagoMetas } from "../../lib/metas/cobro.ts";
 import { hayMetas } from "../../lib/metas/datos.ts";
 import { usuarioId } from "../../lib/progreso-db.ts";
@@ -36,14 +34,6 @@ if (yo && transaccion && !Astro.url.searchParams.has("v")) {
   return Astro.redirect(`${APP}?v=planes&pago=pendiente`, 303);
 }
 
-let appAbierta = false;
-if (previa) {
-  const pedido = Astro.url.searchParams.get("app");
-  if (pedido === "1") Astro.cookies.set("metas_app", "1", { path: APP, sameSite: "lax" });
-  if (pedido === "0") Astro.cookies.delete("metas_app", { path: APP });
-  appAbierta = pedido === "1" || (pedido !== "0" && Astro.cookies.get("metas_app")?.value === "1");
-}
-const preventa = PREVENTA && !appAbierta;
 const sesion = await leerSesion(Astro);
 ---
 
@@ -61,7 +51,7 @@ const sesion = await leerSesion(Astro);
       </div>
     </header>
     <noscript><p style="padding:20px 16px">Activa JavaScript para usar tus metas.</p></noscript>
-    <main id="metas-app" data-modo={yo ? "cuenta" : "local"} data-previa={previa ? "1" : "0"} data-preventa={preventa ? "1" : "0"} data-entrar={RUTA_ENTRAR} data-autorizacion={AUTORIZACION.metas}></main>
+    <main id="metas-app" data-modo={yo ? "cuenta" : "local"} data-previa={previa ? "1" : "0"} data-entrar={RUTA_ENTRAR} data-autorizacion={AUTORIZACION.metas} data-acepta={AUTORIZACION.metasPago} data-acepta-regalo={AUTORIZACION.metasRegalo}></main>
   </div>
   <script>
     import "../../scripts/metas.ts";
