@@ -4,6 +4,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "../cuenta-datos.ts";
 import { PLANES, esPlan, type ClavePlan } from "./catalogo.ts";
+import { entrarAlPase } from "./datos.ts";
 
 const env = (n: string) => (process.env[n] || "").trim();
 const REFERENCIA = /^mt_(personal|pareja|familia)_(yo|regalo)_([0-9a-f]{32})_[0-9a-f]{8}$/;
@@ -72,8 +73,7 @@ export const aplicarPagoMetas = async (db: Db, t: any): Promise<PagoMetas> => {
     const [actual] = await db`select p.plan from metas_miembros x join metas_pases p on p.id = x.pase_id
       where x.usuario_id = ${usuarioId} and p.estado = 'aprobada'`;
     if (pase && (!actual || PLANES[actual.plan as ClavePlan].asientos <= PLANES[plan].asientos)) {
-      await db`insert into metas_miembros (usuario_id, pase_id, titular) values (${usuarioId}, ${pase.id}, true)
-        on conflict (usuario_id) do update set pase_id = excluded.pase_id, titular = true, creado_at = now()`;
+      await entrarAlPase(db, usuarioId, pase.id, true);
     }
   }
   return { estado: nuevo.length ? "aplicado" : "repetido", ...base };

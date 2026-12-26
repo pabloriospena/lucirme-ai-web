@@ -87,6 +87,14 @@ export const leerEstado = async (db: Db, usuarioId: string, hoy: string): Promis
   };
 };
 
+/** Entra a un pase. Si es otro grupo, lo que estaba compartido vuelve a ser privado. */
+export const entrarAlPase = async (db: Db, usuarioId: string, paseId: string, titular: boolean) => {
+  await db`update metas_items set compartida = false where usuario_id = ${usuarioId} and compartida
+    and not exists (select 1 from metas_miembros where usuario_id = ${usuarioId} and pase_id = ${paseId})`;
+  await db`insert into metas_miembros (usuario_id, pase_id, titular) values (${usuarioId}, ${paseId}, ${titular})
+    on conflict (usuario_id) do update set pase_id = excluded.pase_id, titular = excluded.titular, creado_at = now()`;
+};
+
 /**
  * Reconoce por el correo del pago a quien pagó y no tiene el pase en su cuenta, por ejemplo con un enlace de Wompi
  * cargado a mano o después de borrar la cuenta. Solo con correos verificados.
@@ -102,8 +110,7 @@ export const reclamar = async (db: Db, usuarioId: string, correos: string[], hoy
     if (actual && PLANES[actual.plan].asientos >= PLANES[p.plan as ClavePlan].asientos) continue;
     const [{ n }] = await db`select count(*)::int as n from metas_miembros where pase_id = ${p.id}`;
     if (n) continue;
-    await db`insert into metas_miembros (usuario_id, pase_id, titular) values (${usuarioId}, ${p.id}, true)
-      on conflict (usuario_id) do update set pase_id = excluded.pase_id, titular = true, creado_at = now()`;
+    await entrarAlPase(db, usuarioId, p.id, true);
   }
 };
 
@@ -264,7 +271,6 @@ export const canjear = async (db: Db, usuarioId: string, codigo: unknown, hoy: s
   if (actual && PLANES[actual.plan].asientos >= cupos) return mal("ya-tienes");
   const [{ n, titular }] = await db`select count(*)::int as n, count(*) filter (where titular)::int as titular from metas_miembros where pase_id = ${pase.id}`;
   if (n + (pase.nombres?.length ?? 0) >= cupos) return mal("sin-cupo");
-  await db`insert into metas_miembros (usuario_id, pase_id, titular) values (${usuarioId}, ${pase.id}, ${titular === 0})
-    on conflict (usuario_id) do update set pase_id = excluded.pase_id, titular = excluded.titular, creado_at = now()`;
+  await entrarAlPase(db, usuarioId, pase.id, titular === 0);
   return bien();
 };

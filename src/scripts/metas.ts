@@ -997,7 +997,7 @@ function pantallaPlan() {
         h("div", { class: "row" }, plan.nombres.map((n) => h("button", { type: "button", class: "chip", onclick: () => cambiarNombres(n, true) }, `Quitar a ${n}`))),
         libres > 0 ? [nombreNuevo, h("div", { style: "margin-top:12px" }, btn("Agregar", () => { const v = nombreNuevo.value.trim(); if (v) cambiarNombres(v, false); }, "small"))] : null,
       ] : null,
-      h("p", { style: "margin:14px 0 0" }, "Para compartir una meta o un propósito, ábrelo y toca Compartir en casa.")) : null,
+      h("p", { style: "margin:14px 0 0" }, "Tus metas y propósitos son privados. El grupo ve solo los que compartas, abriendo cada uno y tocando Compartir en casa.")) : null,
     btn(S.items.length ? "Ir a mis metas" : "Crear mi primera meta", () => (S.items.length ? ir("inicio") : ir("nueva", { clase: "meta" })), "main"),
     h("div", { class: "row", style: "justify-content:center;margin-top:12px" },
       link("Regalar un plan", () => ir("planes", { porque: "", esRegalo: true })),
