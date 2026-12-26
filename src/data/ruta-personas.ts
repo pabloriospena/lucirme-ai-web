@@ -100,9 +100,11 @@ export const CAMINOS_POR_TEMA: Record<string, string[]> = {
   imagenes: ["imagenes-y-videos", "fotos-con-ia", "videos-capcut", "voz-musica-avatar", "disenos-canva"],
   carrera: ["carrera-profesional", "certificados-gratis", "portafolio-ia", "ia-y-tu-cargo", "ingreso-extra"],
   producto: ["evidencia", "product-management", "tus-cifras", "excel-con-ia"],
-  automatizar: ["automatizar", "agentes-en-el-celular", "agentes-desde-cero", "skills", "claude-duet"],
+  automatizar: ["automatizar", "agentes-en-el-celular", "agentes-desde-cero", "skills", "claude-duet",
+    "informe-de-operacion", "inventario-al-dia", "procedimientos", "conciliar-pagos", "cartera-al-dia", "resumen-de-gastos", "hojas-de-vida", "dudas-de-nomina", "induccion"],
   crear: ["primera-herramienta", "claude-code", "antigravity", "web"],
-  clientes: ["marketing", "consulta-a-propuesta", "que-la-ia-te-recomiende", "ingresos-y-egresos", "empresa-lista"],
+  clientes: ["marketing", "consulta-a-propuesta", "que-la-ia-te-recomiende", "ingresos-y-egresos", "empresa-lista",
+    "cotizaciones-en-minutos", "seguimiento-whatsapp", "informe-de-ventas", "textos-con-tu-voz", "mensajes-de-campana", "informe-de-campanas", "respuestas-del-equipo", "quejas-y-casos", "mensajes-despues-de-la-venta"],
 };
 /** Sirven a cualquier persona: se proponen aparte, sin depender de sus respuestas. */
 export const PARA_TODOS = ["que-no-te-enganen", "que-sabe-la-ia-de-ti"];

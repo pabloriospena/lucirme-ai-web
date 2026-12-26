@@ -23,6 +23,13 @@ export const CAMINOS_NUEVOS_PUBLICADOS: string[] = [
   "que-no-te-enganen", "que-sabe-la-ia-de-ti",
   "estudiar-para-un-examen", "decisiones-diarias", "que-la-ia-te-recomiende",
   "ingresos-y-egresos",
+  // Los 18 del formulario de empresas, con el sí de Pablo del 26 dic 2026.
+  "cotizaciones-en-minutos", "seguimiento-whatsapp", "informe-de-ventas",
+  "textos-con-tu-voz", "mensajes-de-campana", "informe-de-campanas",
+  "informe-de-operacion", "inventario-al-dia", "procedimientos",
+  "conciliar-pagos", "cartera-al-dia", "resumen-de-gastos",
+  "respuestas-del-equipo", "quejas-y-casos", "mensajes-despues-de-la-venta",
+  "hojas-de-vida", "dudas-de-nomina", "induccion",
 ];
 
 const CAMINOS_DIEZ: CaminoNuevo[] = [
@@ -857,7 +864,6 @@ export const CAMINOS_NUEVOS: CaminoNuevo[] = [
   ...CAMINOS_DEMANDA,
   ...CAMINOS_DEMANDA_2,
   { grupo: "Trabajo y dinero", ...INGRESOS_Y_EGRESOS },
-  // Fuera de CAMINOS_NUEVOS_PUBLICADOS: solo vista previa hasta el sí de Pablo.
   ...CAMINOS_EMPRESA,
 ];
 

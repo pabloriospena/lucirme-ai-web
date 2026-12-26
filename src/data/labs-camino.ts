@@ -17,14 +17,14 @@ const ENCENDIDOS = [
 
 export const CAMINOS_CON_LAB = [...ENCENDIDOS, ...CAMINOS_EMPRESA.map((c) => c.slug)];
 
-/** Encendidos en producción, con su texto ya cargado en la base. */
-export const LABS_CAMINO_PUBLICADOS: string[] = [...ENCENDIDOS];
+/** Encendidos en producción, con su texto ya cargado en la base. Los del formulario de empresas, con el sí del 26 dic. */
+export const LABS_CAMINO_PUBLICADOS: string[] = [...CAMINOS_CON_LAB];
 
 export const labCaminoVisible = (camino: string) =>
   CAMINOS_CON_LAB.includes(camino) && (enVistaPrevia() || LABS_CAMINO_PUBLICADOS.includes(camino));
 
 /** Si /premium puede anunciarlos, porque están todos los de los caminos publicados. */
-export const hayLabsDeCamino = () => ENCENDIDOS.every(labCaminoVisible);
+export const hayLabsDeCamino = () => CAMINOS_CON_LAB.every(labCaminoVisible);
 
 const RUTAS: Record<string, string> = { claude: "/ruta-claude", evidencia: "/ruta-evidencia", web: "/ruta-web", "product-management": "/ruta-product" };
 export const urlDelCamino = (camino: string) => RUTAS[camino] ?? `/camino/${camino}`;

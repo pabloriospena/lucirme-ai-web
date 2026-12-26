@@ -17,15 +17,16 @@ const base = async () => {
   return { db, usuario };
 };
 
-test("hay un laboratorio por camino, 63, y en producción están los 45 encendidos", () => {
+test("hay un laboratorio por camino, 63, y en producción están los 63 encendidos", () => {
   assert.equal(CAMINOS_CON_LAB.length, 63);
   assert.equal(new Set(CAMINOS_CON_LAB).size, 63);
   for (const c of CAMINOS_NUEVOS_PUBLICADOS) assert.ok(CAMINOS_CON_LAB.includes(c), c);
-  assert.deepEqual(LABS_CAMINO_PUBLICADOS, CAMINOS_CON_LAB.slice(0, 45));
+  assert.deepEqual(LABS_CAMINO_PUBLICADOS, CAMINOS_CON_LAB);
   assert.equal(labCaminoVisible("presentaciones"), true);
   assert.equal(labCaminoVisible("no-existe"), false);
-  assert.equal(siguienteLab("que-la-ia-te-recomiende"), "presentaciones");
-  assert.equal(labCaminoVisible("induccion"), false);
+  assert.equal(siguienteLab("que-la-ia-te-recomiende"), "cotizaciones-en-minutos");
+  assert.equal(siguienteLab("induccion"), "presentaciones");
+  assert.equal(labCaminoVisible("induccion"), true);
   assert.equal(urlDelLab("web"), "/laboratorios/camino/web");
 });
 
