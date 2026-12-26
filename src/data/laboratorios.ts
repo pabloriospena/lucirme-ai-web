@@ -170,7 +170,7 @@ export const LABORATORIOS: Laboratorio[] = [
       url: "/recursos/guia-notebooklm",
       texto: "Hasta 5 fuentes, lo que se contradice y preguntas de repaso.",
     },
-    guia: { titulo: "Laboratorio Síntesis de fuentes", url: "/camino/informacion-y-sintesis/paso-3" },
+    guia: { titulo: "Laboratorio Síntesis de fuentes", url: "/camino/informacion-y-sintesis/paso-4" },
     descargas: ["md", "docx"],
   },
   {

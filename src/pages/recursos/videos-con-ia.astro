@@ -6,6 +6,11 @@ import LayoutV2 from "../../layouts/LayoutV2.astro";
 import ContinuaPaso from "../../components/v2/ContinuaPaso.astro";
 import PlantillaGuiaGratis from "../../components/v2/PlantillaGuiaGratis.astro";
 import { Content } from "../../data/guias/videos-con-ia.md";
+import { textoPrecio } from "../../data/precios.ts";
+import { canjeDisponible, costoDe } from "../../lib/puntos.ts";
+
+const precio = textoPrecio("atajos-visuales");
+const puntos = canjeDisponible("atajos-visuales") ? costoDe("atajos-visuales") : undefined;
 ---
 
 <LayoutV2
@@ -31,6 +36,12 @@ import { Content } from "../../data/guias/videos-con-ia.md";
     <div class="guia-md"><Content /></div>
 
     <ContinuaPaso slug="videos-con-ia" />
+
+    <section class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-6 sm:p-8">
+      <h2 class="text-[26px] font-bold tracking-[-0.5px] text-v2-texto">¿Quieres más?</h2>
+      <p class="text-v2-cuerpo">Ya hiciste tu primera imagen y tu primer video. Atajos visuales te da los comandos listos por caso para no empezar de cero cada vez.{puntos ? ` También lo puedes abrir con ${puntos} puntos.` : ""}</p>
+      <a href="/atajos-visuales" class="inline-flex min-h-[52px] items-center justify-center self-start rounded-full bg-v2-pago-boton px-7 text-base font-bold text-v2-pago-boton-texto">Ver Atajos visuales{precio ? `, ${precio}` : ""}</a>
+    </section>
   </PlantillaGuiaGratis>
 </LayoutV2>
 
