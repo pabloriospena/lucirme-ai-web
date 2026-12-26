@@ -4,6 +4,8 @@ import "../styles/metas.css";
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import { leerSesion } from "../lib/cuenta-v2.ts";
 import { HASTA_TEXTO, PLANES, precio, type ClavePlan } from "../lib/metas/catalogo.ts";
+import { hoyColombia } from "../lib/metas/hoy.ts";
+import { hayRituales } from "../lib/metas/rituales.ts";
 
 export const prerender = false;
 
@@ -11,6 +13,7 @@ const sesion = await leerSesion(Astro);
 const APP = "/metas/mi-ano";
 const planes = Object.keys(PLANES) as ClavePlan[];
 const regalar = `${APP}?v=planes&regalo=1`;
+const conRituales = hayRituales(hoyColombia());
 
 // Anillo del año, doce tramos como los meses.
 const tramos = Array.from({ length: 12 }, (_, i) => {
@@ -48,10 +51,15 @@ const preguntas = [
       <div>
         <span class="brand" style="font-weight:700">Metas y propósitos del año</span>
         <a class="link" href="#planes">Planes</a>
+        {conRituales && <a class="link" href={`${APP}?v=rituales`}>Rituales</a>}
         <a class="link" href={`${APP}?v=canjear`}>Tengo un código</a>
         <a class="link" href={`${APP}?v=inicio`}>Ir a mis metas</a>
       </div>
     </div>
+
+    {conRituales && (
+      <a class="franja" href={`${APP}?v=rituales`}><span>Rituales de fin de año, gratis hasta el 5 de enero.</span> <u>Arma tu lista</u></a>
+    )}
 
     <section class="hero">
       <div class="wrap two">

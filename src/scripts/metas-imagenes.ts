@@ -161,3 +161,58 @@ export function regalo(codigo: string, plan: ClavePlan, para: string, mensaje: s
   x.fillText("lucirme.com/metas", 540, 1235);
   return c;
 }
+
+/** Historia para el estado de WhatsApp con los rituales y los que ya se hicieron. */
+export function historiaRituales(lista: { nombre: string; hecho: boolean }[]) {
+  const [c, x] = lienzo(1080, 1920, "#0F3D3A");
+  x.fillStyle = "#FFFFFF";
+  x.font = F(800, 84);
+  lineas(x, "Mis rituales de fin de año", 540, 170, 900, 96);
+  const n = lista.filter((r) => r.hecho).length;
+  x.fillStyle = "#FBBF24";
+  x.font = F(700, 44);
+  x.fillText(n ? `Hechos ${n} de ${lista.length}` : "Para recibir el 2027", 540, 370);
+  const filas = lista.slice(0, 14);
+  const alto = Math.min(128, 1110 / filas.length);
+  const letra = Math.min(44, Math.round(alto * 0.42));
+  const radio = Math.min(28, alto * 0.34);
+  caja(x, 80, 430, 920, alto * filas.length + 40, "#FFFFFF", 30);
+  filas.forEach((r, i) => {
+    const y = 450 + alto * i + alto / 2;
+    x.beginPath();
+    x.arc(160, y, radio, 0, Math.PI * 2);
+    if (r.hecho) {
+      x.fillStyle = "#0F766E";
+      x.fill();
+      x.strokeStyle = "#FFFFFF";
+      x.lineWidth = radio * 0.24;
+      x.lineCap = "round";
+      x.lineJoin = "round";
+      x.beginPath();
+      x.moveTo(160 - radio * 0.45, y);
+      x.lineTo(160 - radio * 0.1, y + radio * 0.35);
+      x.lineTo(160 + radio * 0.48, y - radio * 0.32);
+      x.stroke();
+    } else {
+      x.strokeStyle = "#94A3B8";
+      x.lineWidth = 4;
+      x.stroke();
+    }
+    x.textAlign = "left";
+    x.fillStyle = "#0F172A";
+    x.font = F(700, letra);
+    x.fillText(r.nombre, 215, y + letra * 0.35, 740);
+    x.textAlign = "center";
+  });
+  if (lista.length > filas.length) {
+    x.fillStyle = "#D9F4EF";
+    x.font = F(600, 36);
+    x.fillText(`Y ${lista.length - filas.length} más`, 540, 1620);
+  }
+  caja(x, 80, 1650, 920, 210, "#FFFFFF", 30);
+  ponerLogo(x, 540, 1668, 420);
+  x.fillStyle = "#0F766E";
+  x.font = F(700, 40);
+  x.fillText("lucirme.com/metas", 540, 1832);
+  return c;
+}

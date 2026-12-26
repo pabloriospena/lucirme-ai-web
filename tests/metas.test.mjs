@@ -331,3 +331,25 @@ test("con plan no hay límite de metas y propósitos", async () => {
   await aplicarPagoMetas(db, tx(cobro(ana, "personal")), HOY);
   for (let i = 0; i < 15; i++) assert.equal((await crearItem(db, ana, leer, HOY)).ok, true);
 });
+
+test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () => {
+  const { RITUALES, hayRituales, misRituales, comoVanRituales, tituloRituales, textoRituales, urlAvisoRituales, archivoAvisoRituales } = await import("../src/lib/metas/rituales.ts");
+  assert.equal(hayRituales("2026-12-26"), true);
+  assert.equal(hayRituales("2027-01-05"), true);
+  assert.equal(hayRituales("2027-01-06"), false);
+  assert.equal(RITUALES.length, 14);
+  assert.equal(new Set(RITUALES.map((r) => r.id)).size, RITUALES.length);
+  const lista = misRituales([{ id: "uvas", nombre: "Comer las doce uvas", hecho: true }, { id: "x", nombre: "comer las doce uvas" }, { id: "", nombre: "Sin id" }, { id: "mio-1", nombre: "  Bailar  " }, null]);
+  assert.deepEqual(lista, [{ id: "uvas", nombre: "Comer las doce uvas", hecho: true }, { id: "mio-1", nombre: "Bailar", hecho: false }]);
+  assert.equal(comoVanRituales(lista), "Te falta uno");
+  assert.equal(comoVanRituales(lista.map((r) => ({ ...r, hecho: true }))), "Lista completa");
+  assert.equal(tituloRituales("2026-12-28"), "Tus rituales para el 31");
+  assert.equal(tituloRituales("2026-12-31"), "Hoy es 31. Marca los que vayas haciendo");
+  assert.equal(tituloRituales("2027-01-02"), "Así recibiste el año");
+  assert.match(textoRituales(lista), /^Ya hice 1 de 2 rituales/);
+  assert.match(urlAvisoRituales(lista), /dates=20261231T180000/);
+  const ics = archivoAvisoRituales(lista, "20261226T000000Z");
+  assert.ok(ics.includes("DTSTART:20261231T180000\r\n"));
+  assert.ok(ics.includes("DESCRIPTION:Comer las doce uvas\\, Bailar."));
+  assert.deepEqual(misRituales("x"), []);
+});
