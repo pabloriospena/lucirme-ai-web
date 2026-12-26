@@ -5,10 +5,10 @@
 import CasillaAutorizacion from "../../components/v2/CasillaAutorizacion.astro";
 import ResultadoArriendo from "../../components/v2/ResultadoArriendo.astro";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
-import { verificarPagoServicio, hayCobroServicio, PRECIOS_SERVICIO } from "../../lib/autoservicio/cobro.ts";
+import { verificarPagoServicio, hayCobroServicio, GRATIS_ARRIENDO, PRECIOS_SERVICIO } from "../../lib/autoservicio/cobro.ts";
 import {
-  abrirConPuntos, abrirConSaldo, BORRADORES_POR_DIA, estadoCuenta, generadosHoy, guardarResultado, hayAutoservicio,
-  leerResultado, listarResultados,
+  abrirConPuntos, abrirConSaldo, abrirGratis, BORRADORES_POR_DIA, estadoCuenta, generadosHoy, gratisUsados, guardarResultado,
+  hayAutoservicio, leerResultado, listarResultados,
 } from "../../lib/autoservicio/resultados.ts";
 import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
 import { CANJE_ARRIENDO, PUNTOS_ARRIENDO } from "../../lib/arriendo-canje.ts";
@@ -39,6 +39,17 @@ const yo = persona && hayBase
   ? { id: await usuarioId({ clerkUserId: persona.clerkUserId, email: persona.email }), clerkUserId: persona.clerkUserId }
   : undefined;
 const volverAqui = (c: string) => Astro.redirect(`${RUTA}?c=${encodeURIComponent(c)}`, 303);
+// Con las fechas completas, el contrato se abre solo mientras queden gratis. Si falla, queda el botón en la página.
+const abrirSiQuedanGratis = async (id: string, contrato: Contrato) => {
+  if (!yo || !contrato.inicio || !contrato.meses) return;
+  try {
+    if ((await abrirGratis(sql(), yo.id, SERVICIO, id, GRATIS_ARRIENDO)) === "abierto") {
+      await capturar("arriendo_abierto", yo.id, { con: "gratis" }, persona!.email);
+    }
+  } catch (e) {
+    console.error("[arriendo] No se pudo abrir gratis", e);
+  }
+};
 
 let error = "";
 let pruebaSinCuenta: Contrato | undefined;
@@ -51,13 +62,16 @@ if (Astro.request.method === "POST") {
   if ((await contar(`arriendo:m:${ip}`, 60)) > 8 || (await contar(`arriendo:d:${ip}`, 86400)) > 60) {
     error = "Hiciste muchas solicitudes seguidas. Intenta de nuevo en un rato.";
   } else if (accion === "abrir" && yo) {
-    const conPuntos = datos?.get("con") === "puntos";
-    const r = conPuntos
-      ? await abrirConPuntos(sql(), yo, SERVICIO, c, CANJE_ARRIENDO)
-      : await abrirConSaldo(sql(), yo.id, SERVICIO, c);
-    if (r === "abierto") await capturar("arriendo_abierto", yo.id, { con: conPuntos ? "puntos" : "saldo" }, persona!.email);
+    const medio = String(datos?.get("con") ?? "");
+    const conPuntos = medio === "puntos";
+    const r = medio === "gratis"
+      ? await abrirGratis(sql(), yo.id, SERVICIO, c, GRATIS_ARRIENDO)
+      : conPuntos
+        ? await abrirConPuntos(sql(), yo, SERVICIO, c, CANJE_ARRIENDO)
+        : await abrirConSaldo(sql(), yo.id, SERVICIO, c);
+    if (r === "abierto") await capturar("arriendo_abierto", yo.id, { con: medio === "gratis" ? "gratis" : conPuntos ? "puntos" : "saldo" }, persona!.email);
     if (r === "abierto" || r === "ya-abierto") return volverAqui(c);
-    error = r === "sin-saldo" ? (conPuntos ? "No te alcanzan los puntos." : "No tienes un pago disponible.")
+    error = r === "sin-saldo" ? (conPuntos ? "No te alcanzan los puntos." : medio === "gratis" ? "Ya usaste tus contratos gratis." : "No tienes un pago disponible.")
       : r === "reintentar" ? "No pudimos canjear tus puntos. Intenta de nuevo."
       : "No encontramos ese contrato.";
   } else if (accion === "corregir" && yo) {
@@ -70,6 +84,7 @@ if (Astro.request.method === "POST") {
       // Solo cambia fechas y canon, también antes de pagar.
       await sql()`update servicio_resultados set resultado = ${JSON.stringify(nuevo)}::jsonb, actualizado_at = now()
         where id = ${fila.id} and usuario_id = ${yo.id} and servicio = ${SERVICIO}`;
+      await abrirSiQuedanGratis(fila.id, nuevo);
       return volverAqui(fila.id);
     }
   } else if (accion === "borrar" && yo) {
@@ -95,6 +110,7 @@ if (Astro.request.method === "POST") {
           const id = await guardarResultado(sql(), yo.id, SERVICIO, contrato.direccion || contrato.arrendatarios.join(" y ") || "Contrato", contrato);
           await registrarAutorizacion(persona!.email, "arriendo");
           await capturar("arriendo_leido", yo.id, { archivos: archivos.length }, persona!.email);
+          await abrirSiQuedanGratis(id, contrato);
           return volverAqui(id);
         }
       } catch (e) {
@@ -123,6 +139,7 @@ const cuenta = yo ? await estadoCuenta(sql(), yo.id, SERVICIO) : undefined;
 const puntos = yo ? await CANJE_ARRIENDO.leer(sql(), yo).catch(() => undefined) : undefined;
 const historial = yo ? await listarResultados(sql(), yo.id, SERVICIO) : [];
 const cobro = hayCobroServicio();
+const quedanGratis = yo ? Math.max(0, GRATIS_ARRIENDO - (await gratisUsados(sql(), yo.id, SERVICIO))) : GRATIS_ARRIENDO;
 const puedeCrear = previa || Boolean(persona);
 const entrar = `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(RUTA)}`;
 
@@ -139,7 +156,11 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
     <header class="flex flex-col gap-2">
       <a href="/arriendo-al-dia" class={enlace}>Arriendo al Día</a>
       <h1 class="text-[28px] font-extrabold leading-tight text-v2-texto sm:text-[36px]">Sube tu contrato de arriendo</h1>
-      <p class="text-base leading-6 text-v2-cuerpo">Ves una parte gratis. El resultado completo se abre por {PRECIO} o {PUNTOS} puntos por contrato.</p>
+      <p class="text-base leading-6 text-v2-cuerpo">
+        {!yo ? `Tus primeros ${GRATIS_ARRIENDO} contratos son gratis. Después, cada uno se abre por ${PRECIO} o ${PUNTOS} puntos.`
+          : quedanGratis > 0 ? `Te ${quedanGratis === 1 ? "queda 1 contrato gratis" : `quedan ${quedanGratis} contratos gratis`} de ${GRATIS_ARRIENDO}. Después, cada uno se abre por ${PRECIO} o ${PUNTOS} puntos.`
+          : `Ya usaste tus ${GRATIS_ARRIENDO} contratos gratis. De cada contrato nuevo ves una parte, y completo se abre por ${PRECIO} o ${PUNTOS} puntos.`}
+      </p>
     </header>
 
     {error && <p class="rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert">{error}</p>}
@@ -173,7 +194,14 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
           </form>
         </details>
 
-        {!fila.desbloqueado_por && completo && (
+        {!fila.desbloqueado_por && completo && quedanGratis > 0 && (
+          <form method="post">
+            <input type="hidden" name="accion" value="abrir" />
+            <input type="hidden" name="c" value={fila.id} />
+            <button type="submit" name="con" value="gratis" class={primario}>Abrir gratis</button>
+          </form>
+        )}
+        {!fila.desbloqueado_por && completo && quedanGratis === 0 && (
           <div class="flex flex-wrap items-center gap-3">
             {cuenta && cuenta.creditos > 0 ? (
               <form method="post">
@@ -192,7 +220,7 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
             {!cobro && !(cuenta && cuenta.creditos > 0) && !puntos?.alcanza && <p class="text-sm text-v2-cuerpo">El pago en pesos no está disponible en este momento.</p>}
           </div>
         )}
-        {!fila.desbloqueado_por && puntos && !puntos.alcanza && <p class="text-sm leading-5 text-v2-cuerpo">Para pagar con puntos te faltan {puntos.faltan.toLocaleString("es-CO", { useGrouping: "always" })}. {condicionInvitados(PUNTOS_ARRIENDO)} <a href="/v2/mi-cuenta#t-invitaciones" class={enlace}>Invitar para sumar puntos</a></p>}
+        {!fila.desbloqueado_por && quedanGratis === 0 && puntos && !puntos.alcanza && <p class="text-sm leading-5 text-v2-cuerpo">Para pagar con puntos te faltan {puntos.faltan.toLocaleString("es-CO", { useGrouping: "always" })}. {condicionInvitados(PUNTOS_ARRIENDO)} <a href="/v2/mi-cuenta#t-invitaciones" class={enlace}>Invitar para sumar puntos</a></p>}
 
         <div class="flex flex-wrap items-center gap-4">
           <a href={RUTA} class={enlace}>Subir otro contrato</a>
@@ -287,7 +315,7 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
       form.submit();
     });
     document.querySelector("[data-borrar]")?.addEventListener("submit", (e) => {
-      if (!confirm("Se borran el contrato leído y sus fechas. Si ya lo abriste, el pago no vuelve. ¿Borrar?")) e.preventDefault();
+      if (!confirm("Se borran el contrato leído y sus fechas. Si ya lo abriste, no recuperas el pago ni el contrato gratis. ¿Borrar?")) e.preventDefault();
     });
     // Al volver con el botón de atrás, el navegador puede dejar el botón desactivado.
     addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });

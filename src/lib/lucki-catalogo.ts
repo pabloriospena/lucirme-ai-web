@@ -15,7 +15,7 @@ import { claseAbierta } from "../data/clase-abierta.ts";
 import { HORARIO_PREMIUM, primeraSesionPremium } from "../data/sesion-premium.ts";
 import { PRECIO_PREMIUM } from "./premium.ts";
 import { formato, PRECIO_PLAN } from "./pagos-teams.ts";
-import { PRECIOS_SERVICIO } from "./autoservicio/cobro.ts";
+import { GRATIS_ARRIENDO, PRECIOS_SERVICIO } from "./autoservicio/cobro.ts";
 import { POR_MES_PLAN } from "./autoservicio/resultados.ts";
 import { PUNTOS_COMPARATIVO } from "./comparador-canje.ts";
 import { PUNTOS_PROPUESTA } from "./propuesta-canje.ts";
@@ -178,7 +178,7 @@ export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
       resumen: "Subes el contrato de arriendo de vivienda que ya firmaste y recibes la fecha límite para avisar, el reajuste del canon, las cláusulas por revisar y la carta.",
       claves: "arriendo arrendar contrato canon inquilino arrendamiento",
       acceso: "gratis-parte",
-      precio: `${pesos(PRECIOS_SERVICIO.arriendo.uno!)} por contrato o ${puntos(PUNTOS_ARRIENDO)}`,
+      precio: `Los primeros ${GRATIS_ARRIENDO} contratos de cada cuenta son gratis. Después, ${pesos(PRECIOS_SERVICIO.arriendo.uno!)} por contrato o ${puntos(PUNTOS_ARRIENDO)}`,
     },
     {
       id: "producto:comparopoliza",
