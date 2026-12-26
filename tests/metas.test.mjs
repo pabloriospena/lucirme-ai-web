@@ -419,3 +419,9 @@ test("un regalo pagado en dólares deja un código para quien paga, sin darle el
   await aplicarPagoPolarMetas(db, { ...pago, tipo: "revertida" });
   assert.equal((await leerEstado(db, beto, HOY)).plan, null);
 });
+
+test("la compra confirmada lleva plan, proveedor, moneda y valor de lista", async () => {
+  const { datosPagoMetas } = await import("../src/lib/metas/medir.ts");
+  assert.deepEqual(datosPagoMetas("pareja", false, "wompi"), { plan: "pareja", regalo: false, proveedor: "wompi", moneda: "COP", valor: 44900 });
+  assert.deepEqual(datosPagoMetas("familia", true, "polar"), { plan: "familia", regalo: true, proveedor: "polar", moneda: "USD", valor: 19 });
+});
