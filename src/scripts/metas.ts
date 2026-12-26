@@ -6,7 +6,7 @@ import {
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, puedeCrear, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
   textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
-import { EL_31, MAX_RITUALES, RITUALES, comoVanRituales, hayRituales, hechos, misRituales, type MiRitual } from "../lib/metas/rituales.ts";
+import { EL_31, MAX_RITUALES, RITUALES, archivoAvisoRituales, comoVanRituales, hayRituales, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
 import { diploma, historia, historiaRituales, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
 
 const CLAVE = "lucirme-metas";
@@ -570,9 +570,12 @@ const guardarRituales = () => {
 };
 const salirDeRituales = () => { eligiendo = null; if (S.items.length) ir("inicio"); else ir("nueva"); };
 
+const enCatalogo = (id: string) => RITUALES.find((r) => r.id === id);
+const textoDeRitual = (r: { nombre: string }, c: Ritual | undefined, hecho = false) =>
+  h("span", null, h("b", null, r.nombre), c ? h("small", null, c.para) : null, c?.cuidado && !hecho ? h("small", { class: "cuidado" }, c.cuidado) : null);
+
 function elegirRituales(): Hijo[] {
   const e = (eligiendo ??= R.map((r) => ({ ...r })));
-  const marcado = (id: string) => e.some((r) => r.id === id);
   const alternar = (id: string, nombre: string) => {
     const n = e.findIndex((r) => r.id === id);
     if (n >= 0) e.splice(n, 1);
@@ -580,17 +583,17 @@ function elegirRituales(): Hijo[] {
     else e.push({ id, nombre, hecho: false });
     pintar();
   };
-  const opcion = (id: string, nombre: string, para: string) => h("button", { type: "button", class: "opt", "aria-pressed": String(marcado(id)), onclick: () => alternar(id, nombre) },
-    h("span", { class: "swatch", style: "--c:#EA580C" }), h("span", null, h("b", null, nombre), h("small", null, para)));
-  const otro = h("input", { type: "text", id: "otro-ritual", maxlength: "40", placeholder: "Cambiar las sábanas" }) as HTMLInputElement;
+  const opcion = (id: string, nombre: string) => h("button", { type: "button", class: "opt", "aria-pressed": String(e.some((r) => r.id === id)), onclick: () => alternar(id, nombre) },
+    h("span", { class: "swatch", style: "--c:#EA580C" }), textoDeRitual({ nombre }, enCatalogo(id)));
+  const otro = h("input", { type: "text", id: "otro-ritual", maxlength: "40", placeholder: "Escribe tu ritual" }) as HTMLInputElement;
   const agregar = () => {
     const nombre = otro.value.trim();
     if (nombre.length < 2) return otro.focus();
-    if (e.some((r) => r.nombre.toLowerCase() === nombre.toLowerCase())) return toast("Ese ya está en tu lista.");
+    if ([...e, ...RITUALES].some((r) => r.nombre.toLowerCase() === nombre.toLowerCase())) return toast("Ese ya está en la lista.");
     alternar(`mio-${azar()}`, nombre);
   };
   otro.addEventListener("keydown", (ev) => { if ((ev as KeyboardEvent).key === "Enter") agregar(); });
-  const seguir = btn(e.length ? `Guardar mis ${e.length === 1 ? "rituales" : `${e.length} rituales`}` : "Guardar", () => {
+  const seguir = btn(e.length ? `Armar mi lista con ${e.length}` : "Elige al menos uno", () => {
     R = misRituales(e);
     eligiendo = null;
     guardarRituales();
@@ -600,41 +603,56 @@ function elegirRituales(): Hijo[] {
   seguir.disabled = !e.length;
   return [
     link("Volver", () => (R.length ? (eligiendo = null, pintar()) : salirDeRituales())),
-    h("h1", null, "¿Qué rituales vas a hacer?"),
-    h("p", null, "Marca los que quieras para este fin de año y suma los tuyos."),
+    h("h1", null, "¿Qué rituales vas a hacer este fin de año?"),
+    h("p", null, "Marca los que quieras y añade los tuyos. Esta sección está disponible hasta el 5 de enero."),
     h("div", { class: "stack" },
-      RITUALES.map((r) => opcion(r.id, r.nombre, r.para)),
-      e.filter((r) => !RITUALES.some((x) => x.id === r.id)).map((r) => opcion(r.id, r.nombre, "Tuyo"))),
-    h("label", { class: "campo", for: "otro-ritual" }, "Agregar otro"),
+      RITUALES.map((r) => opcion(r.id, r.nombre)),
+      e.filter((r) => !enCatalogo(r.id)).map((r) => opcion(r.id, r.nombre))),
+    h("label", { class: "campo", for: "otro-ritual" }, "Añade uno tuyo"),
     otro,
-    h("div", { style: "margin-top:12px" }, btn("Agregar", agregar, "small")),
+    h("div", { style: "margin-top:12px" }, btn("Añadir", agregar, "small")),
     h("div", { class: "seguir" }, seguir),
   ];
 }
 
 function compartirRituales() {
   hoja(
-    h("h2", { style: "margin-top:0" }, "Súbelo a tu estado"),
-    panelCompartir(() => historiaRituales(R, S.nombre.trim()), "mis-rituales.png", "Imagen de mis rituales de fin de año",
-      `Mis rituales de fin de año. Llevo ${hechos(R)} de ${R.length}. Arma los tuyos.`, "rituales"),
+    h("h2", { style: "margin-top:0" }, "Compartir en mi estado"),
+    panelCompartir(() => historiaRituales(R), "mis-rituales.png", "Imagen de mis rituales de fin de año", textoRituales(R), "rituales"),
     h("div", { style: "margin-top:10px" }, btn("Cerrar", cerrarHoja)));
+}
+
+/** El aviso del 31, en el calendario de la persona. */
+function avisoRituales() {
+  hoja(
+    h("h2", { style: "margin-top:0" }, "Recordármelo el 31"),
+    h("p", null, "Tu calendario te avisa el 31 de diciembre a las 6 de la tarde con tu lista."),
+    h("div", { class: "stack" },
+      enlace("Agregar a Google Calendar", urlAvisoRituales(R), "btn main", true),
+      btn("Archivo para iPhone u Outlook", () => descargar("rituales-31-diciembre.ics",
+        new Blob([archivoAvisoRituales(R, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""))], { type: "text/calendar" }))),
+      btn("Cerrar", cerrarHoja)));
 }
 
 function rituales(): Hijo[] {
   if (!R.length || eligiendo) return elegirRituales();
+  const n = hechos(R);
   return [
     link("Volver", salirDeRituales),
-    h("h1", null, "Mis rituales de fin de año"),
-    h("p", { role: "status" }, comoVanRituales(R, hoy())),
+    h("h1", null, tituloRituales(hoy())),
+    tarjeta("deep", null, h("div", { class: "row between" },
+      h("div", null, h("h3", { role: "status" }, comoVanRituales(R)), h("p", { style: "margin:0;font-size:14px" }, "Disponible hasta el 5 de enero.")),
+      anillo(n / R.length, 96, "#FBBF24", String(n), `de ${R.length}`, "rgba(255,255,255,.18)"))),
     h("div", { class: "stack" }, R.map((r) => h("button", { type: "button", class: "opt ritual", style: "--c:#0F766E", "aria-pressed": String(r.hecho), onclick: () => {
       r.hecho = !r.hecho;
       guardarRituales();
       pintar();
-    } }, h("b", null, r.nombre), h("span", { class: "mark" }, chulo())))),
+    } }, textoDeRitual(r, enCatalogo(r.id), r.hecho), h("span", { class: "mark" }, chulo())))),
     h("div", { class: "stack", style: "margin-top:20px" },
       btn("Compartir en mi estado", compartirRituales, "main"),
+      hoy() <= EL_31 ? btn("Recordármelo el 31", avisoRituales) : null,
       btn("Cambiar mi lista", () => { eligiendo = R.map((r) => ({ ...r })); pintar(); })),
-    h("p", { class: "muted", style: "text-align:center" }, "Se guarda en este navegador. Esta sección está hasta el 5 de enero."),
+    h("p", { class: "muted", style: "text-align:center" }, "Tu lista se guarda en este navegador."),
   ];
 }
 
@@ -643,7 +661,7 @@ const entradaRituales = () => (hayRituales(hoy())
   ? h("button", { type: "button", class: "opt", style: "margin-bottom:12px", onclick: () => ir("rituales") },
       h("span", { class: "swatch", style: "--c:#EA580C" }),
       h("span", null, h("b", null, "Rituales de fin de año"),
-        h("small", null, !R.length ? "Elige los tuyos y márcalos" : hoy() >= EL_31 ? `Hiciste ${hechos(R)} de ${R.length}` : `Llevas ${hechos(R)} de ${R.length}`)))
+        h("small", null, R.length ? `${hechos(R)} de ${R.length} hechos` : "Arma tu lista para el 31")))
   : null);
 
 // ---------- calendario ----------
