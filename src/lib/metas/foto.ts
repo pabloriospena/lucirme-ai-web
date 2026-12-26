@@ -73,31 +73,68 @@ const comoJson = (t: unknown) => {
   }
 };
 
-/** Devuelve lo leído, una lista vacía si no hay metas en la foto, o null si la IA no respondió. */
-export const leerFoto = async (bytes: Uint8Array, mime: string, pedir: typeof fetch = fetch): Promise<Leido[] | null> => {
-  const modelos = [env("GEMINI_MODELO") || "gemini-flash-latest", "gemini-flash-lite-latest"];
-  // La función de la web se corta a los 60 segundos.
-  const fin = Date.now() + 50_000;
-  for (const modelo of modelos) {
-    const queda = fin - Date.now();
-    if (queda < 8_000) break;
-    try {
-      const r = await pedir(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
-        signal: AbortSignal.timeout(Math.min(queda, 35_000)),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
-          contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: Buffer.from(bytes).toString("base64") } }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0 },
-        }),
-      });
-      if (!r.ok) { console.warn("Gemini en metas", modelo, r.status); continue; }
-      const leido = comoJson((await r.json()).candidates?.[0]?.content?.parts?.[0]?.text);
-      if (leido) return normalizar(leido);
-    } catch (e) {
-      console.warn("Gemini en metas", modelo, e);
-    }
+// La función de la web se corta a los 60 segundos.
+const PLAZO = 48_000;
+// Si el primer modelo no ha respondido a este tiempo, se le pide lo mismo al segundo y gana el que llegue antes.
+const RESPALDO = 12_000;
+
+/** Corre a y, si tarda o falla, también b. Devuelve la primera respuesta buena. */
+const conRespaldo = async <T>(a: () => Promise<T>, b: () => Promise<T>, espera: number): Promise<T> => {
+  let soltar!: () => void;
+  const turno = new Promise<void>((ok) => { soltar = ok; });
+  const reloj = setTimeout(soltar, espera);
+  let listo = false;
+  const primero = a().catch((e) => { soltar(); throw e; });
+  const segundo = turno.then(() => (listo ? Promise.reject(new Error("no hizo falta")) : b()));
+  try {
+    return await Promise.any([primero, segundo]);
+  } finally {
+    listo = true;
+    clearTimeout(reloj);
+    soltar();
   }
-  return null;
+};
+
+/** Devuelve lo leído, una lista vacía si no hay metas en la foto, o null si la IA no respondió. */
+export const leerFoto = async (bytes: Uint8Array, mime: string, pedir: typeof fetch = fetch, respaldoEn = RESPALDO): Promise<Leido[] | null> => {
+  const data = Buffer.from(bytes).toString("base64");
+  const inicio = Date.now();
+  const sobra = new AbortController();
+  const corte = AbortSignal.any([sobra.signal, AbortSignal.timeout(PLAZO)]);
+  const con = (modelo: string, pensarPoco: boolean) => async (): Promise<Leido[]> => {
+    try {
+      // Sin temperatura: en los modelos Gemini 3, bajarla puede dejarlos dando vueltas sin responder.
+      // Pensar poco acorta mucho la espera. Si el modelo no acepta ese ajuste, se le pide sin él.
+      for (const ajuste of pensarPoco ? [{ thinkingConfig: { thinkingLevel: "low" } }, {}] : [{}]) {
+        const r = await pedir(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": env("GEMINI_API_KEY") },
+          signal: corte,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
+            contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data } }] }],
+            generationConfig: { responseMimeType: "application/json", maxOutputTokens: 8192, ...ajuste },
+          }),
+        });
+        if (r.status === 400 && "thinkingConfig" in ajuste) continue;
+        if (!r.ok) throw new Error(`respuesta ${r.status}`);
+        const partes: { text?: string; thought?: boolean }[] = (await r.json()).candidates?.[0]?.content?.parts ?? [];
+        const leido = comoJson(partes.filter((p) => !p.thought).map((p) => p.text ?? "").join(""));
+        if (!leido) throw new Error("respuesta sin la forma pedida");
+        console.log("Gemini en metas", modelo, `${Date.now() - inicio} ms`);
+        return normalizar(leido);
+      }
+      throw new Error("sin respuesta");
+    } catch (e) {
+      if (!sobra.signal.aborted) console.warn("Gemini en metas", modelo, `${Date.now() - inicio} ms`, e);
+      throw e;
+    }
+  };
+  try {
+    return await conRespaldo(con(env("GEMINI_MODELO") || "gemini-flash-latest", true), con("gemini-flash-lite-latest", false), respaldoEn);
+  } catch {
+    return null;
+  } finally {
+    sobra.abort();
+  }
 };
