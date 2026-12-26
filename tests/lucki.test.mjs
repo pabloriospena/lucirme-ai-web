@@ -107,7 +107,7 @@ test("al preguntar por los laboratorios separa los que tienen parte gratis de lo
   assert.equal(esPreguntaDeLaboratorios("¿Hay un laboratorio de presentaciones?"), false);
   const r = respuestaLaboratorios(catalogo);
   assert.match(r, /Con parte gratis hay 7/);
-  assert.match(r, /De Premium hay 46/);
+  assert.match(r, /De Premium hay 64/);
   assert.match(r, /\?$/);
 });
 

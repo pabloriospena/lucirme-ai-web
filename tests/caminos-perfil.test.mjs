@@ -1,4 +1,4 @@
-// La ruta según el perfil usa los 45 caminos y los nuevos guardan avance (24 dic 2026).
+// La ruta según el perfil usa los 63 caminos y los nuevos guardan avance (24 dic 2026).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pasoGratisNuevo, todosLosCaminos } from "../src/data/caminos-45.ts";
@@ -15,8 +15,8 @@ const perfiles = () => {
     [undefined, ...IAS.map((i) => i.clave)].flatMap((ia) => eleccion.map((t) => ({ segmento, ia, temas: t }))));
 };
 
-test("son 45 y cada uno tiene tema o es para todos", () => {
-  assert.equal(slugs().length, 45);
+test("son 63 y cada uno tiene tema o es para todos", () => {
+  assert.equal(slugs().length, 63);
   assert.equal(TEMAS_RUTA.length, Object.keys(CAMINOS_POR_TEMA).length);
   assert.deepEqual([...new Set([...Object.values(CAMINOS_POR_TEMA).flat(), ...PARA_TODOS])].sort(), slugs().sort());
 });
@@ -31,7 +31,7 @@ test("cualquier respuesta da una ruta de 1 o 2 caminos, con pasos gratis", () =>
   }
 });
 
-test("los 45 salen en la ruta, en lo que sigue o en lo de todos", () => {
+test("los 63 salen en la ruta, en lo que sigue o en lo de todos", () => {
   const vistos = new Set(PARA_TODOS);
   for (const r of perfiles()) [...caminosDeRuta(r), ...siguientesDeRuta(r)].forEach((s) => vistos.add(s));
   assert.deepEqual([...vistos].sort(), slugs().sort());
@@ -53,7 +53,7 @@ test("siempre hay algo que sigue y nunca es el mismo camino", () => {
 
 test("solo los pasos gratis de un camino nuevo guardan avance", () => {
   const nuevos = todosLosCaminos().slice(8);
-  assert.equal(nuevos.length, 37);
+  assert.equal(nuevos.length, 55);
   for (const c of nuevos) {
     assert.ok(c.sinBloqueo, c.slug);
     for (const p of c.pasos) assert.equal(Boolean(pasoGratisNuevo(p.slug)), pasosGratis(c).includes(p) || !p.soloPremium, p.slug);
