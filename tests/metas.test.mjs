@@ -1,6 +1,7 @@
 // Metas y propósitos: cuentas de avance, límites, pagos por Wompi, códigos y lo compartido. Contra PGlite.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { PLANES, TIPOS } from "../src/lib/metas/catalogo.ts";
@@ -479,7 +480,7 @@ test("puntos en Metas: 250 cuando el invitado paga, y el plan Personal con la mi
   assert.equal(t.amount_in_cents, 1_495_000);
   assert.deepEqual([r.estado, r.mitad, r.plan], ["aplicado", true, "personal"]);
   assert.equal((await leerSaldo(db, "c_ana")).total, 50, "si se habían devuelto, se vuelven a gastar");
-  await db`update canjes set created_at = now() - interval '2 hours' where usuario_id = ${ana.id}`;
+  await db`update canjes set created_at = now() - interval '3 hours' where usuario_id = ${ana.id}`;
   await leerPuntosMetas(db, ana);
   assert.equal((await leerSaldo(db, "c_ana")).total, 50, "lo pagado no se devuelve solo");
   assert.equal(await canjearPersonal(db, ana, HOY), "ya-tienes");
@@ -498,7 +499,7 @@ test("puntos en Metas: 250 cuando el invitado paga, y el plan Personal con la mi
   assert.equal((await leerSaldo(db, "c_eva")).total, 0);
 });
 
-test("un pago a medias sin usar se devuelve después de una hora", async () => {
+test("el enlace del pago a medias vence en una hora y lo apartado vuelve a las dos", async () => {
   const { db, usuario } = await base();
   const { leerSaldo } = await import("../src/lib/puntos.ts");
   const { apartarMitad, leerPuntosMetas } = await import("../src/lib/metas/puntos.ts");
@@ -511,7 +512,40 @@ test("un pago a medias sin usar se devuelve después de una hora", async () => {
   assert.equal(await apartarMitad(db, ana, "dddddddd", HOY), "listo");
   await leerPuntosMetas(db, ana);
   assert.equal((await leerSaldo(db, "c_ana")).total, 50);
-  await db`update canjes set created_at = now() - interval '2 hours' where usuario_id = ${ana.id}`;
+  await db`update canjes set created_at = now() - interval '90 minutes' where usuario_id = ${ana.id}`;
+  await leerPuntosMetas(db, ana);
+  assert.equal((await leerSaldo(db, "c_ana")).total, 50, "todavía apartados");
+  await db`update canjes set created_at = now() - interval '3 hours' where usuario_id = ${ana.id}`;
   await leerPuntosMetas(db, ana);
   assert.equal((await leerSaldo(db, "c_ana")).total, 500);
+
+  // El enlace lleva vencimiento firmado. Un plan completo no.
+  const datos = { plan: "personal", regalo: false, usuarioId: ana.id, email: "a@b.co", volver: "https://x.test/" };
+  const u = new URL(urlCobroMetas({ ...datos, mitad: "eeeeeeee" }));
+  const vence = u.searchParams.get("expiration-time");
+  const minutos = (Date.parse(vence) - Date.now()) / 60_000;
+  assert.ok(minutos > 59 && minutos <= 60, String(minutos));
+  const firma = createHash("sha256").update(`${u.searchParams.get("reference")}1495000COP${vence}secreto`).digest("hex");
+  assert.equal(u.searchParams.get("signature:integrity"), firma);
+  assert.equal(new URL(urlCobroMetas(datos)).searchParams.has("expiration-time"), false);
+});
+
+test("dos intentos de pago a medias gastan los puntos una sola vez, y el pago abierto no se libera para el canje completo", async () => {
+  const { db, usuario } = await base();
+  const { leerSaldo } = await import("../src/lib/puntos.ts");
+  const { apartarMitad, canjearPersonal, leerPuntosMetas } = await import("../src/lib/metas/puntos.ts");
+  const ana = { id: await usuario("ana"), clerkUserId: "c_ana" };
+  for (const n of ["b1", "b2", "b3", "b4"]) {
+    const id = await usuario(n);
+    await db`insert into referidos (aliado_id, referido_id) values (${ana.id}, ${id})`;
+    await db`insert into metas_pases (transaccion, comprador_id, plan, centavos, codigo) values (${"t" + n}, ${id}, 'personal', 2990000, ${"M27 " + n})`;
+  }
+  const url = urlCobroMetas({ plan: "personal", regalo: false, usuarioId: ana.id, email: "a@b.co", volver: "https://x.test/", mitad: "11111111" });
+  assert.equal(await apartarMitad(db, ana, "11111111", HOY), "listo");
+  assert.equal(await canjearPersonal(db, ana, HOY), "apartados", "con 1000 y 450 apartados no alcanza para 900");
+  assert.equal(await apartarMitad(db, ana, "22222222", HOY), "listo");
+  assert.equal((await aplicarPagoMetas(db, tx(url))).estado, "aplicado");
+  await db`update canjes set created_at = now() - interval '3 hours' where usuario_id = ${ana.id}`;
+  await leerPuntosMetas(db, ana);
+  assert.equal((await leerSaldo(db, "c_ana")).total, 550);
 });

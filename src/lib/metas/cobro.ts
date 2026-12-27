@@ -3,7 +3,7 @@
 // qué abre el pago, y se aplica con el aviso de Wompi y también al volver del checkout.
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "../cuenta-datos.ts";
-import { CON_PUNTOS, PLANES, esPlan, slugMitad, type ClavePlan } from "./catalogo.ts";
+import { CON_PUNTOS, PLANES, VENCE_MITAD_MS, esPlan, slugMitad, slugMitadPagada, type ClavePlan } from "./catalogo.ts";
 import { entrarAlPase } from "./datos.ts";
 
 const env = (n: string) => (process.env[n] || "").trim();
@@ -23,13 +23,16 @@ export const urlCobroMetas = (p: { plan: string; regalo: boolean; usuarioId: str
   const referencia = `mt_${p.plan}_${clase}_${p.usuarioId.replaceAll("-", "")}_${p.mitad ?? nuevoSello()}`;
   if (!REFERENCIA.test(referencia)) return null;
   const monto = String(p.mitad ? CON_PUNTOS.centavosMitad : PLANES[p.plan].centavos);
-  const firma = createHash("sha256").update(`${referencia}${monto}COP${env("WOMPI_SECRETO_INTEGRIDAD")}`).digest("hex");
+  // El de la mitad vence, para que no se pague tarde con los puntos ya devueltos. La fecha entra en la firma.
+  const vence = p.mitad ? new Date(Date.now() + VENCE_MITAD_MS).toISOString() : "";
+  const firma = createHash("sha256").update(`${referencia}${monto}COP${vence}${env("WOMPI_SECRETO_INTEGRIDAD")}`).digest("hex");
   const u = new URL("https://checkout.wompi.co/p/");
   u.searchParams.set("public-key", env("WOMPI_LLAVE_PUBLICA"));
   u.searchParams.set("currency", "COP");
   u.searchParams.set("amount-in-cents", monto);
   u.searchParams.set("reference", referencia);
   u.searchParams.set("signature:integrity", firma);
+  if (vence) u.searchParams.set("expiration-time", vence);
   u.searchParams.set("redirect-url", p.volver);
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) u.searchParams.set("customer-data:email", p.email);
   return u.href;
@@ -65,7 +68,8 @@ export const aplicarPagoMetas = async (db: Db, t: any): Promise<PagoMetas> => {
 
   if (t?.status === "VOIDED") {
     await db`update metas_pases set estado = 'revertida' where transaccion = ${transaccion}`;
-    if (mitad) await db`update canjes set revocado_at = now() where usuario_id = ${usuarioId} and contenido_slug = ${slugMitad(usuarioId, m[4])}`;
+    if (mitad) await db`update canjes set revocado_at = now() where usuario_id = ${usuarioId}
+      and contenido_slug in (${slugMitad(usuarioId, m[4])}, ${slugMitadPagada(usuarioId, m[4])})`;
     return { estado: "revertido", ...base };
   }
   if (t?.status !== "APPROVED") return { estado: "sin-aprobar", ...base };
@@ -74,8 +78,13 @@ export const aplicarPagoMetas = async (db: Db, t: any): Promise<PagoMetas> => {
 
   const correo = String(t?.customer_email ?? "").trim().toLowerCase();
   const nuevo = await abrirPase(db, { transaccion, usuarioId, correo, plan, centavos, regalo });
-  // Si los puntos apartados ya se habían devuelto por demora, se vuelven a gastar.
-  if (mitad && nuevo) await db`update canjes set revocado_at = null where usuario_id = ${usuarioId} and contenido_slug = ${slugMitad(usuarioId, m[4])}`;
+  // Los puntos apartados quedan gastados. Si ya se habían devuelto, se vuelven a gastar.
+  if (mitad && nuevo) {
+    const pagado = slugMitadPagada(usuarioId, m[4]);
+    await db`insert into contenidos (slug, tipo) values (${pagado}, 'herramienta') on conflict (slug) do nothing`;
+    await db`update canjes set revocado_at = null, contenido_slug = ${pagado}
+      where usuario_id = ${usuarioId} and contenido_slug = ${slugMitad(usuarioId, m[4])}`;
+  }
   return { estado: nuevo ? "aplicado" : "repetido", ...base };
 };
 
