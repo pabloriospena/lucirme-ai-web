@@ -440,7 +440,8 @@ test("cada ritual del catálogo tiene receta, sin signos que la web no usa", asy
 
 test("puntos en Metas: 250 cuando el invitado paga, y el plan Personal con la mitad o todo en puntos", async () => {
   const { db, usuario } = await base();
-  const { leerSaldo } = await import("../src/lib/puntos.ts");
+  const { leerSaldo, minimoInvitacion } = await import("../src/lib/puntos.ts");
+  assert.deepEqual([minimoInvitacion(450), minimoInvitacion(900)], [200, 300], "lo que dicen los Términos y la tarjeta");
   const { apartarMitad, canjearPersonal, leerPuntosMetas } = await import("../src/lib/metas/puntos.ts");
   const persona = async (n) => ({ id: await usuario(n), clerkUserId: "c_" + n });
   const ana = await persona("ana");

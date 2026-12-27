@@ -110,6 +110,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
 
   // Pagar con puntos. Va por aquí y no por un enlace para que otra web no pueda gastarlos.
   if (accion === "puntos") {
+    if (c.modo !== "mitad" && c.modo !== "completo") return json({ error: "Revisa los datos." }, 400);
     if (c.acepta !== true) return json({ error: "Marca la casilla para pagar." }, 400);
     if (hoy > HASTA) return json({ error: "Los planes del año ya cerraron." }, 400);
     const origen = new URL(request.url).origin;

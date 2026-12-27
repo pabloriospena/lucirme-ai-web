@@ -1089,6 +1089,7 @@ function conPuntos(acepto: () => boolean, pedirCasilla: () => void, medirMitad: 
     h("div", { class: "stack" },
       opcion(`Pagar ${(CON_PUNTOS.centavosMitad / 100).toLocaleString("es-CO")} COP y ${CON_PUNTOS.mitad} puntos`, P.faltanMitad, "mitad"),
       opcion(`Usar ${CON_PUNTOS.completo} puntos`, P.faltanCompleto, "completo")),
+    h("p", { class: "muted", style: "margin:10px 0 0" }, "Al menos 200 puntos deben salir de invitar para pagar la mitad, y 300 para cubrirlo todo."),
     P.faltanCompleto ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Te faltan ${P.faltanMitad || P.faltanCompleto} puntos para ${P.faltanMitad ? "pagar la mitad" : "cubrirlo todo"}.`) : null);
 }
 
