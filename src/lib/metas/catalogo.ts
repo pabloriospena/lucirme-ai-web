@@ -78,6 +78,12 @@ export const PLANES = {
   familia: { nombre: "Familia", centavos: 6_990_000, usd: 19, asientos: 5, linea: "Hasta cinco personas, con metas y propósitos de la casa." },
 } as const;
 export type ClavePlan = keyof typeof PLANES;
+
+// Propuesta del 27 dic 2026, cifras sin confirmar por Pablo. Solo el plan Personal se paga con puntos.
+export const PUNTOS_INVITADO_PAGA = 250;
+export const CON_PUNTOS = { mitad: 450, completo: 900, centavosMitad: 1_495_000 } as const;
+/** El nombre en la tabla canjes de los puntos de un pago a medias. `sello` es el final de la referencia. */
+export const slugMitad = (usuarioId: string, sello: string) => `metas-mitad-${usuarioId}-${sello}`;
 export const esPlan = (p: unknown): p is ClavePlan => typeof p === "string" && Object.hasOwn(PLANES, p);
 export const precio = (p: ClavePlan) => `${(PLANES[p].centavos / 100).toLocaleString("es-CO")} COP`;
 export const precioUsd = (p: ClavePlan) => `${PLANES[p].usd} USD`;

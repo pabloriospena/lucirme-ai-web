@@ -9,6 +9,7 @@ import { extrasDe } from "../data/caminos-pago.ts";
 import { ARCHIVOS_PAGO, archivoListo } from "./pagos/archivos-pago.ts";
 import type { Db } from "./cuenta-datos.ts";
 import { revisarPersona } from "./atipicos.ts";
+import { PUNTOS_INVITADO_PAGA } from "./metas/catalogo.ts";
 
 export const PUNTOS_POR_INVITADO = 100;
 export const PUNTOS_POR_USD = 100;
@@ -112,7 +113,7 @@ export const hayPremiumConPuntos = async (db: Db) =>
 /** Saldo sin recortar a cero: sirve para saber si una revocación dejó canjes sin respaldo. */
 export const saldoCrudo = async (db: Db, clerkUserId: string) => {
   const conRedes = await hayPuntosRedes(db);
-  const [inv, apr, redes, gas, congelados, premium, pruebas, gastoPruebas] = await Promise.all([
+  const [inv, apr, redes, gas, congelados, premium, pruebas, gastoPruebas, pagan] = await Promise.all([
     // Una invitación cuenta cuando la persona creó su cuenta y hizo su primer paso (Pablo, 9 dic 2026).
     conRedes
       ? db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id
@@ -157,12 +158,21 @@ export const saldoCrudo = async (db: Db, clerkUserId: string) => {
                         where u.clerk_user_id = ${clerkUserId} and c.revocado_at is null), 0)
             + coalesce((select sum(p.puntos_pruebas) from premium_pagos p join usuarios u on u.id = p.usuario_id
                         where u.clerk_user_id = ${clerkUserId} and p.revocado_at is null), 0))::int as n`),
+    // Invitados que pagaron un plan de Metas con plata, una sola vez por persona.
+    hayTabla(db, "metas_pases").then((hay) => !hay ? [] : conRedes
+      ? db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id
+           where u.clerk_user_id = ${clerkUserId}
+             and exists (select 1 from metas_pases p where p.comprador_id = r.referido_id and p.estado = 'aprobada' and p.centavos > 0)
+             and not exists (select 1 from puntos_congelados c where c.origen = 'invitacion' and c.referencia = r.referido_id and c.estado <> 'liberado')`
+      : db`select count(*)::int as n from referidos r join usuarios u on u.id = r.aliado_id
+           where u.clerk_user_id = ${clerkUserId}
+             and exists (select 1 from metas_pases p where p.comprador_id = r.referido_id and p.estado = 'aprobada' and p.centavos > 0)`),
   ]);
   const invitados = (inv[0]?.n as number) ?? 0;
   const gasto = (k: "invitacion" | "aprendizaje" | "redes") => ((gas[0]?.[k] as number) ?? 0) + ((premium[0]?.[k] as number) ?? 0);
   return {
     invitados,
-    invitacion: invitados * PUNTOS_POR_INVITADO - gasto("invitacion"),
+    invitacion: invitados * PUNTOS_POR_INVITADO + ((pagan[0]?.n as number) ?? 0) * PUNTOS_INVITADO_PAGA - gasto("invitacion"),
     pruebas: ((pruebas[0]?.cuentan as number) ?? 0) - ((gastoPruebas[0]?.n as number) ?? 0),
     aprendizaje: ((apr[0]?.n as number) ?? 0) - gasto("aprendizaje"),
     redes: ((redes[0]?.n as number) ?? 0) - gasto("redes"),

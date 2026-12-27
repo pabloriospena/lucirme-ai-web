@@ -5,7 +5,10 @@ import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { contar } from "../../../lib/limite.ts";
 import { capturar } from "../../../lib/medicion.ts";
-import { tipoDe } from "../../../lib/metas/catalogo.ts";
+import { codigoDe } from "../../../lib/invitaciones.ts";
+import { HASTA, tipoDe } from "../../../lib/metas/catalogo.ts";
+import { nuevoSello, urlCobroMetas } from "../../../lib/metas/cobro.ts";
+import { apartarMitad, canjearPersonal, leerPuntosMetas } from "../../../lib/metas/puntos.ts";
 import {
   anotarAvance, borrarItem, cambiarNombres, canjear, compartirItem, crearItem, desmarcar, editarItem, guardarIdeas,
   guardarNombre, hayMetas, importar, itemPropio, leerEstado, paseDe, quitarAvance, reclamar, type Fallo, type Hecho,
@@ -28,6 +31,17 @@ type Sesion = NonNullable<Awaited<ReturnType<typeof abrir>>>;
 
 const autorizado = async (s: Sesion) =>
   (await s.db`select 1 from autorizaciones where lower(email) = ${s.p.email.toLowerCase()} and formulario = 'metas' limit 1`).length > 0;
+
+/** Los puntos de la persona y su enlace para invitar. Si algo falla, la app sigue sin ellos. */
+const puntosDe = async (s: Sesion, origen: string) => {
+  try {
+    const p = await leerPuntosMetas(s.db, { id: s.id, clerkUserId: s.p.clerkUserId });
+    return p ? { ...p, enlace: `${origen}/metas?ref=${await codigoDe(s.p)}` } : null;
+  } catch (e) {
+    console.warn("[metas] No se pudieron leer los puntos", e);
+    return null;
+  }
+};
 
 const responder = async (s: Sesion, extra: Record<string, unknown> = {}) => {
   const estado = await leerEstado(s.db, s.id, hoyColombia());
@@ -53,13 +67,13 @@ const MENSAJES: Record<Fallo, string> = {
   "ya-tienes": "Ya tienes un plan activo con los mismos cupos o más.",
 };
 
-export const GET: APIRoute = async ({ locals }) => {
+export const GET: APIRoute = async ({ locals, request }) => {
   const s = await abrir(locals);
   if (!s) return json({ error: "sin-cuenta" }, 401);
   await reclamar(s.db, s.id, s.p.verificados, hoyColombia()).catch((e) => console.warn("[metas] No se pudo reclamar", e));
   // Quien está en un plan queda con su nombre, para que los demás lo reconozcan.
   if (await paseDe(s.db, s.id, hoyColombia())) await ponerNombre(s);
-  return responder(s);
+  return responder(s, { puntos: await puntosDe(s, new URL(request.url).origin) });
 };
 
 export const POST: APIRoute = async ({ locals, request }) => {
@@ -92,6 +106,27 @@ export const POST: APIRoute = async ({ locals, request }) => {
       if (ideas.length) await guardarIdeas(s.db, s.id, f.id, ideas);
     }
     return responder(s);
+  }
+
+  // Pagar con puntos. Va por aquí y no por un enlace para que otra web no pueda gastarlos.
+  if (accion === "puntos") {
+    if (c.acepta !== true) return json({ error: "Marca la casilla para pagar." }, 400);
+    if (hoy > HASTA) return json({ error: "Los planes del año ya cerraron." }, 400);
+    const origen = new URL(request.url).origin;
+    const quien = { id: s.id, clerkUserId: s.p.clerkUserId };
+    if (!(await registrarAutorizacion(s.p.email, "metasPago"))) return json({ error: "No pudimos guardar. Intenta de nuevo." }, 500);
+    const sello = nuevoSello();
+    let destino: string | null = null;
+    if (c.modo === "mitad") {
+      destino = urlCobroMetas({ plan: "personal", regalo: false, usuarioId: s.id, email: s.p.email, volver: new URL("/metas/mi-ano", origen).href, mitad: sello });
+      if (!destino) return json({ error: "El pago no está disponible en este momento. Intenta más tarde." }, 503);
+    }
+    const r = c.modo === "mitad" ? await apartarMitad(s.db, quien, sello, hoy) : await canjearPersonal(s.db, quien, hoy);
+    if (r === "puntos-insuficientes") return json({ error: "Todavía no te alcanzan los puntos." }, 400);
+    if (r === "ya-tienes") return json({ error: MENSAJES["ya-tienes"] }, 400);
+    if (r !== "listo") return json({ error: "No pudimos usar tus puntos. Intenta de nuevo." }, 503);
+    if (!destino) await capturar("metas_canje_puntos", s.id, { plan: "personal" }, s.p.email);
+    return responder(s, { ...(destino && { destino }), puntos: await puntosDe(s, origen) });
   }
 
   let h: Hecho;

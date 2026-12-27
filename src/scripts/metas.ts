@@ -1,6 +1,6 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
-import { ATAJOS_DIAS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, SEMANAS, TIPOS, TODOS_LOS_DIAS, VECES, esPlan, esTipo, precio, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import { ATAJOS_DIAS, CON_PUNTOS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, SEMANAS, TIPOS, TODOS_LOS_DIAS, VECES, esPlan, esTipo, precio, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, puedeCrear, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
@@ -168,13 +168,18 @@ const guardarLocal = (e: Estado) => {
   catch { toast("Este navegador no deja guardar. Lo que anotes se pierde al cerrar."); }
 };
 
+/** Los puntos de LuciRMe y el enlace para invitar. En vista previa sin cuenta son de ejemplo. */
+let P: { total: number; faltanMitad: number; faltanCompleto: number; enlace: string } | null =
+  MODO === "local" && PREVIA ? { total: 500, faltanMitad: 0, faltanCompleto: 400, enlace: "https://lucirme.com/metas?ref=ejemplo" } : null;
+
 async function api(cuerpo?: unknown) {
   const r = await fetch("/api/metas", cuerpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) } : undefined);
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof d.error === "string" && d.error.includes(" ") ? d.error : "No pudimos guardar. Intenta de nuevo.");
   S = d.estado;
   autorizado = Boolean(d.autorizado);
-  return d as { id?: string };
+  if (d.puntos !== undefined) P = d.puntos;
+  return d as { id?: string; destino?: string };
 }
 
 /** Hace un cambio en lo guardado. Devuelve false si no se pudo. */
@@ -827,6 +832,7 @@ function inicio() {
       btn("Anotar avance", () => hojaAvance(i), "small teal"),
       h("div", { class: "row" }, link("Ver y editar", () => ir("detalle", { id: i.id })), botonCompartir(i)))),
     btn(metas.length ? "Sumar una meta" : "Crear una meta", () => sumarNueva("meta"), "small"),
+    tarjetaInvita(),
     h("div", { class: "row", style: "justify-content:center;margin-top:18px" },
       link(S.plan ? `Mi plan ${PLANES[S.plan.id].nombre}` : "Planes y regalos", irAPlan),
       S.plan ? link("Regalar un plan", () => ir("planes", { porque: "", esRegalo: true })) : null,
@@ -1040,6 +1046,52 @@ function pantallaCompartir() {
   ];
 }
 
+// ---------- invitar y pagar con puntos ----------
+function tarjetaInvita() {
+  if (!P) return null;
+  const { enlace: miEnlace } = P;
+  const nota = h("p", { class: "muted", role: "status", style: "margin:8px 0 0" });
+  const texto = `Arma tus metas y propósitos del año en LuciRMe AI. ${miEnlace}`;
+  return tarjeta("tint", "--c:#0F766E;margin-top:20px",
+    h("h3", null, "Invita y gana puntos"),
+    h("p", null, `Ganas ${PUNTOS_INVITADO_PAGA} puntos cuando alguien que crea su cuenta con tu enlace paga un plan.`),
+    h("p", { class: "muted", style: "overflow-wrap:anywhere" }, miEnlace.replace(/^https?:\/\//, "")),
+    h("div", { class: "row" },
+      btn("Copiar mi enlace", () => copiar(miEnlace, nota), "small teal", { "data-copiar-enlace": "" }),
+      enlace("Enviar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(texto)}`, "btn small", true)),
+    nota);
+}
+
+/** El plan Personal con puntos, la mitad o todo. */
+function conPuntos(acepto: () => boolean, pedirCasilla: () => void, medirMitad: () => void) {
+  if (!P || U.plan !== "personal" || U.esRegalo || S.plan || hoy() > HASTA) return null;
+  const usar = async (modo: "mitad" | "completo") => {
+    if (!acepto()) return pedirCasilla();
+    if (MODO === "local") return activarEnPrevia("personal", false);
+    if (ocupado) return;
+    ocupado = true;
+    try {
+      const d = await api({ accion: "puntos", modo, acepta: true });
+      if (d.destino) { medirMitad(); location.assign(d.destino); }
+      else { confeti(36); ir("plan"); }
+    } catch (e) {
+      toast(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos usar tus puntos. Revisa tu conexión.");
+    } finally {
+      ocupado = false;
+    }
+  };
+  const opcion = (texto: string, falta: number, modo: "mitad" | "completo") =>
+    btn(texto, () => usar(modo), "", falta ? { disabled: true } : {});
+  const n = P.total.toLocaleString("es-CO");
+  return tarjeta("", "margin-top:16px",
+    h("h3", null, "Paga con tus puntos de LuciRMe"),
+    h("p", null, `Tienes ${n} puntos.${MODO === "local" ? " En la vista previa son de ejemplo." : ""}`),
+    h("div", { class: "stack" },
+      opcion(`Pagar ${(CON_PUNTOS.centavosMitad / 100).toLocaleString("es-CO")} COP y ${CON_PUNTOS.mitad} puntos`, P.faltanMitad, "mitad"),
+      opcion(`Usar ${CON_PUNTOS.completo} puntos`, P.faltanCompleto, "completo")),
+    P.faltanCompleto ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Te faltan ${P.faltanMitad || P.faltanCompleto} puntos para ${P.faltanMitad ? "pagar la mitad" : "cubrirlo todo"}.`) : null);
+}
+
 // ---------- planes, regalo y código ----------
 function codigoLocal() {
   const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -1120,6 +1172,8 @@ function planes() {
       ? h("div", { class: "aviso", style: "margin-top:20px" }, `Ya tienes el plan ${PLANES[S.plan!.id].nombre}. `, link("Ver mi plan", () => ir("plan")))
       : h("div", { style: "margin-top:20px" }, hoy() > HASTA ? null : condicion, h("div", { class: "stack", style: "margin-top:16px" }, pagar, enDolares())),
     h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar. No se renueva."),
+    conPuntos(acepto, pedirCasilla, () => medirPago("COP", CON_PUNTOS.centavosMitad / 100)),
+    tarjetaInvita(),
     S.regalos.length ? [
       h("h2", null, "Mis códigos sin usar"),
       S.regalos.map((r) => h("button", { type: "button", class: "opt", style: "margin-bottom:8px", onclick: () => ir("regalo", { codigo: r.codigo }) },
