@@ -3,21 +3,26 @@
 // qué abre el pago, y se aplica con el aviso de Wompi y también al volver del checkout.
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "../cuenta-datos.ts";
-import { PLANES, esPlan, type ClavePlan } from "./catalogo.ts";
+import { CON_PUNTOS, PLANES, esPlan, slugMitad, type ClavePlan } from "./catalogo.ts";
 import { entrarAlPase } from "./datos.ts";
 
 const env = (n: string) => (process.env[n] || "").trim();
-const REFERENCIA = /^mt_(personal|pareja|familia)_(yo|regalo)_([0-9a-f]{32})_[0-9a-f]{8}$/;
+// "mitad" es el plan Personal pagado mitad en pesos y mitad con puntos.
+const REFERENCIA = /^mt_(personal|pareja|familia)_(yo|regalo|mitad)_([0-9a-f]{32})_([0-9a-f]{8})$/;
 const conGuiones = (h: string) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 
 export const esReferenciaMetas = (referencia: string) => REFERENCIA.test(referencia);
 export const hayCobroMetas = () => Boolean(env("WOMPI_LLAVE_PUBLICA") && env("WOMPI_SECRETO_INTEGRIDAD"));
 
-export const urlCobroMetas = (p: { plan: string; regalo: boolean; usuarioId: string; email: string; volver: string }): string | null => {
-  if (!esPlan(p.plan) || !hayCobroMetas()) return null;
-  const referencia = `mt_${p.plan}_${p.regalo ? "regalo" : "yo"}_${p.usuarioId.replaceAll("-", "")}_${randomBytes(4).toString("hex")}`;
+export const nuevoSello = () => randomBytes(4).toString("hex");
+
+/** `mitad` es el sello con el que ya se apartaron los puntos. */
+export const urlCobroMetas = (p: { plan: string; regalo: boolean; usuarioId: string; email: string; volver: string; mitad?: string }): string | null => {
+  if (!esPlan(p.plan) || !hayCobroMetas() || (p.mitad && (p.plan !== "personal" || p.regalo))) return null;
+  const clase = p.mitad ? "mitad" : p.regalo ? "regalo" : "yo";
+  const referencia = `mt_${p.plan}_${clase}_${p.usuarioId.replaceAll("-", "")}_${p.mitad ?? nuevoSello()}`;
   if (!REFERENCIA.test(referencia)) return null;
-  const monto = String(PLANES[p.plan].centavos);
+  const monto = String(p.mitad ? CON_PUNTOS.centavosMitad : PLANES[p.plan].centavos);
   const firma = createHash("sha256").update(`${referencia}${monto}COP${env("WOMPI_SECRETO_INTEGRIDAD")}`).digest("hex");
   const u = new URL("https://checkout.wompi.co/p/");
   u.searchParams.set("public-key", env("WOMPI_LLAVE_PUBLICA"));
@@ -41,6 +46,8 @@ export interface PagoMetas {
   usuarioId?: string;
   plan?: ClavePlan;
   regalo?: boolean;
+  /** Pagado la mitad en pesos y la mitad con puntos. */
+  mitad?: boolean;
 }
 
 /** Aplica una transacción ya autenticada (aviso firmado o respuesta de la API de Wompi). Cada una cuenta una sola vez. */
@@ -50,24 +57,30 @@ export const aplicarPagoMetas = async (db: Db, t: any): Promise<PagoMetas> => {
   if (!m || !transaccion) return { estado: "ajena" };
   const plan = m[1] as ClavePlan;
   const regalo = m[2] === "regalo";
+  const mitad = m[2] === "mitad";
+  if (mitad && plan !== "personal") return { estado: "ajena" };
   const usuarioId = conGuiones(m[3]);
-  const base = { usuarioId, plan, regalo };
+  const centavos = mitad ? CON_PUNTOS.centavosMitad : PLANES[plan].centavos;
+  const base = { usuarioId, plan, regalo, ...(mitad && { mitad }) };
 
   if (t?.status === "VOIDED") {
     await db`update metas_pases set estado = 'revertida' where transaccion = ${transaccion}`;
+    if (mitad) await db`update canjes set revocado_at = now() where usuario_id = ${usuarioId} and contenido_slug = ${slugMitad(usuarioId, m[4])}`;
     return { estado: "revertido", ...base };
   }
   if (t?.status !== "APPROVED") return { estado: "sin-aprobar", ...base };
-  if (t?.currency !== "COP" || Number(t?.amount_in_cents) !== PLANES[plan].centavos) return { estado: "monto-distinto", ...base };
+  if (t?.currency !== "COP" || Number(t?.amount_in_cents) !== centavos) return { estado: "monto-distinto", ...base };
   if (!(await db`select 1 from usuarios where id = ${usuarioId}`).length) return { estado: "sin-usuario" };
 
   const correo = String(t?.customer_email ?? "").trim().toLowerCase();
-  const nuevo = await abrirPase(db, { transaccion, usuarioId, correo, plan, centavos: PLANES[plan].centavos, regalo });
+  const nuevo = await abrirPase(db, { transaccion, usuarioId, correo, plan, centavos, regalo });
+  // Si los puntos apartados ya se habían devuelto por demora, se vuelven a gastar.
+  if (mitad && nuevo) await db`update canjes set revocado_at = null where usuario_id = ${usuarioId} and contenido_slug = ${slugMitad(usuarioId, m[4])}`;
   return { estado: nuevo ? "aplicado" : "repetido", ...base };
 };
 
 /** Guarda lo pagado una sola vez y, si es para quien pagó, lo pone en su cuenta. Devuelve si era nuevo. */
-const abrirPase = async (db: Db, p: { transaccion: string; usuarioId: string | null; correo: string; plan: ClavePlan; centavos: number; regalo: boolean }) => {
+export const abrirPase = async (db: Db, p: { transaccion: string; usuarioId: string | null; correo: string; plan: ClavePlan; centavos: number; regalo: boolean }) => {
   const { transaccion, usuarioId, correo, plan, centavos, regalo } = p;
   const nuevo = await db`insert into metas_pases (transaccion, comprador_id, comprador_email, plan, centavos, codigo, regalo)
     values (${transaccion}, ${usuarioId}, ${correo}, ${plan}, ${centavos}, ${nuevoCodigo()}, ${regalo})

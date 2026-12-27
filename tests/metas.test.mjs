@@ -437,3 +437,81 @@ test("cada ritual del catálogo tiene receta, sin signos que la web no usa", asy
     for (const t of [...necesitas, ...pasos, r.cuidado ?? ""]) assert.doesNotMatch(t, /["'“”«»:;()—–-]|borrador/i, `${r.id} ${t}`);
   }
 });
+
+test("puntos en Metas: 250 cuando el invitado paga, y el plan Personal con la mitad o todo en puntos", async () => {
+  const { db, usuario } = await base();
+  const { leerSaldo, minimoInvitacion } = await import("../src/lib/puntos.ts");
+  assert.deepEqual([minimoInvitacion(450), minimoInvitacion(900)], [200, 300], "lo que dicen los Términos y la tarjeta");
+  const { apartarMitad, canjearPersonal, leerPuntosMetas } = await import("../src/lib/metas/puntos.ts");
+  const persona = async (n) => ({ id: await usuario(n), clerkUserId: "c_" + n });
+  const ana = await persona("ana");
+  let pagos = 0;
+  const paga = async (quien, extra = {}, datos = {}) => {
+    const url = urlCobroMetas({ plan: "personal", regalo: false, usuarioId: quien.id, email: "x@correo.co", volver: "https://x.test/", ...datos });
+    const t = tx(url, { id: `1-pago-${++pagos}`, ...extra });
+    return { t, r: await aplicarPagoMetas(db, t) };
+  };
+  const invitado = async (aliado, n) => {
+    const u = await persona(n);
+    await db`insert into referidos (aliado_id, referido_id) values (${aliado.id}, ${u.id})`;
+    return u;
+  };
+
+  // Solo cuenta cuando paga, y una vez por persona.
+  const leo = await invitado(ana, "leo");
+  assert.equal((await leerSaldo(db, "c_ana")).total, 0);
+  assert.equal(await apartarMitad(db, ana, "aaaaaaaa", HOY), "puntos-insuficientes");
+  await paga(leo);
+  await paga(leo, {}, { regalo: true });
+  assert.equal((await leerSaldo(db, "c_ana")).total, 250);
+  await paga(await invitado(ana, "sol"));
+  assert.deepEqual(await leerPuntosMetas(db, ana), { total: 500, faltanMitad: 0, faltanCompleto: 400 });
+  assert.equal(await canjearPersonal(db, ana, HOY), "puntos-insuficientes");
+
+  // La mitad: se apartan los puntos, se cobra la mitad exacta y abre el plan.
+  assert.equal(await apartarMitad(db, ana, "bbbbbbbb", HOY), "listo");
+  assert.equal(await apartarMitad(db, ana, "cccccccc", HOY), "listo", "un segundo intento no gasta dos veces");
+  assert.equal((await leerSaldo(db, "c_ana")).total, 50);
+  const mala = await paga(ana, { amount_in_cents: 100 }, { mitad: "cccccccc" });
+  assert.equal(mala.r.estado, "monto-distinto");
+  await db`update canjes set revocado_at = now() where usuario_id = ${ana.id}`;
+  const { t, r } = await paga(ana, {}, { mitad: "cccccccc" });
+  assert.equal(t.amount_in_cents, 1_495_000);
+  assert.deepEqual([r.estado, r.mitad, r.plan], ["aplicado", true, "personal"]);
+  assert.equal((await leerSaldo(db, "c_ana")).total, 50, "si se habían devuelto, se vuelven a gastar");
+  await db`update canjes set created_at = now() - interval '2 hours' where usuario_id = ${ana.id}`;
+  await leerPuntosMetas(db, ana);
+  assert.equal((await leerSaldo(db, "c_ana")).total, 50, "lo pagado no se devuelve solo");
+  assert.equal(await canjearPersonal(db, ana, HOY), "ya-tienes");
+  await aplicarPagoMetas(db, { ...t, status: "VOIDED" });
+  assert.equal((await leerSaldo(db, "c_ana")).total, 500, "si el pago se anula, vuelven los puntos");
+
+  // Todo en puntos: 900, sin cobro, y quien lo invitó no gana porque no pagó.
+  const max = await persona("max");
+  for (const n of ["a1", "a2", "a3", "a4"]) await paga(await invitado(max, n));
+  const eva = await invitado(ana, "eva");
+  await db`update referidos set aliado_id = ${eva.id} where referido_id = ${max.id}`;
+  assert.equal((await leerSaldo(db, "c_max")).total, 1000);
+  assert.equal(await canjearPersonal(db, max, HOY), "listo");
+  assert.equal((await leerSaldo(db, "c_max")).total, 100);
+  assert.equal((await db`select centavos from metas_pases where comprador_id = ${max.id}`)[0].centavos, 0);
+  assert.equal((await leerSaldo(db, "c_eva")).total, 0);
+});
+
+test("un pago a medias sin usar se devuelve después de una hora", async () => {
+  const { db, usuario } = await base();
+  const { leerSaldo } = await import("../src/lib/puntos.ts");
+  const { apartarMitad, leerPuntosMetas } = await import("../src/lib/metas/puntos.ts");
+  const ana = { id: await usuario("ana"), clerkUserId: "c_ana" };
+  for (const n of ["b1", "b2"]) {
+    const id = await usuario(n);
+    await db`insert into referidos (aliado_id, referido_id) values (${ana.id}, ${id})`;
+    await db`insert into metas_pases (transaccion, comprador_id, plan, centavos, codigo) values (${"t" + n}, ${id}, 'personal', 2990000, ${"M27 " + n})`;
+  }
+  assert.equal(await apartarMitad(db, ana, "dddddddd", HOY), "listo");
+  await leerPuntosMetas(db, ana);
+  assert.equal((await leerSaldo(db, "c_ana")).total, 50);
+  await db`update canjes set created_at = now() - interval '2 hours' where usuario_id = ${ana.id}`;
+  await leerPuntosMetas(db, ana);
+  assert.equal((await leerSaldo(db, "c_ana")).total, 500);
+});
