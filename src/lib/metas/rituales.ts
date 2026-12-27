@@ -7,6 +7,7 @@ export const EL_31 = "2026-12-31";
 export const hayRituales = (hoy: string) => hoy <= RITUALES_HASTA;
 export const MAX_RITUALES = 40;
 
+/** `para` dice de una para qué es, corto, porque se ve en la lista y viaja en lo que se comparte. */
 export interface Ritual { id: string; nombre: string; para: string; cuidado?: string; espiritual?: true }
 /** Cómo se hace cada uno del catálogo. Los que añade la persona no tienen receta. */
 export interface Receta { necesitas: string[]; pasos: string[] }
@@ -15,31 +16,31 @@ export interface MiRitual { id: string; nombre: string; hecho: boolean }
 // La lista de product, en el prototipo y en Notion (26 dic 2026). Para cambiarla basta editar estas líneas. El id no se
 // cambia, con él se reconoce lo ya elegido.
 export const RITUALES: Ritual[] = [
-  { id: "uvas", nombre: "Comer las doce uvas", para: "Un deseo por cada mes.", cuidado: "Sin afán. A los niños se les dan cortadas a lo largo." },
-  { id: "amarillos", nombre: "Ropa interior amarilla", para: "Para la prosperidad." },
-  { id: "rojos", nombre: "Ropa interior roja", para: "Para el amor." },
-  { id: "lentejas", nombre: "Lentejas en el bolsillo", para: "Para la abundancia.", cuidado: "Las lentejas crudas, lejos de niños pequeños." },
-  { id: "maleta", nombre: "Dar la vuelta con la maleta", para: "Para viajar.", cuidado: "Sal en compañía y lejos de la pólvora." },
-  { id: "mesa", nombre: "Meterte debajo de la mesa", para: "Para encontrar pareja o cuidar la que tienes." },
-  { id: "viejo", nombre: "Quemar el año viejo", para: "Para dejar atrás lo que ya pasó.", cuidado: "Solo donde esté permitido, sin pólvora y lejos de casas y cables." },
-  { id: "papas", nombre: "Las tres papas bajo la cama", para: "Una pelada, una a medias y una entera. Sacas una sin mirar.", cuidado: "Usa el cuchillo con calma y no comas las que estuvieron bajo la cama." },
-  { id: "billete", nombre: "Un billete en el zapato", para: "Para que no falte el dinero." },
-  { id: "abrazo", nombre: "Abrazar a los tuyos a medianoche", para: "Para empezar el año en compañía." },
-  { id: "estrenar", nombre: "Estrenar una prenda", para: "Para recibir el año como nuevo." },
-  { id: "casa", nombre: "Limpiar y ordenar la casa", para: "Para recibir el año sin cosas de más." },
-  { id: "sahumerio", nombre: "Sahumar la casa", para: "Para limpiar la energía antes de cerrar el año.", cuidado: "Ventana abierta, un plato que no se queme y sin dejarlo solo. Con bebés, mascotas o asma, mejor sin humo.", espiritual: true },
-  { id: "incienso", nombre: "Encender incienso o palo santo", para: "Para armonizar tu espacio.", cuidado: "Con aire circulando, lejos de cortinas y apagado al salir. El humo puede hacerles daño a las mascotas.", espiritual: true },
-  { id: "vela", nombre: "Encender una vela con tu intención", para: "Blanca para la calma, dorada para la abundancia.", cuidado: "En un lugar firme y apagada antes de salir o dormir.", espiritual: true },
-  { id: "bano", nombre: "Darte un baño de hierbas", para: "Con romero, albahaca o pétalos, para recibir el año con energía nueva.", cuidado: "Con agua tibia. Es solo para la piel, no se toma.", espiritual: true },
-  { id: "sal", nombre: "Poner sal en las esquinas", para: "Para proteger la casa.", cuidado: "Lejos de niños y mascotas.", espiritual: true },
-  { id: "laurel", nombre: "Escribir un deseo en una hoja de laurel", para: "Para la abundancia. Llévala en la billetera.", espiritual: true },
-  { id: "ventanas", nombre: "Abrir puertas y ventanas a medianoche", para: "Para que salga lo viejo y entre lo nuevo.", cuidado: "Con niños y mascotas a la vista.", espiritual: true },
-  { id: "meditar", nombre: "Meditar u orar antes de medianoche", para: "Unos minutos en silencio para cerrar el año.", espiritual: true },
-  { id: "intencion", nombre: "Decir en voz alta tu intención", para: "Una frase para el año que empieza.", espiritual: true },
-  { id: "soltar", nombre: "Escribir lo que quieres soltar", para: "Lo escribes y rompes el papel.", espiritual: true },
-  { id: "gracias", nombre: "Dar las gracias por el año", para: "Por algo bueno que te dejó.", espiritual: true },
-  { id: "carta", nombre: "Escribirte una carta para el próximo diciembre", para: "Cuenta lo que quieres haber vivido.", espiritual: true },
-  { id: "mapa", nombre: "Hacer tu mapa de sueños", para: "Con imágenes de lo que quieres este año.", espiritual: true },
+  { id: "uvas", nombre: "Comer las doce uvas", para: "Para la suerte", cuidado: "Sin afán. A los niños se les dan cortadas a lo largo." },
+  { id: "amarillos", nombre: "Ropa interior amarilla", para: "Para la prosperidad" },
+  { id: "rojos", nombre: "Ropa interior roja", para: "Para el amor" },
+  { id: "lentejas", nombre: "Lentejas en el bolsillo", para: "Para la abundancia", cuidado: "Las lentejas crudas, lejos de niños pequeños." },
+  { id: "maleta", nombre: "Dar la vuelta con la maleta", para: "Para viajar", cuidado: "Sal en compañía y lejos de la pólvora." },
+  { id: "mesa", nombre: "Meterte debajo de la mesa", para: "Para la pareja" },
+  { id: "viejo", nombre: "Quemar el año viejo", para: "Para cerrar ciclos", cuidado: "Solo donde esté permitido, sin pólvora y lejos de casas y cables." },
+  { id: "papas", nombre: "Las tres papas bajo la cama", para: "Para jugar a adivinar tu año", cuidado: "Usa el cuchillo con calma y no comas las que estuvieron bajo la cama." },
+  { id: "billete", nombre: "Un billete en el zapato", para: "Para el dinero" },
+  { id: "abrazo", nombre: "Abrazar a los tuyos a medianoche", para: "Para la unión" },
+  { id: "estrenar", nombre: "Estrenar una prenda", para: "Para un nuevo comienzo" },
+  { id: "casa", nombre: "Limpiar y ordenar la casa", para: "Para hacer espacio a lo nuevo" },
+  { id: "sahumerio", nombre: "Sahumar la casa", para: "Para limpiar la energía", cuidado: "Ventana abierta, un plato que no se queme y sin dejarlo solo. Con bebés, mascotas o asma, mejor sin humo.", espiritual: true },
+  { id: "incienso", nombre: "Encender incienso o palo santo", para: "Para armonizar tu espacio", cuidado: "Con aire circulando, lejos de cortinas y apagado al salir. El humo puede hacerles daño a las mascotas.", espiritual: true },
+  { id: "vela", nombre: "Encender una vela con tu intención", para: "Para la calma o la abundancia", cuidado: "En un lugar firme y apagada antes de salir o dormir.", espiritual: true },
+  { id: "bano", nombre: "Darte un baño de hierbas", para: "Para renovar tu energía", cuidado: "Con agua tibia. Es solo para la piel, no se toma.", espiritual: true },
+  { id: "sal", nombre: "Poner sal en las esquinas", para: "Para proteger la casa", cuidado: "Lejos de niños y mascotas.", espiritual: true },
+  { id: "laurel", nombre: "Escribir un deseo en una hoja de laurel", para: "Para la abundancia", espiritual: true },
+  { id: "ventanas", nombre: "Abrir puertas y ventanas a medianoche", para: "Para que entre lo nuevo", cuidado: "Con niños y mascotas a la vista.", espiritual: true },
+  { id: "meditar", nombre: "Meditar u orar antes de medianoche", para: "Para cerrar en calma", espiritual: true },
+  { id: "intencion", nombre: "Decir en voz alta tu intención", para: "Para darle rumbo al año", espiritual: true },
+  { id: "soltar", nombre: "Escribir lo que quieres soltar", para: "Para quitarte un peso", espiritual: true },
+  { id: "gracias", nombre: "Dar las gracias por el año", para: "Para cerrar con gratitud", espiritual: true },
+  { id: "carta", nombre: "Escribirte una carta para el próximo diciembre", para: "Para no olvidar tus sueños", espiritual: true },
+  { id: "mapa", nombre: "Hacer tu mapa de sueños", para: "Para visualizar lo que quieres", espiritual: true },
 ];
 
 // Las recetas, pedidas por Pablo el 27 dic 2026. Escritas para la app a partir de las costumbres de fin de año.
@@ -101,7 +102,7 @@ export const RECETAS: Record<string, Receta> = {
     pasos: ["Abre una ventana.", "Enciende la punta, deja la llama unos segundos y sóplala.", "Pasa el humo por los espacios que más usas, sin afán.", "Déjalo en el plato y apágalo antes de salir."],
   },
   vela: {
-    necesitas: ["Una vela blanca o dorada", "Un plato firme", "Fósforos"],
+    necesitas: ["Una vela blanca para la calma o dorada para la abundancia", "Un plato firme", "Fósforos"],
     pasos: ["Pon la vela en el plato, lejos de papeles y cortinas.", "Piensa tu intención en una frase corta.", "Enciéndela y dila en voz alta o en silencio.", "Acompáñala unos minutos y apágala antes de salir o dormir."],
   },
   bano: {
@@ -164,6 +165,9 @@ export const misRituales = (x: unknown): MiRitual[] => {
 
 export const hechos = (lista: MiRitual[]) => lista.filter((r) => r.hecho).length;
 
+/** La lista con el para qué de cada uno. Los que añade la persona no lo tienen. */
+export const conPara = (lista: MiRitual[]) => lista.map((r) => ({ ...r, para: RITUALES.find((c) => c.id === r.id)?.para }));
+
 export const tituloRituales = (hoy: string) =>
   hoy > EL_31 ? "Así recibiste el año" : hoy === EL_31 ? "Hoy es 31. Marca los que vayas haciendo" : "Tus rituales para el 31";
 
@@ -174,11 +178,11 @@ export const comoVanRituales = (lista: MiRitual[]) => {
   return !faltan ? "Lista completa" : faltan === 1 ? "Te falta uno" : `Te faltan ${faltan}`;
 };
 
-/** El texto que acompaña la imagen. */
+/** El texto que acompaña la imagen, cada ritual con su para qué. */
 export const textoRituales = (lista: MiRitual[]) => {
   const ya = lista.filter((r) => r.hecho);
-  return (ya.length ? `Ya hice ${ya.length} de ${lista.length} rituales de fin de año. ${ya.map((r) => r.nombre).join(", ")}`
-    : `Estos son mis rituales de fin de año. ${lista.map((r) => r.nombre).join(", ")}`) + ". Arma los tuyos.";
+  const dichos = conPara(ya.length ? ya : lista).map((r) => (r.para ? `${r.nombre}, ${r.para.toLowerCase()}` : r.nombre));
+  return `${ya.length ? `Ya hice ${ya.length} de ${lista.length} rituales de fin de año` : "Estos son mis rituales de fin de año"}. ${dichos.join(". ")}. Arma los tuyos.`;
 };
 
 // El aviso del 31 a las 6 de la tarde, con la lista.

@@ -6,7 +6,7 @@ import {
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, puedeCrear, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
   textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
-import { EL_31, MAX_RITUALES, RECETAS, RITUALES, archivoAvisoRituales, comoVanRituales, hayRituales, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
+import { EL_31, MAX_RITUALES, RECETAS, RITUALES, archivoAvisoRituales, comoVanRituales, conPara, hayRituales, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
 import { diploma, historia, historiaRituales, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
 
 const CLAVE = "lucirme-metas";
@@ -580,7 +580,7 @@ const salirDeRituales = () => { eligiendo = null; if (S.items.length) ir("inicio
 
 const enCatalogo = (id: string) => RITUALES.find((r) => r.id === id);
 const textoDeRitual = (r: { nombre: string }, c: Ritual | undefined, hecho = false) =>
-  h("span", null, h("b", null, r.nombre), c ? h("small", null, c.para) : null, c?.cuidado && !hecho ? h("small", { class: "cuidado" }, c.cuidado) : null);
+  h("span", null, h("b", null, r.nombre), c ? h("small", { class: "para-que" }, c.para) : null, c?.cuidado && !hecho ? h("small", { class: "cuidado" }, c.cuidado) : null);
 
 // El paso a paso de un ritual del catálogo. Los propios no tienen.
 function hojaReceta(c: Ritual) {
@@ -588,7 +588,7 @@ function hojaReceta(c: Ritual) {
   const lista = (x: string[]) => h("ul", { class: "receta" }, x.map((t) => h("li", null, t)));
   hoja(
     h("h2", { style: "margin-top:0" }, c.nombre),
-    h("p", null, c.para),
+    h("p", { class: "para-que" }, c.para),
     h("h3", null, "Qué necesitas"), lista(receta.necesitas),
     h("h3", null, "Cómo se hace"), lista(receta.pasos),
     c.cuidado ? h("p", { class: "aviso" }, c.cuidado) : null,
@@ -652,13 +652,13 @@ const SITIO_RITUALES = "https://lucirme.com/metas/mi-ano?v=rituales";
 function hojaRituales() {
   hoja(
     h("h2", { style: "margin-top:0" }, "Compartir en mi estado"),
-    panelCompartir(() => historiaRituales(R), "mis-rituales.png", "Imagen de mis rituales de fin de año", textoRituales(R), "rituales", SITIO_RITUALES),
+    panelCompartir(() => historiaRituales(conPara(R)), "mis-rituales.png", "Imagen de mis rituales de fin de año", textoRituales(R), "rituales", SITIO_RITUALES),
     h("div", { style: "margin-top:10px" }, btn("Cerrar", cerrarHoja)));
 }
 
 /** La imagen como archivo, sin esperas, porque el celular solo abre el menú de compartir justo al tocar. */
 function archivoRituales() {
-  const [, datos] = historiaRituales(R).toDataURL("image/png").split(",");
+  const [, datos] = historiaRituales(conPara(R)).toDataURL("image/png").split(",");
   return new File([Uint8Array.from(atob(datos), (c) => c.charCodeAt(0))], "mis-rituales.png", { type: "image/png" });
 }
 

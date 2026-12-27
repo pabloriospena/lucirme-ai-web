@@ -163,7 +163,7 @@ export function regalo(codigo: string, plan: ClavePlan, para: string, mensaje: s
 }
 
 /** Historia para el estado de WhatsApp con los rituales y los que ya se hicieron. */
-export function historiaRituales(lista: { nombre: string; hecho: boolean }[]) {
+export function historiaRituales(lista: { nombre: string; hecho: boolean; para?: string }[]) {
   const [c, x] = lienzo(1080, 1920, "#0F3D3A");
   x.fillStyle = "#FFFFFF";
   x.font = F(800, 84);
@@ -174,7 +174,7 @@ export function historiaRituales(lista: { nombre: string; hecho: boolean }[]) {
   x.fillText(n ? `Hechos ${n} de ${lista.length}` : "Para recibir el 2027", 540, 370);
   const filas = [...lista.filter((r) => r.hecho), ...lista.filter((r) => !r.hecho)].slice(0, 14);
   const alto = Math.min(128, 1110 / filas.length);
-  const letra = Math.min(44, Math.round(alto * 0.42));
+  const letra = Math.min(40, Math.round(alto * 0.4));
   const radio = Math.min(28, alto * 0.34);
   caja(x, 80, 430, 920, alto * filas.length + 40, "#FFFFFF", 30);
   filas.forEach((r, i) => {
@@ -198,10 +198,17 @@ export function historiaRituales(lista: { nombre: string; hecho: boolean }[]) {
       x.lineWidth = 4;
       x.stroke();
     }
+    // Con para qué van dos renglones, el nombre arriba.
+    const sub = Math.round(letra * 0.8);
     x.textAlign = "left";
     x.fillStyle = "#0F172A";
     x.font = F(700, letra);
-    x.fillText(r.nombre, 215, y + letra * 0.35, 740);
+    x.fillText(r.nombre, 215, r.para ? y - letra * 0.12 : y + letra * 0.35, 740);
+    if (r.para) {
+      x.fillStyle = "#0F766E";
+      x.font = F(700, sub);
+      x.fillText(r.para, 215, y + sub * 1.05, 740);
+    }
     x.textAlign = "center";
   });
   if (lista.length > filas.length) {
