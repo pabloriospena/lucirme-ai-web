@@ -84,6 +84,10 @@ export const PUNTOS_INVITADO_PAGA = 250;
 export const CON_PUNTOS = { mitad: 450, completo: 900, centavosMitad: 1_495_000 } as const;
 /** El nombre en la tabla canjes de los puntos de un pago a medias. `sello` es el final de la referencia. */
 export const slugMitad = (usuarioId: string, sello: string) => `metas-mitad-${usuarioId}-${sello}`;
+/** Al aprobarse el pago cambia a este nombre, para que no se vuelvan a devolver. */
+export const slugMitadPagada = (usuarioId: string, sello: string) => `metas-pagado-${usuarioId}-${sello}`;
+/** El enlace de un pago a medias vence en una hora. */
+export const VENCE_MITAD_MS = 60 * 60 * 1000;
 export const esPlan = (p: unknown): p is ClavePlan => typeof p === "string" && Object.hasOwn(PLANES, p);
 export const precio = (p: ClavePlan) => `${(PLANES[p].centavos / 100).toLocaleString("es-CO")} COP`;
 export const precioUsd = (p: ClavePlan) => `${PLANES[p].usd} USD`;
