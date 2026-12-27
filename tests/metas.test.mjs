@@ -348,7 +348,9 @@ test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () =>
   assert.equal(tituloRituales("2026-12-28"), "Tus rituales para el 31");
   assert.equal(tituloRituales("2026-12-31"), "Hoy es 31. Marca los que vayas haciendo");
   assert.equal(tituloRituales("2027-01-02"), "Así recibiste el año");
-  assert.match(textoRituales(lista), /^Ya hice 1 de 2 rituales/);
+  assert.equal(textoRituales(lista), "Ya hice 1 de 2 rituales de fin de año. Comer las doce uvas, para la suerte. Arma los tuyos.");
+  assert.equal(textoRituales(lista.map((r) => ({ ...r, hecho: false }))), "Estos son mis rituales de fin de año. Comer las doce uvas, para la suerte. Bailar. Arma los tuyos.");
+  for (const r of RITUALES) assert.match(r.para, /^Para [a-záéíóúñ ]{3,30}$/, r.id);
   assert.match(urlAvisoRituales(lista), /dates=20261231T180000/);
   const ics = archivoAvisoRituales(lista, "20261226T000000Z");
   assert.ok(ics.includes("DTSTART:20261231T180000\r\n"));
