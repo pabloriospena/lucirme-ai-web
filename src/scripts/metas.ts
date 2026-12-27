@@ -6,7 +6,7 @@ import {
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, puedeCrear, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
   textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
-import { EL_31, MAX_RITUALES, RITUALES, archivoAvisoRituales, comoVanRituales, hayRituales, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
+import { EL_31, MAX_RITUALES, RECETAS, RITUALES, archivoAvisoRituales, comoVanRituales, hayRituales, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
 import { diploma, historia, historiaRituales, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
 
 const CLAVE = "lucirme-metas";
@@ -582,6 +582,22 @@ const enCatalogo = (id: string) => RITUALES.find((r) => r.id === id);
 const textoDeRitual = (r: { nombre: string }, c: Ritual | undefined, hecho = false) =>
   h("span", null, h("b", null, r.nombre), c ? h("small", null, c.para) : null, c?.cuidado && !hecho ? h("small", { class: "cuidado" }, c.cuidado) : null);
 
+// El paso a paso de un ritual del catálogo. Los propios no tienen.
+function hojaReceta(c: Ritual) {
+  const receta = RECETAS[c.id];
+  const lista = (x: string[]) => h("ul", { class: "receta" }, x.map((t) => h("li", null, t)));
+  hoja(
+    h("h2", { style: "margin-top:0" }, c.nombre),
+    h("p", null, c.para),
+    h("h3", null, "Qué necesitas"), lista(receta.necesitas),
+    h("h3", null, "Cómo se hace"), lista(receta.pasos),
+    c.cuidado ? h("p", { class: "aviso" }, c.cuidado) : null,
+    btn("Cerrar", cerrarHoja, "main"));
+}
+/** La tarjeta del ritual y, debajo, su paso a paso si lo tiene. */
+const conReceta = (tarjeta: HTMLElement, c: Ritual | undefined) => (c && RECETAS[c.id]
+  ? h("div", { class: "con-receta" }, tarjeta, h("button", { type: "button", class: "link", "aria-label": `Cómo se hace ${c.nombre}`, onclick: () => hojaReceta(c) }, "Cómo se hace"))
+  : tarjeta);
 function elegirRituales(): Hijo[] {
   const e = (eligiendo ??= R.map((r) => ({ ...r })));
   const alternar = (id: string, nombre: string) => {
@@ -591,8 +607,8 @@ function elegirRituales(): Hijo[] {
     else e.push({ id, nombre, hecho: false });
     pintar();
   };
-  const opcion = (id: string, nombre: string) => h("button", { type: "button", class: "opt", "aria-pressed": String(e.some((r) => r.id === id)), onclick: () => alternar(id, nombre) },
-    h("span", { class: "swatch", style: "--c:#EA580C" }), textoDeRitual({ nombre }, enCatalogo(id)));
+  const opcion = (id: string, nombre: string) => conReceta(h("button", { type: "button", class: "opt", "aria-pressed": String(e.some((r) => r.id === id)), onclick: () => alternar(id, nombre) },
+    h("span", { class: "swatch", style: "--c:#EA580C" }), textoDeRitual({ nombre }, enCatalogo(id))), enCatalogo(id));
   const otro = h("input", { type: "text", id: "otro-ritual", maxlength: "40", placeholder: "Escribe tu ritual" }) as HTMLInputElement;
   const agregar = () => {
     const nombre = otro.value.trim();
@@ -682,11 +698,11 @@ function rituales(): Hijo[] {
       h("div", null, h("h3", { role: "status" }, comoVanRituales(R)), h("p", { style: "margin:0;font-size:14px" }, "Disponible hasta el 5 de enero.")),
       anillo(n / R.length, 96, "#FBBF24", String(n), `de ${R.length}`, "rgba(255,255,255,.18)"))),
     h("div", { style: "margin-bottom:14px" }, btn("Compartir mis rituales", compartirRituales, "main")),
-    h("div", { class: "stack" }, R.map((r) => h("button", { type: "button", class: "opt ritual", style: "--c:#0F766E", "aria-pressed": String(r.hecho), onclick: () => {
+    h("div", { class: "stack" }, R.map((r) => conReceta(h("button", { type: "button", class: "opt ritual", style: "--c:#0F766E", "aria-pressed": String(r.hecho), onclick: () => {
       r.hecho = !r.hecho;
       guardarRituales();
       pintar();
-    } }, textoDeRitual(r, enCatalogo(r.id), r.hecho), h("span", { class: "mark" }, chulo())))),
+    } }, textoDeRitual(r, enCatalogo(r.id), r.hecho), h("span", { class: "mark" }, chulo())), enCatalogo(r.id)))),
     h("div", { class: "stack", style: "margin-top:20px" },
       btn("Compartir mis rituales", compartirRituales, "main"),
       link("Ver otras formas de compartir", hojaRituales),
