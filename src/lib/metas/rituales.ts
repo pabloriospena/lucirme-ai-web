@@ -8,6 +8,8 @@ export const hayRituales = (hoy: string) => hoy <= RITUALES_HASTA;
 export const MAX_RITUALES = 40;
 
 export interface Ritual { id: string; nombre: string; para: string; cuidado?: string; espiritual?: true }
+/** Cómo se hace cada uno del catálogo. Los que añade la persona no tienen receta. */
+export interface Receta { necesitas: string[]; pasos: string[] }
 export interface MiRitual { id: string; nombre: string; hecho: boolean }
 
 // La lista de product, en el prototipo y en Notion (26 dic 2026). Para cambiarla basta editar estas líneas. El id no se
@@ -16,11 +18,11 @@ export const RITUALES: Ritual[] = [
   { id: "uvas", nombre: "Comer las doce uvas", para: "Un deseo por cada mes.", cuidado: "Sin afán. A los niños se les dan cortadas a lo largo." },
   { id: "amarillos", nombre: "Ropa interior amarilla", para: "Para la prosperidad." },
   { id: "rojos", nombre: "Ropa interior roja", para: "Para el amor." },
-  { id: "lentejas", nombre: "Lentejas en el bolsillo", para: "Para la abundancia." },
+  { id: "lentejas", nombre: "Lentejas en el bolsillo", para: "Para la abundancia.", cuidado: "Las lentejas crudas, lejos de niños pequeños." },
   { id: "maleta", nombre: "Dar la vuelta con la maleta", para: "Para viajar.", cuidado: "Sal en compañía y lejos de la pólvora." },
   { id: "mesa", nombre: "Meterte debajo de la mesa", para: "Para encontrar pareja o cuidar la que tienes." },
   { id: "viejo", nombre: "Quemar el año viejo", para: "Para dejar atrás lo que ya pasó.", cuidado: "Solo donde esté permitido, sin pólvora y lejos de casas y cables." },
-  { id: "papas", nombre: "Las tres papas bajo la cama", para: "Una pelada, una a medias y una entera. Sacas una sin mirar." },
+  { id: "papas", nombre: "Las tres papas bajo la cama", para: "Una pelada, una a medias y una entera. Sacas una sin mirar.", cuidado: "Usa el cuchillo con calma y no comas las que estuvieron bajo la cama." },
   { id: "billete", nombre: "Un billete en el zapato", para: "Para que no falte el dinero." },
   { id: "abrazo", nombre: "Abrazar a los tuyos a medianoche", para: "Para empezar el año en compañía." },
   { id: "estrenar", nombre: "Estrenar una prenda", para: "Para recibir el año como nuevo." },
@@ -39,6 +41,110 @@ export const RITUALES: Ritual[] = [
   { id: "carta", nombre: "Escribirte una carta para el próximo diciembre", para: "Cuenta lo que quieres haber vivido.", espiritual: true },
   { id: "mapa", nombre: "Hacer tu mapa de sueños", para: "Con imágenes de lo que quieres este año.", espiritual: true },
 ];
+
+// Las recetas, pedidas por Pablo el 27 dic 2026. Escritas para la app a partir de las costumbres de fin de año.
+export const RECETAS: Record<string, Receta> = {
+  uvas: {
+    necesitas: ["12 uvas por persona, lavadas", "Un vaso o plato pequeño para cada quien"],
+    pasos: ["Deja las uvas servidas antes de las 12.", "Piensa 12 deseos, uno para cada mes.", "Con cada campanada come una uva y pide un deseo.", "Si no alcanzas, termina con calma después de las campanadas."],
+  },
+  amarillos: {
+    necesitas: ["Una prenda interior amarilla, ojalá nueva"],
+    pasos: ["Lávala antes de usarla.", "Póntela el 31 antes de la medianoche.", "Al ponértela, piensa en qué quieres prosperar este año."],
+  },
+  rojos: {
+    necesitas: ["Una prenda interior roja, ojalá nueva"],
+    pasos: ["Lávala antes de usarla.", "Póntela el 31 antes de la medianoche.", "Piensa en el amor que quieres, propio o en pareja."],
+  },
+  lentejas: {
+    necesitas: ["Un puñado de lentejas crudas", "Una bolsita de tela o un papel doblado"],
+    pasos: ["Arma la bolsita la tarde del 31.", "Antes de la medianoche guárdala en un bolsillo.", "A las 12 tócala y pide que no falte la abundancia.", "Guárdala en la billetera o en la cocina durante el año."],
+  },
+  maleta: {
+    necesitas: ["Una maleta, puede estar vacía", "Alguien que te acompañe"],
+    pasos: ["Deja la maleta lista junto a la puerta.", "A las 12 sal con ella.", "Da la vuelta a la cuadra o al menos hasta la esquina.", "Mientras caminas, nombra los lugares que quieres conocer."],
+  },
+  mesa: {
+    necesitas: ["Una mesa firme", "Unos minutos antes de las 12"],
+    pasos: ["Despeja el espacio debajo de la mesa.", "Poco antes de la medianoche métete debajo.", "Quédate ahí mientras suenan las campanadas y pide tu deseo.", "Sal despacio, con cuidado de no golpearte la cabeza."],
+  },
+  viejo: {
+    necesitas: ["Un muñeco hecho con ropa vieja y papel, o una hoja con lo que dejas atrás", "Un lugar abierto donde quemar esté permitido", "Agua o arena a la mano"],
+    pasos: ["Arma el muñeco en la tarde, sin pólvora ni plásticos.", "Ponle un papel con lo que quieres dejar en este año.", "A las 12, un adulto lo enciende a distancia de todos.", "No lo dejes solo y apaga bien las brasas al final."],
+  },
+  papas: {
+    necesitas: ["Tres papas", "Un cuchillo"],
+    pasos: ["Pela una por completo, pela otra a la mitad y deja la tercera con cáscara.", "Ponlas debajo de la cama antes de las 12.", "Después de las campanadas saca una sin mirar.", "Sin cáscara anuncia un año apretado, a medias un año normal y entera un año con abundancia.", "Recógelas al otro día para que no se dañen."],
+  },
+  billete: {
+    necesitas: ["Un billete limpio, del valor que quieras"],
+    pasos: ["Dóblalo con las manos limpias.", "Antes de las 12 ponlo dentro de tu zapato.", "Recibe el año con él puesto.", "Luego guárdalo en la billetera como tu billete de la suerte."],
+  },
+  abrazo: {
+    necesitas: ["Las personas que quieres, cerca o al teléfono"],
+    pasos: ["Antes de las 12 deja a un lado lo que estés haciendo.", "A medianoche abraza a quienes estén contigo, uno por uno.", "Dile a cada quien algo que agradeces.", "Si alguien está lejos, llámalo o mándale un audio."],
+  },
+  estrenar: {
+    necesitas: ["Una prenda que no hayas usado"],
+    pasos: ["Elige la prenda antes del 31.", "Lávala si la tela lo pide.", "Póntela para recibir la medianoche."],
+  },
+  casa: {
+    necesitas: ["Bolsas o cajas", "Trapo, escoba y lo de limpiar"],
+    pasos: ["Separa lo que ya no usas en donar, reciclar y botar.", "Ordena un espacio a la vez, sin querer hacerlo todo de golpe.", "Barre desde adentro hacia la puerta.", "Saca las bolsas antes de la medianoche."],
+  },
+  sahumerio: {
+    necesitas: ["Hierbas secas como romero, laurel o palo de canela", "Carbón para sahumerio", "Un recipiente de barro o metal resistente al calor"],
+    pasos: ["Abre puertas y ventanas.", "Enciende el carbón dentro del recipiente y espera a que esté rojo.", "Pon encima un poco de hierbas.", "Recorre la casa despacio, desde el fondo hasta la puerta, con tu intención en mente.", "Deja apagar el carbón en un lugar seguro y échale agua o arena."],
+  },
+  incienso: {
+    necesitas: ["Una varita de incienso o un trozo de palo santo", "Un portaincienso o un plato de cerámica"],
+    pasos: ["Abre una ventana.", "Enciende la punta, deja la llama unos segundos y sóplala.", "Pasa el humo por los espacios que más usas, sin afán.", "Déjalo en el plato y apágalo antes de salir."],
+  },
+  vela: {
+    necesitas: ["Una vela blanca o dorada", "Un plato firme", "Fósforos"],
+    pasos: ["Pon la vela en el plato, lejos de papeles y cortinas.", "Piensa tu intención en una frase corta.", "Enciéndela y dila en voz alta o en silencio.", "Acompáñala unos minutos y apágala antes de salir o dormir."],
+  },
+  bano: {
+    necesitas: ["Un manojo de romero o albahaca, o pétalos de flores", "Una olla con agua"],
+    pasos: ["Pon a hervir el agua y añade las hierbas.", "Apaga, tapa y deja reposar unos 15 minutos.", "Cuela y espera a que quede tibia.", "Después de tu ducha, échatela despacio sobre el cuerpo.", "Si tienes piel sensible, prueba primero en el brazo."],
+  },
+  sal: {
+    necesitas: ["Sal gruesa", "Cuatro platicos o tapas"],
+    pasos: ["Pon un poco de sal en cada platico.", "Ubica uno en cada esquina de la casa.", "Al ponerlos, pide protección para quienes viven ahí.", "El 1 de enero recógela y bótala, sin volver a usarla."],
+  },
+  laurel: {
+    necesitas: ["Una hoja de laurel seca y entera", "Un marcador o lapicero"],
+    pasos: ["Piensa un solo deseo, corto y claro.", "Escríbelo en la hoja con cuidado para que no se rompa.", "Sostenla un momento mientras imaginas que ya pasó.", "Guárdala en la billetera."],
+  },
+  ventanas: {
+    necesitas: ["Unos minutos a la medianoche"],
+    pasos: ["Antes de las 12 revisa que no haya nada que el viento pueda tumbar.", "A medianoche abre puertas y ventanas.", "Déjalas así unos minutos mientras saludas el año nuevo.", "Ciérralas bien antes de dormir."],
+  },
+  meditar: {
+    necesitas: ["Un lugar tranquilo", "De 5 a 10 minutos"],
+    pasos: ["Deja el celular en silencio.", "Siéntate cómodo y respira lento unas cuantas veces.", "Repasa el año, lo bueno y lo difícil, sin juzgarte.", "Termina orando o pidiendo lo que necesitas para el año que empieza."],
+  },
+  intencion: {
+    necesitas: ["Una frase corta"],
+    pasos: ["Piensa qué quieres que guíe tu año.", "Escríbela en presente, como si ya la vivieras.", "A medianoche dila en voz alta, sola o con los tuyos.", "Anótala donde la veas en enero."],
+  },
+  soltar: {
+    necesitas: ["Una hoja", "Un lapicero"],
+    pasos: ["Escribe lo que quieres dejar en este año, sin filtrarte.", "Léelo una vez.", "Rómpelo en pedazos pequeños.", "Bótalo a la basura y respira hondo."],
+  },
+  gracias: {
+    necesitas: ["Una hoja o las notas del celular"],
+    pasos: ["Escribe tres cosas buenas que te dejó el año.", "Piensa quién estuvo ahí en cada una.", "Dale las gracias, en persona o con un mensaje."],
+  },
+  carta: {
+    necesitas: ["Una hoja", "Un sobre"],
+    pasos: ["Fecha la carta para diciembre de 2027.", "Cuenta lo que quieres haber vivido, como si ya hubiera pasado.", "Guárdala en el sobre y escribe afuera cuándo abrirla.", "Pon un recordatorio en tu calendario."],
+  },
+  mapa: {
+    necesitas: ["Una cartulina u hoja grande", "Revistas o fotos impresas", "Tijeras y pegante"],
+    pasos: ["Elige de 3 a 5 cosas que quieres este año.", "Busca una imagen para cada una.", "Pégalas y escribe una palabra junto a cada imagen.", "Ponlo donde lo veas seguido."],
+  },
+};
 
 /** Lo guardado en el navegador, en la forma de la app y sin repetidos. */
 export const misRituales = (x: unknown): MiRitual[] => {

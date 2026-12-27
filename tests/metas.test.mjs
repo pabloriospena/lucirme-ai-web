@@ -425,3 +425,13 @@ test("la compra confirmada lleva plan, proveedor, moneda y valor de lista", asyn
   assert.deepEqual(datosPagoMetas("pareja", false, "wompi"), { plan: "pareja", regalo: false, proveedor: "wompi", moneda: "COP", valor: 44900 });
   assert.deepEqual(datosPagoMetas("familia", true, "polar"), { plan: "familia", regalo: true, proveedor: "polar", moneda: "USD", valor: 19 });
 });
+
+test("cada ritual del catálogo tiene receta, sin signos que la web no usa", async () => {
+  const { RITUALES, RECETAS } = await import("../src/lib/metas/rituales.ts");
+  assert.deepEqual(Object.keys(RECETAS).sort(), RITUALES.map((r) => r.id).sort());
+  for (const r of RITUALES) {
+    const { necesitas, pasos } = RECETAS[r.id];
+    assert.ok(necesitas.length && pasos.length >= 3, r.id);
+    for (const t of [...necesitas, ...pasos, r.cuidado ?? ""]) assert.doesNotMatch(t, /["'“”«»:;()—–-]|borrador/i, `${r.id} ${t}`);
+  }
+});
