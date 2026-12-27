@@ -2,7 +2,8 @@
 // Portada de Metas y propósitos del año. La app está en /metas/mi-ano. Sin indexar y fuera del menú y del sitemap.
 import "../styles/metas.css";
 import LayoutV2 from "../layouts/LayoutV2.astro";
-import { leerSesion } from "../lib/cuenta-v2.ts";
+import { enVistaPrevia } from "../data/en-venta.ts";
+import { leerSesion, RUTA_MI_CUENTA } from "../lib/cuenta-v2.ts";
 import { HASTA_TEXTO, PLANES, precio, precioUsd, type ClavePlan } from "../lib/metas/catalogo.ts";
 import { hoyColombia } from "../lib/metas/hoy.ts";
 import { hayRituales } from "../lib/metas/rituales.ts";
@@ -10,6 +11,8 @@ import { hayRituales } from "../lib/metas/rituales.ts";
 export const prerender = false;
 
 const sesion = await leerSesion(Astro);
+// En la vista previa no se puede iniciar sesión, así que ?con-cuenta=1 muestra la portada como la ve quien ya entró.
+const conCuenta = sesion.conSesion || (enVistaPrevia() && Astro.url.searchParams.has("con-cuenta"));
 const APP = "/metas/mi-ano";
 const planes = Object.keys(PLANES) as ClavePlan[];
 const regalar = `${APP}?v=planes&regalo=1`;
@@ -48,7 +51,7 @@ const preguntas = [
 >
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" />
   <div class="metas">
-    <header class="top portada">
+    <header class:list={["top", "portada", conCuenta && "con-cuenta"]}>
       <div>
         <a class="volver" href="/" aria-label="Volver a LuciRMe AI">
           <span aria-hidden="true">‹</span>
@@ -62,6 +65,7 @@ const preguntas = [
           <a class="link" href={`${APP}?v=canjear`}>Tengo un código</a>
           <a class="link" href={`${APP}?v=inicio`}>Ir a mis metas</a>
         </nav>
+        {conCuenta && <a class="link cuenta" href={RUTA_MI_CUENTA}>Mi cuenta</a>}
       </div>
     </header>
 
@@ -75,7 +79,7 @@ const preguntas = [
           <h1>Tus metas y propósitos, con seguimiento todo el año</h1>
           <p>Los defines en un minuto, registras cada avance y ves cuánto llevas. Pagas una sola vez y lo usas hasta {HASTA_TEXTO}.</p>
           <div class="cta">
-            <a class="btn main" href={`${APP}?v=inicio`}>Empezar gratis</a>
+            <a class="btn main" href={`${APP}?v=inicio`}>{conCuenta ? "Ir a mis metas" : "Empezar gratis"}</a>
             <a class="btn" href={regalar}>Regalar un plan</a>
           </div>
         </div>
