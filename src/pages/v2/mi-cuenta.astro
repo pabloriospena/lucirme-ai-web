@@ -239,7 +239,7 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
 
   <main class="mx-auto flex w-full max-w-[1120px] flex-wrap items-start gap-8 px-4 py-8 sm:px-8">
     <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-8">
-      <section id="tu-ruta" aria-labelledby="t-ruta" class:list={["flex flex-col gap-4 rounded-[28px] border-[0.8px] p-5 sm:p-7", miRuta ? "v2-hero border-v2-marca-borde" : "border-v2-borde bg-v2-tarjeta"]}>
+      <section id="tu-ruta" data-recorrido="ruta" aria-labelledby="t-ruta" class:list={["flex flex-col gap-4 rounded-[28px] border-[0.8px] p-5 sm:p-7", miRuta ? "v2-hero border-v2-marca-borde" : "border-v2-borde bg-v2-tarjeta"]}>
         {avisoRuta === "guardada" && <p role="status" class="text-sm font-semibold text-v2-accion">Tu ruta quedó guardada.</p>}
         {avisoRuta === "borrada" && <p role="status" class="text-sm font-semibold text-v2-accion">Borramos tus respuestas. Tu avance sigue igual.</p>}
         {avisoRuta === "error" && <p role="alert" class="text-sm font-semibold text-v2-error">No pudimos hacer el cambio. Vuelve a intentarlo.</p>}
@@ -289,7 +289,7 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
         todas={pedidaMuestra ? `${RUTA_MI_CUENTA}/sugerencias?muestra=${estado}` : `${RUTA_MI_CUENTA}/sugerencias`} muestra={pedidaMuestra}
         aviso={Astro.url.searchParams.get("sugerencia") === "error"} />
 
-      <section aria-labelledby="t-progreso" class="flex flex-col gap-4">
+      <section aria-labelledby="t-progreso" class="flex flex-col gap-4" data-recorrido="progreso">
         <h2 id="t-progreso" class={h2}>Mi progreso</h2>
 
         {sesion.avance && (
@@ -374,7 +374,7 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
       </section>
 
       {(caja.length > 0 || Astro.url.searchParams.has("muestra")) && (
-        <section id="mi-caja" aria-labelledby="t-caja" class={tarjeta}>
+        <section id="mi-caja" data-recorrido="caja" aria-labelledby="t-caja" class={tarjeta}>
           <h2 id="t-caja" class={h2}>Mi caja de prompts</h2>
           {caja.length === 0 ? (
             <p class="text-sm leading-5 text-v2-cuerpo">Cuando llenes y copies el prompt de un paso, queda aquí para volver a usarlo.</p>
@@ -498,7 +498,7 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
         </section>
       )}
       {(pedidaMuestra || enlaceInvitacion) && (
-      <section aria-labelledby="t-invitaciones" class={tarjeta}>
+      <section aria-labelledby="t-invitaciones" class={tarjeta} data-recorrido="puntos">
         <h2 id="t-invitaciones" class={h2}>Mis puntos</h2>
         <ContadorPuntos puntos={saldo.total} />
         <p class="text-sm leading-5 text-v2-cuerpo">
