@@ -1,0 +1,35 @@
+---
+// Recorrido guiado en toda la web (28 dic 2026). zona es donde se ofrece solo; manual, la que repite Ver recorrido.
+import type { Zona } from "../../lib/recorrido.ts";
+interface Props { zona?: Zona; manual: Zona; conCuenta: boolean }
+const { zona, manual, conCuenta } = Astro.props;
+---
+
+<div id="recorrido" data-zona={zona ?? ""} data-manual={manual} data-con-cuenta={conCuenta ? "1" : "0"}>
+  <div class="rec" role="region" aria-label="Recorrido" hidden>
+    <p class="rec-texto" aria-live="polite"></p>
+    <div class="rec-fila">
+      <button type="button" class="rec-saltar">Saltar</button>
+      <span class="rec-cuenta"></span>
+      <button type="button" class="rec-seguir">Mostrarme</button>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .rec { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 70; padding: 14px 16px; border: 2px solid var(--color-v2-accion); border-radius: 18px; background: var(--color-v2-fondo); color: var(--color-v2-texto); box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2); }
+  .rec[hidden] { display: none; }
+  @media (min-width: 640px) { .rec { right: auto; left: 16px; width: 360px; } }
+  .rec-texto { margin: 0 0 10px; font-size: 16px; line-height: 24px; font-weight: 700; }
+  .rec-fila { display: flex; align-items: center; gap: 12px; }
+  .rec-saltar { min-height: 44px; padding: 0 4px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--color-v2-accion); text-decoration: underline; text-underline-offset: 3px; }
+  .rec-saltar[hidden] { display: none; }
+  .rec-cuenta { font-size: 13px; color: var(--color-v2-suave); }
+  .rec-seguir { min-height: 44px; margin-left: auto; padding: 0 20px; border-radius: 9999px; cursor: pointer; font-size: 15px; font-weight: 700; background: var(--color-v2-accion); color: var(--color-v2-accion-texto); }
+  .rec-marca { outline: 3px solid var(--color-v2-accion); outline-offset: 4px; }
+  .chat-c .chat-c__abrir.rec-marca { opacity: 1; pointer-events: auto; }
+</style>
+
+<script>
+  import "../../scripts/recorrido.ts";
+</script>

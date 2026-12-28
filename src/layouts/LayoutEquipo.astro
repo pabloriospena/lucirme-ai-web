@@ -8,6 +8,8 @@ import "../styles/global.css";
 import { hayBaseDeDatos, sql } from "../lib/db.ts";
 import { ROLES, verEquipo } from "../lib/equipos.ts";
 import { personaPortal } from "../lib/portal-sesion.ts";
+import Recorrido from "../components/v2/Recorrido.astro";
+import { esPanelDeEquipo } from "../lib/recorrido.ts";
 
 interface Props {
   titulo: string;
@@ -36,6 +38,7 @@ const lider = e?.rol === "lider";
 const yo = e?.miembros.find((m) => m.id === e!.miembroId);
 const iniciales = (texto = "") => texto.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
 const proyecto = e?.proyectos[0];
+const conRecorrido = Boolean(e) && esPanelDeEquipo(Astro.url.pathname);
 
 const ICONOS = {
   inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -99,6 +102,7 @@ const relleno = ancho === "lleno" ? "" : "px-4 pt-6 sm:px-6 lg:px-10 lg:pt-8";
                 aria-current={actual === m.clave ? "page" : undefined}
                 aria-label={compacto ? m.texto : undefined}
                 title={compacto ? m.texto : undefined}
+                data-recorrido={m.clave}
                 class:list={[
                   "flex items-center rounded-xl text-[15px]",
                   compacto ? "h-11 w-11 justify-center" : "h-11 gap-3 px-3",
@@ -151,20 +155,23 @@ const relleno = ancho === "lleno" ? "" : "px-4 pt-6 sm:px-6 lg:px-10 lg:pt-8";
         </header>
         <main class:list={["flex w-full flex-col gap-5", e ? "pb-28 lg:pb-12" : "mx-auto pb-12", max, relleno]}>
           <slot />
+          {conRecorrido && <button type="button" data-ver-recorrido class="min-h-11 cursor-pointer self-start text-sm font-semibold text-v2-accion underline">Ver recorrido</button>}
         </main>
       </div>
     </div>
 
     {e && (
-      <nav aria-label="Equipo en el celular" class="fixed inset-x-0 bottom-0 z-30 grid border-t-[0.8px] border-v2-borde bg-v2-fondo lg:hidden" style={`grid-template-columns: repeat(${menu.length}, minmax(0, 1fr))`}>
+      <nav aria-label="Equipo en el celular" data-barra-equipo class="fixed inset-x-0 bottom-0 z-30 grid border-t-[0.8px] border-v2-borde bg-v2-fondo lg:hidden" style={`grid-template-columns: repeat(${menu.length}, minmax(0, 1fr))`}>
         {menu.map((m) => (
-          <a href={m.href} aria-current={actual === m.clave ? "page" : undefined} class:list={["flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs", actual === m.clave ? "font-bold text-v2-accion" : "font-medium text-v2-cuerpo"]}>
+          <a href={m.href} data-recorrido={m.clave} aria-current={actual === m.clave ? "page" : undefined} class:list={["flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs", actual === m.clave ? "font-bold text-v2-accion" : "font-medium text-v2-cuerpo"]}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={ICONOS[m.clave]} />
             {m.corto}
           </a>
         ))}
       </nav>
     )}
+
+    {conRecorrido && <Recorrido zona="equipo" manual="equipo" conCuenta />}
 
     <script>
       document.querySelectorAll<HTMLButtonElement>("[data-copiar]").forEach((boton) => {

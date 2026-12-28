@@ -5,6 +5,8 @@
 import Layout from "./Layout.astro";
 import HeaderV2 from "../components/v2/HeaderV2.astro";
 import FooterV2 from "../components/v2/FooterV2.astro";
+import Recorrido from "../components/v2/Recorrido.astro";
+import { zonaAuto, zonaManual } from "../lib/recorrido.ts";
 import { leerSesion } from "../lib/cuenta-v2.ts";
 import { RECURSOS } from "../data/recursos.ts";
 import CasillaAplique from "../components/v2/CasillaAplique.astro";
@@ -101,7 +103,8 @@ const enCamino = slugPagina
       if (b && window.posthog) window.posthog.capture("invitacion_enviada", { ubicacion: location.pathname });
     });
   </script>
-  {!foco && <FooterV2 />}
+  {!foco && <FooterV2 conRecorrido={!sinCabecera} />}
+  {!foco && !sinCabecera && <Recorrido zona={zonaAuto(Astro.url.pathname)} manual={zonaManual(Astro.url.pathname)} conCuenta={sesion.conSesion} />}
   {
     sesion.conSesion && (
       <script is:inline define:vars={{ slugPagina }}>
