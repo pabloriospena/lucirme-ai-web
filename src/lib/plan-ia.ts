@@ -36,6 +36,7 @@ export const resumenEmpresa = (c: Contexto) => {
     "Tareas que repiten cada semana, por área, con lo que les toma:",
     tareas.length ? tareas.join("\n") : "- No contaron tareas.",
     `Meta a 90 días: ${o.meta || "sin dato"}.`,
+    o.camino ? `Llegaron desde el camino paso a paso ${o.camino} y pueden empezar por ahí.` : "",
   ].filter(Boolean).join("\n");
 };
 

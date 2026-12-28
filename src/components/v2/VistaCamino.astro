@@ -5,6 +5,7 @@
 import LabCaminoCierre from "./LabCaminoCierre.astro";
 import TarjetaCamino from "./TarjetaCamino.astro";
 import CierreCamino from "./CierreCamino.astro";
+import HazloConTuEquipo from "./HazloConTuEquipo.astro";
 import InvitaCanal from "./InvitaCanal.astro";
 import TarjetaPaso from "./TarjetaPaso.astro";
 import ContinuaCamino from "./ContinuaCamino.astro";
@@ -199,7 +200,7 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
 
           {terminado && (indice >= 0 || libre) && (
             <>
-              <CierreCamino total={cuentan.length} titulo={camino.titulo} gratis={cuentan.length < pasos.length} />
+              <CierreCamino total={cuentan.length} titulo={camino.titulo} gratis={cuentan.length < pasos.length} compartir={muestra ? "/v2/logro?muestra=camino" : sesion.conSesion ? `/v2/logro?compartir=${camino.slug}` : undefined} />
               <section aria-labelledby="t-siguiente" class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-tarjeta p-5 sm:p-6">
                 <h2 id="t-siguiente" class="text-2xl font-bold leading-8 text-v2-texto">Sigue con {otros[0].titulo}</h2>
                 <p class="text-lg leading-7 text-v2-cuerpo">{otros[0].enfoque}</p>
@@ -304,6 +305,8 @@ const PWC_URL = "https://www.pwc.com/gx/en/news-room/press-releases/2025/ai-link
           <slot />
 
           {patrocinable && !patrocinado && <PatrocinioInvita camino={camino.slug} />}
+
+          <HazloConTuEquipo camino={camino.slug} desde="camino" />
 
           <InvitaCanal />
 

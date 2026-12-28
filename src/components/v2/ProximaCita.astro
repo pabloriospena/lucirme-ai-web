@@ -1,0 +1,71 @@
+---
+// Próxima cita (28 dic 2026): ¿cuándo sigues? Día, hora y al calendario. El botón de color de la pantalla sigue siendo el del paso.
+interface Props { numero: number; camino: string; paso: string; url: string }
+const { numero, camino, paso, url } = Astro.props;
+const chip = "min-h-10 cursor-pointer rounded-full border-[0.8px] border-v2-borde bg-v2-fondo px-4 text-sm font-semibold text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-marca-tinte aria-pressed:text-v2-accion";
+const boton = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-texto";
+---
+
+<section aria-labelledby="t-cita" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde p-5 text-left" data-cita data-titulo={`${camino}: paso ${numero}`} data-paso={paso} data-url={url} hidden>
+  <h2 id="t-cita" class="text-lg font-bold text-v2-texto">¿Cuándo sigues con el paso {numero}?</h2>
+  <div class="flex flex-wrap gap-2" role="group" aria-label="Día" data-dias></div>
+  <div class="flex flex-wrap gap-2" role="group" aria-label="Hora" data-horas></div>
+  <template data-chip><button type="button" class={chip} aria-pressed="false"></button></template>
+  <div class="flex flex-wrap gap-3">
+    <a href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer" class={boton} data-google>Ponerlo en Google Calendar</a>
+    <button type="button" class={boton} data-archivo>Archivo para iPhone u Outlook</button>
+  </div>
+  <p class="text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-aviso></p>
+</section>
+
+<script>
+  import { HORAS_CITA, archivoCita, diasCita, urlGoogle } from "../../lib/proxima-cita.ts";
+
+  document.querySelectorAll<HTMLElement>("[data-cita]").forEach((caja) => {
+    const plantilla = caja.querySelector<HTMLTemplateElement>("[data-chip]")!;
+    const google = caja.querySelector<HTMLAnchorElement>("[data-google]")!;
+    const aviso = caja.querySelector<HTMLElement>("[data-aviso]")!;
+    const dias = diasCita(new Date());
+    let dia = dias[0];
+    let hora = HORAS_CITA[0];
+    const cita = () => ({
+      titulo: `LuciRMe AI. ${caja.dataset.titulo}`,
+      detalle: `${caja.dataset.paso}\nSigue aquí: ${new URL(caja.dataset.url!, location.origin).href}`,
+      fecha: dia.fecha,
+      hora: hora.hora,
+    });
+    const actualizar = () => { google.href = urlGoogle(cita()); aviso.textContent = ""; };
+    const grupo = <T extends { texto: string }>(sel: string, lista: T[], elegir: (x: T) => void) => {
+      const contenedor = caja.querySelector<HTMLElement>(sel)!;
+      lista.forEach((x, i) => {
+        const b = plantilla.content.firstElementChild!.cloneNode() as HTMLButtonElement;
+        b.textContent = x.texto;
+        b.setAttribute("aria-pressed", String(i === 0));
+        b.addEventListener("click", () => {
+          contenedor.querySelectorAll("button").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+          elegir(x);
+          actualizar();
+        });
+        contenedor.append(b);
+      });
+    };
+    grupo("[data-dias]", dias, (d) => (dia = d));
+    grupo("[data-horas]", HORAS_CITA, (h) => (hora = h));
+    actualizar();
+    caja.hidden = false;
+
+    const listo = (via: string) => {
+      aviso.textContent = `Guarda el evento en tu calendario para que quede para ${dia.texto} a las ${hora.texto}`.replace(/\.?$/, ".");
+      (window as any).posthog?.capture("cita_calendario", { via });
+    };
+    google.addEventListener("click", () => listo("google"));
+    caja.querySelector("[data-archivo]")!.addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([archivoCita(cita())], { type: "text/calendar" }));
+      a.download = "siguiente-paso-lucirme.ics";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      listo("archivo");
+    });
+  });
+</script>

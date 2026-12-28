@@ -46,6 +46,8 @@ export interface Onboarding {
   ia?: Ia; planIa?: PlanIa; herramientas?: string[];
   tareas?: Partial<Record<Area, string>>;
   meta?: string; lideres?: Partial<Record<Area, { nombre: string; correo: string }>>;
+  /** Camino gratis desde el que llegó la empresa. */
+  camino?: string;
 }
 
 export interface Iniciativa {
@@ -85,7 +87,7 @@ const web = (v: unknown) => {
 // Crea la empresa: su equipo, a la persona como líder y la bienvenida vacía, en una sola instrucción.
 export const crearEmpresa = async (
   db: Db, p: Persona,
-  d: { empresa: unknown; nombre: unknown; cargo: unknown; personas: unknown; pais: unknown; plan?: unknown },
+  d: { empresa: unknown; nombre: unknown; cargo: unknown; personas: unknown; pais: unknown; plan?: unknown; camino?: unknown },
 ): Promise<Resultado<{ id: string }>> => {
   const empresa = texto(d.empresa), nombre = texto(d.nombre), cargo = texto(d.cargo);
   const personas = Number.parseInt(String(d.personas ?? ""), 10);
@@ -93,6 +95,9 @@ export const crearEmpresa = async (
   const plan = d.plan === "" || d.plan === undefined || d.plan === null ? null : una(d.plan, PLANES_TEAMS);
   if (!empresa || !nombre || !pais || !Number.isInteger(personas) || personas < 1 || personas > 5000 || plan === undefined) return no("datos");
   if (!CORREO.test(p.email)) return no("datos");
+  // El camino desde el que llegó (Hazlo con tu equipo) queda con lo que cuenta la empresa.
+  const camino = texto(d.camino, 120);
+  const inicio = JSON.stringify(camino ? { camino } : {});
   const [c] = await db`select count(*)::int as n from equipo_empresas where creada_por = ${p.email}`;
   if ((c?.n ?? 0) >= MAX_EMPRESAS_POR_CORREO) return no("sin-permiso");
   const [f] = await db`
@@ -103,7 +108,7 @@ export const crearEmpresa = async (
     x as (
       insert into equipo_empresas (equipo_id, creada_por, cargo, personas, pais, plan)
       select id, ${p.email}, ${cargo}, ${personas}, ${pais}, ${plan} from e)
-    insert into equipo_onboarding (equipo_id) select id from e returning equipo_id`;
+    insert into equipo_onboarding (equipo_id, datos) select id, ${inicio}::jsonb from e returning equipo_id`;
   return { ok: true, id: f.equipo_id as string };
 };
 

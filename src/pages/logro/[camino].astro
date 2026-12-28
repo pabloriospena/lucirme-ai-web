@@ -1,0 +1,29 @@
+---
+// Lo que ve el contacto de quien compartió un logro (28 dic 2026). Sin nombre ni foto de nadie. Sin indexar:
+// existe para la vista previa del enlace y para empezar el paso 1. El código de invitación viene en ?ref (middleware).
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import TarjetaLogro from "../../components/v2/TarjetaLogro.astro";
+import { pasosGratis, urlCamino } from "../../data/caminos.ts";
+import { caminosConAvance } from "../../data/caminos-45.ts";
+import { fechaLogro, fechaValida } from "../../lib/logro.ts";
+
+const camino = caminosConAvance().find((c) => c.slug === Astro.params.camino);
+if (!camino) return new Response(null, { status: 404 });
+const gratis = pasosGratis(camino);
+const fecha = fechaValida(Astro.url.searchParams.get("f"));
+const primero = gratis.find((p) => !p.proximamente);
+const linea = gratis.length === 1 ? "1 paso gratis aplicado" : `${gratis.length} pasos gratis aplicados`;
+const titulo = `Logro hecho en LuciRMe AI${fecha ? `, ${fechaLogro(fecha)}` : ""}: camino ${camino.titulo}`;
+---
+
+<LayoutV2 title={titulo} description={`Un camino paso a paso para aplicar la IA en tu trabajo. ${camino.enfoque}`} image="https://lucirme.com/og/logro.jpg" noindex>
+  <main class="mx-auto flex w-full max-w-[480px] flex-col gap-5 px-5 py-8">
+    <h1 class="sr-only">{titulo}</h1>
+    <TarjetaLogro titulo={`Camino ${camino.titulo} cerrado`} linea={linea} fecha={fecha} />
+    <h2 class="text-[26px] font-bold leading-[1.2] text-v2-texto">Empieza por el paso 1</h2>
+    <p class="text-lg leading-7 text-v2-cuerpo">{camino.enfoque}</p>
+    <p class="text-base leading-6 text-v2-cuerpo">El paso 1 se lee sin cuenta. Con cuenta gratis guardas tu avance.</p>
+    <a href={primero?.url ?? urlCamino(camino)} data-accion-principal class="flex h-[52px] w-full items-center justify-center rounded-full bg-v2-accion text-base font-semibold text-v2-accion-texto hover:bg-v2-accion-hover" onclick={`if (window.posthog) { window.posthog.capture('logro_contacto_empieza', { camino: '${camino.slug}' }); }`}>Empezar el paso 1</a>
+    <a href={urlCamino(camino)} class="inline-flex min-h-11 items-center self-center text-sm font-semibold text-v2-accion">Ver el camino completo</a>
+  </main>
+</LayoutV2>
