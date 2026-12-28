@@ -212,3 +212,13 @@ test("datos que no sirven y el tope de empresas por correo", async () => {
   assert.deepEqual(await X.guardarBloque(db, OTRO, id, 2, {}), { ok: false, error: "vencido" });
   assert.ok(await X.verEmpresa(db, OTRO, id));
 });
+
+test("el camino desde el que llega la empresa queda guardado y llega al plan", async () => {
+  const { db } = await preparar();
+  const r = await X.crearEmpresa(db, ANA, { ...EMPRESA, camino: "Automatiza" });
+  assert.ok(r.ok);
+  assert.ok((await X.guardarBloque(db, ANA, r.id, 1, BLOQUE1)).ok);
+  const e = await X.verEmpresa(db, ANA, r.id);
+  assert.equal(e.onboarding.camino, "Automatiza");
+  assert.match(IA.resumenEmpresa({ empresa: { nombre: e.nombre, personas: e.personas, pais: e.pais }, onboarding: e.onboarding, plantillas: [] }), /camino paso a paso Automatiza/);
+});

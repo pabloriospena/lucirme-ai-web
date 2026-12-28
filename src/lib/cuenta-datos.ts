@@ -93,6 +93,13 @@ const laboratoriosDe = async (db: Db, clerkUserId: string) => {
   return db`select r.lab, r.titulo, r.resultado, r.creado_at from laboratorio_resultados r join usuarios u on u.id = r.usuario_id where u.clerk_user_id = ${clerkUserId}`;
 };
 
+// Mi caja de prompts (db/044). Se borra con la cuenta, en cascada.
+const cajaDe = async (db: Db, clerkUserId: string) => {
+  const [t] = await db`select to_regclass('caja_prompts') is not null as hay`;
+  if (!t?.hay) return [];
+  return db`select c.prompt_id, c.valores, c.actualizado_at from caja_prompts c join usuarios u on u.id = c.usuario_id where u.clerk_user_id = ${clerkUserId}`;
+};
+
 export const exportarDatos = async (db: Db, clerkUserId: string, correos: string[]) => {
   const lista = correos.map((c) => c.toLowerCase());
   const [cuenta, progreso, logros, accesos, invitaciones, casillas, autorizaciones, compras] = await Promise.all([
@@ -112,6 +119,7 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     canjes: await canjesDe(db, clerkUserId),
     pruebas: await pruebasDe(db, clerkUserId),
     laboratorios: await laboratoriosDe(db, clerkUserId),
+    cajaDePrompts: await cajaDe(db, clerkUserId),
     metas: await metasDe(db, clerkUserId),
     accesos,
     personasInvitadas: (invitaciones[0]?.n as number) ?? 0,

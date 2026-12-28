@@ -1,0 +1,46 @@
+---
+// Prompt listo (28 dic 2026): la persona llena los huecos, copia y abre su IA. Lo escrito se recuerda en su navegador
+// y, con cuenta, el prompt queda en Mi caja de prompts y el día cuenta para la racha.
+// El botón que abre es un enlace: así el navegador no lo bloquea como ventana emergente.
+import { IAS_PROMPT, partirPrompt } from "../../lib/prompt-listo.ts";
+interface Props { id: string; texto: string; camino: string; conSesion?: boolean; valores?: Record<string, string>; muestra?: boolean }
+const { id, texto, camino, conSesion = false, valores = {}, muestra = false } = Astro.props;
+const trozos = partirPrompt(texto);
+const huecos = trozos.flatMap((t) => (t.hueco ? [t.hueco] : []));
+const campo = "w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
+---
+
+<div class="ph-no-capture flex flex-col gap-4 rounded-[16px] border border-v2-borde bg-v2-superficie p-5" data-prompt-listo data-id={id} data-camino={camino} data-sesion={conSesion && !muestra ? "1" : undefined}>
+  <pre id={id} class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-v2-texto" data-texto>{trozos.map((t) => t.hueco
+    ? <mark class="rounded bg-v2-pago-fondo px-1 font-bold text-v2-texto" data-marca={t.hueco.clave} data-nombre={t.hueco.nombre}>{valores[t.hueco.clave] || t.hueco.nombre}</mark>
+    : t.texto)}</pre>
+
+  {huecos.length > 0 && (
+    <div class="flex flex-col gap-3">
+      {huecos.map((h) => (
+        <label class="flex flex-col gap-1.5 text-sm font-bold text-v2-texto">
+          {h.etiqueta}
+          {h.largo
+            ? <textarea rows="3" maxlength="2000" class={`${campo} min-h-[88px] py-3 font-normal`} placeholder="Pégalo o escríbelo aquí" data-campo={h.clave} data-nombre={h.nombre}>{valores[h.clave] ?? ""}</textarea>
+            : <input type="text" maxlength="200" autocomplete="off" class={`${campo} min-h-[50px] font-normal`} placeholder="Escríbelo con tus palabras" value={valores[h.clave] ?? ""} data-campo={h.clave} data-nombre={h.nombre} />}
+        </label>
+      ))}
+    </div>
+  )}
+
+  <div class="flex flex-wrap gap-2" role="group" aria-label="Tu IA">
+    {IAS_PROMPT.map((ia, i) => (
+      <button type="button" data-ia={ia.clave} data-url={ia.url} aria-pressed={i === 0 ? "true" : "false"} class="min-h-10 cursor-pointer rounded-full border-[0.8px] border-v2-borde bg-v2-fondo px-4 text-sm font-semibold text-v2-texto aria-pressed:border-v2-accion aria-pressed:bg-v2-marca-tinte aria-pressed:text-v2-accion">{ia.nombre}</button>
+    ))}
+  </div>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <a href={IAS_PROMPT[0].url} target="_blank" rel="noopener noreferrer" data-abrir class="inline-flex min-h-[52px] items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion">Copiar y abrir ChatGPT</a>
+    <button type="button" data-solo-copiar class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-v2-accion">Solo copiar</button>
+  </div>
+  <p class="text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-aviso></p>
+  {conSesion && huecos.length > 0 && <p class="text-sm leading-5 text-v2-cuerpo">Lo que llenes queda en <a href="/v2/mi-cuenta#mi-caja" class="font-semibold text-v2-accion underline">Mi caja de prompts</a>.</p>}
+</div>
+
+<script>
+  import "../../scripts/prompt-listo.ts";
+</script>

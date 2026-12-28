@@ -17,6 +17,8 @@ import { labCaminoVisible, urlDelLab } from "../../data/labs-camino.ts";
 import { SignOutButton } from "@clerk/astro/components";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import InscripcionEvento from "../../components/v2/InscripcionEvento.astro";
+import PromptListo from "../../components/v2/PromptListo.astro";
+import { leerCaja, promptsDeCaminos } from "../../lib/caja-prompts.ts";
 import { eventosGratis, misEventos } from "../../lib/inscripciones.ts";
 import BarraProgreso from "../../components/v2/BarraProgreso.astro";
 import RachaPuntos from "../../components/v2/RachaPuntos.astro";
@@ -85,6 +87,14 @@ if (clerkLab && hayBaseDeDatos()) {
   } catch (e) {
     console.warn("No se pudieron leer los laboratorios", e);
   }
+}
+// Mi caja de prompts (28 dic 2026). En la vista de muestra, un ejemplo.
+let caja: Awaited<ReturnType<typeof leerCaja>> = [];
+if (pedidaMuestra && estado !== "nueva") {
+  const ejemplo = promptsDeCaminos().find((p) => p.id === "au1-proceso");
+  if (ejemplo) caja = [{ ...ejemplo, valores: { TAREA: "las cotizaciones" } }];
+} else if (clerkLab && hayBaseDeDatos()) {
+  caja = await leerCaja(sql(), clerkLab).catch((e) => (console.warn("No se pudo leer la caja de prompts", e), []));
 }
 const leidos = sesion.leidos;
 const hayAvance = hayProgreso(progreso) || hayLeidos(leidos);
@@ -362,6 +372,39 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
             })
         }
       </section>
+
+      {(caja.length > 0 || Astro.url.searchParams.has("muestra")) && (
+        <section id="mi-caja" aria-labelledby="t-caja" class={tarjeta}>
+          <h2 id="t-caja" class={h2}>Mi caja de prompts</h2>
+          {caja.length === 0 ? (
+            <p class="text-sm leading-5 text-v2-cuerpo">Cuando llenes y copies el prompt de un paso, queda aquí para volver a usarlo.</p>
+          ) : (
+            <ul class="flex flex-col">
+              {caja.map((c) => (
+                <li class="border-t-[0.8px] border-v2-borde">
+                  <details class="group">
+                    <summary class="flex min-h-14 cursor-pointer list-none flex-col justify-center py-2">
+                      <span class="text-xs font-bold text-v2-suave">{c.camino}, paso {c.numero}</span>
+                      <span class="ph-no-capture text-base font-semibold text-v2-accion">{c.paso}: {Object.values(c.valores)[0]?.slice(0, 60)}</span>
+                    </summary>
+                    <div class="flex flex-col gap-2 pb-4">
+                      <PromptListo id={c.id} texto={c.texto} camino={c.camino} conSesion valores={c.valores} muestra={pedidaMuestra} />
+                      <div class="flex flex-wrap items-center gap-x-4">
+                        <a href={c.url} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Ir al paso</a>
+                        {!pedidaMuestra && (
+                          <form method="post" action="/api/caja">
+                            <button name="quitar" value={c.id} class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-v2-cuerpo hover:text-v2-texto">Quitar de mi caja</button>
+                          </form>
+                        )}
+                      </div>
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {misLaboratorios.length > 0 && (
         <section aria-labelledby="t-laboratorios" class={tarjeta}>

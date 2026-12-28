@@ -6,6 +6,7 @@
 import { SignIn, SignOutButton } from "@clerk/astro/components";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { PLANES } from "../../data/empresas-teams.ts";
+import { todosLosCaminos, caminosConAvance } from "../../data/caminos-45.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { crearEmpresa, MAX_EMPRESAS_POR_CORREO, PAISES, PLANES_TEAMS } from "../../lib/empresas.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
@@ -14,18 +15,21 @@ import { PRECIO_PLAN } from "../../lib/pagos-teams.ts";
 
 const persona = await personaPortal(Astro.locals);
 const aqui = "/empresas/empezar";
+// Hazlo con tu equipo (28 dic 2026): quien llega desde un camino lo trae en ?camino=. Solo vale un camino que existe.
+const origen = [...todosLosCaminos(), ...caminosConAvance()].find((c) => c.slug === Astro.url.searchParams.get("camino"));
+const conCamino = origen ? `&camino=${origen.slug}` : "";
 let error = Astro.url.searchParams.get("error") ?? "";
 
 if (Astro.request.method === "POST") {
-  if (!persona) return Astro.redirect(`${aqui}?paso=2`, 303);
+  if (!persona) return Astro.redirect(`${aqui}?paso=2${conCamino}`, 303);
   if (!hayBaseDeDatos()) return new Response("LuciRMe Teams no está disponible en este momento", { status: 503 });
   const f = await Astro.request.formData();
   const r = await crearEmpresa(sql(), persona, {
     empresa: f.get("empresa"), nombre: f.get("nombre"), cargo: f.get("cargo"), personas: f.get("personas"), pais: f.get("pais"),
-    plan: f.get("plan") === "despues" ? "" : f.get("plan"),
+    plan: f.get("plan") === "despues" ? "" : f.get("plan"), camino: origen?.titulo,
   });
   if (r.ok) return Astro.redirect(`/equipo/${r.id}/bienvenida?nueva=1`, 303);
-  return Astro.redirect(`${aqui}?paso=3&error=${r.error === "sin-permiso" ? "tope" : "datos"}`, 303);
+  return Astro.redirect(`${aqui}?paso=3&error=${r.error === "sin-permiso" ? "tope" : "datos"}${conCamino}`, 303);
 }
 
 const pedido = Astro.url.searchParams.get("plan") ?? "";
@@ -67,6 +71,13 @@ const precios = JSON.stringify({ planes: PRECIO_PLAN, extra: PRECIO_EXTRA });
       ))}
     </ol>
 
+    {origen && (
+      <div class="rounded-[16px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4">
+        <p class="text-base font-bold text-v2-texto">Vienes del camino {origen.titulo}</p>
+        <p class="text-sm leading-6 text-v2-cuerpo">Queda anotado en la cuenta de tu empresa, para que el plan de tu equipo empiece por ahí.</p>
+      </div>
+    )}
+
     {error === "tope" && <p role="alert" class="text-sm font-semibold text-v2-error">Con este correo ya se crearon {MAX_EMPRESAS_POR_CORREO} empresas. Escríbele a Pablo si necesitas otra.</p>}
     {error === "datos" && <p role="alert" class="text-sm font-semibold text-v2-error">Faltan datos de la empresa. Revisa el paso 1 y vuelve a intentarlo.</p>}
 
@@ -95,12 +106,12 @@ const precios = JSON.stringify({ planes: PRECIO_PLAN, extra: PRECIO_EXTRA });
             <p class="text-sm text-v2-cuerpo">Vas a crear la empresa con</p>
             <p class="ph-no-capture break-words text-lg font-bold text-v2-texto">{persona.email}</p>
             <p class="text-sm text-v2-cuerpo">Con este correo vas a entrar a LuciRMe Teams. Si es tu correo personal, mejor usa el del trabajo.</p>
-            <Salir redirectUrl={`${aqui}?paso=2`} asChild><button type="button" class="self-start text-sm font-semibold text-v2-accion">Usar otro correo</button></Salir>
+            <Salir redirectUrl={`${aqui}?paso=2${conCamino}`} asChild><button type="button" class="self-start text-sm font-semibold text-v2-accion">Usar otro correo</button></Salir>
           </div>
         ) : (
           <>
           <p class="text-base leading-7 text-v2-cuerpo">Usa tu correo del trabajo. Entras con Google o con un código que llega a ese correo, también si es Microsoft 365. Sin contraseña.</p>
-          <div class="flex justify-center"><SignInX routing="hash" forceRedirectUrl={`${aqui}?paso=3`} signUpForceRedirectUrl={`${aqui}?paso=3`} signUpUrl={`/sign-up?redirect_url=${encodeURIComponent(`${aqui}?paso=3`)}`} /></div>
+          <div class="flex justify-center"><SignInX routing="hash" forceRedirectUrl={`${aqui}?paso=3${conCamino}`} signUpForceRedirectUrl={`${aqui}?paso=3${conCamino}`} signUpUrl={`/sign-up?redirect_url=${encodeURIComponent(`${aqui}?paso=3${conCamino}`)}`} /></div>
           </>
         )}
         <div class="flex flex-wrap gap-3">

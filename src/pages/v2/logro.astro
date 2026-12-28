@@ -1,9 +1,16 @@
 ---
 // Logro del paso (D3) y cierre del camino (D7). Se muestra una sola vez: al verlo se marca en la base y, si la
 // persona vuelve, pasa al camino. Con ?muestra=paso o ?muestra=camino se ve el ejemplo, sin datos de nadie.
+// Con ?compartir=camino, quien ya cerró un camino vuelve a su tarjeta para compartirla (28 dic 2026).
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import OfertaAtajosVisuales from "../../components/v2/OfertaAtajosVisuales.astro";
 import SemanaRacha from "../../components/v2/SemanaRacha.astro";
+import ProximaCita from "../../components/v2/ProximaCita.astro";
+import CompartirLogro from "../../components/v2/CompartirLogro.astro";
+import HazloConTuEquipo from "../../components/v2/HazloConTuEquipo.astro";
+import { codigoDe } from "../../lib/invitaciones.ts";
+import { personaDe } from "../../lib/cuenta-peticion.ts";
+import { hoyColombia } from "../../lib/avance.ts";
 import { pasosGratis, urlCamino } from "../../data/caminos.ts";
 import { caminosConAvance } from "../../data/caminos-45.ts";
 import { POSES } from "../../data/personaje.ts";
@@ -15,8 +22,9 @@ import { leerRuta } from "../../lib/ruta-db.ts";
 import { hayPuntosPorGanar } from "../../lib/pruebas.ts";
 
 const muestra = Astro.url.searchParams.get("muestra");
+const compartir = muestra ? null : Astro.url.searchParams.get("compartir");
 const slug = muestra ? "ruta-product-paso-2" : (Astro.url.searchParams.get("paso") ?? "");
-const camino = caminosConAvance().find((c) => pasosGratis(c).some((p) => p.slug === slug));
+const camino = caminosConAvance().find((c) => (compartir ? c.slug === compartir : pasosGratis(c).some((p) => p.slug === slug)));
 if (!camino) return Astro.redirect("/");
 const gratis = pasosGratis(camino);
 
@@ -30,8 +38,21 @@ let enRuta = false;
 let avance: Avance | undefined = muestra
   ? { ...avanceMuestra("mitad"), racha: 4, hoyCuenta: true, puntos: muestra === "camino" ? 105 : 35, dias: ["hecho", "hecho", "libre", "hecho", "hecho", "pendiente", "pendiente"] }
   : undefined;
+let fecha = hoyColombia();
 
-if (!muestra) {
+if (compartir) {
+  // Solo quien tiene guardado el cierre de este camino, con la fecha de ese día.
+  const clerkId = idClerk(Astro.locals);
+  if (!clerkId || !sesion.conSesion || !hayBaseDeDatos()) return Astro.redirect(urlCamino(camino));
+  const [f] = await sql()`
+    select a.dia::text as dia from avance_eventos a join usuarios u on u.id = a.usuario_id
+    where u.clerk_user_id = ${clerkId} and a.clave = ${`camino:${camino.slug}`}`.catch(() => []);
+  if (!f) return Astro.redirect(urlCamino(camino));
+  fecha = f.dia as string;
+  cerrado = true;
+  aplicados = gratis.length;
+  avance = sesion.avance;
+} else if (!muestra) {
   const clerkId = idClerk(Astro.locals);
   if (!clerkId || !sesion.conSesion || !hayBaseDeDatos()) return Astro.redirect(urlCamino(camino));
   // Marca y lee en un solo paso: si ya se mostró, no devuelve nada.
@@ -39,10 +60,12 @@ if (!muestra) {
     update avance_eventos a set celebrado_at = now() from usuarios u
     where u.id = a.usuario_id and u.clerk_user_id = ${clerkId} and a.celebrado_at is null
       and a.clave in (${`paso:${slug}`}, ${`camino:${camino.slug}`})
-    returning a.clave`.catch(() => []);
+    returning a.clave, a.dia::text as dia`.catch(() => []);
   if (!vistos.length || !sesion.avance) return Astro.redirect(urlCamino(camino));
   const estados = sesion.estados ?? {};
-  cerrado = vistos.some((v) => v.clave === `camino:${camino.slug}`);
+  const cierre = vistos.find((v) => v.clave === `camino:${camino.slug}`);
+  cerrado = Boolean(cierre);
+  if (cierre) fecha = cierre.dia as string;
   aplicados = gratis.filter((p) => estados[p.slug] === "aplicada").length;
   siguiente = gratis.findIndex((p) => estados[p.slug] !== "aplicada" && !p.proximamente);
   avance = sesion.avance;
@@ -52,6 +75,12 @@ if (!muestra) {
     enRuta = ruta.pasos.some((x) => x.paso.slug === slug);
     if (enRuta) deRuta = siguienteDeRuta(ruta, estados);
   }
+}
+// El enlace que se comparte lleva el código de invitación de la persona.
+let codigo: string | undefined;
+if (cerrado && !muestra && hayBaseDeDatos()) {
+  const p = await personaDe(Astro.locals).catch(() => undefined);
+  if (p) codigo = await codigoDe(p).catch(() => undefined);
 }
 const total = gratis.length;
 const conDescubre = await hayPuntosPorGanar();
@@ -63,14 +92,20 @@ const secundario = `${boton} h-11 border border-v2-control bg-v2-fondo text-v2-t
 const colores = ["bg-v2-accion", "bg-v2-marca-borde", "bg-v2-accion-hover"];
 // Posiciones fijas para que la lluvia se vea igual cada vez, con hasta 250 ms de retraso.
 const confeti = Array.from({ length: 28 }, (_, i) => ({ x: (i * 37) % 97, ms: (i * 89) % 251 }));
-const evento = `if (window.posthog) { window.posthog.capture('${cerrado ? "camino_cerrado_visto" : "logro_paso_visto"}', { camino: '${camino.slug}' }); }`;
+const evento = compartir ? "" : `if (window.posthog) { window.posthog.capture('${cerrado ? "camino_cerrado_visto" : "logro_paso_visto"}', { camino: '${camino.slug}' }); }`;
+// Próxima cita: el paso que sigue, el de la ruta si la persona tiene una.
+const proxima = cerrado ? undefined
+  : deRuta ? { numero: deRuta.numero, camino: deRuta.camino.titulo, paso: deRuta.paso.titulo, url: deRuta.url }
+  : !enRuta && sigue ? { numero: siguiente + 1, camino: camino.titulo, paso: sigue.titulo, url: sigue.url }
+  : undefined;
 const eventoRuta = enRuta ? `if (window.posthog) { window.posthog.capture('paso_ruta_completado', { producto: 'personas', camino: '${camino.slug}', paso: '${slug}' }); }` : "";
 ---
 
 <LayoutV2 title={`${cerrado ? "Camino cerrado" : "Paso aplicado"} | LuciRMe AI`} noindex sesion={sesion} sinAvance>
   <main class="relative mx-auto flex w-full max-w-[480px] flex-col gap-5 overflow-hidden px-5 py-6">
-    {cerrado && confeti.map((c, i) => <i aria-hidden="true" class:list={["v2-confeti", colores[i % 3]]} style={`left:${c.x}%;animation-delay:${c.ms}ms`} />)}
-    {POSES.presentando && (
+    {cerrado && !compartir && confeti.map((c, i) => <i aria-hidden="true" class:list={["v2-confeti", colores[i % 3]]} style={`left:${c.x}%;animation-delay:${c.ms}ms`} />)}
+    {/* Con el camino cerrado no va el personaje: la tarjeta lleva solo el logo (28 dic 2026). */}
+    {!cerrado && POSES.presentando && (
       <div class="v2-personaje-logro self-center">
         <img src={POSES.presentando} alt="" class="h-[220px] w-auto" />
       </div>
@@ -96,11 +131,13 @@ const eventoRuta = enRuta ? `if (window.posthog) { window.posthog.capture('paso_
     </div>
     {cerrado ? (
       <>
-        <p class="v2-pop self-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-2 text-base font-bold text-v2-accion">+{PUNTOS.camino} puntos. Llevas {avance!.puntos}.</p>
+        {!compartir && <p class="v2-pop self-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-4 py-2 text-base font-bold text-v2-accion">+{PUNTOS.camino} puntos. Llevas {avance!.puntos}.</p>}
+        <CompartirLogro camino={camino.slug} titulo={camino.titulo} pasos={total} fecha={fecha} codigo={codigo} muestra={Boolean(muestra)} />
         {deRuta
-          ? <a href={deRuta.url} class={color} data-accion-principal>Seguir mi ruta, {deRuta.camino.titulo} Paso {deRuta.numero}</a>
-          : <a href="/recursos#banda-paso-a-paso" class={color} data-accion-principal>Elegir mi siguiente camino</a>}
-        {slug === "crear-imagenes-ia" && <OfertaAtajosVisuales />}
+          ? <a href={deRuta.url} class={secundario}>Seguir mi ruta, {deRuta.camino.titulo} Paso {deRuta.numero}</a>
+          : <a href={compartir ? urlCamino(camino) : "/recursos#banda-paso-a-paso"} class={secundario}>{compartir ? "Volver al camino" : "Elegir mi siguiente camino"}</a>}
+        {!compartir && slug === "crear-imagenes-ia" && <OfertaAtajosVisuales />}
+        <HazloConTuEquipo camino={camino.slug} desde="logro" />
       </>
     ) : (
       <>
@@ -116,6 +153,7 @@ const eventoRuta = enRuta ? `if (window.posthog) { window.posthog.capture('paso_
             <p class="text-base text-v2-cuerpo">{deRuta.camino.titulo}, Paso {deRuta.numero}. Gratis</p>
           </section>
         )}
+        {proxima && <ProximaCita {...proxima} />}
         {deRuta && <a href={deRuta.url} class={color} data-accion-principal>Seguir mi ruta</a>}
         {!enRuta && sigue && (
           <section aria-labelledby="t-sigue" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde p-5">
@@ -134,6 +172,6 @@ const eventoRuta = enRuta ? `if (window.posthog) { window.posthog.capture('paso_
       </a>
     )}
   </main>
-  <script is:inline set:html={evento}></script>
+  {evento && <script is:inline set:html={evento}></script>}
   {eventoRuta && <script is:inline set:html={eventoRuta}></script>}
 </LayoutV2>

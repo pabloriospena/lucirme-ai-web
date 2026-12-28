@@ -1,0 +1,33 @@
+---
+// Compartir logro (28 dic 2026). LinkedIn no permite que un enlace etiquete a nadie: la persona escribe @ y elige.
+import TarjetaLogro from "./TarjetaLogro.astro";
+import { enlaceLogro, pasosAplicados, textoLogro } from "../../lib/logro.ts";
+import { PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
+interface Props { camino: string; titulo: string; pasos: number; fecha: string; codigo?: string; muestra?: boolean }
+const { camino, titulo, pasos, fecha, codigo, muestra = false } = Astro.props;
+const origen = Astro.url.origin;
+const texto = textoLogro(titulo, pasos);
+const enlace = (medio: string) => enlaceLogro(origen, camino, fecha, codigo, medio);
+const linkedin = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(enlace("linkedin"))}`;
+const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${texto} ${enlace("whatsapp")}`)}`;
+const boton = "flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-semibold text-v2-texto";
+---
+
+<div class="flex flex-col gap-4" data-compartir-logro data-camino={camino} data-titulo={`Cerré el camino ${titulo}`} data-linea={pasosAplicados(pasos)} data-fecha={fecha} data-texto={texto} data-muestra={muestra ? "1" : undefined}>
+  <TarjetaLogro titulo={`Cerré el camino ${titulo}`} linea={pasosAplicados(pasos)} fecha={fecha} />
+  <button type="button" class="flex h-[52px] w-full cursor-pointer items-center justify-center rounded-full bg-v2-accion text-base font-semibold text-v2-accion-texto hover:bg-v2-accion-hover" aria-expanded="false" aria-controls="hoja-logro" data-abrir-hoja data-accion-principal>Compartir mi logro</button>
+  <div id="hoja-logro" class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-superficie p-4" hidden>
+    <p class="text-sm leading-5 text-v2-cuerpo"><strong class="text-v2-texto">Para etiquetar en LinkedIn:</strong> pega el texto, escribe @ y elige LuciRMe AI en la lista. Haz lo mismo con Pablo Ríos.</p>
+    <a href={linkedin} target="_blank" rel="noopener noreferrer" class={boton} data-red="linkedin" data-copia={`${texto}\n${enlace("linkedin")}`}>Copiar texto y abrir LinkedIn</a>
+    <a href={whatsapp} target="_blank" rel="noopener noreferrer" class={boton} data-red="whatsapp">WhatsApp</a>
+    <button type="button" class={boton} data-red="enlace" data-copia={enlace("enlace")}>Copiar enlace</button>
+    <button type="button" class={boton} data-red="imagen" data-compartir-imagen hidden>Compartir imagen</button>
+    <button type="button" class={boton} data-red="descarga">Descargar imagen</button>
+  </div>
+  <p class="text-center text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-aviso></p>
+  <p class="text-center text-sm leading-5 text-v2-cuerpo">Sumas {PUNTOS_POR_INVITADO} puntos cuando alguien entra con tu enlace, crea su cuenta y hace su primer paso.</p>
+</div>
+
+<script>
+  import "../../scripts/compartir-logro.ts";
+</script>
