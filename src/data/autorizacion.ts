@@ -17,9 +17,10 @@
 // proyecto (24 dic 2026): ideas de proyectos en /proyectos/nuevo, sin revisión del asesor legal todavía.
 // metas (26 dic 2026): Metas y propósitos guarda en la cuenta lo que la persona se propone y sus avances, sin revisión del asesor legal todavía.
 // metasFoto (26 dic 2026): cargar la lista desde una foto, pedido por Pablo. Sin revisión del asesor legal todavía.
+// correosMetas (28 dic 2026): la casilla opcional de quien crea su cuenta desde Metas, pedida por Pablo. Sin revisión del asesor legal todavía.
 // metasPago y metasRegalo (26 dic 2026): lo que se acepta antes de pagar un plan, sin devoluciones (Pablo, 26 dic 2026).
 // El retracto solo se menciona en el plan propio, porque su acceso empieza al pagar (Ley 1480, artículo 47). Sin revisión del asesor legal todavía.
-export const AUTORIZACION_VERSION = "2026-12-26";
+export const AUTORIZACION_VERSION = "2026-12-28";
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
 
@@ -41,6 +42,7 @@ export const AUTORIZACION = {
   rutaWeb: "Autorizo a LuciRMe AI a guardar mi correo y la opción que elijo, y a escribirme cuando abra el Camino Web. Puedo darme de baja cuando quiera.",
   comentario: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y mi comentario para decidir qué enseñar.",
   correos: "Autorizo a LuciRMe AI a guardar mi correo y mi avance, y a escribirme con el siguiente paso de mis caminos. Puedo darme de baja cuando quiera.",
+  correosMetas: "Autorizo a LuciRMe AI a guardar mi correo y mi avance, y a escribirme sobre mis metas y propósitos y con el siguiente paso de mis caminos. Puedo darme de baja cuando quiera.",
   caminoEvidencia: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme sobre el Camino Evidencia. Puedo darme de baja cuando quiera.",
   ruta: "Autorizo a LuciRMe AI a guardar mis respuestas, también la tarea que me quita tiempo, para armar mi ruta y decidir qué contenido crear. Puedo borrarlas desde Mi cuenta cuando quiera.",
   prueba: "Autorizo a LuciRMe AI a guardar mis respuestas sobre este proyecto junto con mi nombre y mi correo, para mejorarlo y entregarme mis puntos. Mi nota se publica solo como promedio, sin nombres. Si el proyecto es patrocinado, la marca recibe los resultados en conjunto y mis comentarios sin mi nombre. Puedo pedir que las borren cuando quiera.",

@@ -7,6 +7,9 @@ import { inscribirCuenta, pasoGratisDe, sincronizarCamino } from "./mailerlite-c
 
 export const COOKIE_CORREOS = "lucirme_correos";
 
+/** Si la cuenta se pidió desde Metas y propósitos, la casilla dice otra cosa y entra a su propio grupo. */
+export const desdeMetas = (ruta: string | undefined) => /^\/metas($|[/?])/.test(ruta ?? "");
+
 export type ResultadoCasilla = "aplicada" | "ya-tenia" | "sin-guardar";
 
 export const aceptarCorreosAlRegistrarse = async (
@@ -17,10 +20,11 @@ export const aceptarCorreosAlRegistrarse = async (
   const filas = await db`select activa from preferencias where usuario_id = ${p.usuarioId} and clave = ${CORREOS.clave}`;
   if (filas[0]?.activa === true) return "ya-tenia";
   // Primero la prueba del consentimiento. Si no queda guardada, no se le escribe a nadie.
-  if (!(await registrar(p.email, "correos"))) return "sin-guardar";
+  const metas = desdeMetas(p.desde);
+  if (!(await registrar(p.email, metas ? "correosMetas" : "correos"))) return "sin-guardar";
   await guardarPreferencia(db, p.usuarioId, CORREOS.clave, true);
   // Si MailerLite falla, el consentimiento ya quedó en la cuenta.
-  await inscribirCuenta(p.email, enviar).catch((e) => console.warn("No se pudo inscribir la cuenta en MailerLite", e));
+  await inscribirCuenta(p.email, enviar, { metas }).catch((e) => console.warn("No se pudo inscribir la cuenta en MailerLite", e));
   // Quien se registró desde un paso gratis de Claude o Evidencia entra al grupo de ese camino, como al abrirlo.
   const slug = p.desde ? pasoGratisDe(p.desde) : undefined;
   if (slug) {

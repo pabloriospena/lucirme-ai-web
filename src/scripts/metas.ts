@@ -15,10 +15,12 @@ const CLAVE_VISITA = "lucirme-metas-visita";
 const CLAVE_FOTO = "lucirme-metas-foto";
 const CLAVE_RITUALES = "lucirme-metas-rituales";
 const CLAVE_RECORRIDO = "lucirme-metas-recorrido";
+/** Lo armado sin cuenta, mientras la persona la crea. */
+const CLAVE_PENDIENTE = "lucirme-metas-pendiente";
 const APP = "/metas/mi-ano";
 
-type Vista = "cargando" | "importar" | "nueva" | "cantidad" | "recordar" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear" | "foto" | "revisar" | "rituales";
-const VISTAS: Vista[] = ["nueva", "cantidad", "recordar", "calendario", "inicio", "detalle", "diplomas", "compartir", "planes", "regalo", "plan", "canjear", "foto", "revisar", "rituales"];
+type Vista = "cargando" | "importar" | "nueva" | "cantidad" | "recordar" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear" | "foto" | "revisar" | "rituales" | "cuenta" | "guardar";
+const VISTAS: Vista[] = ["nueva", "cantidad", "recordar", "calendario", "inicio", "detalle", "diplomas", "compartir", "planes", "regalo", "plan", "canjear", "foto", "revisar", "rituales", "cuenta", "guardar"];
 interface Borrador { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number }
 
 const raiz = document.getElementById("metas-app")!;
@@ -70,7 +72,10 @@ const U = {
 
 const hoy = () => new Intl.DateTimeFormat("en-CA").format(new Date());
 const azar = () => Math.random().toString(36).slice(2, 10);
-const medir = (evento: string, props: Record<string, unknown> = {}, opciones?: Record<string, unknown>) => (window as any).posthog?.capture(evento, props, opciones);
+const medir = (evento: string, props: Record<string, unknown> = {}, opciones?: Record<string, unknown>) => {
+  // La medición nunca frena un botón.
+  try { (window as any).posthog?.capture(evento, props, opciones); } catch {}
+};
 
 // ---------- DOM ----------
 type Hijo = Node | string | number | false | null | undefined | Hijo[];
@@ -384,24 +389,153 @@ async function crear() {
   try { await crearBorradores(); } finally { creando = false; }
 }
 async function crearBorradores() {
+  // Si ya se guardó, el botón no se queda sin respuesta.
+  if (!U.borradores.length) return ir(S.items.length ? "inicio" : "nueva");
   if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
   if (!caben(U.borradores.map((b) => b.tipo))) return ir("planes", { porque: "meta", esRegalo: false });
+  // Para guardar hace falta la cuenta. Lo armado espera en el navegador mientras se crea.
+  if (MODO === "local") {
+    guardarPendiente({ items: U.borradores.map((d) => ({ ...d, dias: U.dias, hora: U.hora })), nombre: U.nombre.trim(), autorizo: false, ms: Date.now() });
+    medir("metas_cuenta_pedida", { cuantos: U.borradores.length });
+    return ir("cuenta");
+  }
   const nombre = U.nombre.trim();
   if (nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre }))) return;
   const antes = new Set(S.items.map((i) => i.id));
   for (const d of [...U.borradores]) {
     const item: DatosItem = { ...d, dias: U.dias, hora: U.hora };
-    const r = await hacer(MODO === "cuenta" ? { accion: "crear", item, autorizo } : { accion: "crear", item, id: azar() });
+    const r = await hacer({ accion: "crear", item, autorizo });
     if (!r) break;
     U.borradores = U.borradores.filter((x) => x !== d);
     E = E.filter((x) => x !== d.tipo);
-    if (MODO === "local") medir("metas_creada", { clase: tipoDe(d.tipo).clase, tipo: d.tipo, con: "navegador" });
   }
   const nuevos = S.items.filter((i) => !antes.has(i.id));
   if (!nuevos.length) return toast("Revisa los datos.");
+  guardarPendiente(null);
   ir("calendario", { id: nuevos[0].id, nuevos: nuevos.map((i) => i.id) });
-  // Las ideas del año se escriben aparte para no hacer esperar.
-  if (MODO === "cuenta") void (async () => { for (const i of nuevos) await api({ accion: "ideas", id: i.id }).catch(() => {}); })();
+  pedirIdeasDe(nuevos.map((i) => i.id));
+}
+
+/** Las ideas del año se escriben aparte para no hacer esperar. */
+const pedirIdeasDe = (ids: string[]) => void (async () => { for (const id of ids) await api({ accion: "ideas", id }).catch(() => {}); })();
+
+// ---------- crear la cuenta para guardar ----------
+interface Pendiente { items: DatosItem[]; nombre: string; autorizo: boolean; ms: number }
+const leerPendiente = (): Pendiente | null => {
+  try {
+    const x = JSON.parse(localStorage.getItem(CLAVE_PENDIENTE) ?? "null");
+    const items = Array.isArray(x?.items) ? (x.items.map(validarDatos).filter(Boolean) as DatosItem[]) : [];
+    return items.length ? { items, nombre: String(x.nombre ?? "").slice(0, 30), autorizo: x.autorizo === true, ms: Number(x.ms) || 0 } : null;
+  } catch { return null; }
+};
+const guardarPendiente = (p: Pendiente | null) => {
+  try { if (p) localStorage.setItem(CLAVE_PENDIENTE, JSON.stringify(p)); else localStorage.removeItem(CLAVE_PENDIENTE); }
+  catch { toast("Este navegador no deja guardar. Lo que anotes se pierde al cerrar."); }
+};
+const descartarPendiente = () => { guardarPendiente(null); E = []; U.borradores = []; ir("nueva"); };
+const tarjetasPendientes = (p: Pendiente) => p.items.map((d) => tarjeta("tint", tinte(d), h("h3", null, d.titulo),
+  h("p", { style: "margin:0" }, tipoDe(d.tipo).clase === "proposito" ? veces(d.porSemana) : ritmo(d))));
+/** "guardarla", "guardarlo" o "guardarlos", según lo que se armó. */
+const guardarlo = (p: Pendiente) => `guardar${p.items.length > 1 ? "los" : tipoDe(p.items[0].tipo).clase === "proposito" ? "lo" : "la"}`;
+
+function pantallaCuenta() {
+  const p = leerPendiente()!;
+  const seguir = (crearCuenta: boolean) => {
+    if (!autorizo) return toast("Marca la casilla para guardar en tu cuenta.");
+    guardarPendiente({ ...p, autorizo: true, ms: Date.now() });
+    // En la vista previa no se puede iniciar sesión, así que la cuenta se salta.
+    if (PREVIA) return simularCuenta(p);
+    location.assign(`${raiz.dataset.entrar}?${crearCuenta ? "crear=1&" : ""}redirect_url=${encodeURIComponent(`${APP}?v=guardar`)}`);
+  };
+  return [
+    link("Volver", () => ir("recordar")), puntos(3),
+    h("h1", null, `Crea tu cuenta para ${guardarlo(p)}`),
+    h("p", null, "Es gratis, con Google o con un código que llega a tu correo."),
+    tarjetasPendientes(p),
+    casilla(),
+    h("div", { class: "stack", style: "margin-top:20px" },
+      btn("Crear mi cuenta", () => seguir(true), "main"),
+      link("Ya tengo cuenta", () => seguir(false)),
+      link("Empezar de nuevo", descartarPendiente)),
+  ];
+}
+
+/** Solo en vista previa sin cuenta: guarda aquí como si ya hubiera entrado. */
+function simularCuenta(p: Pendiente) {
+  const antes = new Set(S.items.map((i) => i.id));
+  if (p.nombre) S = operar(S, { accion: "nombre", nombre: p.nombre }, azar);
+  for (const item of p.items) S = operar(S, { accion: "crear", item, id: azar() }, azar);
+  guardarLocal(S);
+  guardarPendiente(null);
+  U.borradores = []; E = [];
+  const ids = S.items.filter((i) => !antes.has(i.id)).map((i) => i.id);
+  ir(ids.length ? "calendario" : "inicio", { id: ids[0] ?? "", nuevos: ids });
+}
+
+let pasando = false;
+/** Ya con cuenta, guarda lo armado antes. Lo que no quepa se queda esperando. */
+async function pasarPendiente(p: Pendiente) {
+  if (pasando) return;
+  if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
+  pasando = true;
+  pintar();
+  const ids: string[] = [];
+  try {
+    const local = leerLocal();
+    if (local.items.length && !S.items.some((i) => i.mia)) {
+      if (!(await hacer({ accion: "importar", items: local.items, nombre: local.nombre, autorizo }))) return;
+      try { localStorage.removeItem(CLAVE); } catch {}
+    }
+    // El nombre escrito solo se cambia si algo de lo armado entra en la cuenta.
+    if (p.nombre && p.nombre !== S.nombre && p.items.some((d) => caben([d.tipo])) && !(await hacer({ accion: "nombre", nombre: p.nombre }))) return;
+    let quedan = p.items;
+    for (const item of p.items) {
+      if (!caben([item.tipo])) continue;
+      const r = await hacer({ accion: "crear", item, autorizo });
+      if (!r) break;
+      if (r.id) ids.push(r.id);
+      quedan = quedan.filter((x) => x !== item);
+      guardarPendiente(quedan.length ? { ...p, items: quedan } : null);
+    }
+    U.borradores = []; E = [];
+  } finally {
+    pasando = false;
+    if (ids.length) { ir("calendario", { id: ids[0], nuevos: ids }); pedirIdeasDe(ids); }
+    else pintar();
+  }
+}
+
+function pantallaGuardar() {
+  const p = leerPendiente()!;
+  if (pasando) return [h("p", { class: "aviso", role: "status" }, "Guardando en tu cuenta.")];
+  const sinCupo = p.items.every((d) => !caben([d.tipo]));
+  return [
+    h("h1", null, "Guarda lo que creaste"),
+    tarjetasPendientes(p),
+    sinCupo ? h("div", { class: "aviso" }, "Gratis es una meta y un propósito. Con un plan sumas más.")
+      : !autorizado ? casilla() : null,
+    h("div", { class: "stack", style: "margin-top:20px" },
+      sinCupo ? btn("Ver planes", () => ir("planes", { porque: "meta", esRegalo: false }), "main") : btn("Guardar en mi cuenta", () => pasarPendiente(p), "main"),
+      S.items.length ? link("Ir a mis metas", () => ir("inicio")) : null,
+      link("No guardar esto", descartarPendiente)),
+  ];
+}
+
+/** Recién creada una meta, invita a contarla con el enlace propio. */
+function tarjetaContar(nuevos: Item[]) {
+  if (!nuevos.length) return null;
+  const uno = nuevos.length === 1 ? nuevos[0] : undefined;
+  const sitio = P?.enlace ?? "https://lucirme.com/metas";
+  const texto = uno ? `${esProposito(uno) ? "Este es mi propósito." : "Esta es mi meta."} ${uno.titulo}. Arma las tuyas aquí ${sitio}`
+    : `Estas son mis metas y propósitos. ${nuevos.map((i) => i.titulo).join(", ")}. Arma los tuyos aquí ${sitio}`;
+  const whatsapp = enlace("Enviar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(texto)}`, "btn small", true);
+  whatsapp.addEventListener("click", () => medir("metas_compartida", { que: "nueva", red: "WhatsApp" }));
+  return tarjeta("tint", "--c:#0F766E;margin:14px 0",
+    h("h3", null, "Cuéntale a alguien"),
+    h("p", null, "Si alguien lo sabe, es más fácil cumplirlo."),
+    h("div", { class: "row" }, whatsapp,
+      btn("Compartir en historia", () => ir("compartir", { compartirId: uno?.id ?? "" }), "small teal")),
+    P ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Ganas ${PUNTOS_INVITADO_PAGA} puntos cuando alguien que crea su cuenta con tu enlace paga un plan.`) : null);
 }
 
 function recordar() {
@@ -746,6 +880,7 @@ function calendario() {
     return [
       h("h1", null, "Ponlos en tu calendario"),
       h("p", null, "Tu celular te avisa solo, sin correos."),
+      tarjetaContar(varios),
       varios.map((i) => tarjeta("tint", tinte(i), h("h3", null, i.titulo),
         h("p", null, `${textoDias(i.dias)}, ${i.hora.slice(0, 2)}:${i.hora.slice(2, 4)}`),
         h("div", { class: "row" },
@@ -759,6 +894,7 @@ function calendario() {
     h("h1", null, "Ponlo en tu calendario"),
     h("p", null, "Tu celular te avisa solo, sin correos."),
     tarjeta("tint", tinte(i), h("h3", null, i.titulo), h("p", { style: "margin:0" }, esProposito(i) ? veces(i.porSemana) : textoAvance(i, hoy()))),
+    U.nuevos.includes(i.id) ? tarjetaContar([i]) : null,
     i.mia ? elegirRecordatorio(i.dias, i.hora, async (dias, hora) => { if (await hacer({ accion: "editar", id: i.id, dias, hora })) pintar(); }) : null,
     h("div", { class: "stack", style: "margin-top:22px" },
       enlace("Agregar a Google Calendar", urlGoogleCalendar(i, hoy()), "btn main", true),
@@ -805,6 +941,7 @@ function inicio() {
   const enCasa = (i: Item) => (i.compartida ? h("div", { class: "muted" }, i.mia ? "Compartida en casa" : "Compartida contigo") : null);
   return [
     U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
+    leerPendiente() ? h("div", { class: "aviso" }, "Tienes algo sin guardar. ", link("Terminar de guardarlo", () => ir(MODO === "local" ? "cuenta" : "guardar"))) : null,
     senalar(tarjeta("deep", null, h("div", { class: "row between" },
       h("div", null, h("h3", null, S.nombre ? `Hola, ${S.nombre.trim()}` : "Hola"), h("p", { style: "margin:0;font-size:14px" }, textoNivel(S.items))),
       anillo(razonDelAno(S.items, hoy()), 96, "#FB923C", "Mi", "año", "rgba(255,255,255,.18)"))), "ano"),
@@ -1042,7 +1179,7 @@ function pantallaCompartir() {
     h("div", { class: "row", style: "margin-bottom:16px" },
       chip("Sin mis cifras", !U.cifras, () => { U.cifras = false; pintar(); }),
       chip("Con mis cifras", U.cifras, () => { U.cifras = true; pintar(); })),
-    panelCompartir(() => historia(S.items, uno, S.nombre.trim(), U.cifras, hoy()), "mis-metas.png", "Imagen de mis metas y propósitos", texto, uno ? "una" : "todas"),
+    panelCompartir(() => historia(S.items, uno, S.nombre.trim(), U.cifras, hoy()), "mis-metas.png", "Imagen de mis metas y propósitos", texto, uno ? "una" : "todas", P?.enlace),
   ];
 }
 
@@ -1391,11 +1528,14 @@ const PANTALLAS: Record<Vista, () => Hijo[]> = {
   cargando: () => [h("p", { class: "muted", role: "status" }, "Cargando tus metas")],
   importar: pantallaImportar, nueva, cantidad: pasoCantidad, recordar, calendario, inicio, detalle,
   diplomas: pantallaDiplomas, compartir: pantallaCompartir, planes, regalo: pantallaRegalo, plan: pantallaPlan, canjear: pantallaCanjear,
-  foto: pantallaFoto, revisar: pantallaRevisar, rituales,
+  foto: pantallaFoto, revisar: pantallaRevisar, rituales, cuenta: pantallaCuenta, guardar: pantallaGuardar,
 };
 /** La última pantalla pintada, para contar cada entrada a los planes una vez y no en cada repintado. */
 let vistaPintada = "";
 function pintar() {
+  if (U.vista === "cuenta" && MODO === "cuenta") U.vista = "guardar";
+  if (U.vista === "guardar" && MODO === "local") U.vista = "cuenta";
+  if ((U.vista === "cuenta" || U.vista === "guardar") && !leerPendiente()) U.vista = S.items.length ? "inicio" : "nueva";
   if (["inicio", "detalle", "diplomas", "compartir", "calendario"].includes(U.vista) && !S.items.length) U.vista = "nueva";
   if ((U.vista === "cantidad" || U.vista === "recordar") && !U.borradores.length) U.vista = "nueva";
   if (U.vista === "regalo" && !S.regalos.length) U.vista = "planes";
@@ -1455,7 +1595,24 @@ async function arrancar() {
     if (local.items.length && !S.items.some((i) => i.mia)) vista = "importar";
   } else S = leerLocal();
   leerDireccion();
-  U.nombre = S.nombre;
+  const pendiente = leerPendiente();
+  U.nombre = S.nombre || pendiente?.nombre || "";
+  let pasarYa = false;
+  if (pendiente) {
+    U.borradores = pendiente.items.map(({ tipo, titulo, meta, porSemana }) => ({ tipo, titulo, meta, porSemana }));
+    E = pendiente.items.map((d) => d.tipo);
+    U.dias = pendiente.items[0].dias;
+    U.hora = pendiente.items[0].hora;
+    const volvio = U.vista === "guardar" || U.vista === "nueva" || (U.vista === "inicio" && (MODO === "cuenta" || !S.items.length));
+    if (volvio && MODO === "local") U.vista = "cuenta";
+    else if (volvio && (U.vista === "guardar" || caben(E))) {
+      vista = null;
+      U.vista = "guardar";
+      // Solo se guarda sin preguntar lo que se autorizó hace menos de un día en este navegador.
+      pasarYa = pendiente.autorizo && Date.now() - pendiente.ms < 86_400_000;
+      if (pasarYa) autorizo = true;
+    }
+  }
   if (vista === "importar") U.vista = "importar";
   if (new URLSearchParams(location.search).get("pago") === "pendiente") volverDeDolares();
   pintar();
@@ -1464,5 +1621,6 @@ async function arrancar() {
     hojaReporte("Portada");
   }
   if (S.items.length) regreso();
+  if (pasarYa) await pasarPendiente(pendiente!);
 }
 arrancar();

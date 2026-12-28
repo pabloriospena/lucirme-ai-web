@@ -83,3 +83,22 @@ test("con el envío apagado no toca MailerLite", async () => {
   delete process.env.MAILERLITE_SYNC_CAMINOS;
   assert.equal(await inscribirCuenta("a@b.co", async () => assert.fail("no debe enviar")), "apagado");
 });
+
+test("desde Metas guarda el texto de Metas y entra también a su grupo, y al desmarcar sale", async () => {
+  entorno();
+  process.env.MAILERLITE_GROUP_CUENTAS = "gc";
+  process.env.MAILERLITE_GROUP_METAS = "gm";
+  const { db } = base();
+  const e = espia();
+  const anotado = [];
+  await aceptarCorreosAlRegistrarse(db, { ...persona, desde: "/metas/mi-ano" }, { registrar: async (_c, f) => (anotado.push(f), true), enviar: e.enviar });
+  assert.deepEqual(anotado, ["correosMetas"]);
+  assert.deepEqual(e.cuerpos, [{ email: "a@b.co", groups: ["gc", "gm"] }]);
+  const borrados = [];
+  await quitarDeCaminos("a@b.co", async (u, o) => {
+    if (o.method === "DELETE") borrados.push(u.split("/").pop());
+    return { ok: true, status: 200, json: async () => ({ data: { id: "9" } }) };
+  });
+  assert.ok(borrados.includes("gm"));
+  delete process.env.MAILERLITE_GROUP_METAS;
+});
