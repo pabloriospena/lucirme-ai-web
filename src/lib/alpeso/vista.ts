@@ -1,8 +1,10 @@
 // El HTML de las partes del tablero que cambian. Funciones puras para poder probarlas sin navegador.
 import {
-  categoriasDe, diaCorto, moverMes, nombreMes, obligacionesDe, pagosFijos, pesos, resumenMes, semana, sinTildes, tipoDe,
+  cambiosDePrecio, categoriasDe, diaCorto, moverMes, nombreMes, obligacionesDe, pagosFijos, pesos, resumenMes, semana, sinTildes, tipoDe,
   CATEGORIAS_GASTO, CATEGORIAS_INGRESO, CATEGORIAS_OBLIGACION, type DelMes, type Estado, type Movimiento, type Obligacion, type Sentido,
 } from "./movimientos.ts";
+import { enlaceGoogle } from "./calendario.ts";
+import { movimientosDeTabla, obligacionesDeTabla, type Campo, type Tabla } from "./tabla.ts";
 
 export const esc = (t: unknown) =>
   String(t).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -102,6 +104,7 @@ const filaObligacion = (f: DelMes, hoy: string, editable: boolean) => {
     <span class="text-[13px] ${color}">${cuando}</span>
     ${f.candidato && editable ? `<p class="text-[13px] leading-5 text-v2-cuerpo">Hay un movimiento de ${pesos(f.candidato.monto)} el ${diaCorto(f.candidato.fecha)}, ${esc(f.candidato.detalle)}.</p>` : ""}
     ${botones ? `<div class="flex flex-wrap items-center gap-2">${botones}</div>` : ""}
+    ${editable ? `<a href="${esc(enlaceGoogle(o, hoy))}" target="_blank" rel="noopener noreferrer" class="${ENLACE} self-start">Recordar en Google Calendar</a>` : ""}
     ${editable ? `<details data-abre="${esc(o.id)}"><summary class="${ENLACE}">Editar</summary>${formObligacion(o)}</details>` : ""}
   </li>`;
 };
@@ -117,6 +120,10 @@ export const vistaObligaciones = (e: Estado, mes: string, hoy: string, editable 
   return `<h2 class="${H2}">Obligaciones del mes</h2>
     <p class="${SUAVE}">${resumen}</p>
     ${filas.length ? `<ul class="flex flex-col divide-y divide-v2-borde">${filas.map((f) => filaObligacion(f, hoy, editable)).join("")}</ul>` : ""}
+    ${editable && filas.length ? `<div class="flex flex-col items-start gap-1">
+      <button type="button" data-calendario class="${BOTON} !text-sm">Todas a mi calendario</button>
+      <p class="text-[13px] leading-5 text-v2-suave">Descarga un archivo que abre en Apple, Outlook o Google Calendar, con un aviso el día anterior.</p>
+    </div>` : ""}
     ${editable ? `<details data-abre="nueva"><summary class="${ENLACE}">Añadir una obligación</summary>${formObligacion()}</details>` : ""}`;
 };
 
@@ -199,4 +206,60 @@ export const vistaChips = (sentido: Sentido) =>
 export const leerMonto = (t: string) => {
   const limpio = t.replace(/[\s$]/g, "").replace(/[.,]\d{2}$/, "").replace(/[.,]/g, "");
   return /^\d{1,12}$/.test(limpio) ? Number(limpio) : 0;
+};
+
+/** Lo que subió o bajó frente al mes anterior. */
+export const vistaCambios = (e: Estado, mes: string, hoy: string) => {
+  const c = cambiosDePrecio(e, mes, hoy);
+  const antes = nombreMes(c.anterior).split(" ")[0];
+  const fila = (x: { nombre: string; antes: number; ahora: number }) => {
+    const sube = x.ahora > x.antes;
+    return `<li class="flex flex-col py-2">
+      <span class="flex items-baseline justify-between gap-3"><span class="min-w-0 truncate text-[15px] font-semibold text-v2-texto">${esc(x.nombre)}</span>
+      <span class="shrink-0 text-[15px] font-bold tabular-nums ${sube ? "text-v2-error" : "text-v2-exito"}">${sube ? "Subió" : "Bajó"} ${pesos(Math.abs(x.ahora - x.antes))}</span></span>
+      <span class="text-[13px] text-v2-suave">De ${pesos(x.antes)} a ${pesos(x.ahora)}, ${Math.round((Math.abs(x.ahora - x.antes) / x.antes) * 100)} de cada 100 ${sube ? "más" : "menos"}</span></li>`;
+  };
+  const lista = (filas: string) => `<ul class="flex flex-col divide-y divide-v2-borde">${filas}</ul>`;
+  const sub = "text-[15px] font-bold text-v2-texto";
+  if (!c.hayAnterior) return `<h2 class="${H2}">Cambios de precio</h2><p class="${SUAVE}">Cuando tengas dos meses, aquí ves qué subió y qué bajó.</p>`;
+  return `<h2 class="${H2}">Cambios de precio</h2>
+    <p class="${SUAVE}">Frente a ${antes}${c.parcial ? ", hasta el mismo día" : ""}.</p>
+    <h3 class="${sub}">Lo que pagas una vez al mes</h3>
+    ${c.cambios.length ? lista(c.cambios.map(fila).join("")) : `<p class="${SUAVE}">Nada ha cambiado de precio.</p>`}
+    ${c.iguales ? `<p class="text-[13px] text-v2-suave">${c.iguales === 1 ? "1 pago sigue igual" : `${c.iguales} pagos siguen igual`}.</p>` : ""}
+    ${c.categorias.length ? `<h3 class="${sub}">En qué gastaste distinto</h3>${lista(c.categorias.map(fila).join(""))}` : ""}`;
+};
+
+const ETIQUETAS: Record<Tabla["como"], [Campo, string][]> = {
+  movimientos: [["fecha", "Fecha"], ["detalle", "Detalle"], ["valor", "Valor"], ["cargo", "Salida"], ["abono", "Entrada"], ["tipo", "Tipo"], ["categoria", "Categoría"]],
+  obligaciones: [["detalle", "Nombre"], ["valor", "Valor"], ["dia", "Día en que vence"], ["fecha", "Fecha"], ["categoria", "Categoría"]],
+};
+
+/** Lo que se reconoció en la tabla pegada, para corregir antes de guardar. */
+export const vistaTabla = (t: Tabla, hoy: string, plan: boolean) => {
+  const esMov = t.como === "movimientos";
+  const leido = esMov ? movimientosDeTabla(t, hoy) : obligacionesDeTabla(t, hoy);
+  const filas = "movimientos" in leido
+    ? leido.movimientos.map((m) => [`${diaCorto(m.fecha)}, ${m.detalle || "sin detalle"}`, `${m.sentido === "entra" ? "+ " : "- "}${pesos(m.monto)}`])
+    : leido.obligaciones.map((o) => [`${o.nombre}, día ${o.dia}`, pesos(o.monto)]);
+  const n = filas.length;
+  const opciones = (actual: number | undefined) => `<option value="">No está</option>` +
+    t.encabezado.map((titulo, i) => `<option value="${i}"${actual === i ? " selected" : ""}>${esc(titulo || `Columna ${i + 1}`)}</option>`).join("");
+  const selectores = ETIQUETAS[t.como].map(([campo, nombre]) =>
+    `<label class="${ROTULO}">${nombre}<select data-columna="${campo}" class="${CAMPO}">${opciones(t.columnas[campo])}</select></label>`).join("");
+  const queEs = esMov ? (n === 1 ? "movimiento" : "movimientos") : (n === 1 ? "obligación" : "obligaciones");
+  return `<div class="flex flex-col gap-3 border-t-[0.8px] border-v2-borde pt-3">
+    <label class="${ROTULO}">Guardar como<select data-como class="${CAMPO}">
+      <option value="movimientos"${esMov ? " selected" : ""}>Movimientos</option>
+      <option value="obligaciones"${esMov ? "" : " selected"}>Obligaciones del mes</option></select></label>
+    <p class="text-sm font-bold text-v2-texto">Esto reconocí en cada columna</p>
+    <div class="grid gap-2 sm:grid-cols-3">${selectores}</div>
+    <p role="status" class="text-sm font-semibold text-v2-texto">${n} ${queEs} para guardar${leido.omitidas ? `, ${leido.omitidas} ${leido.omitidas === 1 ? "fila sin los datos" : "filas sin los datos"}` : ""}.</p>
+    <ul class="flex flex-col divide-y divide-v2-borde">${filas.slice(0, 5).map(([a, b]) =>
+      `<li class="flex items-baseline justify-between gap-3 py-2 text-[15px] text-v2-texto"><span class="min-w-0 truncate">${esc(a)}</span><span class="shrink-0 tabular-nums">${b}</span></li>`).join("")}</ul>
+    ${n > 5 ? `<p class="text-[13px] text-v2-suave">Y ${n - 5} más.</p>` : ""}
+    ${esMov && !plan
+      ? `<p class="${SUAVE}">Guardar movimientos desde una tabla es parte del mes de Al Peso. <a href="#banco" class="font-bold text-v2-accion underline underline-offset-4">Actívalo aquí</a>. Las obligaciones sí las guardas gratis.</p>`
+      : n ? `<button type="button" data-tabla-guardar class="${BOTON} self-start">Guardar ${n} ${queEs}</button>` : ""}
+  </div>`;
 };

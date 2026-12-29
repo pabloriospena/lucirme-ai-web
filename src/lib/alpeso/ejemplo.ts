@@ -29,8 +29,10 @@ export const ejemplo = (hoy: string): Estado => {
       const fecha = `${mes}-${String(dia).padStart(2, "0")}`;
       if (fecha > hoy) continue;
       // Lo que no es fijo cambia un poco de un mes a otro.
-      const varia = /Supermercado|Restaurante|EDS|ropa/.test(detalle) ? 1 + ((dia + atras * 3) % 7 - 3) / 20 : 1;
-      nuevos.push({ fecha, hora: "12:00", monto: Math.round((monto * varia) / 100) * 100, detalle, medio, categoria, sentido: entra ? "entra" : "sale", origen: "banco" });
+      const varia = /Supermercado|Restaurante|EDS|ropa|EPM/.test(detalle) ? 1 + ((dia + atras * 3) % 7 - 3) / 20 : 1;
+      // Dos subidas este mes, para que se vea el cambio de precio.
+      const antes = atras ? ({ Netflix: 38_900, "Claro internet": 84_900 } as Record<string, number>)[detalle] : undefined;
+      nuevos.push({ fecha, hora: "12:00", monto: antes ?? Math.round((monto * varia) / 100) * 100, detalle, medio, categoria, sentido: entra ? "entra" : "sale", origen: "banco" });
     }
   }
   // Unos de esta semana, para que la semana no salga vacía a comienzos de mes.

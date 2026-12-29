@@ -2,8 +2,9 @@
 import type { APIRoute } from "astro";
 import { enVistaPrevia } from "../../../data/en-venta.ts";
 import { leerAlertas } from "../../../lib/alpeso/alertas.ts";
+import { columnasValidas, leerTabla, movimientosDeTabla, obligacionesDeTabla } from "../../../lib/alpeso/tabla.ts";
 import { borrarTodo, codigoDe, guardarAccion, hayAlPeso, leerEstado } from "../../../lib/alpeso/datos.ts";
-import { validar, type Accion } from "../../../lib/alpeso/movimientos.ts";
+import { hoyColombia, validar, type Accion } from "../../../lib/alpeso/movimientos.ts";
 import { registrarAutorizacion } from "../../../lib/autorizaciones.ts";
 import { estadoCuenta, hayAutoservicio } from "../../../lib/autoservicio/resultados.ts";
 import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
@@ -56,6 +57,22 @@ export const POST: APIRoute = async ({ locals, request }) => {
     const leido = leerAlertas(String(c.texto ?? ""));
     noLeidos = leido.noLeidos;
     accion = { accion: "agregar", nuevos: leido.movimientos };
+  } else if (c.accion === "tabla") {
+    const hoy = hoyColombia();
+    const leida = leerTabla(String(c.texto ?? ""), hoy);
+    if (!leida) return json({ error: "No encontré una tabla." }, 400);
+    const tabla = { ...leida, columnas: columnasValidas(leida, c.columnas) };
+    if (c.como === "obligaciones") {
+      const l = obligacionesDeTabla(tabla, hoy);
+      noLeidos = l.omitidas;
+      accion = { accion: "obligaciones", filas: l.obligaciones, mes: String(c.mes) };
+    } else {
+      // Traer movimientos en bloque es lo mismo que traerlos del banco.
+      if (!(await planDe(s.db, s.id))) return json({ error: "Guardar movimientos desde una tabla es parte del mes de pago." }, 402);
+      const l = movimientosDeTabla(tabla, hoy);
+      noLeidos = l.omitidas;
+      accion = { accion: "agregar", nuevos: l.movimientos };
+    }
   } else if (c.accion === "anotar") {
     const nuevo = validar({ ...c.mov, origen: "mano" });
     if (!nuevo) return json({ error: "Revisa el valor y la fecha." }, 400);
@@ -72,7 +89,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     return json({ estado: (await leerEstado(s.db, s.id)).estado, agregados: 0, repetidos: 0, noLeidos: 0 });
   } else return json({ error: "datos-invalidos" }, 400);
 
-  const antes = accion.accion === "agregar" || accion.accion === "obligacion" ? (await leerEstado(s.db, s.id)).estado : undefined;
+  const antes = ["agregar", "obligacion", "obligaciones"].includes(accion.accion) ? (await leerEstado(s.db, s.id)).estado : undefined;
   const primera = Boolean(antes) && !antes!.movimientos.length && !antes!.obligaciones.length;
   const hecho = await guardarAccion(s.db, s.id, accion);
   if (primera && (hecho.estado.movimientos.length || hecho.estado.obligaciones.length)) {

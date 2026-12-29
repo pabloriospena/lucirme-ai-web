@@ -1,12 +1,14 @@
 // El tablero de Al Peso en el navegador. Con cuenta, lo guardado vive en /api/al-peso; en vista previa sin cuenta,
 // en este navegador. Las cuentas y el HTML salen de src/lib/alpeso.
 import { leerAlertas } from "../lib/alpeso/alertas.ts";
+import { archivoCalendario } from "../lib/alpeso/calendario.ts";
 import { ejemplo } from "../lib/alpeso/ejemplo.ts";
+import { columnasValidas, leerTabla, movimientosDeTabla, obligacionesDeTabla, type Campo, type Como, type Tabla } from "../lib/alpeso/tabla.ts";
 import {
   aCsv, estadoVacio, hoyColombia, moverMes, nombreMes, operar, pagosFijos, pesos, validar, type Accion, type Estado, type Sentido,
 } from "../lib/alpeso/movimientos.ts";
 import {
-  FILAS_A_LA_VISTA, filtrar, leerMonto, vistaCategorias, vistaChips, vistaFijos, vistaMeses, vistaMovimientos, vistaObligaciones, vistaResumen, vistaSemana,
+  FILAS_A_LA_VISTA, filtrar, leerMonto, vistaCategorias, vistaChips, vistaFijos, vistaMeses, vistaMovimientos, vistaObligaciones, vistaResumen, vistaSemana, vistaCambios, vistaTabla,
 } from "../lib/alpeso/vista.ts";
 
 const CLAVE = "lucirme-al-peso";
@@ -22,6 +24,8 @@ export const iniciar = (raiz: HTMLElement) => {
   let cuantas = FILAS_A_LA_VISTA;
   let ocupado = false;
   let obligacionesPintadas = "";
+  let plan = raiz.dataset.plan !== "no";
+  let tabla: { texto: string; leida: Tabla } | null = null;
   const estado = () => demo ?? mio;
 
   let reloj: ReturnType<typeof setTimeout> | undefined;
@@ -58,6 +62,7 @@ export const iniciar = (raiz: HTMLElement) => {
     $("[data-categorias]").innerHTML = vistaCategorias(e, mes);
     if (tope) $("[data-categorias]").querySelector("details")!.open = true;
     $("[data-semana]").innerHTML = vistaSemana(e, hoy);
+    $("[data-cambios]").innerHTML = vistaCambios(e, mes, hoy);
     $("[data-fijos]").innerHTML = vistaFijos(e, hoy, modo !== "muestra");
     $("[data-meses]").innerHTML = vistaMeses(e, mes);
     $("[data-lista]").innerHTML = vistaMovimientos(filtrar(e, mes, $<HTMLInputElement>("[data-buscar]").value, elegida), cuantas);
@@ -176,6 +181,47 @@ export const iniciar = (raiz: HTMLElement) => {
     if (!h && abierto) abierto.open = true;
   };
 
+  const pintarTabla = () => {
+    const caja = raiz.querySelector("[data-tabla-vista]");
+    if (caja) caja.innerHTML = tabla ? vistaTabla(tabla.leida, hoy, plan) : "";
+  };
+
+  const revisarTabla = () => {
+    const texto = $<HTMLTextAreaElement>("[data-tabla-texto]").value;
+    const leida = leerTabla(texto, hoy);
+    tabla = leida ? { texto, leida } : null;
+    pintarTabla();
+    if (!leida) avisar("No encontré una tabla. Pega al menos dos columnas, como el nombre y el valor.", true);
+  };
+
+  const guardarTabla = async () => {
+    if (demo) return avisar("Estás en el ejemplo. Vuelve a lo tuyo para guardar.", true);
+    if (!tabla) return;
+    const { texto, leida } = tabla;
+    const esMov = leida.como === "movimientos";
+    const filas = esMov ? movimientosDeTabla(leida, hoy).movimientos : [];
+    const accion: Accion = esMov
+      ? { accion: "agregar", nuevos: filas }
+      : { accion: "obligaciones", filas: obligacionesDeTabla(leida, hoy).obligaciones, mes };
+    const h = await hacer(accion, { accion: "tabla", texto, columnas: leida.columnas, como: leida.como, mes });
+    if (!h) return;
+    const nuevos = `${h.agregados} ${h.agregados === 1 ? "nuevo" : "nuevos"}`;
+    const ya = h.repetidos ? `, ${h.repetidos} ${esMov ? "que ya estaban" : "actualizadas"}` : "";
+    avisar(`Listo, ${nuevos}${ya}.`);
+    tabla = null;
+    $<HTMLTextAreaElement>("[data-tabla-texto]").value = "";
+    pintarTabla();
+    if (esMov && filas.length) { mes = filas.map((m) => m.fecha.slice(0, 7)).sort().at(-1)!; pintar(); }
+  };
+
+  const descargar = (contenido: string, tipo: string, nombre: string) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+    a.download = nombre;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
   raiz.addEventListener("submit", (ev) => {
     const form = ev.target as HTMLFormElement;
     ev.preventDefault();
@@ -196,7 +242,14 @@ export const iniciar = (raiz: HTMLElement) => {
 
   raiz.addEventListener("change", (ev) => {
     const t = ev.target as HTMLSelectElement;
-    if (t.name === "sentido") pintarChips();
+    if (tabla && t.dataset.columna) {
+      const columnas = { ...tabla.leida.columnas, [t.dataset.columna as Campo]: t.value === "" ? undefined : Number(t.value) };
+      tabla.leida = { ...tabla.leida, columnas: columnasValidas(tabla.leida, columnas) };
+      pintarTabla();
+    } else if (tabla && t.hasAttribute("data-como")) {
+      tabla.leida = { ...tabla.leida, como: t.value as Como };
+      pintarTabla();
+    } else if (t.name === "sentido") pintarChips();
     else if (t.dataset.categoria) void hacer({ accion: "categoria", id: t.dataset.categoria, categoria: t.value }, { accion: "categoria", id: t.dataset.categoria, categoria: t.value });
     else if (t.hasAttribute("data-filtro")) { cuantas = FILAS_A_LA_VISTA; pintar(); }
   });
@@ -221,12 +274,13 @@ export const iniciar = (raiz: HTMLElement) => {
     else if (b.hasAttribute("data-mes-siguiente")) { mes = moverMes(mes, 1); cuantas = FILAS_A_LA_VISTA; pintar(); }
     else if (b.hasAttribute("data-ver-ejemplo")) { demo = ejemplo(hoy); mes = hoy.slice(0, 7); avisar(""); pintar(); }
     else if (b.hasAttribute("data-volver")) { demo = null; mes = hoy.slice(0, 7); avisar(""); pintar(); }
-    else if (b.hasAttribute("data-descargar")) {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob(["\ufeff" + aCsv(mio.movimientos)], { type: "text/csv;charset=utf-8" }));
-      a.download = `al-peso-${hoy}.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    else if (b.hasAttribute("data-descargar")) descargar("\ufeff" + aCsv(mio.movimientos), "text/csv;charset=utf-8", `al-peso-${hoy}.csv`);
+    else if (b.hasAttribute("data-calendario")) descargar(archivoCalendario(estado().obligaciones, hoy), "text/calendar;charset=utf-8", "al-peso-pagos.ics");
+    else if (b.hasAttribute("data-tabla-revisar")) revisarTabla();
+    else if (b.hasAttribute("data-tabla-guardar")) void guardarTabla();
+    else if (b.hasAttribute("data-copiar-texto")) {
+      const texto = raiz.querySelector(`[data-texto="${b.dataset.copiarTexto}"]`)?.textContent ?? "";
+      navigator.clipboard?.writeText(texto.trim()).then(() => { b.textContent = "Copiado"; }, () => avisar("No se pudo copiar. Selecciona el texto y cópialo.", true));
     } else if (b.hasAttribute("data-borrar-todo")) {
       // Dos toques: el primero pide confirmar.
       if (b.dataset.seguro) {
@@ -258,6 +312,7 @@ export const iniciar = (raiz: HTMLElement) => {
       try {
         const d = await conCuenta();
         mio = d.estado;
+        plan = Boolean(d.plan);
         // La parte del reenvío solo está en la página con plan y con dónde recibir correo.
         const direccion = raiz.querySelector<HTMLElement>("[data-direccion]");
         if (direccion && d.correo) {
