@@ -70,7 +70,9 @@ export const iniciar = (raiz: HTMLElement) => {
 
   const pintarChips = () => {
     const sentido = (raiz.querySelector<HTMLInputElement>('[name="sentido"]:checked')?.value ?? "sale") as Sentido;
-    $("[data-chips]").innerHTML = vistaChips(sentido);
+    // En el ejemplo de quien no ha entrado no hay formulario para anotar.
+    const caja = raiz.querySelector("[data-chips]");
+    if (caja) caja.innerHTML = vistaChips(sentido);
   };
 
   const guardarLocal = () => {
@@ -243,7 +245,8 @@ export const iniciar = (raiz: HTMLElement) => {
 
   const arrancar = async () => {
     pintarChips();
-    (raiz.querySelector('[name="fecha"]') as HTMLInputElement).value = hoy;
+    const fecha = raiz.querySelector<HTMLInputElement>('[name="fecha"]');
+    if (fecha) fecha.value = hoy;
     if (modo === "local") {
       try {
         const guardado = JSON.parse(localStorage.getItem(CLAVE) ?? "null");
