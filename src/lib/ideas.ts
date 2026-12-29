@@ -29,20 +29,30 @@ export interface DatosIdea {
   whatsapp?: string;
   empresa?: string;
 }
-// Reto de co-creadores (29 dic 2026), /proyectos/reto. Sin precio ni cobro. Pablo elige un par de ideas y las construye,
-// quien la propuso la vende sin pagarle, el producto queda bajo la marca LuciRMe AI y LuciRMe pone la plataforma, los pagos
-// y lo que cueste tenerlo encendido. No ha dicho cómo ni cuándo se entrega la plata a quien vende, comisiones, soporte ni
-// de quién es el código. No sumar nada de eso.
+// Reto de co-creadores (29 dic 2026), /proyectos/reto. Proponer no cuesta. Pablo elige un par de ideas y las construye y
+// quien la propuso la vende. De cada venta LuciRMe AI se queda con el 40% y se descuentan las comisiones de la pasarela.
+// El producto queda bajo la marca LuciRMe AI y LuciRMe pone la plataforma, los pagos y lo que cueste tenerlo encendido.
+// No ha dicho cómo ni cada cuánto se entrega la plata a quien vende, soporte ni de quién es el código. No sumar nada de eso.
 export const RUTA_RETO = "/proyectos/reto";
 export const CIERRE_RETO = "2027-01-01T05:00:00Z"; // medianoche del jueves 31 de diciembre en Bogotá
 export const retoAbierto = (ahora = Date.now()) => ahora < Date.parse(CIERRE_RETO);
 export const CONDICIONES_RETO = [
   "Enviar tu idea es gratis y no garantiza que la construyamos.",
   "Elegimos un par de ideas y las construimos.",
-  "Si construimos la tuya, la vendes tú sin pagarnos nada.",
+  "Si construimos la tuya, la vendes tú. No pagas nada para entrar.",
+  "De cada venta, LuciRMe AI se queda con el 40% y se descuentan las comisiones de la pasarela de pago. Lo demás es para ti.",
   "El producto queda bajo la marca LuciRMe AI, como Comparopóliza y nuestros otros productos.",
   "Ponemos la plataforma y los pagos, y lo que cueste tener el producto encendido lo asumimos nosotros.",
   "Tu idea no se publica.",
+];
+
+/** Las microSaaS publicadas, como ejemplo en el formulario del reto. Al Peso no está publicada y la caja a 90 días no entra. */
+export const EJEMPLOS_RETO = [
+  { nombre: "Comparopóliza", ruta: "/comparopoliza", frase: "Compara cotizaciones de seguros en PDF para corredores." },
+  { nombre: "Comparador de proveedores", ruta: "/comparador-proveedores", frase: "Pone las cotizaciones de tus proveedores lado a lado en una tabla." },
+  { nombre: "Propuesta Express", ruta: "/propuesta-express", frase: "Convierte las notas o el audio de una llamada en una propuesta comercial." },
+  { nombre: "Arriendo al Día", ruta: "/arriendo-al-dia", frase: "Lee tu contrato de arriendo y te da las fechas, el reajuste y la carta." },
+  { nombre: "Metas y propósitos", ruta: "/metas", frase: "Define tus metas del año, registra avances y gana diplomas." },
 ];
 
 export interface DatosReto {
@@ -185,7 +195,7 @@ const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] ?? "";
 export const borradorCorreo = (i: Pick<Idea, "estado" | "nombre" | "datos" | "prototipo_url">): { asunto: string; cuerpo: string } | undefined => {
   const saludo = `Hola, ${primerNombre(i.nombre)}.`;
   const asunto = `Tu idea, ${i.datos.titulo}`;
-  if (esReto(i.datos) && i.estado === "aprobada") return { asunto, cuerpo: `${saludo}\n\nElegí tu idea del reto y la voy a construir. La vendes tú sin pagarme nada. Respóndeme y cuadramos cómo seguimos.\n\nPablo` };
+  if (esReto(i.datos) && i.estado === "aprobada") return { asunto, cuerpo: `${saludo}\n\nElegí tu idea del reto y la voy a construir. La vendes tú. De cada venta LuciRMe AI se queda con el 40% y se descuentan las comisiones de la pasarela de pago. Respóndeme y cuadramos cómo seguimos.\n\nPablo` };
   if (esReto(i.datos) && i.estado === "rechazada") return { asunto, cuerpo: `${saludo}\n\nGracias por mandar tu idea al reto. Esta vez no la voy a construir.\n\nPablo` };
   if (i.estado === "aprobada") return { asunto, cuerpo: `${saludo}\n\nRevisé tu idea y quiero armar un primer prototipo. ${PRECIO} Si quieres seguir, respóndeme y te confirmo el valor y cómo pagar.\n\nPablo` };
   if (i.estado === "rechazada") return { asunto, cuerpo: `${saludo}\n\nGracias por contarme tu idea. Por ahora no la voy a construir.\n\nPablo` };

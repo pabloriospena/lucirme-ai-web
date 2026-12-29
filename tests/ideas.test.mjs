@@ -1,7 +1,7 @@
 // Ideas de proyectos: lo que valida el formulario de filtro y los borradores de correo. Sin base ni dependencias.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACUERDO, borradorCorreo, enlaceCorreo, enlaceSeguro, IDEAS_EJEMPLO, leerIdea, PRECIO, esReto, leerReto, retoAbierto } from "../src/lib/ideas.ts";
+import { ACUERDO, borradorCorreo, enlaceCorreo, enlaceSeguro, IDEAS_EJEMPLO, leerIdea, PRECIO, esReto, leerReto, retoAbierto, EJEMPLOS_RETO } from "../src/lib/ideas.ts";
 
 const formulario = (extra = {}) => new Map(Object.entries({
   nombre: "Marta Ruiz", correo: "Marta@Cafe.co", titulo: "Turnos por WhatsApp", problema: "Se cruzan las citas.",
@@ -60,6 +60,8 @@ test("el reto pide WhatsApp y cómo venderla, y queda marcado", () => {
 
 test("los correos del reto no dicen precio y el reto cierra al terminar el 31", () => {
   const reto = IDEAS_EJEMPLO.find((i) => esReto(i.datos));
+  assert.ok(borradorCorreo({ ...reto, estado: "aprobada" }).cuerpo.includes("40%"));
+  assert.equal(EJEMPLOS_RETO.some((e) => /al.?peso|caja/i.test(`${e.ruta} ${e.nombre}`)), false);
   for (const estado of ["aprobada", "rechazada", "prototipo"]) {
     const { cuerpo } = borradorCorreo({ ...reto, estado, prototipo_url: "https://demo.co/" });
     assert.equal(/500\.000|\$|COP/.test(cuerpo), false, estado);

@@ -1,5 +1,5 @@
 ---
-// Reto de co-creadores (29 dic 2026). Formulario aparte del de /proyectos/nuevo, sin precio ni cobro. Guarda la idea en
+// Reto de co-creadores (29 dic 2026). Formulario aparte del de /proyectos/nuevo. Proponer no cuesta. Guarda la idea en
 // la misma tabla marcada como del reto, la anota en el registro de contactos y en el grupo de pedidos de empresa, que
 // llega al CRM. No envía correos a quien escribe. Pablo la revisa en /proyectos/ideas. Se cierra solo al terminar el
 // jueves 31 de diciembre. Fuera de producción, ?ver=listo y ?ver=cerrado enseñan esas dos pantallas.
@@ -9,7 +9,7 @@ import { hayEjemplos } from "../../data/pruebas.ts";
 import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { fetchMailerLite, ML_SUSCRIPTORES, registrarFormulario } from "../../lib/funnel.ts";
-import { CONDICIONES_RETO, guardarIdea, hayIdeas, leerReto, retoAbierto, RUTA_RETO, type Errores } from "../../lib/ideas.ts";
+import { CONDICIONES_RETO, EJEMPLOS_RETO, guardarIdea, hayIdeas, leerReto, retoAbierto, RUTA_RETO, type Errores } from "../../lib/ideas.ts";
 import { contar } from "../../lib/limite.ts";
 import { isLikelySpam } from "../../lib/spam-filter.ts";
 
@@ -102,6 +102,22 @@ const fechas = "Recibimos ideas hasta el jueves 31 de diciembre. Lanzamos el vie
           </ul>
         )}
       </header>
+
+      {!listo && abierto && (
+        <section aria-labelledby="t-ejemplos" class="flex flex-col gap-3" data-ejemplos>
+          <h2 id="t-ejemplos" class={h2}>Ejemplos de lo que ya construimos</h2>
+          <ul class="grid gap-2.5 sm:grid-cols-2">
+            {EJEMPLOS_RETO.map((e) => (
+              <li>
+                <a href={e.ruta} target="_blank" rel="noopener" class="flex h-full flex-col gap-1 rounded-2xl border-[0.8px] border-v2-borde bg-v2-tarjeta p-4 hover:bg-v2-chip">
+                  <span class="text-base font-bold text-v2-texto">{e.nombre} ›</span>
+                  <span class="text-sm leading-5 text-v2-cuerpo">{e.frase}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {listo ? (
         <section role="status" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6" data-listo>
