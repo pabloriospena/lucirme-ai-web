@@ -1,0 +1,113 @@
+// Al Peso: lectura de las alertas (con datos inventados), categorías que aprenden, cuentas del mes y el tablero.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { leerAlertas, leerValor } from "../src/lib/alpeso/alertas.ts";
+import { ejemplo } from "../src/lib/alpeso/ejemplo.ts";
+import { aCsv, estadoVacio, limpiarDetalle, operar, pagosFijos, resumenMes, semana, tipoDe } from "../src/lib/alpeso/movimientos.ts";
+import { leerMonto, vistaMovimientos } from "../src/lib/alpeso/vista.ts";
+
+// La forma de cada frase es la del banco. Nombres, valores y números son inventados.
+const ALERTAS = `
+¡Listo! Todo salió bien con tus movimientos Bancolombia: Compraste $238.505,00 en ESTACION EDS NORTE con tu T.Deb *1111, el 24/12/2026 a las 15:18. Si tienes dudas, llamanos al 6045109095.
+Compraste COP69.880,48 en ANTHROPIC* CLAUDE SU, el 22/12/2026 a las 08:00. Esta compra esta asociada a T.Cred *2222.
+PEPE, transferiste $12000.00 a la llave 3000000000 desde tu cuenta *3333 a JUANA PRUEBA LOPEZ el 21/12/26 a las 10:05. Con Bre-b es de una.
+PEPE PEREZ pagaste $18500.00 por codigo QR desde tu cuenta *3333 a la llave 0099887766 el 20/12/2026 a las 12:30. Con codigo QR es facil.
+Transferiste $500,000 desde tu cuenta *3333 a la cuenta *00012345678 el 19/12/2026 a las 09:00. ¿Dudas?
+Notificación Transaccional Bancolombia: Transferiste $99000.00 por Boton Bancolombia a Wompi SAS desde producto *3333. 18/12/2026 11:22:33 ¿Dudas?
+Pagaste $320000.00 a ENLACE OPERATIVO SA desde tu producto 3333 el 17/12/2026 07:00:00. ¿Dudas?
+Recibiste una transferencia por $1.000.000 de JUANA PRUEBA en tu cuenta **3333, el 16/12/2026 a las 14:00.
+PEPE, recibiste una transferencia de Pepe Perez por $45000.00 en tu cuenta *3333 conectada a la llave @pepe123 el 15/12/26 a las 16:00.
+Recibiste un pago PROVEEDOR de EMPRESA DE PRUEBA por $2500000.00 en tu cuenta de Ahorros el 14/12/2026 a las 06:00.
+Hiciste un avance de $400000 en tu SUC VIRTUAL el 13:45 12/12/2026 desde tu T.Credito *2222 a la cuenta *3333. ¿Dudas?
+Retiraste $700000.00 de tu cuenta de inversión *4444 del fondo de inversión colectiva Fidurenta el 2026/12/11 a las 10:00:00.
+`;
+
+test("lee cada forma de alerta sin guardar números", () => {
+  const { movimientos, noLeidos } = leerAlertas(ALERTAS);
+  assert.equal(movimientos.length, 12);
+  assert.equal(noLeidos, 0);
+  assert.deepEqual(movimientos.map((m) => [m.fecha, m.hora, m.monto, m.sentido, m.detalle]), [
+    ["2026-12-24", "15:18", 238505, "sale", "ESTACION EDS NORTE"],
+    ["2026-12-22", "08:00", 69880, "sale", "ANTHROPIC* CLAUDE SU"],
+    ["2026-12-21", "10:05", 12000, "sale", "JUANA PRUEBA LOPEZ"],
+    ["2026-12-20", "12:30", 18500, "sale", "Pago por código QR"],
+    ["2026-12-19", "09:00", 500000, "sale", "Transferencia a otra cuenta"],
+    ["2026-12-18", "11:22", 99000, "sale", "Wompi SAS"],
+    ["2026-12-17", "07:00", 320000, "sale", "ENLACE OPERATIVO SA"],
+    ["2026-12-16", "14:00", 1000000, "entra", "JUANA PRUEBA"],
+    ["2026-12-15", "16:00", 45000, "entra", "Pepe Perez"],
+    ["2026-12-14", "06:00", 2500000, "entra", "EMPRESA DE PRUEBA"],
+    ["2026-12-12", "13:45", 400000, "entra", "Avance de tarjeta de crédito"],
+    ["2026-12-11", "10:00", 700000, "entra", "Retiro de inversión"],
+  ]);
+  assert.equal(movimientos[0].medio, "Tarjeta débito");
+  assert.equal(movimientos[1].medio, "Tarjeta de crédito");
+  const guardado = JSON.stringify(movimientos);
+  for (const numero of ["1111", "2222", "3333", "4444", "3000000000", "0099887766", "00012345678"]) assert.equal(guardado.includes(numero), false, numero);
+});
+
+test("un valor que no se entiende se cuenta y no se inventa", () => {
+  assert.deepEqual(leerAlertas("Tu extracto está listo. Saldo $ 1.200.000"), { movimientos: [], noLeidos: 1 });
+  assert.deepEqual(leerAlertas("<p>Compraste <b>$10.000</b> en TIENDA D1 con tu T.Deb *1, el 01/12/2026 a las 10:00.</p>").movimientos.map((m) => m.monto), [10000]);
+  assert.deepEqual(["238.505,00", "12000.00", "10.000", "1,234,567.00", "400000"].map(leerValor), [238505, 12000, 10000, 1234567, 400000]);
+});
+
+const conAlertas = () => operar(estadoVacio(), { accion: "agregar", nuevos: leerAlertas(ALERTAS).movimientos }).estado;
+const de = (e, detalle) => e.movimientos.find((m) => m.detalle === detalle);
+
+test("categorías de entrada, neutros fuera de las cuentas y sin repetir al pegar dos veces", () => {
+  const e = conAlertas();
+  assert.equal(de(e, "ESTACION EDS NORTE").categoria, "Transporte");
+  assert.equal(de(e, "ANTHROPIC* CLAUDE SU").categoria, "Suscripciones");
+  assert.equal(de(e, "ENLACE OPERATIVO SA").categoria, "Salud");
+  assert.equal(de(e, "EMPRESA DE PRUEBA").categoria, "Sueldo y pagos");
+  assert.equal(tipoDe(de(e, "Avance de tarjeta de crédito")), "neutro");
+  assert.equal(tipoDe(de(e, "Retiro de inversión")), "neutro");
+  const r = resumenMes(e.movimientos, "2026-12");
+  assert.equal(r.entro, 1000000 + 45000 + 2500000);
+  assert.equal(r.salio, 238505 + 69880 + 12000 + 18500 + 500000 + 99000 + 320000);
+  const dos = operar(e, { accion: "agregar", nuevos: leerAlertas(ALERTAS).movimientos });
+  assert.equal(dos.agregados, 0);
+  assert.equal(dos.repetidos, 12);
+});
+
+test("una corrección se aprende para el mismo sitio y no para lo genérico", () => {
+  let e = conAlertas();
+  e = operar(e, { accion: "categoria", id: de(e, "Wompi SAS").id, categoria: "Educación" }).estado;
+  const otro = "Transferiste $1000.00 por Boton Bancolombia a Wompi SAS desde producto *9. 25/12/2026 11:00:00";
+  e = operar(e, { accion: "agregar", nuevos: leerAlertas(otro).movimientos }).estado;
+  assert.deepEqual(e.movimientos.filter((m) => m.detalle === "Wompi SAS").map((m) => m.categoria), ["Educación", "Educación"]);
+  e = operar(e, { accion: "categoria", id: de(e, "Transferencia a otra cuenta").id, categoria: "Entre mis cuentas" }).estado;
+  assert.equal(Object.keys(e.reglas).length, 1);
+  // Una categoría de ingreso no se le puede poner a un gasto.
+  assert.equal(operar(e, { accion: "categoria", id: de(e, "Wompi SAS").id, categoria: "Sueldo y pagos" }).estado, e);
+});
+
+test("anotar a mano, topes, borrar y lo que no sirve", () => {
+  const mov = { fecha: "2026-12-20", hora: "", monto: 5000, sentido: "sale", categoria: "Ocio", detalle: "Ocio", medio: "Efectivo", origen: "mano" };
+  let h = operar(estadoVacio(), { accion: "agregar", nuevos: [mov, mov, { ...mov, monto: -1 }, { ...mov, fecha: "2026-02-31" }] });
+  assert.equal(h.agregados, 2);
+  h = operar(h.estado, { accion: "tope", categoria: "Ocio", monto: 8000 });
+  assert.deepEqual(h.estado.topes, { Ocio: 8000 });
+  assert.deepEqual(operar(h.estado, { accion: "tope", categoria: "Ocio", monto: 0 }).estado.topes, {});
+  assert.equal(operar(h.estado, { accion: "borrar", id: h.estado.movimientos[0].id }).estado.movimientos.length, 1);
+  assert.deepEqual(operar(h.estado, { accion: "borrarTodo" }).estado, estadoVacio());
+  assert.equal(limpiarDetalle("Pago 123456789 cuenta *4321 <b>"), "Pago cuenta b");
+  assert.deepEqual(["45.000", "$ 45000", "45.000,00", "", "abc", "-3"].map(leerMonto), [45000, 45000, 45000, 0, 0, 0]);
+});
+
+test("el ejemplo tiene pagos que vienen y una semana con gasto", () => {
+  const e = ejemplo("2026-12-26");
+  const fijos = pagosFijos(e.movimientos, "2026-12-26").map((f) => f.detalle);
+  assert.ok(fijos.includes("Arriendo apartamento") && fijos.includes("Netflix"), fijos.join(", "));
+  assert.ok(!fijos.includes("Supermercado La Esquina"));
+  assert.ok(semana(e.movimientos, "2026-12-26").gasto > 0);
+  assert.ok(semana(ejemplo("2027-01-01").movimientos, "2027-01-01").gasto > 0);
+});
+
+test("lo que escribe la persona no se vuelve HTML ni fórmula", () => {
+  const e = operar(estadoVacio(), { accion: "agregar", nuevos: [{ fecha: "2026-12-20", hora: "", monto: 1, sentido: "sale", detalle: '=1+1 "x" & y', medio: "", origen: "mano" }] }).estado;
+  const html = vistaMovimientos(e.movimientos);
+  assert.ok(html.includes("&quot;x&quot; &amp; y") && !html.includes('"x"'));
+  assert.ok(aCsv(e.movimientos).includes(`"'=1+1 ""x"" & y"`));
+});
