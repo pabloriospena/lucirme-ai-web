@@ -787,6 +787,11 @@ function elegirRituales(): Hijo[] {
   };
   const opcion = (id: string, nombre: string) => conReceta(h("button", { type: "button", class: "opt", "aria-pressed": String(e.some((r) => r.id === id)), onclick: () => alternar(id, nombre) },
     h("span", { class: "swatch", style: "--c:#EA580C" }), textoDeRitual({ nombre }, enCatalogo(id))), enCatalogo(id));
+  // Los propios no están en el catálogo, así que desmarcarlos era borrarlos. Tocarlos no hace nada y solo Quitar los borra.
+  const propio = (r: MiRitual) => h("div", { class: "con-receta" },
+    h("button", { type: "button", class: "opt", "aria-pressed": "true", onclick: () => toast("Sigue en tu lista. Para borrarlo toca Quitar.") },
+      h("span", { class: "swatch", style: "--c:#EA580C" }), textoDeRitual(r, undefined)),
+    h("button", { type: "button", class: "link", "aria-label": `Quitar ${r.nombre}`, onclick: () => alternar(r.id, r.nombre) }, "Quitar"));
   const otro = h("input", { type: "text", id: "otro-ritual", maxlength: "40", placeholder: "Escribe tu ritual" }) as HTMLInputElement;
   const agregar = () => {
     const nombre = otro.value.trim();
@@ -816,7 +821,7 @@ function elegirRituales(): Hijo[] {
     h("div", { class: "stack" }, RITUALES.filter((r) => !r.espiritual).map((r) => opcion(r.id, r.nombre))),
     h("h2", { id: "espirituales" }, "Espirituales"),
     h("div", { class: "stack" }, RITUALES.filter((r) => r.espiritual).map((r) => opcion(r.id, r.nombre))),
-    propios.length ? [h("h2", null, "Los tuyos"), h("div", { class: "stack" }, propios.map((r) => opcion(r.id, r.nombre)))] : null,
+    propios.length ? [h("h2", null, "Los tuyos"), h("div", { class: "stack" }, propios.map(propio))] : null,
     h("label", { class: "campo", for: "otro-ritual" }, "Añade uno tuyo"),
     otro,
     h("div", { style: "margin-top:12px" }, btn("Añadir", agregar, "small")),
