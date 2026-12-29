@@ -46,13 +46,14 @@ export const CONDICIONES_RETO = [
   "Tu idea no se publica.",
 ];
 
-/** Las microSaaS publicadas, como ejemplo en el formulario del reto. Al Peso no está publicada y la caja a 90 días no entra. */
+/** Las microSaaS publicadas, como ejemplo en el formulario del reto. La caja a 90 días no entra. */
 export const EJEMPLOS_RETO = [
   { nombre: "Comparopóliza", ruta: "/comparopoliza", frase: "Compara cotizaciones de seguros en PDF para corredores." },
   { nombre: "Comparador de proveedores", ruta: "/comparador-proveedores", frase: "Pone las cotizaciones de tus proveedores lado a lado en una tabla." },
   { nombre: "Propuesta Express", ruta: "/propuesta-express", frase: "Convierte las notas o el audio de una llamada en una propuesta comercial." },
   { nombre: "Arriendo al Día", ruta: "/arriendo-al-dia", frase: "Lee tu contrato de arriendo y te da las fechas, el reajuste y la carta." },
   { nombre: "Metas y propósitos", ruta: "/metas", frase: "Define tus metas del año, registra avances y gana diplomas." },
+  { nombre: "Al Peso", ruta: "/al-peso", frase: "Junta tus gastos e ingresos del mes en un tablero." },
 ];
 
 export interface DatosReto {
