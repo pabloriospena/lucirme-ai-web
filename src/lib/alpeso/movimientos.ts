@@ -30,8 +30,23 @@ export interface Movimiento {
 }
 export type Nuevo = Omit<Movimiento, "id" | "categoria"> & { categoria?: string };
 
+/** Lo que se paga cada mes: arriendo, servicios, cuotas. */
+export interface Obligacion {
+  id: string;
+  nombre: string;
+  monto: number;
+  /** Día del mes en que vence. En meses más cortos es el último. */
+  dia: number;
+  categoria: string;
+  /** AAAA-MM desde el que aparece. */
+  desde: string;
+  /** Por mes, el movimiento con el que se pagó. creado dice que lo anotó la marca de pagada. */
+  pagos: Record<string, { mov: string; creado?: boolean }>;
+}
+
 export interface Estado {
   movimientos: Movimiento[];
+  obligaciones: Obligacion[];
   /** Lo que la persona ya corrigió: "sale:exito la ceja" → categoría. */
   reglas: Record<string, string>;
   /** Tope del mes por categoría, en pesos. */
@@ -41,7 +56,10 @@ export interface Estado {
 export const MAX_MOVIMIENTOS = 6000;
 export const MAX_MONTO = 100_000_000_000;
 
-export const estadoVacio = (): Estado => ({ movimientos: [], reglas: {}, topes: {} });
+export const MAX_OBLIGACIONES = 60;
+export const CATEGORIAS_OBLIGACION: readonly string[] = [...CATEGORIAS_GASTO, "Pago de tarjeta"];
+
+export const estadoVacio = (): Estado => ({ movimientos: [], obligaciones: [], reglas: {}, topes: {} });
 
 export const categoriasDe = (sentido: Sentido): string[] => [
   ...(sentido === "sale" ? CATEGORIAS_GASTO : CATEGORIAS_INGRESO), ...CATEGORIAS_NEUTRAS,
@@ -100,6 +118,10 @@ export type Accion =
   | { accion: "categoria"; id: string; categoria: string }
   | { accion: "borrar"; id: string }
   | { accion: "tope"; categoria: string; monto: number }
+  | { accion: "obligacion"; id?: string; nombre: string; monto: number; dia: number; categoria: string; mes: string }
+  | { accion: "quitarObligacion"; id: string }
+  | { accion: "pagada"; id: string; mes: string; mov?: string }
+  | { accion: "noPagada"; id: string; mes: string }
   | { accion: "borrarTodo" };
 
 export interface Hecho { estado: Estado; agregados: number; repetidos: number }
@@ -125,7 +147,61 @@ export const validar = (n: any): Nuevo | undefined => {
   };
 };
 
-export const operar = (estado: Estado, a: Accion): Hecho => {
+const esMes = (m: unknown): m is string => typeof m === "string" && /^20\d{2}-(0[1-9]|1[0-2])$/.test(m);
+
+export const fechaDe = (mes: string, dia: number) => {
+  const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate();
+  return `${mes}-${String(Math.min(dia, ultimo)).padStart(2, "0")}`;
+};
+
+const ligados = (obligaciones: Obligacion[]) => new Set(obligaciones.flatMap((o) => Object.values(o.pagos).map((p) => p.mov)));
+
+/** El detalle del movimiento nombra la obligación. Lo anotado sin nota lleva la categoría y no cuenta. */
+const seNombran = (o: Pick<Obligacion, "nombre">, m: Pick<Movimiento, "detalle" | "categoria">) => {
+  const a = sinTildes(o.nombre).trim(), b = sinTildes(m.detalle).trim();
+  return a.length >= 3 && b.length >= 3 && b !== sinTildes(m.categoria) && (a.includes(b) || b.includes(a));
+};
+const cerca = (a: number, b: number) => Math.abs(a - b) <= b * 0.25;
+
+/** Puede ser el pago de una obligación: una salida que es gasto o pago de tarjeta. */
+const puedePagar = (m: Movimiento) => m.sentido === "sale" && (tipoDe(m) === "gasto" || m.categoria === "Pago de tarjeta");
+
+/** El movimiento del mes que parece ser el pago y todavía no paga otra obligación. */
+export const candidatoDe = (e: Estado, o: Obligacion, mes: string): Movimiento | undefined => {
+  const usados = ligados(e.obligaciones);
+  const libres = e.movimientos.filter((m) => m.fecha.slice(0, 7) === mes && puedePagar(m) && !usados.has(m.id));
+  const [porNombre] = libres.filter((m) => seNombran(o, m) && cerca(m.monto, o.monto))
+    .sort((a, b) => Math.abs(a.monto - o.monto) - Math.abs(b.monto - o.monto));
+  return porNombre ?? libres.find((m) => m.monto === o.monto);
+};
+
+/**
+ * Si la persona marcó algo como pagado y después llega la alerta de ese pago, queda solo la del banco,
+ * para no contarlo dos veces.
+ */
+const conciliar = (estado: Estado, nuevos: Movimiento[]): Estado => {
+  let movimientos = [...estado.movimientos, ...nuevos];
+  if (!estado.obligaciones.length) return { ...estado, movimientos };
+  const usados = new Set<string>();
+  const obligaciones = estado.obligaciones.map((o) => {
+    const pagos = { ...o.pagos };
+    for (const [mes, p] of Object.entries(pagos)) {
+      if (!p.creado) continue;
+      const anotado = movimientos.find((m) => m.id === p.mov);
+      const banco = anotado && nuevos.find((m) => m.origen === "banco" && !usados.has(m.id) && m.fecha.slice(0, 7) === mes &&
+        puedePagar(m) && (m.monto === anotado.monto || (seNombran(o, m) && cerca(m.monto, anotado.monto))));
+      if (!banco) continue;
+      usados.add(banco.id);
+      movimientos = movimientos.filter((m) => m.id !== anotado.id)
+        .map((m) => (m.id === banco.id ? { ...m, categoria: anotado.categoria } : m));
+      pagos[mes] = { mov: banco.id };
+    }
+    return { ...o, pagos };
+  });
+  return { ...estado, movimientos, obligaciones };
+};
+
+export const operar = (estado: Estado, a: Accion, hoy = hoyColombia()): Hecho => {
   const sin = { estado, agregados: 0, repetidos: 0 };
   if (a.accion === "agregar") {
     const vistas = new Set(estado.movimientos.filter((m) => m.origen === "banco").map(huella));
@@ -141,7 +217,7 @@ export const operar = (estado: Estado, a: Accion): Hecho => {
       const categoria = categorizar(n, estado.reglas);
       nuevos.push({ ...n, id: nuevoId(), categoria, detalle: n.detalle || categoria });
     }
-    return { estado: { ...estado, movimientos: [...estado.movimientos, ...nuevos] }, agregados: nuevos.length, repetidos };
+    return { estado: conciliar(estado, nuevos), agregados: nuevos.length, repetidos };
   }
   if (a.accion === "categoria") {
     const m = estado.movimientos.find((x) => x.id === a.id);
@@ -155,7 +231,57 @@ export const operar = (estado: Estado, a: Accion): Hecho => {
         : x);
     return { ...sin, estado: { ...estado, movimientos, reglas: aprende ? { ...estado.reglas, [clave]: a.categoria } : estado.reglas } };
   }
-  if (a.accion === "borrar") return { ...sin, estado: { ...estado, movimientos: estado.movimientos.filter((m) => m.id !== a.id) } };
+  if (a.accion === "borrar") {
+    // Sin el movimiento, ese mes vuelve a quedar por pagar.
+    const obligaciones = estado.obligaciones.map((o) => ({ ...o, pagos: Object.fromEntries(Object.entries(o.pagos).filter(([, p]) => p.mov !== a.id)) }));
+    return { ...sin, estado: { ...estado, obligaciones, movimientos: estado.movimientos.filter((m) => m.id !== a.id) } };
+  }
+  if (a.accion === "obligacion") {
+    const nombre = limpiarDetalle(a.nombre).slice(0, 40).trim();
+    const monto = Math.round(Number(a.monto));
+    const dia = Number(a.dia);
+    if (!nombre || !Number.isFinite(monto) || monto <= 0 || monto > MAX_MONTO || !Number.isInteger(dia) || dia < 1 || dia > 31 ||
+      !CATEGORIAS_OBLIGACION.includes(a.categoria)) return sin;
+    const datos = { nombre, monto, dia, categoria: a.categoria };
+    if (a.id) {
+      if (!estado.obligaciones.some((o) => o.id === a.id)) return sin;
+      return { ...sin, estado: { ...estado, obligaciones: estado.obligaciones.map((o) => (o.id === a.id ? { ...o, ...datos } : o)) } };
+    }
+    if (estado.obligaciones.length >= MAX_OBLIGACIONES) return sin;
+    const actual = hoy.slice(0, 7);
+    const desde = esMes(a.mes) && a.mes < actual ? a.mes : actual;
+    return { ...sin, estado: { ...estado, obligaciones: [...estado.obligaciones, { id: nuevoId(), ...datos, desde, pagos: {} }] } };
+  }
+  if (a.accion === "quitarObligacion") return { ...sin, estado: { ...estado, obligaciones: estado.obligaciones.filter((o) => o.id !== a.id) } };
+  if (a.accion === "pagada" || a.accion === "noPagada") {
+    const o = estado.obligaciones.find((x) => x.id === a.id);
+    if (!o || !esMes(a.mes) || a.mes < o.desde || a.mes > hoy.slice(0, 7)) return sin;
+    const con = (pagos: Obligacion["pagos"]) => estado.obligaciones.map((x) => (x.id === o.id ? { ...x, pagos } : x));
+    const pago = o.pagos[a.mes];
+    if (a.accion === "noPagada") {
+      if (!pago) return sin;
+      const { [a.mes]: _quitado, ...pagos } = o.pagos;
+      // Solo se borra lo que la marca anotó. Lo del banco o lo anotado aparte se queda.
+      const movimientos = pago.creado ? estado.movimientos.filter((m) => m.id !== pago.mov) : estado.movimientos;
+      return { ...sin, estado: { ...estado, movimientos, obligaciones: con(pagos) } };
+    }
+    if (pago) return sin;
+    if (a.mov) {
+      const usados = ligados(estado.obligaciones);
+      const m = estado.movimientos.find((x) => x.id === a.mov && x.fecha.slice(0, 7) === a.mes && puedePagar(x) && !usados.has(x.id));
+      if (!m) return sin;
+      // Un arriendo que salió como transferencia cuenta en la categoría de la obligación.
+      const movimientos = estado.movimientos.map((x) =>
+        x.id === m.id && (x.categoria === "Otros" || x.categoria === "Transferencias") ? { ...x, categoria: o.categoria } : x);
+      return { ...sin, estado: { ...estado, movimientos, obligaciones: con({ ...o.pagos, [a.mes]: { mov: m.id } }) } };
+    }
+    if (estado.movimientos.length >= MAX_MOVIMIENTOS) return sin;
+    const m: Movimiento = {
+      id: nuevoId(), fecha: a.mes === hoy.slice(0, 7) ? hoy : fechaDe(a.mes, o.dia), hora: "", monto: o.monto, sentido: "sale",
+      categoria: o.categoria, detalle: o.nombre, medio: "", origen: "mano",
+    };
+    return { ...sin, agregados: 1, estado: { ...estado, movimientos: [...estado.movimientos, m], obligaciones: con({ ...o.pagos, [a.mes]: { mov: m.id, creado: true } }) } };
+  }
   if (a.accion === "tope") {
     if (!(CATEGORIAS_GASTO as readonly string[]).includes(a.categoria)) return sin;
     const topes = { ...estado.topes };
@@ -211,6 +337,40 @@ export const resumenMes = (movimientos: Movimiento[], mes: string) => {
   return { entro, salio, queda: entro - salio, n, porCategoria: [...porCategoria].sort((a, b) => b[1] - a[1]) };
 };
 
+export interface DelMes {
+  obligacion: Obligacion;
+  vence: string;
+  estado: "pagada" | "vencida" | "hoy" | "pendiente";
+  pago?: Movimiento;
+  candidato?: Movimiento;
+}
+
+/** Las obligaciones de un mes: primero lo que falta, por fecha, y después lo pagado. */
+export const obligacionesDe = (e: Estado, mes: string, hoy: string) => {
+  const filas: DelMes[] = e.obligaciones.filter((o) => mes >= o.desde).map((o) => {
+    const vence = fechaDe(mes, o.dia);
+    const pago = o.pagos[mes] && e.movimientos.find((m) => m.id === o.pagos[mes].mov);
+    if (pago) return { obligacion: o, vence, estado: "pagada", pago };
+    return { obligacion: o, vence, estado: vence < hoy ? "vencida" : vence === hoy ? "hoy" : "pendiente", candidato: candidatoDe(e, o, mes) };
+  });
+  // Un mismo movimiento no se ofrece para dos obligaciones.
+  const ofrecidos = new Set<string>();
+  for (const f of filas.sort((a, b) => Number(a.estado === "pagada") - Number(b.estado === "pagada") || a.vence.localeCompare(b.vence))) {
+    if (!f.candidato) continue;
+    if (ofrecidos.has(f.candidato.id)) f.candidato = undefined;
+    else ofrecidos.add(f.candidato.id);
+  }
+  const porPagar = filas.filter((f) => f.estado !== "pagada");
+  const falta = porPagar.reduce((t, f) => t + f.obligacion.monto, 0);
+  return {
+    filas,
+    falta,
+    // El pago de tarjeta no resta otra vez: las compras ya están en los gastos.
+    faltaGasto: porPagar.filter((f) => f.obligacion.categoria !== "Pago de tarjeta").reduce((t, f) => t + f.obligacion.monto, 0),
+    total: falta + filas.reduce((t, f) => t + (f.pago?.monto ?? 0), 0),
+  };
+};
+
 export const semana = (movimientos: Movimiento[], hoy: string) => {
   const desde = moverDias(hoy, -6);
   const antesDesde = moverDias(hoy, -13);
@@ -233,7 +393,7 @@ export interface PagoFijo { detalle: string; categoria: string; monto: number; f
  * Pagos que se repiten: el mismo detalle una sola vez por mes, en 2 meses o más de los últimos 4, con un valor
  * parecido. La fecha que sigue es un mes después del último.
  */
-export const pagosFijos = (movimientos: Movimiento[], hoy: string): PagoFijo[] => {
+export const pagosFijos = (movimientos: Movimiento[], hoy: string, obligaciones: Obligacion[] = []): PagoFijo[] => {
   const desde = `${moverMes(hoy.slice(0, 7), -3)}-01`;
   const grupos = new Map<string, Movimiento[]>();
   for (const m of movimientos) {
@@ -252,6 +412,9 @@ export const pagosFijos = (movimientos: Movimiento[], hoy: string): PagoFijo[] =
     if (montos.some((x) => Math.abs(x - medio) > medio * 0.25)) continue;
     const ultimo = orden[orden.length - 1];
     const fecha = mesSiguiente(ultimo.fecha);
+    // Lo que ya es una obligación se ve allá.
+    const usados = ligados(obligaciones);
+    if (g.some((m) => usados.has(m.id)) || obligaciones.some((o) => seNombran(o, ultimo))) continue;
     // Si pasó más de una semana sin verse, ya no se anuncia.
     if (fecha < moverDias(hoy, -7)) continue;
     fijos.push({ detalle: ultimo.detalle, categoria: ultimo.categoria, monto: ultimo.monto, fecha });

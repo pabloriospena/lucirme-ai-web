@@ -3,10 +3,10 @@
 import { leerAlertas } from "../lib/alpeso/alertas.ts";
 import { ejemplo } from "../lib/alpeso/ejemplo.ts";
 import {
-  aCsv, estadoVacio, hoyColombia, moverMes, nombreMes, operar, pesos, validar, type Accion, type Estado, type Sentido,
+  aCsv, estadoVacio, hoyColombia, moverMes, nombreMes, operar, pagosFijos, pesos, validar, type Accion, type Estado, type Sentido,
 } from "../lib/alpeso/movimientos.ts";
 import {
-  FILAS_A_LA_VISTA, filtrar, leerMonto, vistaCategorias, vistaChips, vistaFijos, vistaMeses, vistaMovimientos, vistaResumen, vistaSemana,
+  FILAS_A_LA_VISTA, filtrar, leerMonto, vistaCategorias, vistaChips, vistaFijos, vistaMeses, vistaMovimientos, vistaObligaciones, vistaResumen, vistaSemana,
 } from "../lib/alpeso/vista.ts";
 
 const CLAVE = "lucirme-al-peso";
@@ -21,6 +21,7 @@ export const iniciar = (raiz: HTMLElement) => {
   let mes = hoy.slice(0, 7);
   let cuantas = FILAS_A_LA_VISTA;
   let ocupado = false;
+  let obligacionesPintadas = "";
   const estado = () => demo ?? mio;
 
   let reloj: ReturnType<typeof setTimeout> | undefined;
@@ -44,17 +45,27 @@ export const iniciar = (raiz: HTMLElement) => {
     $("[data-mes]").textContent = nombre[0].toUpperCase() + nombre.slice(1);
     $<HTMLButtonElement>("[data-mes-siguiente]").disabled = mes >= hoy.slice(0, 7);
     $("[data-resumen]").innerHTML = vistaResumen(e, mes);
+    // Solo se vuelve a pintar si cambió, para no borrar lo que se esté escribiendo en un formulario.
+    const html = vistaObligaciones(e, mes, hoy, modo !== "muestra");
+    if (html !== obligacionesPintadas) {
+      const caja = $("[data-obligaciones]");
+      // Lo que estaba abierto sigue abierto.
+      const abiertos = [...caja.querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.abre);
+      caja.innerHTML = obligacionesPintadas = html;
+      caja.querySelectorAll<HTMLDetailsElement>("details").forEach((d) => { d.open = abiertos.includes(d.dataset.abre); });
+    }
     const tope = $("[data-categorias]").querySelector("details")?.open;
     $("[data-categorias]").innerHTML = vistaCategorias(e, mes);
     if (tope) $("[data-categorias]").querySelector("details")!.open = true;
     $("[data-semana]").innerHTML = vistaSemana(e, hoy);
-    $("[data-fijos]").innerHTML = vistaFijos(e, hoy);
+    $("[data-fijos]").innerHTML = vistaFijos(e, hoy, modo !== "muestra");
     $("[data-meses]").innerHTML = vistaMeses(e, mes);
     $("[data-lista]").innerHTML = vistaMovimientos(filtrar(e, mes, $<HTMLInputElement>("[data-buscar]").value, elegida), cuantas);
     $("[data-demo]").hidden = !demo;
     $("[data-volver]").hidden = modo === "muestra";
-    $("[data-ver-ejemplo]").hidden = Boolean(demo) || mio.movimientos.length > 0;
-    $("[data-pie]").hidden = Boolean(demo) || mio.movimientos.length === 0;
+    const vacio = mio.movimientos.length === 0 && mio.obligaciones.length === 0;
+    $("[data-ver-ejemplo]").hidden = Boolean(demo) || !vacio;
+    $("[data-pie]").hidden = Boolean(demo) || vacio;
   };
 
   const pintarChips = () => {
@@ -140,6 +151,29 @@ export const iniciar = (raiz: HTMLElement) => {
     pintar();
   };
 
+  /** Cambios de obligaciones: la misma acción sirve aquí y en el servidor. */
+  const obligar = async (accion: Accion, aviso: string) => {
+    const h = await hacer(accion, { ...accion });
+    if (h) avisar(aviso);
+    return h;
+  };
+
+  const guardarObligacion = async (form: HTMLFormElement) => {
+    const valor = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).value.trim();
+    const nombre = valor("nombre");
+    const monto = leerMonto(valor("monto"));
+    const dia = Number(valor("dia"));
+    if (!nombre) return avisar("Escribe qué pagas.", true);
+    if (!monto) return avisar("Escribe cuánto es, en pesos.", true);
+    if (!Number.isInteger(dia) || dia < 1 || dia > 31) return avisar("El día va del 1 al 31.", true);
+    const id = form.dataset.id;
+    // Se cierra el formulario para que al volver a pintar quede a la vista la lista.
+    const abierto = form.closest("details");
+    if (abierto) abierto.open = false;
+    const h = await obligar({ accion: "obligacion", id, nombre, monto, dia, categoria: valor("categoria"), mes }, id ? "Cambios guardados." : "Obligación guardada.");
+    if (!h && abierto) abierto.open = true;
+  };
+
   raiz.addEventListener("submit", (ev) => {
     const form = ev.target as HTMLFormElement;
     ev.preventDefault();
@@ -150,6 +184,7 @@ export const iniciar = (raiz: HTMLElement) => {
       if (boton?.name !== "categoria") { avisar("Toca la categoría para guardar.", true); return; }
       void anotar(form, boton.value);
     } else if (form.dataset.form === "alertas") void traer(form);
+    else if (form.dataset.form === "obligacion") void guardarObligacion(form);
     else if (form.dataset.form === "tope") {
       const categoria = (form.elements.namedItem("categoria") as HTMLSelectElement).value;
       const monto = leerMonto((form.elements.namedItem("monto") as HTMLInputElement).value);
@@ -172,6 +207,13 @@ export const iniciar = (raiz: HTMLElement) => {
     const b = (ev.target as HTMLElement).closest("button");
     if (!b) return;
     if (b.dataset.borrar) void hacer({ accion: "borrar", id: b.dataset.borrar }, { accion: "borrar", id: b.dataset.borrar });
+    else if (b.dataset.pagada) void obligar({ accion: "pagada", id: b.dataset.pagada, mes, mov: b.dataset.mov }, "Marcada como pagada.");
+    else if (b.dataset.noPagada) void obligar({ accion: "noPagada", id: b.dataset.noPagada, mes }, "Vuelve a quedar por pagar.");
+    else if (b.dataset.quitarObligacion) void obligar({ accion: "quitarObligacion", id: b.dataset.quitarObligacion }, "Obligación quitada. Tus movimientos siguen.");
+    else if (b.dataset.fijo) {
+      const f = pagosFijos(estado().movimientos, hoy, estado().obligaciones)[Number(b.dataset.fijo)];
+      if (f) void obligar({ accion: "obligacion", nombre: f.detalle, monto: f.monto, dia: Number(f.fecha.slice(8, 10)), categoria: f.categoria, mes: hoy.slice(0, 7) }, "Quedó en tus obligaciones.");
+    }
     else if (b.hasAttribute("data-ver-mas")) { cuantas += FILAS_A_LA_VISTA; pintar(); }
     else if (b.hasAttribute("data-mes-anterior")) { mes = moverMes(mes, -1); cuantas = FILAS_A_LA_VISTA; pintar(); }
     else if (b.hasAttribute("data-mes-siguiente")) { mes = moverMes(mes, 1); cuantas = FILAS_A_LA_VISTA; pintar(); }

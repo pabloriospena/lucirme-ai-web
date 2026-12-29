@@ -63,14 +63,19 @@ export const POST: APIRoute = async ({ locals, request }) => {
   } else if (c.accion === "categoria") accion = { accion: "categoria", id: String(c.id), categoria: String(c.categoria) };
   else if (c.accion === "borrar") accion = { accion: "borrar", id: String(c.id) };
   else if (c.accion === "tope") accion = { accion: "tope", categoria: String(c.categoria), monto: Number(c.monto) };
+  else if (c.accion === "obligacion") accion = { accion: "obligacion", id: c.id ? String(c.id) : undefined, nombre: String(c.nombre ?? ""), monto: Number(c.monto), dia: Number(c.dia), categoria: String(c.categoria), mes: String(c.mes) };
+  else if (c.accion === "quitarObligacion") accion = { accion: "quitarObligacion", id: String(c.id) };
+  else if (c.accion === "pagada") accion = { accion: "pagada", id: String(c.id), mes: String(c.mes), mov: c.mov ? String(c.mov) : undefined };
+  else if (c.accion === "noPagada") accion = { accion: "noPagada", id: String(c.id), mes: String(c.mes) };
   else if (c.accion === "borrarTodo") {
     await borrarTodo(s.db, s.id);
     return json({ estado: (await leerEstado(s.db, s.id)).estado, agregados: 0, repetidos: 0, noLeidos: 0 });
   } else return json({ error: "datos-invalidos" }, 400);
 
-  const primera = accion.accion === "agregar" && !(await leerEstado(s.db, s.id)).estado.movimientos.length;
+  const antes = accion.accion === "agregar" || accion.accion === "obligacion" ? (await leerEstado(s.db, s.id)).estado : undefined;
+  const primera = Boolean(antes) && !antes!.movimientos.length && !antes!.obligaciones.length;
   const hecho = await guardarAccion(s.db, s.id, accion);
-  if (primera && hecho.agregados) {
+  if (primera && (hecho.estado.movimientos.length || hecho.estado.obligaciones.length)) {
     await registrarAutorizacion(s.p.email, "alpeso");
     await capturar("alpeso_primer_movimiento", s.id, { desde: c.accion }, s.p.email);
   }
