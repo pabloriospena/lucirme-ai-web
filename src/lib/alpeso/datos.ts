@@ -35,7 +35,8 @@ export const codigoDe = async (db: Db, usuarioId: string): Promise<string> => {
 };
 
 export const borrarTodo = async (db: Db, usuarioId: string) => {
-  await db`update al_peso set datos = '{}'::jsonb, confirmacion_gmail = null, version = version + 1, actualizado_at = now() where usuario_id = ${usuarioId}`;
+  // Se conserva que ya usó la tabla gratis.
+  await db`update al_peso set datos = case when datos->>'tablaUsada' = 'true' then '{"tablaUsada":true}'::jsonb else '{}'::jsonb end, confirmacion_gmail = null, version = version + 1, actualizado_at = now() where usuario_id = ${usuarioId}`;
 };
 
 export interface Correo { para: string; de: string; asunto?: string; texto?: string; html?: string }

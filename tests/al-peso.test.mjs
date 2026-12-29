@@ -5,8 +5,8 @@ import { leerAlertas, leerValor } from "../src/lib/alpeso/alertas.ts";
 import { ejemplo } from "../src/lib/alpeso/ejemplo.ts";
 import { archivoCalendario, enlaceGoogle, repeticion, siguienteVence } from "../src/lib/alpeso/calendario.ts";
 import { leerTabla, movimientosDeTabla, obligacionesDeTabla } from "../src/lib/alpeso/tabla.ts";
-import { aCsv, cambiosDePrecio, estadoVacio, limpiarDetalle, obligacionesDe, operar, pagosFijos, resumenMes, semana, tipoDe } from "../src/lib/alpeso/movimientos.ts";
-import { leerMonto, vistaCambios, vistaMovimientos, vistaObligaciones } from "../src/lib/alpeso/vista.ts";
+import { aCsv, cambiosDePrecio, estadoVacio, libreDe, ligasDe, sigueDe, limpiarDetalle, obligacionesDe, operar, pagosFijos, resumenMes, semana, tipoDe } from "../src/lib/alpeso/movimientos.ts";
+import { leerMonto, vistaCambios, vistaLibre, vistaSigue, vistaMovimientos, vistaObligaciones } from "../src/lib/alpeso/vista.ts";
 
 // La forma de cada frase es la del banco. Nombres, valores y números son inventados.
 const ALERTAS = `
@@ -249,4 +249,74 @@ test("cambios de precio frente al mes anterior", () => {
   assert.equal(c.iguales, 1);
   assert.match(vistaCambios(e, "2026-12", HOY), /NETFLIX[\s\S]*Subió \$ 6\.000[\s\S]*De \$ 38\.900 a \$ 44\.900/);
   assert.match(vistaCambios(estadoVacio(), "2026-12", HOY), /Cuando tengas dos meses/);
+});
+
+const mov = (fecha, monto, sentido, detalle, categoria) => ({ fecha, hora: "", monto, sentido, detalle, medio: "", origen: "mano", categoria });
+
+test("sin ingreso no sale en rojo, y con ingreso dice lo que queda libre por día", () => {
+  let e = operar(estadoVacio(), { accion: "agregar", nuevos: [mov("2026-12-10", 50000, "sale", "Almuerzo", "Restaurantes")] }, HOY).estado;
+  assert.match(vistaLibre(e, "2026-12", "2026-12-20"), /Llevas gastado[\s\S]*\$ 50\.000/);
+  assert.doesNotMatch(vistaLibre(e, "2026-12", "2026-12-20"), /text-v2-error/);
+  e = operar(e, { accion: "agregar", nuevos: [mov("2026-12-01", 1000000, "entra", "Sueldo", "Sueldo y pagos")] }, HOY).estado;
+  e = operar(e, { accion: "obligacion", nombre: "Arriendo", monto: 500000, dia: 28, categoria: "Vivienda", mes: "2026-12" }, "2026-12-20").estado;
+  const l = libreDe(e, "2026-12", "2026-12-20");
+  assert.deepEqual([l.libre, l.dias, l.porDia], [450000, 12, 37500]);
+  assert.match(vistaLibre(e, "2026-12", "2026-12-20"), /Te queda libre[\s\S]*\$ 450\.000[\s\S]*\$ 37\.500 por día/);
+});
+
+test("lo que sigue: cuatro pasos y después lo pendiente", () => {
+  const hoy = "2026-12-20";
+  let e = estadoVacio();
+  assert.deepEqual(sigueDe(e, hoy, false), { tipo: "gasto", paso: 1 });
+  e = operar(e, { accion: "agregar", nuevos: [mov("2026-12-10", 50000, "sale", "Almuerzo", "Restaurantes")] }, hoy).estado;
+  assert.equal(sigueDe(e, hoy, false).tipo, "guardar");
+  assert.equal(sigueDe(e, hoy, true).tipo, "ingreso");
+  e = operar(e, { accion: "agregar", nuevos: [mov("2026-12-01", 1000000, "entra", "Sueldo", "Sueldo y pagos")] }, hoy).estado;
+  assert.equal(sigueDe(e, hoy, true).tipo, "fijo");
+  e = operar(e, { accion: "obligacion", nombre: "Arriendo", monto: 500000, dia: 5, categoria: "Vivienda", mes: "2026-12" }, hoy).estado;
+  assert.equal(sigueDe(e, hoy, true).tipo, "vencida");
+  assert.match(vistaSigue(sigueDe(e, hoy, true), "/v2/entrar"), /Lo que sigue[\s\S]*Arriendo[\s\S]*Marcar pagada/);
+  e = operar(e, { accion: "pagada", id: e.obligaciones[0].id, mes: "2026-12" }, hoy).estado;
+  assert.equal(sigueDe(e, hoy, true).tipo, "semana");
+});
+
+test("editar y deshacer un borrado, sin perder la obligación pagada ni repetir la alerta", () => {
+  const texto = "Compraste COP69.880,00 en CLARO, el 22/12/2026 a las 08:00. Esta compra esta asociada a T.Cred *2222.";
+  let e = operar(estadoVacio(), { accion: "agregar", nuevos: leerAlertas(texto).movimientos }, HOY).estado;
+  const id = e.movimientos[0].id;
+  e = operar(e, { accion: "editar", id, monto: 70000, fecha: "2026-12-23", detalle: "Internet" }, HOY).estado;
+  assert.deepEqual([e.movimientos[0].monto, e.movimientos[0].fecha, e.movimientos[0].detalle], [70000, "2026-12-23", "Internet"]);
+  assert.equal(operar(e, { accion: "agregar", nuevos: leerAlertas(texto).movimientos }, HOY).agregados, 0);
+  e = operar(e, { accion: "obligacion", nombre: "Internet", monto: 70000, dia: 23, categoria: "Servicios", mes: "2026-12" }, HOY).estado;
+  e = operar(e, { accion: "pagada", id: e.obligaciones[0].id, mes: "2026-12", mov: id }, HOY).estado;
+  const antes = { mov: e.movimientos[0], ligas: ligasDe(e, id) };
+  const sin = operar(e, { accion: "borrar", id }, HOY).estado;
+  assert.deepEqual(sin.obligaciones[0].pagos, {});
+  const vuelta = operar(sin, { accion: "restaurar", ...antes }, HOY).estado;
+  assert.deepEqual(vuelta.movimientos[0], e.movimientos[0]);
+  assert.deepEqual(vuelta.obligaciones[0].pagos, e.obligaciones[0].pagos);
+  assert.equal(operar(vuelta, { accion: "restaurar", ...antes }, HOY).estado, vuelta);
+});
+
+test("la primera tabla es gratis una sola vez", () => {
+  const nuevos = movimientosDeTabla(leerTabla("Fecha,Detalle,Valor\n2026-12-02,Tienda,30000", HOY), HOY).movimientos;
+  const uno = operar(estadoVacio(), { accion: "agregar", nuevos, gratis: true }, HOY);
+  assert.deepEqual([uno.agregados, uno.estado.tablaUsada], [1, true]);
+  const vaciado = operar(uno.estado, { accion: "borrarTodo" }, HOY).estado;
+  assert.equal(vaciado.tablaUsada, true);
+  assert.equal(operar(vaciado, { accion: "agregar", nuevos, gratis: true }, HOY).agregados, 0);
+  assert.equal(operar(vaciado, { accion: "agregar", nuevos }, HOY).agregados, 1);
+});
+
+test("lo anotado sin cuenta pasa a la cuenta sin repetirse", () => {
+  let local = operar(estadoVacio(), { accion: "agregar", nuevos: [mov("2026-12-10", 50000, "sale", "Almuerzo", "Restaurantes")] }, HOY).estado;
+  local = operar(local, { accion: "obligacion", nombre: "Arriendo", monto: 500000, dia: 5, categoria: "Vivienda", mes: "2026-12" }, HOY).estado;
+  local = operar(local, { accion: "pagada", id: local.obligaciones[0].id, mes: "2026-12" }, HOY).estado;
+  const uno = operar(estadoVacio(), { accion: "importar", estado: local }, HOY);
+  assert.deepEqual([uno.agregados, uno.estado.movimientos.length, uno.estado.obligaciones.length], [2, 2, 1]);
+  const pago = uno.estado.obligaciones[0].pagos["2026-12"];
+  assert.ok(uno.estado.movimientos.some((m) => m.id === pago.mov));
+  const dos = operar(uno.estado, { accion: "importar", estado: local }, HOY);
+  assert.deepEqual([dos.agregados, dos.estado.movimientos.length, dos.estado.obligaciones.length], [0, 2, 1]);
+  assert.equal(operar(estadoVacio(), { accion: "importar", estado: { movimientos: [{ monto: -1 }], topes: { Nada: 5 } } }, HOY).agregados, 0);
 });

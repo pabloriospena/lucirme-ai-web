@@ -1,7 +1,7 @@
 // El HTML de las partes del tablero que cambian. Funciones puras para poder probarlas sin navegador.
 import {
-  cambiosDePrecio, categoriasDe, diaCorto, moverMes, nombreMes, obligacionesDe, pagosFijos, pesos, resumenMes, semana, sinTildes, tipoDe,
-  CATEGORIAS_GASTO, CATEGORIAS_INGRESO, CATEGORIAS_OBLIGACION, type DelMes, type Estado, type Movimiento, type Obligacion, type Sentido,
+  cambiosDePrecio, categoriasDe, diaCorto, libreDe, moverMes, nombreMes, obligacionesDe, pagosFijos, pesos, resumenMes, semana, sinTildes, tipoDe,
+  CATEGORIAS_GASTO, CATEGORIAS_INGRESO, CATEGORIAS_OBLIGACION, type DelMes, type Estado, type Movimiento, type Obligacion, type Sentido, type Sigue,
 } from "./movimientos.ts";
 import { enlaceGoogle } from "./calendario.ts";
 import { movimientosDeTabla, obligacionesDeTabla, type Campo, type Tabla } from "./tabla.ts";
@@ -35,6 +35,83 @@ export const vistaResumen = (e: Estado, mes: string) => {
     caja("Te queda", pesos(r.queda), r.entro ? (r.queda >= 0 ? `Guardas ${Math.round((r.queda / r.entro) * 100)} de cada 100 pesos` : "Salió más de lo que entró") : "", r.queda < 0 ? "text-v2-error" : "text-v2-texto")
   );
 };
+
+/** Lo que queda libre, en grande, y debajo lo que entró, lo que salió y lo que falta. */
+export const vistaLibre = (e: Estado, mes: string, hoy: string) => {
+  const r = libreDe(e, mes, hoy);
+  const previo = moverMes(mes, -1);
+  // Del mes en curso se compara hasta el mismo día, no contra el mes anterior completo.
+  const corte = r.actual ? hoy.slice(8, 10) : "31";
+  const antes = resumenMes(e.movimientos.filter((m) => m.fecha.slice(8, 10) <= corte), previo).salio;
+  const d = r.salio - antes;
+  const nombre = nombreMes(previo).split(" ")[0];
+  const comparado = !antes ? ""
+    : !d ? `Gastas igual que en ${nombre}${r.actual ? " a esta fecha" : ""}.`
+    : `Has gastado ${pesos(Math.abs(d))} ${d > 0 ? "más" : "menos"} que en ${nombre}${r.actual ? " a esta fecha" : ""}.`;
+  const [titulo, valor, color, nota] = !r.entro
+    ? [r.actual ? "Llevas gastado" : "Gastaste", r.salio, "text-v2-texto", "Anota cuánto entra y te digo cuánto te queda libre."]
+    : r.libre >= 0
+      ? [r.actual ? "Te queda libre" : "Te quedó", r.libre, "text-v2-texto",
+        r.porDia ? `Son ${pesos(r.porDia)} por día ${r.dias === 1 ? "para hoy" : `en los ${r.dias} días que faltan`}.` : ""]
+      : [r.actual ? "Te faltan" : "Salió de más", -r.libre, "text-v2-error",
+        r.faltaGasto ? "Para cubrir lo que falta por pagar este mes." : "Salió más de lo que entró."];
+  const dato = (t: string, v: number, c: string) =>
+    `<div class="flex min-w-0 flex-col"><span class="text-[13px] text-v2-suave">${t}</span><span class="truncate text-[15px] font-bold tabular-nums ${c}">${pesos(v)}</span></div>`;
+  return `<div class="${TARJETA} flex flex-col gap-1">
+    <p class="text-sm font-semibold text-v2-suave">${titulo}</p>
+    <p class="text-[36px] font-extrabold leading-tight tabular-nums ${color}">${pesos(valor)}</p>
+    ${nota ? `<p class="${SUAVE}">${nota}</p>` : ""}
+    <div class="mt-2 grid grid-cols-3 gap-2 border-t-[0.8px] border-v2-borde pt-3">
+      ${dato("Entró", r.entro, "text-v2-exito")}${dato("Salió", r.salio, "text-v2-texto")}${dato("Falta pagar", r.falta, r.falta ? "text-v2-pago-texto" : "text-v2-texto")}
+    </div>
+    ${comparado ? `<p class="text-[13px] text-v2-suave">${comparado}</p>` : ""}
+  </div>`;
+};
+
+const PRINCIPAL = "inline-flex min-h-[48px] cursor-pointer items-center justify-center self-start rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+
+/** La única tarjeta con botón de color. */
+const tarjetaSigue = (titulo: string, texto: string, cuerpo: string, paso?: number) => `<div class="rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4 sm:p-5 flex flex-col gap-2">
+  <p class="text-[13px] font-bold text-v2-cuerpo">${paso ? `Paso ${paso} de 4` : "Lo que sigue"}</p>
+  ${paso ? `<div class="flex gap-1" aria-hidden="true">${[1, 2, 3, 4].map((n) => `<span class="h-1.5 flex-1 rounded-full ${n < paso ? "bg-v2-accion" : "bg-v2-barra-fondo"}"></span>`).join("")}</div>` : ""}
+  <h2 class="${H2}">${titulo}</h2>
+  ${texto ? `<p class="${SUAVE}">${texto}</p>` : ""}
+  ${cuerpo}
+</div>`;
+
+const formIngreso = () => `<form data-form="ingreso" class="flex flex-col gap-2" novalidate>
+  <label class="${ROTULO}">Cuánto te entra al mes<input name="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" class="${CAMPO}" /></label>
+  <button class="${PRINCIPAL}">Guardar ingreso</button>
+</form>`;
+
+export const vistaSigue = (s: Sigue, entrar: string) => {
+  const boton = (texto: string, atributos: string) => `<button type="button" ${atributos} class="${PRINCIPAL}">${texto}</button>`;
+  if (s.tipo === "gasto") return tarjetaSigue("Anota tu primer gasto", "Escribe cuánto fue y toca la categoría. No necesitas cuenta.", boton("Anotar mi primer gasto", "data-ir-anotar"), s.paso);
+  if (s.tipo === "guardar") return tarjetaSigue("Guarda lo que anotaste", "Entra con Google o con un código al correo. Así no se pierde si cambias de celular.",
+    `<a href="${esc(entrar)}" class="${PRINCIPAL}">Entrar y guardar</a>
+     <button type="button" data-despues class="${ENLACE} self-start">Seguir sin cuenta por ahora</button>
+     <p class="text-[13px] leading-5 text-v2-suave">Al entrar eliges si lo anotado pasa a tu cuenta.</p>`, s.paso);
+  if (s.tipo === "ingreso") return tarjetaSigue("Cuánto te entra", "Con eso ves cuánto te queda libre.", formIngreso(), s.paso);
+  if (s.tipo === "fijo") return tarjetaSigue("Anota tu primer pago fijo", "El arriendo, un servicio o una cuota. Se descuenta de lo que te queda libre.", boton("Añadir un pago fijo", "data-nueva-obligacion"), s.paso);
+  if (s.tipo === "vencida") {
+    const { obligacion: o, candidato, estado, vence } = s.fila;
+    return tarjetaSigue(`${esc(o.nombre)}, ${pesos(o.monto)}`, estado === "hoy" ? "Vence hoy." : `Venció el ${diaCorto(vence)}.`,
+      candidato
+        ? `<p class="${SUAVE}">Hay un movimiento de ${pesos(candidato.monto)} el ${diaCorto(candidato.fecha)}, ${esc(candidato.detalle)}.</p>${boton("Es ese pago", `data-pagada="${esc(o.id)}" data-mov="${esc(candidato.id)}"`)}`
+        : boton("Marcar pagada", `data-pagada="${esc(o.id)}"`));
+  }
+  if (s.tipo === "ingresoMes") return tarjetaSigue("Falta lo que entró este mes", "Anótalo para ver cuánto te queda libre.", formIngreso());
+  if (s.tipo === "otros") return tarjetaSigue(s.cuantos === 1 ? "1 movimiento quedó en Otros" : `${s.cuantos} movimientos quedaron en Otros`, "Ponles categoría para saber en qué se va la plata.", boton("Ver los de Otros", "data-ver-otros"));
+  return tarjetaSigue("Revisa tu semana", "Mira cuánto gastaste en los últimos 7 días y en qué.", boton("Ver mi semana", "data-ver-semana"));
+};
+
+/** Lo anotado sin cuenta que todavía está en este navegador. */
+export const vistaImportar = (cuantos: number) => tarjetaSigue(
+  cuantos === 1 ? "Tienes 1 anotación sin guardar" : `Tienes ${cuantos} anotaciones sin guardar`,
+  "Las hiciste sin cuenta en este navegador.",
+  `<button type="button" data-importar class="${PRINCIPAL}">Pasarlas a mi cuenta</button>
+   <button type="button" data-descartar class="${ENLACE} self-start">No son mías, borrarlas</button>
+   <p class="text-[13px] leading-5 text-v2-suave">Al pasarlas autorizas a LuciRMe AI a guardarlas para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>`);
 
 export const vistaCategorias = (e: Estado, mes: string) => {
   const r = resumenMes(e.movimientos, mes);
@@ -171,8 +248,8 @@ export const filtrar = (e: Estado, mes: string, busca: string, categoria: string
     .sort((a, b) => `${b.fecha} ${b.hora}`.localeCompare(`${a.fecha} ${a.hora}`));
 };
 
-export const vistaMovimientos = (filas: Movimiento[], cuantas = FILAS_A_LA_VISTA) => {
-  if (!filas.length) return `<p class="${SUAVE} py-3">No hay movimientos con ese filtro.</p>`;
+export const vistaMovimientos = (filas: Movimiento[], cuantas = FILAS_A_LA_VISTA, vacio = "No hay movimientos con ese filtro.") => {
+  if (!filas.length) return `<p class="${SUAVE} py-3">${vacio}</p>`;
   const lista = filas.slice(0, cuantas).map((m) => {
     const tipo = tipoDe(m);
     const signo = m.sentido === "entra" ? "+ " : "- ";
@@ -190,6 +267,14 @@ export const vistaMovimientos = (filas: Movimiento[], cuantas = FILAS_A_LA_VISTA
           <button type="button" data-borrar="${esc(m.id)}" aria-label="Borrar ${esc(m.detalle)}" class="h-11 w-11 cursor-pointer rounded-full text-xl text-v2-suave hover:bg-v2-superficie">×</button>
         </span>
       </div>
+      <details data-edita="${esc(m.id)}"><summary class="${ENLACE}">Editar</summary>
+        <form data-form="editar" data-id="${esc(m.id)}" class="grid gap-2 pt-1 sm:grid-cols-3" novalidate>
+          <label class="${ROTULO}">Cuánto<input name="monto" inputmode="numeric" autocomplete="off" value="${pesos(m.monto)}" class="${CAMPO}" /></label>
+          <label class="${ROTULO}">En qué<input name="detalle" maxlength="80" value="${esc(m.detalle)}" class="${CAMPO}" /></label>
+          <label class="${ROTULO}">Fecha<input name="fecha" type="date" value="${esc(m.fecha)}" class="${CAMPO}" /></label>
+          <button class="${BOTON} justify-self-start">Guardar cambios</button>
+        </form>
+      </details>
     </li>`;
   }).join("");
   const faltan = filas.length - cuantas;
@@ -235,8 +320,10 @@ const ETIQUETAS: Record<Tabla["como"], [Campo, string][]> = {
   obligaciones: [["detalle", "Nombre"], ["valor", "Valor"], ["dia", "Día en que vence"], ["fecha", "Fecha"], ["categoria", "Categoría"]],
 };
 
+/** plan: tiene el mes. gratis: su primera tabla. entrar: no ha entrado. */
+export type Permiso = "plan" | "gratis" | "entrar" | "pagar";
 /** Lo que se reconoció en la tabla pegada, para corregir antes de guardar. */
-export const vistaTabla = (t: Tabla, hoy: string, plan: boolean) => {
+export const vistaTabla = (t: Tabla, hoy: string, permiso: Permiso, entrar = "") => {
   const esMov = t.como === "movimientos";
   const leido = esMov ? movimientosDeTabla(t, hoy) : obligacionesDeTabla(t, hoy);
   const filas = "movimientos" in leido
@@ -258,8 +345,10 @@ export const vistaTabla = (t: Tabla, hoy: string, plan: boolean) => {
     <ul class="flex flex-col divide-y divide-v2-borde">${filas.slice(0, 5).map(([a, b]) =>
       `<li class="flex items-baseline justify-between gap-3 py-2 text-[15px] text-v2-texto"><span class="min-w-0 truncate">${esc(a)}</span><span class="shrink-0 tabular-nums">${b}</span></li>`).join("")}</ul>
     ${n > 5 ? `<p class="text-[13px] text-v2-suave">Y ${n - 5} más.</p>` : ""}
-    ${esMov && !plan
-      ? `<p class="${SUAVE}">Guardar movimientos desde una tabla es parte del mes de Al Peso. <a href="#banco" class="font-bold text-v2-accion underline underline-offset-4">Actívalo aquí</a>. Las obligaciones sí las guardas gratis.</p>`
-      : n ? `<button type="button" data-tabla-guardar class="${BOTON} self-start">Guardar ${n} ${queEs}</button>` : ""}
+    ${esMov && permiso === "pagar"
+      ? `<p class="${SUAVE}">Tu primera tabla ya la guardaste. Las siguientes son parte del mes de Al Peso. <a href="#banco" class="font-bold text-v2-accion underline underline-offset-4">Actívalo aquí</a>. Las obligaciones sí las guardas gratis.</p>`
+      : esMov && permiso === "entrar"
+        ? `<p class="${SUAVE}">Para guardar estos movimientos <a href="${esc(entrar)}" class="font-bold text-v2-accion underline underline-offset-4">entra con tu cuenta</a>. Tu primera tabla es gratis.</p>`
+        : n ? `${esMov && permiso === "gratis" ? `<p class="${SUAVE}">Esta primera tabla es gratis.</p>` : ""}<button type="button" data-tabla-guardar class="${BOTON} self-start">Guardar ${n} ${queEs}</button>` : ""}
   </div>`;
 };
