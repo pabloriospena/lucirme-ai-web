@@ -1,7 +1,7 @@
 // El HTML de las partes del tablero que cambian. Funciones puras para poder probarlas sin navegador.
 import {
-  categoriasDe, diaCorto, moverMes, nombreMes, pagosFijos, pesos, resumenMes, semana, sinTildes, tipoDe,
-  CATEGORIAS_GASTO, CATEGORIAS_INGRESO, type Estado, type Movimiento, type Sentido,
+  categoriasDe, diaCorto, moverMes, nombreMes, obligacionesDe, pagosFijos, pesos, resumenMes, semana, sinTildes, tipoDe,
+  CATEGORIAS_GASTO, CATEGORIAS_INGRESO, CATEGORIAS_OBLIGACION, type DelMes, type Estado, type Movimiento, type Obligacion, type Sentido,
 } from "./movimientos.ts";
 
 export const esc = (t: unknown) =>
@@ -66,12 +66,67 @@ export const vistaCategorias = (e: Estado, mes: string) => {
     </details>`;
 };
 
-export const vistaFijos = (e: Estado, hoy: string) => {
-  const fijos = pagosFijos(e.movimientos, hoy);
-  const filas = fijos.map((f) => `<li class="flex items-baseline justify-between gap-3 py-2">
-      <span class="min-w-0"><span class="block truncate text-[15px] font-semibold text-v2-texto">${esc(f.detalle)}</span>
-      <span class="text-[13px] ${f.fecha < hoy ? "font-semibold text-v2-pago-texto" : "text-v2-suave"}">${f.fecha < hoy ? "No lo vemos desde el " : "Hacia el "}${diaCorto(f.fecha)}</span></span>
-      <span class="shrink-0 text-[15px] tabular-nums text-v2-texto">${pesos(f.monto)}</span></li>`).join("");
+const CAMPO = "min-h-11 w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3 text-base text-v2-texto";
+const ROTULO = "flex min-w-0 flex-col gap-1 text-[13px] font-bold text-v2-texto";
+const BOTON = "min-h-11 cursor-pointer rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion";
+
+const formObligacion = (o?: Obligacion) => {
+  const opciones = CATEGORIAS_OBLIGACION.map((c) => `<option${c === (o?.categoria ?? "Servicios") ? " selected" : ""}>${esc(c)}</option>`).join("");
+  return `<form data-form="obligacion"${o ? ` data-id="${esc(o.id)}"` : ""} class="grid gap-2 pt-1 sm:grid-cols-2" novalidate>
+    <label class="${ROTULO}">Qué pagas<input name="nombre" maxlength="40" autocomplete="off" placeholder="Arriendo" value="${esc(o?.nombre ?? "")}" class="${CAMPO}" /></label>
+    <label class="${ROTULO}">Cuánto<input name="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="${o ? pesos(o.monto) : ""}" class="${CAMPO}" /></label>
+    <label class="${ROTULO}">Día del mes en que vence<input name="dia" inputmode="numeric" autocomplete="off" placeholder="5" maxlength="2" value="${o?.dia ?? ""}" class="${CAMPO}" /></label>
+    <label class="${ROTULO}">Categoría<select name="categoria" class="${CAMPO}">${opciones}</select></label>
+    <button class="${BOTON} justify-self-start">${o ? "Guardar cambios" : "Guardar obligación"}</button>
+    ${o ? `<button type="button" data-quitar-obligacion="${esc(o.id)}" class="${ENLACE} justify-self-start">Quitar obligación</button>` : ""}
+  </form>`;
+};
+
+const filaObligacion = (f: DelMes, hoy: string, editable: boolean) => {
+  const o = f.obligacion;
+  const pagada = f.estado === "pagada";
+  const cuando = pagada
+    ? `Pagada el ${diaCorto(f.pago!.fecha)}`
+    : f.estado === "hoy" ? "Vence hoy" : `${f.estado === "vencida" ? (f.vence.slice(0, 7) < hoy.slice(0, 7) ? "Sin marcar, vencía" : "Venció") : "Vence"} el ${diaCorto(f.vence)}`;
+  const color = pagada ? "text-v2-exito font-semibold" : f.estado === "vencida" || f.estado === "hoy" ? "text-v2-pago-texto font-semibold" : "text-v2-suave";
+  const boton = (texto: string, atributos: string) => `<button type="button" ${atributos} class="${BOTON} !text-sm">${texto}</button>`;
+  const botones = !editable ? ""
+    : pagada ? `<button type="button" data-no-pagada="${esc(o.id)}" class="${ENLACE}">Desmarcar</button>`
+    : f.candidato ? boton("Es ese pago", `data-pagada="${esc(o.id)}" data-mov="${esc(f.candidato.id)}"`) + boton("Es otro pago", `data-pagada="${esc(o.id)}"`)
+    : boton("Marcar pagada", `data-pagada="${esc(o.id)}"`);
+  return `<li class="flex flex-col gap-1.5 py-3">
+    <div class="flex items-baseline justify-between gap-3">
+      <span class="min-w-0 truncate text-[15px] font-semibold text-v2-texto">${esc(o.nombre)}</span>
+      <span class="shrink-0 text-[15px] font-bold tabular-nums text-v2-texto">${pesos(f.pago?.monto ?? o.monto)}</span>
+    </div>
+    <span class="text-[13px] ${color}">${cuando}</span>
+    ${f.candidato && editable ? `<p class="text-[13px] leading-5 text-v2-cuerpo">Hay un movimiento de ${pesos(f.candidato.monto)} el ${diaCorto(f.candidato.fecha)}, ${esc(f.candidato.detalle)}.</p>` : ""}
+    ${botones ? `<div class="flex flex-wrap items-center gap-2">${botones}</div>` : ""}
+    ${editable ? `<details data-abre="${esc(o.id)}"><summary class="${ENLACE}">Editar</summary>${formObligacion(o)}</details>` : ""}
+  </li>`;
+};
+
+/** Lo que se paga cada mes. Sin edición en el ejemplo de quien no ha entrado. */
+export const vistaObligaciones = (e: Estado, mes: string, hoy: string, editable = true) => {
+  const { filas, falta, faltaGasto, total } = obligacionesDe(e, mes, hoy);
+  const r = resumenMes(e.movimientos, mes);
+  const resumen = !filas.length
+    ? "Anota el arriendo, los servicios o las cuotas que pagas cada mes y marca cada uno cuando lo pagues."
+    : !falta ? `Todo pagado, ${pesos(total)} en ${nombreMes(mes)}.`
+    : `Te falta pagar <strong class="text-v2-texto">${pesos(falta)}</strong> de ${pesos(total)}.${r.entro && faltaGasto ? ` Después de eso te ${r.queda - faltaGasto >= 0 ? `quedan ${pesos(r.queda - faltaGasto)}` : `faltarían ${pesos(faltaGasto - r.queda)}`}.` : ""}`;
+  return `<h2 class="${H2}">Obligaciones del mes</h2>
+    <p class="${SUAVE}">${resumen}</p>
+    ${filas.length ? `<ul class="flex flex-col divide-y divide-v2-borde">${filas.map((f) => filaObligacion(f, hoy, editable)).join("")}</ul>` : ""}
+    ${editable ? `<details data-abre="nueva"><summary class="${ENLACE}">Añadir una obligación</summary>${formObligacion()}</details>` : ""}`;
+};
+
+export const vistaFijos = (e: Estado, hoy: string, editable = true) => {
+  const fijos = pagosFijos(e.movimientos, hoy, e.obligaciones);
+  const filas = fijos.map((f, i) => `<li class="flex flex-col py-2">
+      <span class="flex items-baseline justify-between gap-3"><span class="min-w-0 truncate text-[15px] font-semibold text-v2-texto">${esc(f.detalle)}</span>
+      <span class="shrink-0 text-[15px] tabular-nums text-v2-texto">${pesos(f.monto)}</span></span>
+      <span class="text-[13px] ${f.fecha < hoy ? "font-semibold text-v2-pago-texto" : "text-v2-suave"}">${f.fecha < hoy ? "No lo vemos desde el " : "Hacia el "}${diaCorto(f.fecha)}</span>
+      ${editable ? `<button type="button" data-fijo="${i}" class="${ENLACE} self-start">Añadir a obligaciones</button>` : ""}</li>`).join("");
   return `<h2 class="${H2}">Pagos que vienen</h2>
     ${filas ? `<ul class="flex flex-col divide-y divide-v2-borde">${filas}</ul>` : `<p class="${SUAVE}">Cuando un pago se repita dos meses seguidos, aparece aquí con su fecha probable.</p>`}`;
 };

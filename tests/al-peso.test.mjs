@@ -3,8 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { leerAlertas, leerValor } from "../src/lib/alpeso/alertas.ts";
 import { ejemplo } from "../src/lib/alpeso/ejemplo.ts";
-import { aCsv, estadoVacio, limpiarDetalle, operar, pagosFijos, resumenMes, semana, tipoDe } from "../src/lib/alpeso/movimientos.ts";
-import { leerMonto, vistaMovimientos } from "../src/lib/alpeso/vista.ts";
+import { aCsv, estadoVacio, limpiarDetalle, obligacionesDe, operar, pagosFijos, resumenMes, semana, tipoDe } from "../src/lib/alpeso/movimientos.ts";
+import { leerMonto, vistaMovimientos, vistaObligaciones } from "../src/lib/alpeso/vista.ts";
 
 // La forma de cada frase es la del banco. Nombres, valores y números son inventados.
 const ALERTAS = `
@@ -110,4 +110,68 @@ test("lo que escribe la persona no se vuelve HTML ni fórmula", () => {
   const html = vistaMovimientos(e.movimientos);
   assert.ok(html.includes("&quot;x&quot; &amp; y") && !html.includes('"x"'));
   assert.ok(aCsv(e.movimientos).includes(`"'=1+1 ""x"" & y"`));
+});
+
+const HOY = "2026-12-20";
+const nueva = (e, datos = {}) => operar(e, { accion: "obligacion", nombre: "Arriendo", monto: 1_000_000, dia: 5, categoria: "Vivienda", mes: "2026-12", ...datos }, HOY).estado;
+const delBanco = (datos = {}) => ({ fecha: "2026-12-06", hora: "10:00", monto: 1_000_000, sentido: "sale", detalle: "Juana Prueba", medio: "Cuenta", origen: "banco", categoria: "Transferencias", ...datos });
+const hacer = (e, a) => operar(e, a, HOY).estado;
+
+test("una obligación se marca pagada una sola vez y al desmarcarla se va lo que anotó", () => {
+  let e = nueva(estadoVacio());
+  const [{ id }] = e.obligaciones;
+  assert.equal(obligacionesDe(e, "2026-12", HOY).filas[0].estado, "vencida");
+  e = hacer(e, { accion: "pagada", id, mes: "2026-12" });
+  e = hacer(e, { accion: "pagada", id, mes: "2026-12" });
+  assert.equal(e.movimientos.length, 1);
+  assert.equal(resumenMes(e.movimientos, "2026-12").salio, 1_000_000);
+  assert.equal(obligacionesDe(e, "2026-12", HOY).falta, 0);
+  e = hacer(e, { accion: "noPagada", id, mes: "2026-12" });
+  assert.equal(e.movimientos.length, 0);
+  // Antes de su primer mes y después del actual no aplica.
+  assert.equal(hacer(e, { accion: "pagada", id, mes: "2026-11" }), e);
+  assert.equal(hacer(e, { accion: "pagada", id, mes: "2027-01" }), e);
+  assert.equal(obligacionesDe(e, "2026-11", HOY).filas.length, 0);
+});
+
+test("la alerta de un pago no se cuenta dos veces", () => {
+  // Primero la alerta y después la marca: se usa el movimiento del banco.
+  let e = hacer(nueva(estadoVacio()), { accion: "agregar", nuevos: [delBanco()] });
+  const [{ id }] = e.obligaciones;
+  const { candidato } = obligacionesDe(e, "2026-12", HOY).filas[0];
+  assert.equal(candidato.monto, 1_000_000);
+  e = hacer(e, { accion: "pagada", id, mes: "2026-12", mov: candidato.id });
+  assert.equal(e.movimientos.length, 1);
+  assert.equal(e.movimientos[0].categoria, "Vivienda");
+  e = hacer(e, { accion: "noPagada", id, mes: "2026-12" });
+  assert.equal(e.movimientos.length, 1, "lo del banco no se borra");
+
+  // Primero la marca y después la alerta: queda solo la del banco.
+  let f = hacer(nueva(estadoVacio()), { accion: "pagada", id: "no-existe", mes: "2026-12" });
+  f = hacer(f, { accion: "pagada", id: f.obligaciones[0].id, mes: "2026-12" });
+  f = hacer(f, { accion: "agregar", nuevos: [delBanco()] });
+  assert.equal(f.movimientos.length, 1);
+  assert.equal(f.movimientos[0].origen, "banco");
+  assert.equal(f.obligaciones[0].pagos["2026-12"].mov, f.movimientos[0].id);
+  // Borrar el movimiento la deja otra vez por pagar.
+  f = hacer(f, { accion: "borrar", id: f.movimientos[0].id });
+  assert.deepEqual(f.obligaciones[0].pagos, {});
+});
+
+test("lo que no es válido no entra y el texto de la obligación no se vuelve HTML", () => {
+  const e = estadoVacio();
+  for (const mal of [{ nombre: "" }, { monto: 0 }, { dia: 32 }, { dia: 1.5 }, { categoria: "Entre mis cuentas" }]) assert.equal(nueva(e, mal).obligaciones.length, 0);
+  const x = nueva(e, { nombre: '"><img src=x>' });
+  assert.ok(!vistaObligaciones(x, "2026-12", HOY).includes("<img"));
+  assert.equal(x.obligaciones[0].dia, 5);
+});
+
+test("el ejemplo trae obligaciones pagadas y por pagar", () => {
+  const e = ejemplo("2026-12-12");
+  const { filas, falta } = obligacionesDe(e, "2026-12", "2026-12-12");
+  const estados = Object.fromEntries(filas.map((f) => [f.obligacion.nombre, f.estado]));
+  assert.equal(estados["Arriendo apartamento"], "pagada");
+  assert.equal(estados["Claro internet"], "pendiente");
+  assert.ok(falta > 0);
+  assert.ok(!vistaObligaciones(e, "2026-12", "2026-12-12", false).includes("<form"));
 });

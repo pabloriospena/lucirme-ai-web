@@ -56,7 +56,7 @@ export const AUTORIZACION = {
   metasPago: "Quiero empezar ya. Acepto que mi acceso empieza apenas pago, que por eso no aplica el derecho de retracto y que no hay devoluciones.",
   metasFoto: "Autorizo que una herramienta de inteligencia artificial de Google lea esta foto para sacar mis metas y propósitos. LuciRMe AI no guarda la foto.",
   metasRegalo: "Acepto que el código de regalo queda listo apenas pago y que no hay devoluciones.",
-  alpeso: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los movimientos que anote o traiga de las alertas de mi banco para armar mi tablero. Puedo borrarlos o pedir que los borren cuando quiera.",
+  alpeso: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los movimientos y obligaciones que anote o traiga de las alertas de mi banco para armar mi tablero. Puedo borrarlos o pedir que los borren cuando quiera.",
   arriendo: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos que salgan de los contratos que suba, y a procesar esos contratos con herramientas de inteligencia artificial para leerlos. Confirmo que puedo compartirlos. Puedo borrarlos o pedir que los borren cuando quiera.",
   comparador: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los comparativos que cree, y a procesar las cotizaciones que suba con herramientas de inteligencia artificial para armarlos. Confirmo que puedo compartir lo que subo. Puedo pedir que borren mis datos cuando quiera.",
   propuesta: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y las propuestas que cree, y a procesar las notas y audios que envíe con herramientas de inteligencia artificial para armarlas. Confirmo que puedo compartir lo que envío. Puedo pedir que borren mis datos cuando quiera.",

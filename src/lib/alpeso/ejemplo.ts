@@ -1,5 +1,5 @@
 // Datos inventados para ver el tablero sin poner nada propio. Las fechas se arman alrededor de hoy.
-import { estadoVacio, moverDias, moverMes, operar, type Estado, type Medio, type Nuevo } from "./movimientos.ts";
+import { candidatoDe, estadoVacio, moverDias, moverMes, operar, type Estado, type Medio, type Nuevo } from "./movimientos.ts";
 
 type Fila = [dia: number, monto: number, detalle: string, medio?: Medio, categoria?: string, entra?: boolean];
 
@@ -35,6 +35,25 @@ export const ejemplo = (hoy: string): Estado => {
   }
   // Unos de esta semana, para que la semana no salga vacía a comienzos de mes.
   nuevos.push({ fecha: moverDias(hoy, -1), hora: "19:30", monto: 62_000, detalle: "Pizzería del barrio", medio: "Tarjeta débito", sentido: "sale", origen: "banco" });
-  const { estado } = operar(estadoVacio(), { accion: "agregar", nuevos });
+  let { estado } = operar(estadoVacio(), { accion: "agregar", nuevos }, hoy);
+  const mes = hoy.slice(0, 7);
+  const obligaciones: [string, number, number, string][] = [
+    ["Arriendo apartamento", 1_350_000, 2, "Vivienda"],
+    ["EPM servicios", 182_700, 10, "Servicios"],
+    ["Claro internet", 89_900, 15, "Servicios"],
+    ["Cuota libre inversión", 420_000, 17, "Pago de deuda"],
+    ["Administración", 310_000, 28, "Vivienda"],
+  ];
+  for (const [nombre, monto, dia, categoria] of obligaciones) {
+    estado = operar(estado, { accion: "obligacion", nombre, monto, dia, categoria, mes: moverMes(mes, -5) }, hoy).estado;
+  }
+  // Lo que ya entró del banco queda marcado como pagado.
+  for (const o of estado.obligaciones) {
+    for (let atras = 5; atras >= 0; atras--) {
+      const m = moverMes(mes, -atras);
+      const pago = candidatoDe(estado, estado.obligaciones.find((x) => x.id === o.id)!, m);
+      if (pago) estado = operar(estado, { accion: "pagada", id: o.id, mes: m, mov: pago.id }, hoy).estado;
+    }
+  }
   return { ...estado, topes: { Mercado: 700_000, Restaurantes: 250_000, Compras: 300_000 } };
 };
