@@ -241,6 +241,16 @@ const actual = () => S.items.find((i) => i.id === U.id) ?? S.items[0];
 const miNombre = () => S.nombre.trim() || "Yo";
 
 // ---------- crear ----------
+/** Una vez por visita, cuando alguien sin nada guardado empieza a armar su primera meta o propósito. */
+function empezoPrimera(como: "lista" | "propia" | "foto", tipo?: ClaveTipo) {
+  if (S.items.some((i) => i.mia)) return;
+  try {
+    if (sessionStorage.getItem("lucirme-metas-primera")) return;
+    sessionStorage.setItem("lucirme-metas-primera", "1");
+  } catch {}
+  medir("metas_primera_iniciada", { como, ...(tipo && { clase: tipoDe(tipo).clase, tipo }) });
+}
+
 const puntos = (n: number) => h("div", { class: "dots", "aria-label": `Paso ${n} de 3`, role: "img" }, [1, 2, 3].map((i) => h("i", { class: i <= n ? "on" : "" })));
 
 /** ¿Se puede crear todo esto? Con plan no hay límite, gratis es una meta y un propósito. */
@@ -253,6 +263,7 @@ const caben = (tipos: ClaveTipo[]) => {
 
 function marcar(k: ClaveTipo) {
   const clase = tipoDe(k).clase;
+  if (!E.includes(k) && puedeCrear(S, clase)) empezoPrimera(PROPIOS.includes(k) ? "propia" : "lista", k);
   if (E.includes(k)) E = E.filter((x) => x !== k);
   else if (!puedeCrear(S, clase)) return ir("planes", { porque: clase, esRegalo: false });
   else if (caben([...E, k])) E = [...E, k];
@@ -585,6 +596,7 @@ async function reducir(archivo: File): Promise<Blob> {
 
 async function cargarFoto(archivo: File) {
   if (leyendo) return;
+  empezoPrimera("foto");
   leyendo = true;
   problemaFoto = "";
   pintar();
@@ -1617,6 +1629,10 @@ async function arrancar() {
   if (vista === "importar") U.vista = "importar";
   if (new URLSearchParams(location.search).get("pago") === "pendiente") volverDeDolares();
   pintar();
+  try {
+    const boton = sessionStorage.getItem("lucirme-metas-empezar");
+    if (boton) { sessionStorage.removeItem("lucirme-metas-empezar"); medir("metas_empezar_tocado", { boton }); }
+  } catch {}
   if (new URLSearchParams(location.search).get("reportar") === "1") {
     history.replaceState(history.state, "", direccion(U.vista));
     hojaReporte("Portada");
