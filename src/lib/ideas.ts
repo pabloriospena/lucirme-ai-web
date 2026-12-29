@@ -29,12 +29,40 @@ export interface DatosIdea {
   whatsapp?: string;
   empresa?: string;
 }
+// Reto de co-creadores (29 dic 2026), /proyectos/reto. Sin precio ni cobro. Pablo elige un par de ideas y las construye,
+// quien la propuso la vende sin pagarle, el producto queda bajo la marca LuciRMe AI y LuciRMe pone la plataforma, los pagos
+// y lo que cueste tenerlo encendido. No ha dicho cómo ni cuándo se entrega la plata a quien vende, comisiones, soporte ni
+// de quién es el código. No sumar nada de eso.
+export const RUTA_RETO = "/proyectos/reto";
+export const CIERRE_RETO = "2027-01-01T05:00:00Z"; // medianoche del jueves 31 de diciembre en Bogotá
+export const retoAbierto = (ahora = Date.now()) => ahora < Date.parse(CIERRE_RETO);
+export const CONDICIONES_RETO = [
+  "Enviar tu idea es gratis y no garantiza que la construyamos.",
+  "Elegimos un par de ideas y las construimos.",
+  "Si construimos la tuya, la vendes tú sin pagarnos nada.",
+  "El producto queda bajo la marca LuciRMe AI, como Comparopóliza y nuestros otros productos.",
+  "Ponemos la plataforma y los pagos, y lo que cueste tener el producto encendido lo asumimos nosotros.",
+  "Tu idea no se publica.",
+];
+
+export interface DatosReto {
+  tipo: "reto";
+  titulo: string;
+  problema: string;
+  quien: string;
+  venta: string;
+  pago: string;
+  whatsapp: string;
+}
+export type Datos = DatosIdea | DatosReto;
+export const esReto = (d: Datos): d is DatosReto => "tipo" in d && d.tipo === "reto";
+
 export interface Idea {
   id: string;
   estado: Estado;
   nombre: string;
   correo: string;
-  datos: DatosIdea;
+  datos: Datos;
   prototipo_url: string | null;
   created_at: string | Date;
 }
@@ -92,9 +120,34 @@ export const leerIdea = (f: Campos) => {
   return { nombre, correo, datos, errores, bien: Object.keys(errores).length === 0 };
 };
 
+export const leerReto = (f: Campos) => {
+  const errores: Errores = {};
+  const t = (n: string, max: number) => String(f.get(n) ?? "").trim().slice(0, max);
+  const pedir = (n: string, max: number, falta: string) => {
+    const v = t(n, max);
+    if (!v) errores[n] = falta;
+    return v;
+  };
+  const nombre = pedir("nombre", 80, "Escribe tu nombre.");
+  const correo = t("correo", 160).toLowerCase();
+  if (!esCorreo(correo)) errores.correo = "Escribe un correo válido.";
+  const datos: DatosReto = {
+    tipo: "reto",
+    titulo: pedir("titulo", 120, "Escribe tu idea en una frase."),
+    problema: pedir("problema", 800, "Cuéntanos qué problema resuelve."),
+    quien: pedir("quien", 200, "Cuéntanos a quién le duele."),
+    venta: pedir("venta", 500, "Cuéntanos cómo la venderías."),
+    pago: pedir("pago", 120, "Dinos cuánto crees que pagaría un cliente."),
+    whatsapp: t("whatsapp", 40),
+  };
+  if (datos.whatsapp.replace(/\D/g, "").length < 7) errores.whatsapp = "Escribe tu número de WhatsApp.";
+  if (f.get("autorizo") !== "on") errores.autorizo = "Marca la casilla para que podamos escribirte.";
+  return { nombre, correo, datos, errores, bien: Object.keys(errores).length === 0 };
+};
+
 export const hayIdeas = async (db: Db) => (await db`select to_regclass('ideas_proyecto') is not null as hay`)[0]?.hay === true;
 
-export const guardarIdea = async (db: Db, i: { nombre: string; correo: string; datos: DatosIdea }): Promise<string> => {
+export const guardarIdea = async (db: Db, i: { nombre: string; correo: string; datos: Datos }): Promise<string> => {
   const [f] = await db`insert into ideas_proyecto (nombre, correo, datos)
     values (${i.nombre}, ${i.correo}, ${JSON.stringify(i.datos)}::jsonb) returning id`;
   return f.id as string;
@@ -132,6 +185,8 @@ const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] ?? "";
 export const borradorCorreo = (i: Pick<Idea, "estado" | "nombre" | "datos" | "prototipo_url">): { asunto: string; cuerpo: string } | undefined => {
   const saludo = `Hola, ${primerNombre(i.nombre)}.`;
   const asunto = `Tu idea, ${i.datos.titulo}`;
+  if (esReto(i.datos) && i.estado === "aprobada") return { asunto, cuerpo: `${saludo}\n\nElegí tu idea del reto y la voy a construir. La vendes tú sin pagarme nada. Respóndeme y cuadramos cómo seguimos.\n\nPablo` };
+  if (esReto(i.datos) && i.estado === "rechazada") return { asunto, cuerpo: `${saludo}\n\nGracias por mandar tu idea al reto. Esta vez no la voy a construir.\n\nPablo` };
   if (i.estado === "aprobada") return { asunto, cuerpo: `${saludo}\n\nRevisé tu idea y quiero armar un primer prototipo. ${PRECIO} Si quieres seguir, respóndeme y te confirmo el valor y cómo pagar.\n\nPablo` };
   if (i.estado === "rechazada") return { asunto, cuerpo: `${saludo}\n\nGracias por contarme tu idea. Por ahora no la voy a construir.\n\nPablo` };
   if (i.estado === "prototipo" && i.prototipo_url) {
@@ -155,5 +210,9 @@ export const IDEAS_EJEMPLO: Idea[] = [
   {
     id: "00000000-0000-0000-0000-000000000002", estado: "aprobada", nombre: "Julián Ejemplo", correo: "julian@ejemplo.com", prototipo_url: null, created_at: "2026-12-21T15:00:00Z",
     datos: { titulo: "Tablero de pedidos para una panadería", problema: "No sabemos qué se pidió para mañana hasta que alguien revisa los chats.", quien: "El equipo de horno y el de mostrador.", hoy: "Una hoja de cálculo que se actualiza a mano.", etapa: "manual", plazo: "trimestre", presupuesto: "si", empresa: "Panadería de ejemplo" },
+  },
+  {
+    id: "00000000-0000-0000-0000-000000000003", estado: "nueva", nombre: "Sara Ejemplo", correo: "sara@ejemplo.com", prototipo_url: null, created_at: "2026-12-29T19:00:00Z",
+    datos: { tipo: "reto", titulo: "Recordar pagos a clientes de un gimnasio", problema: "Se vencen las mensualidades y nadie cobra a tiempo.", quien: "Dueños de gimnasios de barrio.", venta: "Visitando gimnasios que ya conozco.", pago: "Unos $30.000 al mes.", whatsapp: "300 000 0000" },
   },
 ];

@@ -45,6 +45,7 @@ const PRIVATE_EXACT = [
   "/aliados",
   "/acompanamiento",
   "/comparador-proveedores",
+  "/proyectos/reto",
   "/metas",
   "/propuesta-express",
   "/propuesta",

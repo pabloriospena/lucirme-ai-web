@@ -20,7 +20,8 @@
 // correosMetas (28 dic 2026): la casilla opcional de quien crea su cuenta desde Metas, pedida por Pablo. Sin revisión del asesor legal todavía.
 // metasPago y metasRegalo (26 dic 2026): lo que se acepta antes de pagar un plan, sin devoluciones (Pablo, 26 dic 2026).
 // El retracto solo se menciona en el plan propio, porque su acceso empieza al pagar (Ley 1480, artículo 47). Sin revisión del asesor legal todavía.
-export const AUTORIZACION_VERSION = "2026-12-28";
+// reto (29 dic 2026): ideas del reto de co-creadores en /proyectos/reto, sin revisión del asesor legal todavía.
+export const AUTORIZACION_VERSION = "2026-12-29";
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
 
@@ -61,6 +62,7 @@ export const AUTORIZACION = {
   avisoPremium: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando este curso se pueda abrir. Puedo darme de baja cuando quiera.",
   avisoClaude:"Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",
   proyecto: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi idea para revisarla y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
+  reto: "Autorizo a LuciRMe AI a guardar mi nombre, mi WhatsApp, mi correo y los datos de mi idea para revisarla y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
 } as const;
 
 export type ClaveAutorizacion = keyof typeof AUTORIZACION;

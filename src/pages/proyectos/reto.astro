@@ -1,0 +1,179 @@
+---
+// Reto de co-creadores (29 dic 2026). Formulario aparte del de /proyectos/nuevo, sin precio ni cobro. Guarda la idea en
+// la misma tabla marcada como del reto, la anota en el registro de contactos y en el grupo de pedidos de empresa, que
+// llega al CRM. No envía correos a quien escribe. Pablo la revisa en /proyectos/ideas. Se cierra solo al terminar el
+// jueves 31 de diciembre. Fuera de producción, ?ver=listo y ?ver=cerrado enseñan esas dos pantallas.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { hayEjemplos } from "../../data/pruebas.ts";
+import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { fetchMailerLite, ML_SUSCRIPTORES, registrarFormulario } from "../../lib/funnel.ts";
+import { CONDICIONES_RETO, guardarIdea, hayIdeas, leerReto, retoAbierto, RUTA_RETO, type Errores } from "../../lib/ideas.ts";
+import { contar } from "../../lib/limite.ts";
+import { isLikelySpam } from "../../lib/spam-filter.ts";
+
+let errores: Errores = {};
+let aviso = "";
+let escrito: FormData | undefined;
+const ver = hayEjemplos() ? Astro.url.searchParams.get("ver") : null;
+const listo = Astro.url.searchParams.has("listo") || ver === "listo";
+const abierto = ver !== "cerrado" && retoAbierto();
+
+if (Astro.request.method === "POST" && abierto) {
+  escrito = await Astro.request.formData();
+  const leido = leerReto(escrito);
+  errores = leido.errores;
+  // Campo trampa: una persona no lo ve. Lo que parece automático se responde igual y no se guarda.
+  if (isLikelySpam({ email: leido.correo, name: leido.nombre, honeypot: escrito.get("website") })) {
+    return Astro.redirect(`${RUTA_RETO}?listo=1`, 303);
+  }
+  if (leido.bien) {
+    const ip = Astro.request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "sin-ip";
+    if (!hayBaseDeDatos() || !(await hayIdeas(sql()).catch(() => false))) {
+      aviso = "Ahora no podemos recibir ideas. Vuelve a intentarlo más tarde.";
+    } else if ((await contar(`reto:${ip}`, 3600)) > 10) {
+      aviso = "Recibimos varias ideas desde tu conexión. Vuelve a intentarlo en una hora.";
+    } else {
+      try {
+        const id = await guardarIdea(sql(), leido);
+        await registrarAutorizacion(leido.correo, "reto");
+        const { titulo, problema, whatsapp } = leido.datos;
+        // El mismo grupo de los pedidos de empresa: deja la persona en el CRM y avisa a Pablo.
+        const cuerpo = {
+          email: leido.correo,
+          fields: {
+            name: leido.nombre,
+            phone: whatsapp,
+            que_quiere_mejorar: `Reto co-creadores. ${titulo}. ${problema}`.slice(0, 900),
+            fuente: "Reto co-creadores /proyectos/reto",
+          },
+          groups: [(process.env.MAILERLITE_EMPRESAS_LANDING_GROUP_ID || "204054484403357208").trim()],
+        };
+        const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || "").trim();
+        const registro = await registrarFormulario(Astro, {
+          email: leido.correo, nombre: leido.nombre, whatsapp, tipo: "pedido_empresa", frente: "empresas",
+          formulario: "reto-co-creadores", detalle: { idea: id, proyecto: titulo },
+          mailerlite: apiKey ? cuerpo : undefined,
+        });
+        if (apiKey) {
+          try {
+            const r = await fetchMailerLite(ML_SUSCRIPTORES, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", Accept: "application/json" },
+              body: JSON.stringify(cuerpo),
+              signal: AbortSignal.timeout(6000),
+            });
+            if (r.ok) await registro.enviado();
+            else console.warn(`[reto] MailerLite ${r.status}`);
+          } catch (e) {
+            console.warn("[reto] No se avisó a MailerLite", e);
+          }
+        }
+        return Astro.redirect(`${RUTA_RETO}?listo=1`, 303);
+      } catch (e) {
+        console.error("[reto] No se guardó la idea", e);
+        aviso = "No pudimos guardar tu idea. Intenta de nuevo en un momento.";
+      }
+    }
+  }
+}
+
+const v = (n: string) => (escrito ? String(escrito.get(n) ?? "") : "");
+const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 sm:p-6";
+const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
+const campo = "min-h-11 w-full min-w-0 rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 py-2.5 text-base font-normal text-v2-texto aria-[invalid=true]:border-v2-error";
+const etiqueta = "flex min-w-0 flex-col gap-1.5 text-base font-bold text-v2-texto";
+const error = "text-xs font-normal text-v2-error";
+const inval = (n: string) => (errores[n] ? "true" : undefined);
+const fechas = "Recibimos ideas hasta el jueves 31 de diciembre. Lanzamos el viernes 8 de enero.";
+---
+
+<LayoutV2 title="Reto co-creadores. ¿Qué idea venderías?" description={`Manda tu idea. ${fechas}`}>
+  <div class="bg-v2-lienzo">
+    <main class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-10 sm:px-6">
+      <header class="flex flex-col gap-3">
+        <p class="text-sm font-bold text-v2-accion">Reto co-creadores</p>
+        <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto md:text-[40px]">¿Qué idea venderías?</h1>
+        {!listo && abierto && <p class="text-lg leading-7 text-v2-cuerpo">{fechas}</p>}
+        {!listo && abierto && (
+          <ul class="flex list-disc flex-col gap-1.5 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4 pl-9 text-base leading-6 text-v2-texto" data-condiciones>
+            {CONDICIONES_RETO.map((c) => <li>{c}</li>)}
+          </ul>
+        )}
+      </header>
+
+      {listo ? (
+        <section role="status" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6" data-listo>
+          <h2 class="text-2xl font-bold text-v2-texto">Recibimos tu idea</h2>
+          <p class="text-base leading-6 text-v2-cuerpo">Si la elegimos, te escribimos. Lanzamos el viernes 8 de enero.</p>
+          <a href="/recursos" class="inline-flex min-h-[52px] items-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Ver recursos</a>
+        </section>
+      ) : !abierto ? (
+        <section role="status" class="flex flex-col gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-6" data-cerrado>
+          <h2 class="text-2xl font-bold text-v2-texto">Ya no recibimos ideas para este reto</h2>
+          <p class="text-base leading-6 text-v2-cuerpo">Se recibieron hasta el jueves 31 de diciembre. Lanzamos el viernes 8 de enero.</p>
+          <a href="/recursos" class="inline-flex min-h-[52px] items-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Ver recursos</a>
+        </section>
+      ) : (
+        <form method="post" action={RUTA_RETO} novalidate class="flex flex-col gap-6" data-reto>
+          {Object.keys(errores).length > 0 && <p role="alert" class="text-base font-semibold text-v2-error">Revisa los campos marcados.</p>}
+          {aviso && <p role="alert" class="text-base font-semibold text-v2-error">{aviso}</p>}
+
+          <section aria-labelledby="t-idea" class={tarjeta}>
+            <h2 id="t-idea" class={h2}>Tu idea</h2>
+            <label class={etiqueta}>Cuéntala en una frase
+              <input class={campo} name="titulo" required maxlength="120" value={v("titulo")} aria-invalid={inval("titulo")} />
+              {errores.titulo && <span class={error}>{errores.titulo}</span>}
+            </label>
+            <label class={etiqueta}>¿Qué problema resuelve?
+              <textarea class={campo} name="problema" rows="4" required maxlength="800" aria-invalid={inval("problema")}>{v("problema")}</textarea>
+              {errores.problema && <span class={error}>{errores.problema}</span>}
+            </label>
+            <label class={etiqueta}>¿A quién le duele?
+              <input class={campo} name="quien" required maxlength="200" value={v("quien")} aria-invalid={inval("quien")} />
+              {errores.quien && <span class={error}>{errores.quien}</span>}
+            </label>
+            <label class={etiqueta}>¿Cómo la venderías?
+              <textarea class={campo} name="venta" rows="3" required maxlength="500" aria-invalid={inval("venta")}>{v("venta")}</textarea>
+              {errores.venta && <span class={error}>{errores.venta}</span>}
+            </label>
+            <label class={etiqueta}>¿Cuánto crees que pagaría un cliente?
+              <input class={campo} name="pago" required maxlength="120" value={v("pago")} aria-invalid={inval("pago")} />
+              {errores.pago && <span class={error}>{errores.pago}</span>}
+            </label>
+          </section>
+
+          <section aria-labelledby="t-tu" class={tarjeta}>
+            <h2 id="t-tu" class={h2}>Cómo te escribimos</h2>
+            <label class={etiqueta}>Tu nombre<input class={campo} name="nombre" required maxlength="80" autocomplete="name" value={v("nombre")} aria-invalid={inval("nombre")} />{errores.nombre && <span class={error}>{errores.nombre}</span>}</label>
+            <label class={etiqueta}>Tu WhatsApp<input class={campo} name="whatsapp" type="tel" required maxlength="40" autocomplete="tel" value={v("whatsapp")} aria-invalid={inval("whatsapp")} />{errores.whatsapp && <span class={error}>{errores.whatsapp}</span>}</label>
+            <label class={etiqueta}>Tu correo<input class={campo} name="correo" type="email" required maxlength="160" autocomplete="email" value={v("correo")} aria-invalid={inval("correo")} />{errores.correo && <span class={error}>{errores.correo}</span>}</label>
+          </section>
+
+          <div class="hidden" aria-hidden="true"><label>Sitio web<input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+          <label class="flex cursor-pointer items-start gap-3 rounded-2xl border-[0.8px] border-v2-control bg-v2-superficie p-3.5">
+            <input type="checkbox" name="autorizo" required class="mt-0.5 h-5 w-5 flex-none cursor-pointer" checked={escrito?.get("autorizo") === "on"} />
+            <span class="text-sm leading-5 text-v2-texto">{AUTORIZACION.reto} <a href="/privacidad" class="font-semibold text-v2-accion underline underline-offset-2">Política de privacidad</a>.</span>
+          </label>
+          {errores.autorizo && <p class="text-xs text-v2-error">{errores.autorizo}</p>}
+          <button type="submit" data-accion-principal class="inline-flex min-h-[52px] cursor-pointer items-center justify-center self-start rounded-full bg-v2-accion px-7 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Enviar mi idea</button>
+        </form>
+      )}
+    </main>
+  </div>
+  <script is:inline>
+    (function () {
+      var medir = function (n) { if (window.posthog) window.posthog.capture(n); };
+      if (!document.querySelector("[data-cerrado]")) medir(document.querySelector("[data-listo]") ? "reto_idea_enviada" : "reto_idea_vista");
+      var form = document.querySelector("form[data-reto]");
+      if (!form) return;
+      var mal = form.querySelector('[aria-invalid="true"]');
+      if (mal) mal.focus();
+      // El formulario no usa la validación del navegador, así los avisos salen en español y junto a cada campo.
+      var boton = form.querySelector('button[type="submit"]');
+      form.addEventListener("submit", function () { boton.disabled = true; });
+      window.addEventListener("pageshow", function () { boton.disabled = false; });
+    })();
+  </script>
+</LayoutV2>

@@ -1,7 +1,7 @@
 // Ideas de proyectos: lo que valida el formulario de filtro y los borradores de correo. Sin base ni dependencias.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACUERDO, borradorCorreo, enlaceCorreo, enlaceSeguro, IDEAS_EJEMPLO, leerIdea, PRECIO } from "../src/lib/ideas.ts";
+import { ACUERDO, borradorCorreo, enlaceCorreo, enlaceSeguro, IDEAS_EJEMPLO, leerIdea, PRECIO, esReto, leerReto, retoAbierto } from "../src/lib/ideas.ts";
 
 const formulario = (extra = {}) => new Map(Object.entries({
   nombre: "Marta Ruiz", correo: "Marta@Cafe.co", titulo: "Turnos por WhatsApp", problema: "Se cruzan las citas.",
@@ -46,4 +46,24 @@ test("solo la aprobación dice el precio y ya no hay parte de las ventas", () =>
     assert.equal(borradorCorreo({ ...aprobada, estado, prototipo_url: "https://demo.co/" }).cuerpo.includes("500.000"), false);
   }
   assert.equal(`${ACUERDO} ${PRECIO}`.includes("10%"), false);
+});
+
+test("el reto pide WhatsApp y cómo venderla, y queda marcado", () => {
+  const completo = { nombre: "Sara", correo: "Sara@Gym.co", whatsapp: "300 123 4567", titulo: "Cobros", problema: "Nadie cobra.", quien: "Gimnasios.", venta: "Visitando.", pago: "30.000", autorizo: "on" };
+  const r = leerReto(new Map(Object.entries(completo)));
+  assert.equal(r.bien, true);
+  assert.equal(r.datos.tipo, "reto");
+  assert.equal(esReto(r.datos), true);
+  const mal = leerReto(new Map(Object.entries({ ...completo, whatsapp: "no", pago: " ", autorizo: "" })));
+  assert.deepEqual(Object.keys(mal.errores).sort(), ["autorizo", "pago", "whatsapp"]);
+});
+
+test("los correos del reto no dicen precio y el reto cierra al terminar el 31", () => {
+  const reto = IDEAS_EJEMPLO.find((i) => esReto(i.datos));
+  for (const estado of ["aprobada", "rechazada", "prototipo"]) {
+    const { cuerpo } = borradorCorreo({ ...reto, estado, prototipo_url: "https://demo.co/" });
+    assert.equal(/500\.000|\$|COP/.test(cuerpo), false, estado);
+  }
+  assert.equal(retoAbierto(Date.parse("2026-12-31T23:59:00-05:00")), true);
+  assert.equal(retoAbierto(Date.parse("2027-01-01T00:00:00-05:00")), false);
 });

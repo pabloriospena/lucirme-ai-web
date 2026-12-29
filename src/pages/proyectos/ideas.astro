@@ -1,12 +1,12 @@
 ---
-// Revisión de las ideas de /proyectos/nuevo (24 dic 2026). Solo administradores del portal. Aprobar o rechazar no envía
+// Revisión de las ideas de /proyectos/nuevo (24 dic 2026) y del reto de co-creadores de /proyectos/reto (29 dic 2026). Solo administradores del portal. Aprobar o rechazar no envía
 // nada: cada botón de correo abre un borrador en el programa de correo de quien administra.
 // ?muestra=si enseña, solo fuera de producción, ideas inventadas sin entrar ni tocar la base.
 import LayoutPortal from "../../layouts/LayoutPortal.astro";
 import { hayEjemplos } from "../../data/pruebas.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import {
-  ACUERDO, enlaceCorreo, ESTADOS, ETAPAS, hayIdeas, IDEAS_EJEMPLO, listarIdeas, PLAZOS, PRESUPUESTOS, revisarIdea, RUTA_CONDICIONES, RUTA_IDEAS, RUTA_NUEVA_IDEA, type Estado, type Idea,
+  ACUERDO, enlaceCorreo, esReto, ESTADOS, ETAPAS, hayIdeas, IDEAS_EJEMPLO, listarIdeas, PLAZOS, PRESUPUESTOS, revisarIdea, RUTA_CONDICIONES, RUTA_IDEAS, RUTA_NUEVA_IDEA, RUTA_RETO, type Estado, type Idea,
 } from "../../lib/ideas.ts";
 import { esAdmin } from "../../lib/portal.ts";
 import { personaPortal } from "../../lib/portal-sesion.ts";
@@ -38,8 +38,9 @@ const textoCorreo: Record<Estado, string> = { nueva: "", aprobada: "Escribirle q
 <LayoutPortal titulo="Ideas de proyectos" admin actual="ideas">
   <div class="flex flex-col gap-1">
     <h1 class={titulo}>Ideas de proyectos</h1>
-    <p class="text-v2-cuerpo">Llegan desde <a href={RUTA_NUEVA_IDEA} class="font-semibold text-v2-accion underline underline-offset-2">el formulario</a>. Nada se envía solo, los correos se abren en tu programa de correo.</p>
-    <p class="text-v2-cuerpo"><strong class="text-v2-texto">{ACUERDO}</strong> <a href={RUTA_CONDICIONES} class="font-semibold text-v2-accion underline underline-offset-2">Condiciones</a></p>
+    <p class="text-v2-cuerpo">Llegan desde <a href={RUTA_NUEVA_IDEA} class="font-semibold text-v2-accion underline underline-offset-2">el formulario de proyectos</a> y desde <a href={RUTA_RETO} class="font-semibold text-v2-accion underline underline-offset-2">el reto de co-creadores</a>. Nada se envía solo, los correos se abren en tu programa de correo.</p>
+    <p class="text-v2-cuerpo">Proyectos. <strong class="text-v2-texto">{ACUERDO}</strong> <a href={RUTA_CONDICIONES} class="font-semibold text-v2-accion underline underline-offset-2">Condiciones</a></p>
+    <p class="text-v2-cuerpo">Reto co-creadores. <strong class="text-v2-texto">Sin cobro.</strong> En sus correos no sale precio.</p>
   </div>
 
   {muestra && <p role="note" class="rounded-[14px] border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo p-4 text-sm font-semibold text-v2-texto">Ideas inventadas para revisar la vista previa. Los botones no guardan nada.</p>}
@@ -55,22 +56,28 @@ const textoCorreo: Record<Estado, string> = { nueva: "", aprobada: "Escribirle q
         return (
           <article class="flex flex-col gap-3 rounded-2xl border-[0.8px] border-v2-borde bg-v2-lienzo p-4">
             <div class="flex flex-col gap-1">
+              {esReto(i.datos) && <span class="self-start rounded-full bg-v2-marca-tinte px-2.5 py-1 text-[13px] font-bold text-v2-texto" data-reto>Reto co-creadores</span>}
               <h3 class="text-lg font-bold [overflow-wrap:anywhere]">{i.datos.titulo}</h3>
               <p class="text-sm text-v2-suave [overflow-wrap:anywhere]">
-                {i.nombre}{i.datos.empresa && `, ${i.datos.empresa}`}. {i.correo}{i.datos.whatsapp && `. WhatsApp ${i.datos.whatsapp}`}. Llegó el {fecha(i.created_at)}.
+                {i.nombre}{!esReto(i.datos) && i.datos.empresa && `, ${i.datos.empresa}`}. {i.correo}{i.datos.whatsapp && `. WhatsApp ${i.datos.whatsapp}`}. Llegó el {fecha(i.created_at)}.
               </p>
             </div>
-            <ul class="flex flex-wrap gap-1.5 text-[13px]" aria-label="Filtro">
-              {[ETAPAS[i.datos.etapa], `Plazo, ${PLAZOS[i.datos.plazo]?.toLowerCase()}`, `Presupuesto, ${PRESUPUESTOS[i.datos.presupuesto]?.toLowerCase()}`].map((x) => (
-                <li class="rounded-full bg-v2-chip px-2.5 py-1 text-v2-cuerpo">{x}</li>
-              ))}
-            </ul>
+            {!esReto(i.datos) && (
+              <ul class="flex flex-wrap gap-1.5 text-[13px]" aria-label="Filtro">
+                {[ETAPAS[i.datos.etapa], `Plazo, ${PLAZOS[i.datos.plazo]?.toLowerCase()}`, `Presupuesto, ${PRESUPUESTOS[i.datos.presupuesto]?.toLowerCase()}`].map((x) => (
+                  <li class="rounded-full bg-v2-chip px-2.5 py-1 text-v2-cuerpo">{x}</li>
+                ))}
+              </ul>
+            )}
             <dl class="flex flex-col gap-2 text-sm">
-              {[["Problema", i.datos.problema], ["Quién lo usa", i.datos.quien], ["Cómo se resuelve hoy", i.datos.hoy]].map(([t, x]) => (
+              {(esReto(i.datos)
+                ? [["Problema", i.datos.problema], ["A quién le duele", i.datos.quien], ["Cómo la vendería", i.datos.venta], ["Cuánto pagaría el cliente", i.datos.pago]]
+                : [["Problema", i.datos.problema], ["Quién lo usa", i.datos.quien], ["Cómo se resuelve hoy", i.datos.hoy]]
+              ).map(([t, x]) => (
                 <div><dt class="font-bold">{t}</dt><dd class="whitespace-pre-line text-v2-cuerpo [overflow-wrap:anywhere]">{x}</dd></div>
               ))}
             </dl>
-            {i.datos.enlace && <a href={i.datos.enlace} target="_blank" rel="noopener noreferrer nofollow" class={`${enlace} [overflow-wrap:anywhere]`}>{i.datos.enlace}</a>}
+            {!esReto(i.datos) && i.datos.enlace && <a href={i.datos.enlace} target="_blank" rel="noopener noreferrer nofollow" class={`${enlace} [overflow-wrap:anywhere]`}>{i.datos.enlace}</a>}
             {i.prototipo_url && <p class="text-sm [overflow-wrap:anywhere]"><strong>Prototipo</strong> <a href={i.prototipo_url} target="_blank" rel="noopener noreferrer" class={enlace}>{i.prototipo_url}</a></p>}
 
             {(i.estado === "aprobada" || i.estado === "prototipo") && (
