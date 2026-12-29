@@ -8,6 +8,7 @@ import { SignIn, SignUp } from "@clerk/astro/components";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import CasillaAutorizacion from "../../components/v2/CasillaAutorizacion.astro";
 import { desdeMetas } from "../../lib/casilla-registro.ts";
+import { dentroDeApp } from "../../lib/en-app.ts";
 import { RUTA_DESTINO, idClerk } from "../../lib/cuenta-v2.ts";
 import { datosDePaso } from "../../lib/paso-info.ts";
 import { COOKIE_REGISTRO } from "../../lib/visita.ts";
@@ -37,7 +38,12 @@ const urlCrear = `/v2/entrar?crear=1${vuelta ? `&${vuelta}` : ""}`;
 const SignInV2 = SignIn as any;
 const SignUpV2 = SignUp as any;
 // El botón de Clerk con el color de acción de la web.
-const apariencia = { variables: { colorPrimary: "#00786f" } };
+// Dentro de TikTok, Instagram o Facebook no se muestra Google, porque ahí no deja entrar.
+const enApp = dentroDeApp(Astro.request.headers.get("user-agent") ?? "");
+const apariencia = {
+  variables: { colorPrimary: "#00786f" },
+  elements: enApp ? { socialButtons: { display: "none" }, socialButtonsRoot: { display: "none" }, dividerRow: { display: "none" } } : {},
+};
 ---
 
 <LayoutV2 title={seguir ? `${titulo} | LuciRMe AI` : crear ? "Crea tu cuenta | LuciRMe AI" : "Entrar | LuciRMe AI"} noindex>
@@ -45,7 +51,7 @@ const apariencia = { variables: { colorPrimary: "#00786f" } };
     <div class="flex max-w-[480px] flex-col gap-2 text-center">
       <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">{titulo}</h1>
       {seguir && <p class="text-base leading-6 text-v2-cuerpo">Guardas tu avance y armas la ruta que va con tu perfil.</p>}
-      <p class="text-base leading-6 text-v2-cuerpo">Con Google o con un código que llega a tu correo.</p>
+      <p class="text-base leading-6 text-v2-cuerpo">{enApp ? "Con un código que llega a tu correo." : "Con Google o con un código que llega a tu correo."}</p>
     </div>
     {crear && (
       <div class="flex w-full max-w-[400px] flex-col gap-1.5">

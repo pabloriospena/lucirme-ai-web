@@ -1,5 +1,6 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
+import { dentroDeApp } from "../lib/en-app.ts";
 import { ATAJOS_DIAS, CON_PUNTOS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, SEMANAS, TIPOS, TODOS_LOS_DIAS, VECES, esPlan, esTipo, precio, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
@@ -450,7 +451,7 @@ function pantallaCuenta() {
   return [
     link("Volver", () => ir("recordar")), puntos(3),
     h("h1", null, `Crea tu cuenta para ${guardarlo(p)}`),
-    h("p", null, "Es gratis, con Google o con un código que llega a tu correo."),
+    h("p", null, dentroDeApp(navigator.userAgent) ? "Es gratis, con un código que llega a tu correo." : "Es gratis, con Google o con un código que llega a tu correo."),
     tarjetasPendientes(p),
     casilla(),
     h("div", { class: "stack", style: "margin-top:20px" },
