@@ -4,7 +4,7 @@ import { dentroDeApp } from "../lib/en-app.ts";
 import { ATAJOS_DIAS, CON_PUNTOS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, SEMANAS, TIPOS, VECES, esPlan, esTipo, precio, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
-  diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, puedeCrear, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
+  diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
   textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
 import { EL_31, MAX_RITUALES, RECETAS, RITUALES, archivoAvisoRituales, comoVanRituales, conPara, hayRituales, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
@@ -59,7 +59,7 @@ const U = {
   cifras: false,
   plan: "personal" as ClavePlan,
   esRegalo: false,
-  porque: "" as "" | "meta" | "proposito" | "diploma",
+  porque: "" as "" | "diploma",
   codigo: "",
   para: "",
   mensaje: "",
@@ -175,6 +175,21 @@ const guardarLocal = (e: Estado) => {
 let P: { total: number; faltanMitad: number; faltanCompleto: number; enlace: string } | null =
   MODO === "local" && PREVIA ? { total: 500, faltanMitad: 0, faltanCompleto: 400, enlace: "https://lucirme.com/metas?ref=ejemplo" } : null;
 
+/** Lo armado que el servidor acaba de guardar porque ya hay plan. */
+let porEstrenar: string[] = [];
+/** Lleva a poner los recordatorios y compartir. Devuelve false si no había nada nuevo. */
+function estrenar() {
+  const ids = porEstrenar.filter((id) => S.items.some((i) => i.id === id));
+  porEstrenar = [];
+  if (!ids.length) return false;
+  guardarPendiente(null);
+  U.borradores = []; E = [];
+  confeti(36);
+  ir("calendario", { id: ids[0], nuevos: ids });
+  pedirIdeasDe(ids);
+  return true;
+}
+
 async function api(cuerpo?: unknown) {
   const r = await fetch("/api/metas", cuerpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) } : undefined);
   const d = await r.json().catch(() => ({}));
@@ -182,6 +197,7 @@ async function api(cuerpo?: unknown) {
   S = d.estado;
   autorizado = Boolean(d.autorizado);
   if (d.puntos !== undefined) P = d.puntos;
+  if (Array.isArray(d.activados) && d.activados.length) porEstrenar = d.activados;
   return d as { id?: string; destino?: string };
 }
 
@@ -250,34 +266,22 @@ function empezoPrimera(como: "lista" | "propia" | "foto", tipo?: ClaveTipo) {
 
 const puntos = (n: number) => h("div", { class: "dots", "aria-label": `Paso ${n} de 3`, role: "img" }, [1, 2, 3].map((i) => h("i", { class: i <= n ? "on" : "" })));
 
-/** ¿Se puede crear todo esto? Con plan no hay límite, gratis es una meta y un propósito. */
-const caben = (tipos: ClaveTipo[]) => {
-  if (S.plan) return true;
-  const mias = S.items.filter((i) => i.mia).map((i) => tipoDe(i.tipo).clase);
-  const nuevas = tipos.map((t) => tipoDe(t).clase);
-  return (["meta", "proposito"] as const).every((c) => !nuevas.includes(c) || mias.filter((x) => x === c).length + nuevas.filter((x) => x === c).length <= 1);
-};
-
+// Armar es libre. Guardar pide un plan (29 dic 2026, pedido por Pablo).
 function marcar(k: ClaveTipo) {
-  const clase = tipoDe(k).clase;
-  if (!E.includes(k) && puedeCrear(S, clase)) empezoPrimera(PROPIOS.includes(k) ? "propia" : "lista", k);
-  if (E.includes(k)) E = E.filter((x) => x !== k);
-  else if (!puedeCrear(S, clase)) return ir("planes", { porque: clase, esRegalo: false });
-  else if (caben([...E, k])) E = [...E, k];
-  else {
-    // Sin plan queda la última que se tocó de cada clase.
-    E = [...E.filter((x) => tipoDe(x).clase !== clase), k];
-    pintar();
-    return toast("Gratis es una meta y un propósito. Con un plan eliges varias.");
-  }
+  if (!E.includes(k)) empezoPrimera(PROPIOS.includes(k) ? "propia" : "lista", k);
+  E = E.includes(k) ? E.filter((x) => x !== k) : [...E, k];
   pintar();
 }
 
+/** Los tipos de una lista armada, sin repetir. De una foto pueden venir varios del mismo. */
+const tiposDe = (lista: { tipo: ClaveTipo }[]) => [...new Set(lista.map((d) => d.tipo))];
+const comoBorradores = (items: DatosItem[]): Borrador[] => items.map(({ tipo, titulo, meta, porSemana }) => ({ tipo, titulo, meta, porSemana }));
+
 function seguirCon() {
-  ir("resumen", { borradores: E.map((k) => {
+  ir("resumen", { borradores: E.flatMap((k) => {
     const t = tipoDe(k);
-    const antes = U.borradores.find((b) => b.tipo === k);
-    return antes ?? { tipo: k, titulo: PROPIOS.includes(k) ? "" : t.nombre, meta: t.opciones?.[1][1] ?? 0, porSemana: t.semana ?? 0 };
+    const antes = U.borradores.filter((b) => b.tipo === k);
+    return antes.length ? antes : [{ tipo: k, titulo: PROPIOS.includes(k) ? "" : t.nombre, meta: t.opciones?.[1][1] ?? 0, porSemana: t.semana ?? 0 }];
   }) });
 }
 
@@ -389,8 +393,8 @@ function resumen() {
         abierto ? ajustes(d, n, cambiar, false) : null,
         link(abierto ? "Cerrar" : "Ajustar", () => { if (abierto) abiertos.delete(d.tipo); else abiertos.add(d.tipo); pintar(); }));
     }),
-    MODO === "cuenta" && !autorizado ? aviso() : null,
-    h("div", { style: "margin-top:20px" }, btn("Guardar", crear, "main")),
+    MODO === "cuenta" && S.plan && !autorizado ? aviso() : null,
+    h("div", { style: "margin-top:20px" }, btn(S.plan ? "Guardar" : "Guardar mi plan", crear, "main")),
   ];
 }
 
@@ -432,13 +436,12 @@ async function crearBorradores() {
   if (!U.borradores.every(listo)) {
     return toast(U.borradores.some((b) => !b.titulo.trim()) ? "Ponle nombre a lo que escribes tú." : "Escribe un número mayor que cero.");
   }
-  if (!caben(U.borradores.map((b) => b.tipo))) return ir("planes", { porque: "meta", esRegalo: false });
-  // Para guardar hace falta la cuenta. Lo armado espera en el navegador mientras se crea.
-  if (MODO === "local") {
+  // Sin plan se pasa a la pantalla del precio. Sin cuenta, lo armado espera en el navegador mientras se crea.
+  if (MODO === "local" && !S.plan) {
     recordarArmado(true);
-    medir("metas_cuenta_pedida", { cuantos: U.borradores.length });
     return ir("cuenta");
   }
+  if (!S.plan) return ir("guardar");
   const nombre = U.nombre.trim();
   if (nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre }))) return;
   const antes = new Set(S.items.map((i) => i.id));
@@ -453,7 +456,7 @@ async function crearBorradores() {
   if (!nuevos.length) return toast("Revisa los datos.");
   guardarPendiente(null);
   ir("calendario", { id: nuevos[0].id, nuevos: nuevos.map((i) => i.id) });
-  pedirIdeasDe(nuevos.map((i) => i.id));
+  if (MODO === "cuenta") pedirIdeasDe(nuevos.map((i) => i.id));
 }
 
 /** Las ideas del año se escriben aparte para no hacer esperar. */
@@ -461,7 +464,7 @@ const pedirIdeasDe = (ids: string[]) => void (async () => { for (const id of ids
 
 // ---------- crear la cuenta para guardar ----------
 /** guardar: ya se tocó Guardar. Si no, apenas se está mirando cómo quedó. */
-interface Pendiente { items: DatosItem[]; nombre: string; autorizo: boolean; ms: number; guardar: boolean }
+interface Pendiente { items: DatosItem[]; nombre: string; autorizo: boolean; ms: number; guardar: boolean; pagar?: { plan: ClavePlan; usd: boolean } }
 const leerPendiente = (): Pendiente | null => {
   try {
     const x = JSON.parse(localStorage.getItem(CLAVE_PENDIENTE) ?? "null");
@@ -472,36 +475,74 @@ const leerPendiente = (): Pendiente | null => {
       const conNombre = x.guardar === false && PROPIOS.includes(i?.tipo) && !String(i?.titulo ?? "").trim() ? validarDatos({ ...i, titulo: "-" }) : null;
       return conNombre ? { ...conNombre, titulo: "" } : null;
     }).filter(Boolean) as DatosItem[]) : [];
-    return items.length ? { items, nombre: String(x.nombre ?? "").slice(0, 30), autorizo: x.autorizo === true, ms: Number(x.ms) || 0, guardar: x.guardar !== false } : null;
+    return items.length ? { items, nombre: String(x.nombre ?? "").slice(0, 30), autorizo: x.autorizo === true, ms: Number(x.ms) || 0, guardar: x.guardar !== false,
+      pagar: esPlan(x.pagar?.plan) ? { plan: x.pagar.plan, usd: x.pagar.usd === true } : undefined } : null;
   } catch { return null; }
 };
 const guardarPendiente = (p: Pendiente | null) => {
   try { if (p) localStorage.setItem(CLAVE_PENDIENTE, JSON.stringify(p)); else localStorage.removeItem(CLAVE_PENDIENTE); }
   catch { toast("Este navegador no deja guardar. Lo que anotes se pierde al cerrar."); }
 };
-const descartarPendiente = () => { guardarPendiente(null); E = []; U.borradores = []; abiertos.clear(); ir("nueva"); };
+const descartarPendiente = () => {
+  guardarPendiente(null); E = []; U.borradores = []; abiertos.clear();
+  if (MODO === "cuenta" && S.borradores?.length) void hacer({ accion: "borrador", items: [] });
+  ir("nueva");
+};
 const tarjetasPendientes = (p: Pendiente) => p.items.map((d) => tarjeta("tint", tinte(d), h("h3", null, d.titulo),
   h("p", { style: "margin:0" }, tipoDe(d.tipo).clase === "proposito" ? veces(d.porSemana) : ritmo(d))));
-/** "guardarla", "guardarlo" o "guardarlos", según lo que se armó. */
-const guardarlo = (p: Pendiente) => `guardar${p.items.length > 1 ? "los" : tipoDe(p.items[0].tipo).clase === "proposito" ? "lo" : "la"}`;
+// ---------- guardar es de pago ----------
+const urlPago = (plan: ClavePlan, usd: boolean) => `/api/metas/pagar?plan=${plan}&acepta=1${usd ? "&moneda=usd" : ""}`;
 
-function pantallaCuenta() {
-  const p = leerPendiente()!;
-  const seguir = (crearCuenta: boolean) => {
-    guardarPendiente({ ...p, autorizo: true, ms: Date.now() });
-    // En la vista previa no se puede iniciar sesión, así que la cuenta se salta.
-    if (PREVIA) return simularCuenta(p);
+/** El plan armado con su precio. Desde aquí se crea la cuenta y se paga, y lo armado queda guardado solo. */
+function pantallaPagar(): Hijo[] {
+  const local = MODO === "local";
+  const p = U.plan;
+  const armado = () => U.borradores.map(conAviso);
+  const aEntrar = (crearCuenta: boolean, pagar?: Pendiente["pagar"]) => {
+    const pendiente: Pendiente = { items: armado(), nombre: U.nombre.trim(), autorizo: true, ms: Date.now(), guardar: true, pagar };
+    guardarPendiente(pendiente);
+    // En la vista previa no se puede iniciar sesión ni cobrar, así que las dos cosas se saltan.
+    if (PREVIA) { if (pagar) darPlanEnPrevia(pagar.plan); return simularCuenta(pendiente); }
+    if (crearCuenta) medir("metas_cuenta_pedida", { cuantos: pendiente.items.length });
     location.assign(`${raiz.dataset.entrar}?${crearCuenta ? "crear=1&" : ""}redirect_url=${encodeURIComponent(`${APP}?v=guardar`)}`);
+  };
+  const pagar = async (usd: boolean) => {
+    if (!aceptaPago) return toast("Marca la casilla para pagar.");
+    if (!U.borradores.every(listo)) return ir("resumen");
+    medir("metas_pago_iniciado", { plan: p, regalo: false, moneda: usd ? "USD" : "COP", valor: usd ? PLANES[p].usd : PLANES[p].centavos / 100, con_cuenta: !local },
+      { send_instantly: true, transport: "sendBeacon" });
+    if (local) return aEntrar(true, { plan: p, usd });
+    // Primero queda en la cuenta, así no se pierde si el pago se demora o se cierra la página.
+    if (await hacer({ accion: "borrador", items: armado(), autorizo: true })) { guardarPendiente(null); location.assign(urlPago(p, usd)); }
+  };
+  const conMisPuntos = async () => {
+    if (await hacer({ accion: "borrador", items: armado(), autorizo: true })) { guardarPendiente(null); ir("planes", { plan: "personal", esRegalo: false }); }
   };
   return [
     link("Volver", () => ir("resumen")), puntos(3),
-    h("h1", null, `Crea tu cuenta para ${guardarlo(p)}`),
-    h("p", null, dentroDeApp(navigator.userAgent) ? "Es gratis, con un código que llega a tu correo." : "Es gratis, con Google o con un código que llega a tu correo."),
-    tarjetasPendientes(p),
-    aviso(),
-    h("div", { class: "stack", style: "margin-top:10px" },
-      btn("Crear mi cuenta", () => seguir(true), "main"),
-      link("Ya tengo cuenta", () => seguir(false)),
+    U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
+    h("h1", null, "Guarda tu plan"),
+    h("p", null, `Es un solo pago con acceso hasta ${HASTA_TEXTO}. No se renueva.`),
+    tarjeta("tint", "--c:#0F766E;margin-bottom:12px", h("ul", { class: "plain-list" }, U.borradores.map((d) =>
+      h("li", null, h("b", null, d.titulo), `. ${tipoDe(d.tipo).clase === "proposito" ? `${veces(d.porSemana)}.` : ritmo(d)}`)))),
+    h("div", { class: "stack" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
+      h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: false }); U.plan = k; pintar(); } },
+        h("span", null, h("b", null, `${PLANES[k].nombre}, ${precio(k)} o ${precioUsd(k)}`), h("small", null, PLANES[k].linea))))),
+    hoy() > HASTA ? h("p", { class: "aviso" }, "Los planes del año ya cerraron.") : [
+      h("label", { class: "consent" },
+        h("input", { type: "checkbox", id: "acepta", checked: aceptaPago, onchange: (e: Event) => { aceptaPago = (e.target as HTMLInputElement).checked; } }),
+        h("span", null, raiz.dataset.acepta!, " ", enlace("Términos", "/terminos", "", true), ".")),
+      autorizado ? null : aviso(),
+      h("div", { class: "stack", style: "margin-top:10px" },
+        btn(local ? `Crear mi cuenta y pagar ${precio(p)}` : `Pagar ${precio(p)}`, () => pagar(false), "main"),
+        btn(`Pagar ${precioUsd(p)} desde otro país`, () => pagar(true))),
+    ],
+    h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar."),
+    local ? h("p", { class: "muted" }, dentroDeApp(navigator.userAgent) ? "Primero creas tu cuenta, con un código que llega a tu correo." : "Primero creas tu cuenta, con Google o con un código al correo.") : null,
+    h("div", { class: "stack" },
+      local && !PREVIA ? link("Ya tengo cuenta", () => aEntrar(false)) : null,
+      !local && P?.total ? link("Tengo puntos", conMisPuntos) : null,
+      link("Tengo un código", () => ir("canjear")),
       link("Empezar de nuevo", descartarPendiente)),
   ];
 }
@@ -520,22 +561,26 @@ function simularCuenta(p: Pendiente) {
 
 let pasando = false;
 /** Ya con cuenta, guarda lo armado antes. Lo que no quepa se queda esperando. */
+/** Lo que ya estaba guardado en este navegador pasa a la cuenta. Devuelve false si falló. */
+async function traerLocal() {
+  const local = leerLocal();
+  if (!local.items.length || S.items.some((i) => i.mia)) return true;
+  if (!(await hacer({ accion: "importar", items: local.items, nombre: local.nombre, autorizo: true }))) return false;
+  try { localStorage.removeItem(CLAVE); } catch {}
+  return true;
+}
+
 async function pasarPendiente(p: Pendiente) {
   if (pasando) return;
   pasando = true;
   pintar();
   const ids: string[] = [];
   try {
-    const local = leerLocal();
-    if (local.items.length && !S.items.some((i) => i.mia)) {
-      if (!(await hacer({ accion: "importar", items: local.items, nombre: local.nombre, autorizo: true }))) return;
-      try { localStorage.removeItem(CLAVE); } catch {}
-    }
+    if (!(await traerLocal())) return;
     // El nombre escrito solo se cambia si algo de lo armado entra en la cuenta.
-    if (p.nombre && p.nombre !== S.nombre && p.items.some((d) => caben([d.tipo])) && !(await hacer({ accion: "nombre", nombre: p.nombre }))) return;
+    if (p.nombre && p.nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre: p.nombre }))) return;
     let quedan = p.items;
     for (const item of p.items) {
-      if (!caben([item.tipo])) continue;
       const r = await hacer({ accion: "crear", item, autorizo: true });
       if (!r) break;
       if (r.id) ids.push(r.id);
@@ -551,16 +596,15 @@ async function pasarPendiente(p: Pendiente) {
 }
 
 function pantallaGuardar() {
-  const p = leerPendiente()!;
   if (pasando) return [h("p", { class: "aviso", role: "status" }, "Guardando en tu cuenta.")];
-  const sinCupo = p.items.every((d) => !caben([d.tipo]));
+  if (!S.plan) return pantallaPagar();
+  const p = leerPendiente() ?? { items: U.borradores.map(conAviso), nombre: "", autorizo: false, ms: 0, guardar: true };
   return [
     h("h1", null, "Guarda lo que creaste"),
     tarjetasPendientes(p),
-    sinCupo ? h("div", { class: "aviso" }, "Gratis es una meta y un propósito. Con un plan sumas más.")
-      : !autorizado ? aviso() : null,
+    !autorizado ? aviso() : null,
     h("div", { class: "stack", style: "margin-top:20px" },
-      sinCupo ? btn("Ver planes", () => ir("planes", { porque: "meta", esRegalo: false }), "main") : btn("Guardar en mi cuenta", () => pasarPendiente(p), "main"),
+      btn("Guardar en mi cuenta", () => pasarPendiente(p), "main"),
       S.items.length ? link("Ir a mis metas", () => ir("inicio")) : null,
       link("No guardar esto", descartarPendiente)),
   ];
@@ -594,7 +638,6 @@ const leerBorradorFoto = (): DeFoto[] => {
   } catch { return []; }
 };
 
-const cabenFoto = (lista: DeFoto[]) => caben(lista.filter((x) => x.usar).map((x) => x.tipo));
 
 /** Una foto de celular pesa mucho. Se achica antes de enviarla, sin perder la letra. */
 async function reducir(archivo: File): Promise<Blob> {
@@ -628,9 +671,7 @@ async function cargarFoto(archivo: File) {
     if (!r.ok || !Array.isArray(d.items)) throw new Error(typeof d.error === "string" ? d.error : "No pudimos leer la foto. Intenta de nuevo.");
     F = [];
     for (const x of d.items) {
-      const nuevo: DeFoto = { ...x, usar: true };
-      nuevo.usar = cabenFoto([...F, nuevo]);
-      F.push(nuevo);
+      F.push({ ...x, usar: true });
     }
     guardarBorradorFoto();
     medir("metas_foto_leida", { cuantos: F.length });
@@ -679,7 +720,14 @@ async function guardarDeFoto() {
   const elegidos = F.filter((x) => x.usar);
   if (!elegidos.length) return toast("Marca al menos uno.");
   if (elegidos.some((x) => !x.titulo.trim() || (tipoDe(x.tipo).clase === "meta" && !(x.meta > 0)))) return toast("Completa el nombre y el número de lo marcado.");
-  if (!cabenFoto(F)) return toast("Desmarca algunos o mira los planes.");
+  if (!S.plan) {
+    U.borradores = elegidos.map((x) => ({ tipo: x.tipo, titulo: x.titulo.trim(), meta: x.meta, porSemana: x.porSemana }));
+    E = tiposDe(U.borradores);
+    F = [];
+    guardarBorradorFoto();
+    if (MODO === "local") recordarArmado(true);
+    return ir(MODO === "local" ? "cuenta" : "guardar");
+  }
   const nombre = U.nombre.trim();
   if (nombre && nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre }))) return;
   const antes = new Set(S.items.map((i) => i.id));
@@ -708,7 +756,6 @@ function pantallaRevisar() {
     link("Volver", () => ir("nueva")),
     h("h1", null, "Revisa lo que leímos"),
     h("p", null, "Corrige lo que haga falta. Solo se guarda lo marcado, y la foto no quedó guardada."),
-    !S.plan ? h("div", { class: "aviso" }, "Gratis puedes tener una meta y un propósito. Para guardar más, ", link("mira los planes", () => ir("planes", { porque: "", esRegalo: false })), ".") : null,
     F.map((x, n) => {
       const t = tipoDe(x.tipo);
       const esMeta = t.clase === "meta";
@@ -716,7 +763,6 @@ function pantallaRevisar() {
         h("label", { class: "consent", style: "margin-top:0" },
           h("input", { type: "checkbox", class: "usar", checked: x.usar, onchange: (e: Event) => {
             x.usar = (e.target as HTMLInputElement).checked;
-            if (x.usar && !cabenFoto(F)) { x.usar = false; cambiar(); return toast("Gratis es una meta y un propósito."); }
             cambiar();
           } }),
           h("span", null, `Guardar este ${esMeta ? "como meta" : "como propósito"}`)),
@@ -733,7 +779,7 @@ function pantallaRevisar() {
         ]);
     }),
     campoTexto("nombre", "¿Cómo te llamas? Saldrá en tus diplomas", { maxlength: "30", autocomplete: "given-name", value: U.nombre, oninput: (e: Event) => { U.nombre = (e.target as HTMLInputElement).value; } }),
-    MODO === "cuenta" && !autorizado ? aviso() : null,
+    MODO === "cuenta" && S.plan && !autorizado ? aviso() : null,
     h("div", { class: "stack", style: "margin-top:20px" },
       btn(marcados === 1 ? "Guardar 1" : `Guardar ${marcados}`, guardarFoto, "main"),
       link("Borrar lo leído y tomar otra foto", () => { F = []; guardarBorradorFoto(); ir("foto"); })),
@@ -977,7 +1023,7 @@ function botonMarcar(i: Item) {
   return h("button", { type: "button", class: "marcar", "aria-pressed": String(on), "aria-label": `${on ? "Desmarcar hoy" : "Marcar hoy"} ${i.titulo}`, onclick: () => marcarHoy(i) }, chulo());
 }
 const botonCompartir = (i: Item) => link("Compartir", () => ir("compartir", { compartirId: i.id }));
-const sumarNueva = (clase: "meta" | "proposito") => (puedeCrear(S, clase) ? ((E = []), ir("nueva", { clase, borradores: [] })) : ir("planes", { porque: clase, esRegalo: false }));
+const sumarNueva = (clase: "meta" | "proposito") => { E = []; ir("nueva", { clase, borradores: [] }); };
 const irAPlan = () => (S.plan ? ir("plan") : ir("planes", { porque: "", esRegalo: false }));
 
 function inicio() {
@@ -1258,7 +1304,7 @@ function conPuntos(acepto: () => boolean, pedirCasilla: () => void, medirMitad: 
     try {
       const d = await api({ accion: "puntos", modo, acepta: true });
       if (d.destino) { medirMitad(); location.assign(d.destino); }
-      else { confeti(36); ir("plan"); }
+      else { confeti(36); if (!estrenar()) ir("plan"); }
     } catch (e) {
       toast(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos usar tus puntos. Revisa tu conexión.");
     } finally {
@@ -1285,18 +1331,19 @@ function codigoLocal() {
   return `M27 ${parte()} ${parte()}`;
 }
 /** Solo en vista previa sin cuenta: activa sin cobrar. */
-function activarEnPrevia(plan: ClavePlan, comoRegalo: boolean) {
-  if (comoRegalo) S = { ...S, regalos: [{ codigo: codigoLocal(), plan }, ...S.regalos] };
-  else S = { ...S, plan: { id: plan, titular: true, codigo: PLANES[plan].asientos > 1 ? codigoLocal() : null, miembros: [{ nombre: miNombre(), yo: true }], nombres: [] } };
+function darPlanEnPrevia(plan: ClavePlan) {
+  S = { ...S, plan: { id: plan, titular: true, codigo: PLANES[plan].asientos > 1 ? codigoLocal() : null, miembros: [{ nombre: miNombre(), yo: true }], nombres: [] } };
   guardarLocal(S);
+}
+function activarEnPrevia(plan: ClavePlan, comoRegalo: boolean) {
+  if (comoRegalo) { S = { ...S, regalos: [{ codigo: codigoLocal(), plan }, ...S.regalos] }; guardarLocal(S); }
+  else darPlanEnPrevia(plan);
   confeti(36);
   ir(comoRegalo ? "regalo" : "plan", { codigo: comoRegalo ? S.regalos[0].codigo : "" });
 }
 
 function planes() {
-  const porque = U.porque === "meta" ? "Gratis tienes una meta. Para sumar más, elige un plan."
-    : U.porque === "proposito" ? "Gratis tienes un propósito. Para sumar más, elige un plan."
-      : U.porque === "diploma" ? "Con un plan descargas y compartes todos tus diplomas."
+  const porque = U.porque === "diploma" ? "Con un plan descargas y compartes todos tus diplomas."
           : `Pagas una vez y tienes acceso hasta ${HASTA_TEXTO}.`;
   const p = U.plan;
   const yaLoTiene = !U.esRegalo && S.plan && asientos(S.plan) >= PLANES[p].asientos;
@@ -1339,7 +1386,7 @@ function planes() {
     });
   }
   return [
-    link("Volver", () => (S.items.length ? ir("inicio", { porque: "", aviso: "" }) : location.assign("/metas"))),
+    link("Volver", () => (S.items.length ? ir("inicio", { porque: "", aviso: "" }) : S.borradores?.length && !S.plan ? ir("guardar", { aviso: "" }) : location.assign("/metas"))),
     U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
     h("h1", null, "Un solo pago"),
     h("p", null, porque),
@@ -1444,7 +1491,9 @@ function pantallaCanjear() {
       guardarLocal(S);
     }
     confeti(36);
-    ir("plan", { codigo: "" });
+    const pendiente = leerPendiente();
+    if (MODO === "cuenta" && pendiente?.guardar && S.plan) { U.codigo = ""; return pasarPendiente(pendiente); }
+    if (!estrenar()) ir("plan", { codigo: "" });
   };
   const sinCuenta = MODO === "local" && !PREVIA;
   return [
@@ -1536,7 +1585,7 @@ function dibujarRecorrido(moverse = false) {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && guia.firstChild) terminarRecorrido(); });
 
 // ---------- reportar un problema ----------
-const PANTALLA_DICE: Partial<Record<Vista, string>> = { nueva: "Crear", resumen: "Resumen", inicio: "Hoy", detalle: "Detalle", diplomas: "Diplomas", compartir: "Compartir", planes: "Planes", regalo: "Regalo", plan: "Mi plan", canjear: "Canjear código", foto: "Cargar foto", revisar: "Revisar foto", rituales: "Rituales" };
+const PANTALLA_DICE: Partial<Record<Vista, string>> = { nueva: "Crear", resumen: "Resumen", inicio: "Hoy", detalle: "Detalle", diplomas: "Diplomas", compartir: "Compartir", planes: "Planes", regalo: "Regalo", plan: "Mi plan", canjear: "Canjear código", foto: "Cargar foto", revisar: "Revisar foto", rituales: "Rituales", cuenta: "Guardar plan", guardar: "Guardar plan" };
 
 function hojaReporte(pantalla: string) {
   const nota = h("p", { class: "muted", role: "alert" });
@@ -1574,20 +1623,21 @@ const PANTALLAS: Record<Vista, () => Hijo[]> = {
   cargando: () => [h("p", { class: "muted", role: "status" }, "Cargando tus metas")],
   importar: pantallaImportar, nueva, resumen, calendario, inicio, detalle,
   diplomas: pantallaDiplomas, compartir: pantallaCompartir, planes, regalo: pantallaRegalo, plan: pantallaPlan, canjear: pantallaCanjear,
-  foto: pantallaFoto, revisar: pantallaRevisar, rituales, cuenta: pantallaCuenta, guardar: pantallaGuardar,
+  foto: pantallaFoto, revisar: pantallaRevisar, rituales, cuenta: pantallaPagar, guardar: pantallaGuardar,
 };
 /** La última pantalla pintada, para contar cada entrada a los planes una vez y no en cada repintado. */
 let vistaPintada = "";
 function pintar() {
   if (U.vista === "cuenta" && MODO === "cuenta") U.vista = "guardar";
   if (U.vista === "guardar" && MODO === "local") U.vista = "cuenta";
-  if ((U.vista === "cuenta" || U.vista === "guardar") && !leerPendiente()) U.vista = S.items.length ? "inicio" : "nueva";
+  if ((U.vista === "cuenta" || U.vista === "guardar") && !leerPendiente() && !U.borradores.length) U.vista = S.items.length ? "inicio" : "nueva";
   if (["inicio", "detalle", "diplomas", "compartir", "calendario"].includes(U.vista) && !S.items.length) U.vista = "nueva";
   if (U.vista === "resumen" && !U.borradores.length) U.vista = "nueva";
   if (U.vista === "regalo" && !S.regalos.length) U.vista = "planes";
   if (U.vista === "plan" && !S.plan) U.vista = "planes";
   if (U.vista === "revisar" && !F.length) U.vista = "foto";
   if (U.vista === "rituales" && !hayRituales(hoy())) U.vista = S.items.length ? "inicio" : "nueva";
+  if ((U.vista === "cuenta" || U.vista === "guardar") && !S.plan && vistaPintada !== U.vista) medir("metas_planes_vistos", { plan: U.plan, regalo: false, motivo: "guardar", con_cuenta: MODO === "cuenta" });
   if (U.vista === "planes" && vistaPintada !== "planes") medir("metas_planes_vistos", { plan: U.plan, regalo: U.esRegalo, motivo: U.porque || "directo", con_cuenta: MODO === "cuenta" });
   vistaPintada = U.vista;
   app.replaceChildren(...([PANTALLAS[U.vista](), pieReporte()] as any[]).flat(Infinity).filter(Boolean));
@@ -1643,18 +1693,27 @@ async function arrancar() {
   leerDireccion();
   const pendiente = leerPendiente();
   U.nombre = S.nombre || pendiente?.nombre || "";
-  let pasarYa = false;
+  let seguir = false;
   if (pendiente) {
-    U.borradores = pendiente.items.map(({ tipo, titulo, meta, porSemana }) => ({ tipo, titulo, meta, porSemana }));
-    E = pendiente.items.map((d) => d.tipo);
+    U.borradores = comoBorradores(pendiente.items);
+    E = tiposDe(U.borradores);
+    const reciente = Date.now() - pendiente.ms < 3_600_000;
+    if (pendiente.pagar) { U.plan = pendiente.pagar.plan; if (reciente) aceptaPago = true; }
     const volvio = U.vista === "guardar" || U.vista === "nueva" || (U.vista === "inicio" && (MODO === "cuenta" || !S.items.length));
-    if (volvio && MODO === "local") U.vista = pendiente.guardar ? "cuenta" : "resumen";
-    else if (volvio && (U.vista === "guardar" || caben(E))) {
+    // Quien vuelve sin cuenta ve su plan armado, y el precio al tocar Guardar.
+    if (volvio && MODO === "local") U.vista = U.vista === "guardar" ? "cuenta" : "resumen";
+    else if (volvio) {
       vista = null;
       U.vista = "guardar";
-      // Solo se guarda sin preguntar lo que se autorizó hace menos de un día en este navegador.
-      pasarYa = pendiente.autorizo && Date.now() - pendiente.ms < 86_400_000;
+      // Solo sigue sin preguntar lo que se autorizó hace menos de un día en este navegador.
+      seguir = pendiente.guardar && pendiente.autorizo && Date.now() - pendiente.ms < 86_400_000;
     }
+  } else if (MODO === "cuenta" && !S.plan && S.borradores?.length) {
+    // Armado y sin pagar, por ejemplo al volver de un pago que no se terminó.
+    U.borradores = comoBorradores(S.borradores);
+    E = tiposDe(U.borradores);
+    const pago = new URLSearchParams(location.search).get("pago");
+    if (U.vista === "guardar" || (U.vista === "planes" && pago) || ((U.vista === "inicio" || U.vista === "nueva") && !S.items.length)) U.vista = "guardar";
   }
   if (vista === "importar") U.vista = "importar";
   if (new URLSearchParams(location.search).get("pago") === "pendiente") volverDeDolares();
@@ -1668,6 +1727,16 @@ async function arrancar() {
     hojaReporte("Portada");
   }
   if (S.items.length) regreso();
-  if (pasarYa) await pasarPendiente(pendiente!);
+  if (estrenar()) return;
+  if (!seguir || !pendiente) return;
+  if (S.plan) return pasarPendiente(pendiente);
+  // Recién entró: lo armado pasa a la cuenta y, si ya había tocado Pagar, sigue al cobro.
+  if (!(await traerLocal())) return;
+  if (pendiente.nombre && pendiente.nombre !== S.nombre) await hacer({ accion: "nombre", nombre: pendiente.nombre });
+  if (!(await hacer({ accion: "borrador", items: pendiente.items, autorizo: true }))) return;
+  if (estrenar()) return;
+  guardarPendiente(null);
+  if (pendiente.pagar && Date.now() - pendiente.ms < 3_600_000 && hoy() <= HASTA) location.assign(urlPago(pendiente.pagar.plan, pendiente.pagar.usd));
+  else pintar();
 }
 arrancar();

@@ -15,6 +15,8 @@ const SIN_PASE = "00000000-0000-0000-0000-000000000000";
 /** Avances por meta o propósito, para que nadie llene la base. */
 const TOPE_AVANCES = 3000;
 const TOPE_IMPORTADOS = 1000;
+/** Metas y propósitos que se pueden dejar armados antes de pagar. */
+const TOPE_BORRADORES = 30;
 
 /** El pase de la cuenta, si está pagado y vigente. */
 export const paseDe = async (db: Db, usuarioId: string, hoy: string) => {
@@ -73,7 +75,8 @@ export const leerEstado = async (db: Db, usuarioId: string, hoy: string): Promis
 
   return {
     nombre: await nombreDe(db, usuarioId),
-    items: items.map((f): Item => ({
+    borradores: items.filter((f) => f.datos.borrador && f.usuario_id === usuarioId).map((f) => validarDatos(f.datos)).filter((d) => d !== null),
+    items: items.filter((f) => !f.datos.borrador).map((f): Item => ({
       ...f.datos,
       ...validarDatos(f.datos),
       ideas: Array.isArray(f.datos.ideas) ? f.datos.ideas : [],
@@ -122,12 +125,31 @@ const bien = (extra: { id?: string; primero?: boolean } = {}): Hecho => ({ ok: t
 export const crearItem = async (db: Db, usuarioId: string, item: unknown, hoy: string): Promise<Hecho> => {
   const d = validarDatos(item);
   if (!d) return mal("datos-invalidos");
-  const mias = await db`select datos from metas_items where usuario_id = ${usuarioId}`;
+  const mias = (await db`select datos from metas_items where usuario_id = ${usuarioId}`).filter((m) => !m.datos.borrador);
   const clase = tipoDe(d.tipo).clase;
   // Con plan no hay límite.
   if (!(await paseDe(db, usuarioId, hoy)) && mias.some((m) => tipoDe(m.datos.tipo).clase === clase)) return mal("sin-plan");
   const [f] = await db`insert into metas_items (usuario_id, datos) values (${usuarioId}, ${JSON.stringify(d)}::jsonb) returning id`;
   return bien({ id: f.id, primero: mias.length === 0 });
+};
+
+// Desde el 29 dic 2026 guardar es de pago (pedido por Pablo). Lo armado queda en la cuenta marcado como borrador, sin
+// mostrarse, y pasa a ser suyo cuando la cuenta tiene plan, por pago, puntos o código. Así no depende del navegador.
+/** Reemplaza lo que había sin pagar. Con una lista vacía solo lo quita. */
+export const guardarBorradores = async (db: Db, usuarioId: string, items: unknown): Promise<Hecho> => {
+  if (!Array.isArray(items)) return mal("datos-invalidos");
+  const validos = items.slice(0, TOPE_BORRADORES).map(validarDatos).filter((d) => d !== null);
+  if (items.length && !validos.length) return mal("datos-invalidos");
+  await db`delete from metas_items where usuario_id = ${usuarioId} and datos ? 'borrador'`;
+  for (const d of validos) await db`insert into metas_items (usuario_id, datos) values (${usuarioId}, ${JSON.stringify({ ...d, borrador: true })}::jsonb)`;
+  return bien();
+};
+
+/** Con plan, lo armado deja de ser borrador. Devuelve lo que acaba de quedar guardado. */
+export const activarBorradores = async (db: Db, usuarioId: string, hoy: string) => {
+  if (!(await paseDe(db, usuarioId, hoy))) return [];
+  const filas = await db`update metas_items set datos = datos - 'borrador' where usuario_id = ${usuarioId} and datos ? 'borrador' returning id, datos`;
+  return filas as { id: string; datos: any }[];
 };
 
 export const guardarIdeas = async (db: Db, usuarioId: string, id: string, ideas: string[]) => {
@@ -219,7 +241,8 @@ export const quitarAvance = async (db: Db, usuarioId: string, c: any, hoy: strin
 
 /** Lo que se creó sin cuenta pasa a la cuenta, una sola vez y dentro de lo que permite el plan. */
 export const importar = async (db: Db, usuarioId: string, c: any, hoy: string): Promise<Hecho> => {
-  const [{ n }] = await db`select count(*)::int as n from metas_items where usuario_id = ${usuarioId}`;
+  // Lo armado sin pagar no cuenta, para no perder lo que ya estaba guardado en el navegador.
+  const [{ n }] = await db`select count(*)::int as n from metas_items where usuario_id = ${usuarioId} and not (datos ? 'borrador')`;
   if (n) return bien();
   if (c.nombre && !(await nombreDe(db, usuarioId))) await guardarNombre(db, usuarioId, c.nombre);
   let avances = 0;

@@ -10,7 +10,7 @@ import {
 } from "../src/lib/metas/estado.ts";
 import { aplicarPagoMetas, esReferenciaMetas, urlCobroMetas, verificarPagoMetas } from "../src/lib/metas/cobro.ts";
 import {
-  anotarAvance, borrarItem, cambiarNombres, canjear, compartirItem, crearItem, desmarcar, importar, leerEstado, quitarAvance, reclamar,
+  activarBorradores, anotarAvance, borrarItem, cambiarNombres, canjear, compartirItem, crearItem, desmarcar, guardarBorradores, importar, leerEstado, quitarAvance, reclamar,
 } from "../src/lib/metas/datos.ts";
 import { esDelicado, limpiarIdeas, pedirIdeas } from "../src/lib/metas/ideas.ts";
 
@@ -548,4 +548,47 @@ test("dos intentos de pago a medias gastan los puntos una sola vez, y el pago ab
   await db`update canjes set created_at = now() - interval '3 hours' where usuario_id = ${ana.id}`;
   await leerPuntosMetas(db, ana);
   assert.equal((await leerSaldo(db, "c_ana")).total, 550);
+});
+
+test("lo armado sin pagar no se muestra, y con el plan queda guardado", async () => {
+  const { db, usuario } = await base();
+  const ana = await usuario("ana");
+  assert.equal((await guardarBorradores(db, ana, [leer, llamar, { ...leer, titulo: "Otro libro" }])).ok, true);
+  let e = await leerEstado(db, ana, HOY);
+  assert.equal(e.items.length, 0);
+  assert.equal(e.borradores.length, 3, "sin límite al armar");
+  assert.deepEqual(await activarBorradores(db, ana, HOY), [], "sin plan no se activa");
+
+  assert.equal((await guardarBorradores(db, ana, [leer, llamar])).ok, true);
+  assert.equal((await leerEstado(db, ana, HOY)).borradores.length, 2, "reemplaza lo anterior");
+  assert.deepEqual(await guardarBorradores(db, ana, [{ tipo: "x" }]), { ok: false, error: "datos-invalidos" });
+  assert.equal((await leerEstado(db, ana, HOY)).borradores.length, 2, "lo que no vale no borra lo armado");
+
+  await aplicarPagoMetas(db, tx(cobro(ana, "personal")));
+  const activados = await activarBorradores(db, ana, HOY);
+  assert.equal(activados.length, 2);
+  e = await leerEstado(db, ana, HOY);
+  assert.equal(e.items.length, 2);
+  assert.equal(e.borradores.length, 0);
+  assert.deepEqual(await activarBorradores(db, ana, HOY), []);
+
+  assert.equal((await guardarBorradores(db, ana, [])).ok, true);
+  assert.equal((await leerEstado(db, ana, HOY)).items.length, 2, "vaciar no toca lo ya guardado");
+});
+
+test("lo armado sin pagar no ocupa el cupo de lo que ya era gratis", async () => {
+  const { db, usuario } = await base();
+  const beto = await usuario("beto");
+  await guardarBorradores(db, beto, [leer]);
+  assert.equal((await crearItem(db, beto, leer, HOY)).ok, true);
+});
+
+test("lo armado sin pagar no impide traer lo que ya estaba guardado en el navegador", async () => {
+  const { db, usuario } = await base();
+  const caro = await usuario("caro");
+  await guardarBorradores(db, caro, [llamar]);
+  assert.equal((await importar(db, caro, { items: [leer] }, HOY)).ok, true);
+  const e = await leerEstado(db, caro, HOY);
+  assert.equal(e.items.length, 1);
+  assert.equal(e.borradores.length, 1);
 });

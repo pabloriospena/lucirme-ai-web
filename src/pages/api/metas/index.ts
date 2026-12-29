@@ -10,8 +10,8 @@ import { HASTA, tipoDe } from "../../../lib/metas/catalogo.ts";
 import { nuevoSello, urlCobroMetas } from "../../../lib/metas/cobro.ts";
 import { apartarMitad, canjearPersonal, leerPuntosMetas } from "../../../lib/metas/puntos.ts";
 import {
-  anotarAvance, borrarItem, cambiarNombres, canjear, compartirItem, crearItem, desmarcar, editarItem, guardarIdeas,
-  guardarNombre, hayMetas, importar, itemPropio, leerEstado, paseDe, quitarAvance, reclamar, type Fallo, type Hecho,
+  activarBorradores, anotarAvance, borrarItem, cambiarNombres, canjear, compartirItem, crearItem, desmarcar, editarItem, guardarIdeas,
+  guardarBorradores, guardarNombre, hayMetas, importar, itemPropio, leerEstado, paseDe, quitarAvance, reclamar, type Fallo, type Hecho,
 } from "../../../lib/metas/datos.ts";
 import { pedirIdeas } from "../../../lib/metas/ideas.ts";
 import { usuarioId } from "../../../lib/progreso-db.ts";
@@ -44,10 +44,18 @@ const puntosDe = async (s: Sesion, origen: string) => {
 };
 
 const responder = async (s: Sesion, extra: Record<string, unknown> = {}) => {
+  // Si ya pagó, usó puntos o activó un código, lo que dejó armado queda guardado aquí mismo.
+  const activados = await activarBorradores(s.db, s.id, hoyColombia());
+  if (activados.length) {
+    await ponerNombre(s);
+    for (const [n, a] of activados.entries()) {
+      await capturar("metas_creada", s.id, { clase: tipoDe(a.datos.tipo).clase, tipo: a.datos.tipo, primera: n === 0 }, s.p.email);
+    }
+  }
   const estado = await leerEstado(s.db, s.id, hoyColombia());
   // La primera vez se propone el nombre de la cuenta.
   if (!estado.nombre) estado.nombre = s.p.nombre.split(" ")[0]?.slice(0, 30) ?? "";
-  return json({ estado, autorizado: await autorizado(s), ...extra });
+  return json({ estado, autorizado: await autorizado(s), ...(activados.length && { activados: activados.map((a) => a.id) }), ...extra });
 };
 
 /** El primer nombre de la cuenta, solo si todavía no eligió otro. */
@@ -91,7 +99,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const accion = String(c?.accion ?? "");
 
   // Guardar en la cuenta pide la autorización de datos la primera vez.
-  if (accion === "crear" || accion === "importar" || accion === "canjear") {
+  if (accion === "crear" || accion === "importar" || accion === "canjear" || (accion === "borrador" && c.items?.length)) {
     if (!(await autorizado(s))) {
       if (c.autorizo !== true) return json({ error: "Actualiza la página y vuelve a tocar Guardar." }, 400);
       if (!(await registrarAutorizacion(s.p.email, "metas"))) return json({ error: "No pudimos guardar. Intenta de nuevo." }, 500);
@@ -131,8 +139,12 @@ export const POST: APIRoute = async ({ locals, request }) => {
     return responder(s, { ...(destino && { destino }), puntos: await puntosDe(s, origen) });
   }
 
+  // Guardar algo nuevo es de pago. Lo que se guardó gratis antes sigue igual.
+  if (accion === "crear" && !(await paseDe(s.db, s.id, hoy))) return json({ error: "Para guardar elige un plan." }, 402);
+
   let h: Hecho;
   if (accion === "crear") h = await crearItem(s.db, s.id, c.item, hoy);
+  else if (accion === "borrador") h = await guardarBorradores(s.db, s.id, c.items);
   else if (accion === "editar") h = await editarItem(s.db, s.id, c);
   else if (accion === "borrar") h = await borrarItem(s.db, s.id, c.id);
   else if (accion === "compartir") h = await compartirItem(s.db, s.id, c.id, c.compartida === true, hoy);
