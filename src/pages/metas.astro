@@ -76,7 +76,7 @@ const preguntas = [
           <h1>En enero lo prometes. <em>¿Y en marzo, cuánto llevas?</em></h1>
           <p>Arma tu primera meta de 2027, anota cada avance y mira cuánto te falta.</p>
           <div class="cta">
-            <a class="btn main" href={`${APP}?v=inicio`}>{conCuenta ? "Ir a mis metas" : "Empezar gratis"}</a>
+            <a class="btn main" href={`${APP}?v=inicio`} data-empezar={conCuenta ? undefined : "portada"}>{conCuenta ? "Ir a mis metas" : "Empezar gratis"}</a>
           </div>
           <p class="nota">{!conCuenta && "Una meta y un propósito gratis, sin tarjeta. "}<a href={regalar}>Regalar un plan</a></p>
         </div>
@@ -110,13 +110,13 @@ const preguntas = [
             <h3>Metas</h3>
             <p>Para lo que se mide. Defines un número y ves cuánto falta.</p>
             <ul class="plain-list">{["Ahorrar 3.600.000 pesos", "Leer 12 libros", "Estudiar inglés 2 horas a la semana"].map((t) => <li>{t}</li>)}</ul>
-            <a class="btn small" href={`${APP}?v=nueva`}>Crear una meta</a>
+            <a class="btn small" href={`${APP}?v=nueva`} data-empezar="meta">Crear una meta</a>
           </div>
           <div class="card tint" style="--c:#0D9488">
             <h3>Propósitos</h3>
             <p>Para lo que quieres repetir. Eliges cuántas veces por semana y marcas cada vez.</p>
             <ul class="plain-list">{["Llamar a quienes quiero", "Dormir a tiempo", "Tiempo con mi familia"].map((t) => <li>{t}</li>)}</ul>
-            <a class="btn small" href={`${APP}?v=nueva&tipo=proposito`}>Crear un propósito</a>
+            <a class="btn small" href={`${APP}?v=nueva&tipo=proposito`} data-empezar="proposito">Crear un propósito</a>
           </div>
         </div>
       </div>
@@ -139,7 +139,7 @@ const preguntas = [
           <h2>Comparte tus metas y tus diplomas</h2>
           <p>Cada meta, cada diploma y tu plan completo se convierten en una imagen lista para publicar. Tú decides si muestras las cifras.</p>
           <ul class="nets">{["WhatsApp", "Instagram", "Facebook", "LinkedIn", "X"].map((n) => <li>{n}</li>)}</ul>
-          <a class="btn teal small" href={`${APP}?v=inicio`}>Crear mi primera meta</a>
+          <a class="btn teal small" href={`${APP}?v=inicio`} data-empezar="compartir">Crear mi primera meta</a>
         </div>
         <div class="story">
           <div style="font:700 22px var(--display)">Mis metas y propósitos</div>
@@ -199,6 +199,16 @@ const preguntas = [
     </section>
   </div>
   <script>
+    // Toque en un botón para empezar. Si la medición aún no cargó, lo envía la app al abrir, para no perderlo.
+    document.querySelectorAll<HTMLAnchorElement>("[data-empezar]").forEach((a) => a.addEventListener("click", () => {
+      const boton = a.dataset.empezar!;
+      try {
+        const ph = (window as any).posthog;
+        if (ph?.__loaded) ph.capture("metas_empezar_tocado", { boton }, { send_instantly: true, transport: "sendBeacon" });
+        else sessionStorage.setItem("lucirme-metas-empezar", boton);
+      } catch {}
+    }));
+
     const demo = document.querySelector<HTMLElement>("[data-demo]")!;
     const botones = [...demo.querySelectorAll<HTMLButtonElement>(".opt")];
     botones.forEach((b) => b.addEventListener("click", () => {
