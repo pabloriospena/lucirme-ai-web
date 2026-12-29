@@ -2,15 +2,18 @@
 // Inscripción a un evento gratis (la clase abierta o una sesión gratis) y lista de espera de Clases en vivo.
 // Guarda primero en la base (funnel, db/032) y después en el grupo de MailerLite de clases.
 // El grupo (MAILERLITE_GROUP_CLASES) y el campo tema_clase los crea Productos y funnel. Este código no crea nada en MailerLite.
-// Sin cuenta: { email, nombre?, temas?, propuesta?, evento?, autorizo }. Con sesión: { conCuenta: true, evento, temas?, propuesta? },
+// Sin cuenta: { email, nombre?, temas?, propuesta?, evento?, autorizo, confirma?, ms? }. Lo que parece de un robot
+// (lib/robots.ts) recibe la misma respuesta, pero queda aparte y no llega a la lista ni a MailerLite. Con sesión: { conCuenta: true, evento, temas?, propuesta? },
 // y el correo sale de la sesión, no del navegador.
 import type { APIRoute } from 'astro';
 import { registrarAutorizacion } from '../../lib/autorizaciones';
 import { personaDe } from '../../lib/cuenta-peticion.ts';
 import { hayBaseDeDatos, sql } from '../../lib/db.ts';
 import type { Db } from '../../lib/cuenta-datos.ts';
-import { fetchMailerLite, ML_SUSCRIPTORES, NO_SE_GUARDO, registrarFormulario } from '../../lib/funnel.ts';
+import { NO_SE_GUARDO, origenDe, registrarFormulario } from '../../lib/funnel.ts';
 import { eventosGratis, inscribir, propuestaValida, temasValidos } from '../../lib/inscripciones.ts';
+import { motivosDeRobot } from '../../lib/robots.ts';
+import { apartarSiEsRobot, cuerpoClases, enviarAClases } from '../../lib/sospechosos.ts';
 
 const json = (cuerpo: Record<string, unknown>, status: number) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } });
@@ -46,11 +49,18 @@ export const POST: APIRoute = async (ctx) => {
 
     const apiKey = (process.env.MAILERLITE_API_KEY || process.env.MAILERLITE_API_TOKEN || '').trim();
     const groupId = (process.env.MAILERLITE_GROUP_CLASES || '').trim();
-    const campos: Record<string, string> = {};
-    if (temas.length) campos.tema_clase = temas.join(', ');
-    if (nombre) campos.name = nombre;
-    const cuerpo: Record<string, unknown> = { email, groups: [groupId] };
-    if (Object.keys(campos).length) cuerpo.fields = campos;
+    const casilla = persona ? 'inscripcionCuenta' : body.soloCorreo === true ? 'clasesCorreo' : 'clases';
+
+    // Con sesión la cuenta ya está comprobada y no se marca.
+    if (!persona && db) {
+      const motivos = motivosDeRobot({ email, nombre, propuesta, trampa: body.confirma, ms: body.ms });
+      const apartado = await apartarSiEsRobot(
+        db, { email, evento, nombre, temas, propuesta, motivos, casilla }, origenDe(ctx), { apiKey, groupId },
+      );
+      // La misma respuesta que a cualquiera, para no enseñarle al robot qué lo delató.
+      if (apartado) return json({ ok: true, evento: evento?.slug }, 200);
+    }
+    const cuerpo = cuerpoClases({ email, nombre, temas }, groupId);
 
     let usuarioId: string | undefined;
     if (persona && db) usuarioId = (await db`select id from usuarios where clerk_user_id = ${persona.clerkUserId}`)[0]?.id as string | undefined;
@@ -67,7 +77,7 @@ export const POST: APIRoute = async (ctx) => {
     }
     const listo = async () => {
       // Desde el inicio solo se pide el correo, y la casilla que se muestra es otra.
-      await registrarAutorizacion(email, persona ? 'inscripcionCuenta' : body.soloCorreo === true ? 'clasesCorreo' : 'clases');
+      await registrarAutorizacion(email, casilla);
       return json({ ok: true, evento: evento?.slug }, 200);
     };
 
@@ -77,25 +87,8 @@ export const POST: APIRoute = async (ctx) => {
       return guardado ? listo() : json({ ok: false, error: 'Servicio no disponible. Intenta más tarde.' }, 500);
     }
 
-    const enviar = (c: Record<string, unknown>) =>
-      fetchMailerLite(ML_SUSCRIPTORES, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(c),
-      });
-
-    let res = await enviar(cuerpo).catch(() => undefined);
-    // Si un campo aún no existe, registra el correo igual y sin los campos.
-    if (res?.status === 422 && cuerpo.fields) {
-      const { fields: _omitido, ...sinCampos } = cuerpo;
-      res = await enviar(sinCampos).catch(() => undefined);
-    }
-    if (res?.ok || res?.status === 409) {
-      await registro.enviado();
-    } else {
-      console.error(`[lista-espera-clases] Error MailerLite ${res?.status ?? 'sin respuesta'}`);
-      if (!guardado) return json({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }, 502);
-    }
+    if (await enviarAClases(apiKey, cuerpo)) await registro.enviado();
+    else if (!guardado) return json({ ok: false, error: 'No pudimos registrar tu correo. Intenta de nuevo.' }, 502);
     return listo();
   } catch (error: unknown) {
     console.error('[lista-espera-clases] Error inesperado en el servidor:', error);

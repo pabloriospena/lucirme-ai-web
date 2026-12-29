@@ -10,6 +10,8 @@ import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { esAdmin } from "../../lib/portal.ts";
 import { casosRecientes, diaSesion, listarSesiones, marcaDe, type Sesion } from "../../lib/sesiones.ts";
 import { resumenInscripciones } from "../../lib/inscripciones.ts";
+import { listarSospechosos } from "../../lib/sospechosos.ts";
+import { MOTIVOS } from "../../lib/robots.ts";
 import type { Db } from "../../lib/cuenta-datos.ts";
 import { TEMAS } from "../../data/temas.ts";
 
@@ -22,6 +24,7 @@ const q = Astro.url.searchParams;
 const lista: Sesion[] = await listarSesiones(sql(), false).catch(() => []);
 const casos = await casosRecientes(sql()).catch(() => []);
 const inscripciones = await resumenInscripciones(sql() as unknown as Db).catch((e) => (console.warn("[inscripciones] No se pudo leer el resumen", e), undefined));
+const sospechosos = await listarSospechosos(sql() as unknown as Db).catch((e) => (console.warn("[clases] No se pudo leer lo marcado", e), undefined));
 const editar = q.get("editar") ?? q.get("guardada") ?? "";
 const [fila] = editar
   ? await sql()`
@@ -139,6 +142,32 @@ const secundario = "inline-flex min-h-11 items-center justify-center whitespace-
           <p class="text-sm text-v2-cuerpo">Envíos a MailerLite pendientes: {inscripciones.sinEnviar}. Están guardados y se reintentan con el siguiente formulario que entre.</p>
         )}
       </section>
+
+      {sospechosos && (
+        <section id="robots" class={tarjeta} aria-labelledby="t-robots">
+          <h2 id="t-robots" class="scroll-mt-24 text-[22px] font-bold">Marcados como robot{sospechosos.total > 0 ? `: ${sospechosos.total}` : ""}</h2>
+          <p class="text-sm text-v2-cuerpo">No entran a la lista de la clase ni reciben correos. Si reconoces a una persona, inscríbela.</p>
+          {q.get("recuperada") === "si" && <p role="status" class="text-sm font-semibold text-v2-accion">Inscrita.</p>}
+          {q.get("recuperada") === "no" && <p role="alert" class="text-sm text-v2-error">No se pudo inscribir. Intenta otra vez.</p>}
+          {sospechosos.filas.length === 0 ? <p class="text-v2-cuerpo">No hay ninguno.</p> : (
+            <ul class="ph-no-capture flex flex-col">
+              {sospechosos.filas.map((f) => (
+                <li class="flex flex-wrap items-center justify-between gap-3 border-t-[0.8px] border-v2-borde py-3">
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <span class="break-all font-semibold">{f.email}</span>
+                    {f.nombre && <span class="break-all text-sm">{f.nombre}</span>}
+                    <span class="text-sm text-v2-suave">{f.cuando}, {f.titulo ?? "lista de espera"}. {f.motivos.map((m) => MOTIVOS[m] ?? m).join(", ")}.</span>
+                  </div>
+                  <form method="post" action="/api/sesiones/recuperar">
+                    <input type="hidden" name="id" value={f.id} />
+                    <button type="submit" class={`${secundario} cursor-pointer`}>Es una persona, inscribir</button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section class={tarjeta} aria-labelledby="t-casos">
         <h2 id="t-casos" class="text-[22px] font-bold">Casos que llegaron</h2>

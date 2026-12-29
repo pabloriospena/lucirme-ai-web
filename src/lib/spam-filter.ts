@@ -34,7 +34,7 @@ function esSinSentido(texto: string): boolean {
 }
 
 // Correos con puntos entre pedazos de 1 a 3 letras: "z.ed.ec.oxe2.8.0@..."
-function esCorreoRevuelto(email: string): boolean {
+export function esCorreoRevuelto(email: string): boolean {
   const local = email.split('@')[0] || '';
   const partes = local.split('.');
   if (partes.length < 4) return false;

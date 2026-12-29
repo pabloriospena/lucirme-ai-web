@@ -147,5 +147,9 @@ export const borrarDatosDeCuenta = async (db: Db, clerkUserId: string, correos: 
   if (await hayFunnel(db)) {
     await db`delete from contactos where email = any(${lista}) or usuario_id in (select id from usuarios where clerk_user_id = ${clerkUserId})`;
   }
+  // Y lo que hubiera quedado apartado como robot con esos correos (db/045).
+  if ((await db`select to_regclass('inscripciones_sospechosas') is not null as hay`)[0]?.hay === true) {
+    await db`delete from inscripciones_sospechosas where email = any(${lista})`;
+  }
   await db`delete from usuarios where clerk_user_id = ${clerkUserId}`;
 };

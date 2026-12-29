@@ -13,6 +13,7 @@ import ComentarioAprender from "../components/v2/ComentarioAprender.astro";
 import { comentariosVisibles } from "../lib/comentarios";
 import { POSES } from "../data/personaje.ts";
 import InscripcionEvento from "../components/v2/InscripcionEvento.astro";
+import CampoTrampa from "../components/v2/CampoTrampa.astro";
 import { leerSesion } from "../lib/cuenta-v2.ts";
 import { personaDe } from "../lib/cuenta-peticion.ts";
 import { hayBaseDeDatos, sql } from "../lib/db.ts";
@@ -121,6 +122,7 @@ const campo =
             <label for="clases-propuesta" class="text-sm font-semibold text-v2-texto">Qué quieres que resolvamos, si quieres contarlo</label>
             <input id="clases-propuesta" name="propuesta" type="text" maxlength={MAX_PROPUESTA} class={campo} />
           </div>
+          <CampoTrampa />
           <CasillaAutorizacion id="clases-autorizo" clave="clases" />
           <button
             type="submit"
@@ -222,7 +224,7 @@ const campo =
         fetch("/api/lista-espera-clases", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: valor, nombre: nombre ? nombre.value.trim() : "", temas: temas, propuesta: propuesta.value.trim(), evento: form.getAttribute("data-clase") || "", autorizo: true }),
+          body: JSON.stringify({ email: valor, nombre: nombre ? nombre.value.trim() : "", temas: temas, propuesta: propuesta.value.trim(), evento: form.getAttribute("data-clase") || "", autorizo: true, confirma: form.querySelector('input[name="confirma"]').value, ms: Math.round(performance.now()) }),
         })
           .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
           .then(function (d) {

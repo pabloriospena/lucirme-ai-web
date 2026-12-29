@@ -109,7 +109,7 @@ export const fetchMailerLite = async (url: string, init: RequestInit): Promise<R
   return fetch(url, init);
 };
 
-const marcarEnviado = (db: Db, id: string) =>
+export const marcarEnviado = (db: Db, id: string) =>
   db`update eventos_funnel set mailerlite_at = now(), mailerlite_pendiente = null where id = ${id}`;
 
 /** Vuelve a mandar lo que quedó sin llegar a MailerLite. Pocos por vez, para no demorar a quien está enviando. */
