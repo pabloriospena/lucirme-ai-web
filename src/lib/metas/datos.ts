@@ -241,7 +241,8 @@ export const quitarAvance = async (db: Db, usuarioId: string, c: any, hoy: strin
 
 /** Lo que se creó sin cuenta pasa a la cuenta, una sola vez y dentro de lo que permite el plan. */
 export const importar = async (db: Db, usuarioId: string, c: any, hoy: string): Promise<Hecho> => {
-  const [{ n }] = await db`select count(*)::int as n from metas_items where usuario_id = ${usuarioId}`;
+  // Lo armado sin pagar no cuenta, para no perder lo que ya estaba guardado en el navegador.
+  const [{ n }] = await db`select count(*)::int as n from metas_items where usuario_id = ${usuarioId} and not (datos ? 'borrador')`;
   if (n) return bien();
   if (c.nombre && !(await nombreDe(db, usuarioId))) await guardarNombre(db, usuarioId, c.nombre);
   let avances = 0;
