@@ -24,7 +24,7 @@ export interface Movimiento {
   categoria: string;
   detalle: string;
   medio: Medio;
-  origen: "banco" | "mano";
+  origen: "banco" | "mano" | "tabla";
   /** El detalle no identifica a nadie, así que una corrección no se le aplica a los demás. */
   generico?: boolean;
 }
@@ -119,6 +119,7 @@ export type Accion =
   | { accion: "borrar"; id: string }
   | { accion: "tope"; categoria: string; monto: number }
   | { accion: "obligacion"; id?: string; nombre: string; monto: number; dia: number; categoria: string; mes: string }
+  | { accion: "obligaciones"; filas: { nombre: string; monto: number; dia: number; categoria: string }[]; mes: string }
   | { accion: "quitarObligacion"; id: string }
   | { accion: "pagada"; id: string; mes: string; mov?: string }
   | { accion: "noPagada"; id: string; mes: string }
@@ -141,7 +142,7 @@ export const validar = (n: any): Nuevo | undefined => {
     sentido,
     detalle: limpiarDetalle(n?.detalle),
     medio: medios.includes(n?.medio) ? n.medio : "",
-    origen: n?.origen === "banco" ? "banco" : "mano",
+    origen: n?.origen === "banco" || n?.origen === "tabla" ? n.origen : "mano",
     categoria: typeof n?.categoria === "string" ? n.categoria : undefined,
     ...(n?.generico ? { generico: true } : {}),
   };
@@ -188,7 +189,7 @@ const conciliar = (estado: Estado, nuevos: Movimiento[]): Estado => {
     for (const [mes, p] of Object.entries(pagos)) {
       if (!p.creado) continue;
       const anotado = movimientos.find((m) => m.id === p.mov);
-      const banco = anotado && nuevos.find((m) => m.origen === "banco" && !usados.has(m.id) && m.fecha.slice(0, 7) === mes &&
+      const banco = anotado && nuevos.find((m) => m.origen !== "mano" && !usados.has(m.id) && m.fecha.slice(0, 7) === mes &&
         puedePagar(m) && (m.monto === anotado.monto || (seNombran(o, m) && cerca(m.monto, anotado.monto))));
       if (!banco) continue;
       usados.add(banco.id);
@@ -207,11 +208,22 @@ export const operar = (estado: Estado, a: Accion, hoy = hoyColombia()): Hecho =>
     const vistas = new Set(estado.movimientos.filter((m) => m.origen === "banco").map(huella));
     const nuevos: Movimiento[] = [];
     let repetidos = 0;
+    // Una tabla no trae la hora y nombra distinto, así que se compara por fecha, valor y sentido, contando cuántos hay.
+    const clave = (m: Pick<Movimiento, "fecha" | "monto" | "sentido">) => `${m.fecha}|${m.monto}|${m.sentido}`;
+    const contar = (lista: Movimiento[]) => lista.reduce((c, m) => c.set(clave(m), (c.get(clave(m)) ?? 0) + 1), new Map<string, number>());
+    const todos = contar(estado.movimientos);
+    const deTabla = contar(estado.movimientos.filter((m) => m.origen === "tabla"));
+    const gastar = (c: Map<string, number>, k: string) => {
+      if (!c.get(k)) return false;
+      c.set(k, c.get(k)! - 1);
+      return true;
+    };
     for (const crudo of a.nuevos) {
       const n = validar(crudo);
       if (!n || estado.movimientos.length + nuevos.length >= MAX_MOVIMIENTOS) continue;
+      if (n.origen === "tabla" && gastar(todos, clave(n))) { repetidos++; continue; }
       if (n.origen === "banco") {
-        if (vistas.has(huella(n))) { repetidos++; continue; }
+        if (vistas.has(huella(n)) || gastar(deTabla, clave(n))) { repetidos++; continue; }
         vistas.add(huella(n));
       }
       const categoria = categorizar(n, estado.reglas);
@@ -251,6 +263,18 @@ export const operar = (estado: Estado, a: Accion, hoy = hoyColombia()): Hecho =>
     const actual = hoy.slice(0, 7);
     const desde = esMes(a.mes) && a.mes < actual ? a.mes : actual;
     return { ...sin, estado: { ...estado, obligaciones: [...estado.obligaciones, { id: nuevoId(), ...datos, desde, pagos: {} }] } };
+  }
+  if (a.accion === "obligaciones") {
+    // La que ya está con el mismo nombre se actualiza en lugar de repetirse.
+    let actual = estado, agregados = 0, repetidos = 0;
+    for (const f of a.filas) {
+      const ya = actual.obligaciones.find((o) => sinTildes(o.nombre) === sinTildes(String(f.nombre)).trim());
+      const siguiente = operar(actual, { accion: "obligacion", ...f, id: ya?.id, mes: a.mes }, hoy).estado;
+      if (siguiente === actual) continue;
+      if (ya) repetidos++; else agregados++;
+      actual = siguiente;
+    }
+    return { estado: actual, agregados, repetidos };
   }
   if (a.accion === "quitarObligacion") return { ...sin, estado: { ...estado, obligaciones: estado.obligaciones.filter((o) => o.id !== a.id) } };
   if (a.accion === "pagada" || a.accion === "noPagada") {
@@ -369,6 +393,46 @@ export const obligacionesDe = (e: Estado, mes: string, hoy: string) => {
     faltaGasto: porPagar.filter((f) => f.obligacion.categoria !== "Pago de tarjeta").reduce((t, f) => t + f.obligacion.monto, 0),
     total: falta + filas.reduce((t, f) => t + (f.pago?.monto ?? 0), 0),
   };
+};
+
+export interface Cambio { nombre: string; antes: number; ahora: number }
+
+/**
+ * Qué cambió de precio frente al mes anterior: lo que se paga una sola vez en cada mes (arriendo, servicios,
+ * suscripciones) y el total de cada categoría. Del mes en curso se compara hasta el mismo día.
+ */
+export const cambiosDePrecio = (e: Estado, mes: string, hoy: string) => {
+  const anterior = moverMes(mes, -1);
+  const meses = [anterior, mes];
+  const porId = new Map(e.movimientos.map((m) => [m.id, m]));
+  const usados = ligados(e.obligaciones);
+  const pares: Cambio[] = [];
+  for (const o of e.obligaciones) {
+    const [a, b] = meses.map((x) => porId.get(o.pagos[x]?.mov ?? ""));
+    if (a && b) pares.push({ nombre: o.nombre, antes: a.monto, ahora: b.monto });
+  }
+  const grupos = new Map<string, Movimiento[]>();
+  for (const m of e.movimientos) {
+    if (usados.has(m.id) || tipoDe(m) !== "gasto" || m.generico || !meses.includes(m.fecha.slice(0, 7))) continue;
+    if (m.origen === "mano" && m.detalle === m.categoria) continue;
+    grupos.set(claveDe(m), [...(grupos.get(claveDe(m)) ?? []), m]);
+  }
+  for (const g of grupos.values()) {
+    const [a, b] = meses.map((x) => g.filter((m) => m.fecha.slice(0, 7) === x));
+    if (a.length === 1 && b.length === 1) pares.push({ nombre: b[0].detalle, antes: a[0].monto, ahora: b[0].monto });
+  }
+  const cambios = pares.filter((p) => Math.abs(p.ahora - p.antes) >= p.antes * 0.01)
+    .sort((a, b) => Math.abs(b.ahora - b.antes) - Math.abs(a.ahora - a.antes));
+
+  const corte = mes === hoy.slice(0, 7) ? Number(hoy.slice(8, 10)) : 31;
+  const hasta = (x: string) => new Map(resumenMes(e.movimientos.filter((m) => Number(m.fecha.slice(8, 10)) <= corte), x).porCategoria);
+  const [antes, ahora] = meses.map(hasta);
+  const categorias = [...new Set([...antes.keys(), ...ahora.keys()])]
+    .map((nombre) => ({ nombre, antes: antes.get(nombre) ?? 0, ahora: ahora.get(nombre) ?? 0 }))
+    .filter((c) => c.antes && c.ahora !== c.antes)
+    .sort((a, b) => Math.abs(b.ahora - b.antes) - Math.abs(a.ahora - a.antes))
+    .slice(0, 4);
+  return { anterior, cambios, iguales: pares.length - cambios.length, categorias, parcial: corte < 31, hayAnterior: antes.size > 0 };
 };
 
 export const semana = (movimientos: Movimiento[], hoy: string) => {

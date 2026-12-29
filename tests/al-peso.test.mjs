@@ -3,8 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { leerAlertas, leerValor } from "../src/lib/alpeso/alertas.ts";
 import { ejemplo } from "../src/lib/alpeso/ejemplo.ts";
-import { aCsv, estadoVacio, limpiarDetalle, obligacionesDe, operar, pagosFijos, resumenMes, semana, tipoDe } from "../src/lib/alpeso/movimientos.ts";
-import { leerMonto, vistaMovimientos, vistaObligaciones } from "../src/lib/alpeso/vista.ts";
+import { archivoCalendario, enlaceGoogle, repeticion, siguienteVence } from "../src/lib/alpeso/calendario.ts";
+import { leerTabla, movimientosDeTabla, obligacionesDeTabla } from "../src/lib/alpeso/tabla.ts";
+import { aCsv, cambiosDePrecio, estadoVacio, limpiarDetalle, obligacionesDe, operar, pagosFijos, resumenMes, semana, tipoDe } from "../src/lib/alpeso/movimientos.ts";
+import { leerMonto, vistaCambios, vistaMovimientos, vistaObligaciones } from "../src/lib/alpeso/vista.ts";
 
 // La forma de cada frase es la del banco. Nombres, valores y números son inventados.
 const ALERTAS = `
@@ -174,4 +176,77 @@ test("el ejemplo trae obligaciones pagadas y por pagar", () => {
   assert.equal(estados["Claro internet"], "pendiente");
   assert.ok(falta > 0);
   assert.ok(!vistaObligaciones(e, "2026-12", "2026-12-12", false).includes("<form"));
+});
+
+
+test("reconoce las columnas de una tabla pegada de Excel", () => {
+  const t = leerTabla("Fecha\tDescripción\tValor\tSaldo\n01/12/2026\tArriendo\t-1.350.000\t900.000\n03/12/2026\tNómina\t4.200.000\t5.100.000\n5 dic\tCompra 123456789012\t-45.000\t1", HOY);
+  assert.deepEqual(t.columnas, { fecha: 0, detalle: 1, valor: 2 });
+  assert.equal(t.como, "movimientos");
+  const { movimientos, omitidas } = movimientosDeTabla(t, HOY);
+  assert.equal(omitidas, 0);
+  assert.deepEqual(movimientos.map((m) => [m.fecha, m.monto, m.sentido, m.detalle]), [
+    ["2026-12-01", 1350000, "sale", "Arriendo"],
+    ["2026-12-03", 4200000, "entra", "Nómina"],
+    ["2026-12-05", 45000, "sale", "Compra"],
+  ]);
+});
+
+test("lee la tabla que entrega Gemini y los extractos con débito y crédito", () => {
+  const g = leerTabla("| Fecha | Detalle | Valor | Tipo |\n|---|---|---|---|\n| **12/12/2026** | Netflix | $ 44.900 | Gasto |\n| 15 de diciembre | Transferencia recibida | 100000 | ingreso |", HOY);
+  assert.deepEqual(movimientosDeTabla(g, HOY).movimientos.map((m) => [m.fecha, m.monto, m.sentido]), [["2026-12-12", 44900, "sale"], ["2026-12-15", 100000, "entra"]]);
+  const e = leerTabla("Fecha;Concepto;Débito;Crédito\n2026-12-01;Retiro cajero;200.000,00;\n2026-12-02;Consignación;;500.000,00", HOY);
+  assert.deepEqual(movimientosDeTabla(e, HOY).movimientos.map((m) => [m.monto, m.sentido]), [[200000, "sale"], [500000, "entra"]]);
+});
+
+test("una lista de pagos sin fecha se guarda como obligaciones", () => {
+  const t = leerTabla("Arriendo\t1350000\t5\nEPM\t210000\t18\nTotal\t1560000\t", HOY);
+  assert.equal(t.como, "obligaciones");
+  const l = obligacionesDeTabla(t, HOY);
+  assert.deepEqual(l.obligaciones.map((o) => [o.nombre, o.monto, o.dia]), [["Arriendo", 1350000, 5], ["EPM", 210000, 18]]);
+  const h = operar(estadoVacio(), { accion: "obligaciones", filas: l.obligaciones, mes: "2026-12" }, HOY);
+  assert.equal(h.agregados, 2);
+  const otra = operar(h.estado, { accion: "obligaciones", filas: [{ nombre: "arriendo", monto: 1400000, dia: 5, categoria: "Vivienda" }], mes: "2026-12" }, HOY);
+  assert.deepEqual([otra.agregados, otra.repetidos, otra.estado.obligaciones.length], [0, 1, 2]);
+  assert.equal(leerTabla("hola", HOY), undefined);
+});
+
+test("pegar la misma tabla dos veces, o la alerta después, no duplica", () => {
+  const t = leerTabla("Fecha,Detalle,Valor\n2026-12-22,Claude,\"69,880\"\n2026-12-22,Claude,\"69,880\"", HOY);
+  const nuevos = movimientosDeTabla(t, HOY).movimientos;
+  const uno = operar(estadoVacio(), { accion: "agregar", nuevos }, HOY);
+  assert.equal(uno.agregados, 2);
+  const dos = operar(uno.estado, { accion: "agregar", nuevos }, HOY);
+  assert.deepEqual([dos.agregados, dos.repetidos], [0, 2]);
+  const alerta = leerAlertas("Compraste COP69.880,00 en ANTHROPIC* CLAUDE SU, el 22/12/2026 a las 08:00. Esta compra esta asociada a T.Cred *2222.").movimientos;
+  assert.equal(operar(uno.estado, { accion: "agregar", nuevos: alerta }, HOY).agregados, 0);
+});
+
+test("recordatorios de calendario para las obligaciones", () => {
+  const e = operar(estadoVacio(), { accion: "obligacion", nombre: "Arriendo, apto", monto: 1350000, dia: 31, categoria: "Vivienda", mes: "2026-12" }, HOY).estado;
+  const o = e.obligaciones[0];
+  assert.equal(siguienteVence(o, HOY), "2026-12-31");
+  assert.equal(siguienteVence({ ...o, dia: 5 }, HOY), "2027-01-05");
+  assert.equal(repeticion(5), "FREQ=MONTHLY;BYMONTHDAY=5");
+  assert.equal(repeticion(30), "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1");
+  const url = new URL(enlaceGoogle(o, HOY));
+  assert.equal(url.searchParams.get("dates"), "20261231/20270101");
+  assert.equal(url.searchParams.get("recur"), "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1");
+  const ics = archivoCalendario(e.obligaciones, HOY);
+  assert.match(ics, /BEGIN:VEVENT[\s\S]*DTSTART;VALUE=DATE:20261231[\s\S]*SUMMARY:Pagar Arriendo\\, apto \$ 1\.350\.000[\s\S]*BEGIN:VALARM/);
+  assert.ok(ics.split("\r\n").every((l) => l.length <= 62));
+});
+
+test("cambios de precio frente al mes anterior", () => {
+  const gasto = (fecha, detalle, monto) => ({ fecha, hora: "", monto, sentido: "sale", detalle, medio: "", origen: "banco" });
+  const e = operar(estadoVacio(), { accion: "agregar", nuevos: [
+    gasto("2026-11-08", "NETFLIX", 38900), gasto("2026-12-08", "NETFLIX", 44900),
+    gasto("2026-11-02", "GIMNASIO", 89000), gasto("2026-12-02", "GIMNASIO", 89000),
+    gasto("2026-11-03", "TIENDA", 10000), gasto("2026-11-09", "TIENDA", 12000), gasto("2026-12-04", "TIENDA", 30000),
+  ] }, HOY).estado;
+  const c = cambiosDePrecio(e, "2026-12", HOY);
+  assert.deepEqual(c.cambios, [{ nombre: "NETFLIX", antes: 38900, ahora: 44900 }]);
+  assert.equal(c.iguales, 1);
+  assert.match(vistaCambios(e, "2026-12", HOY), /NETFLIX[\s\S]*Subió \$ 6\.000[\s\S]*De \$ 38\.900 a \$ 44\.900/);
+  assert.match(vistaCambios(estadoVacio(), "2026-12", HOY), /Cuando tengas dos meses/);
 });
