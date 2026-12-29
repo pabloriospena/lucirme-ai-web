@@ -30,7 +30,6 @@ const PREVIA = raiz.dataset.previa === "1";
 
 let S: Estado = estadoVacio();
 let autorizado = false;
-let autorizo = false;
 /** Lo aceptado antes de pagar, distinto para el plan propio y el regalo. */
 let aceptaPago = false;
 let aceptaRegalo = false;
@@ -390,7 +389,7 @@ function resumen() {
         abierto ? ajustes(d, n, cambiar, false) : null,
         link(abierto ? "Cerrar" : "Ajustar", () => { if (abierto) abiertos.delete(d.tipo); else abiertos.add(d.tipo); pintar(); }));
     }),
-    MODO === "cuenta" && !autorizado ? casilla() : null,
+    MODO === "cuenta" && !autorizado ? aviso() : null,
     h("div", { style: "margin-top:20px" }, btn("Guardar", crear, "main")),
   ];
 }
@@ -418,10 +417,8 @@ function elegirRecordatorio(dias: number[], hora: string, cambiar: (dias: number
   ];
 }
 
-const casilla = () => h("label", { class: "consent" },
-  h("input", { type: "checkbox", checked: autorizo, onchange: (e: Event) => { autorizo = (e.target as HTMLInputElement).checked; } }),
-  h("span", null, raiz.dataset.autorizacion!, " ", enlace("Política de privacidad", "/privacidad", "", true), "."));
-const faltaCasilla = () => MODO === "cuenta" && !autorizado && !autorizo;
+// Sin casilla desde el 29 dic 2026 (pedido por Pablo). La línea va encima del botón y tocarlo es aceptar.
+const aviso = () => h("p", { class: "legal" }, raiz.dataset.autorizacion!, " ", enlace("Política de privacidad", "/privacidad", "", true), ".");
 
 let creando = false;
 async function crear() {
@@ -435,7 +432,6 @@ async function crearBorradores() {
   if (!U.borradores.every(listo)) {
     return toast(U.borradores.some((b) => !b.titulo.trim()) ? "Ponle nombre a lo que escribes tú." : "Escribe un número mayor que cero.");
   }
-  if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
   if (!caben(U.borradores.map((b) => b.tipo))) return ir("planes", { porque: "meta", esRegalo: false });
   // Para guardar hace falta la cuenta. Lo armado espera en el navegador mientras se crea.
   if (MODO === "local") {
@@ -448,7 +444,7 @@ async function crearBorradores() {
   const antes = new Set(S.items.map((i) => i.id));
   for (const d of [...U.borradores]) {
     const item = conAviso(d);
-    const r = await hacer({ accion: "crear", item, autorizo });
+    const r = await hacer({ accion: "crear", item, autorizo: true });
     if (!r) break;
     U.borradores = U.borradores.filter((x) => x !== d);
     E = E.filter((x) => x !== d.tipo);
@@ -492,7 +488,6 @@ const guardarlo = (p: Pendiente) => `guardar${p.items.length > 1 ? "los" : tipoD
 function pantallaCuenta() {
   const p = leerPendiente()!;
   const seguir = (crearCuenta: boolean) => {
-    if (!autorizo) return toast("Marca la casilla para guardar en tu cuenta.");
     guardarPendiente({ ...p, autorizo: true, ms: Date.now() });
     // En la vista previa no se puede iniciar sesión, así que la cuenta se salta.
     if (PREVIA) return simularCuenta(p);
@@ -503,8 +498,8 @@ function pantallaCuenta() {
     h("h1", null, `Crea tu cuenta para ${guardarlo(p)}`),
     h("p", null, dentroDeApp(navigator.userAgent) ? "Es gratis, con un código que llega a tu correo." : "Es gratis, con Google o con un código que llega a tu correo."),
     tarjetasPendientes(p),
-    casilla(),
-    h("div", { class: "stack", style: "margin-top:20px" },
+    aviso(),
+    h("div", { class: "stack", style: "margin-top:10px" },
       btn("Crear mi cuenta", () => seguir(true), "main"),
       link("Ya tengo cuenta", () => seguir(false)),
       link("Empezar de nuevo", descartarPendiente)),
@@ -527,14 +522,13 @@ let pasando = false;
 /** Ya con cuenta, guarda lo armado antes. Lo que no quepa se queda esperando. */
 async function pasarPendiente(p: Pendiente) {
   if (pasando) return;
-  if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
   pasando = true;
   pintar();
   const ids: string[] = [];
   try {
     const local = leerLocal();
     if (local.items.length && !S.items.some((i) => i.mia)) {
-      if (!(await hacer({ accion: "importar", items: local.items, nombre: local.nombre, autorizo }))) return;
+      if (!(await hacer({ accion: "importar", items: local.items, nombre: local.nombre, autorizo: true }))) return;
       try { localStorage.removeItem(CLAVE); } catch {}
     }
     // El nombre escrito solo se cambia si algo de lo armado entra en la cuenta.
@@ -542,7 +536,7 @@ async function pasarPendiente(p: Pendiente) {
     let quedan = p.items;
     for (const item of p.items) {
       if (!caben([item.tipo])) continue;
-      const r = await hacer({ accion: "crear", item, autorizo });
+      const r = await hacer({ accion: "crear", item, autorizo: true });
       if (!r) break;
       if (r.id) ids.push(r.id);
       quedan = quedan.filter((x) => x !== item);
@@ -564,7 +558,7 @@ function pantallaGuardar() {
     h("h1", null, "Guarda lo que creaste"),
     tarjetasPendientes(p),
     sinCupo ? h("div", { class: "aviso" }, "Gratis es una meta y un propósito. Con un plan sumas más.")
-      : !autorizado ? casilla() : null,
+      : !autorizado ? aviso() : null,
     h("div", { class: "stack", style: "margin-top:20px" },
       sinCupo ? btn("Ver planes", () => ir("planes", { porque: "meta", esRegalo: false }), "main") : btn("Guardar en mi cuenta", () => pasarPendiente(p), "main"),
       S.items.length ? link("Ir a mis metas", () => ir("inicio")) : null,
@@ -686,14 +680,13 @@ async function guardarDeFoto() {
   if (!elegidos.length) return toast("Marca al menos uno.");
   if (elegidos.some((x) => !x.titulo.trim() || (tipoDe(x.tipo).clase === "meta" && !(x.meta > 0)))) return toast("Completa el nombre y el número de lo marcado.");
   if (!cabenFoto(F)) return toast("Desmarca algunos o mira los planes.");
-  if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
   const nombre = U.nombre.trim();
   if (nombre && nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre }))) return;
   const antes = new Set(S.items.map((i) => i.id));
   let guardados = 0;
   for (const x of elegidos) {
     const item: DatosItem = { tipo: x.tipo, titulo: x.titulo.trim(), meta: x.meta, porSemana: x.porSemana, dias: diasPropuestos(x.porSemana), hora: "070000" };
-    const r = await hacer(MODO === "cuenta" ? { accion: "crear", item, autorizo } : { accion: "crear", item, id: azar() });
+    const r = await hacer(MODO === "cuenta" ? { accion: "crear", item, autorizo: true } : { accion: "crear", item, id: azar() });
     if (!r) break;
     F = F.filter((y) => y !== x);
     guardados++;
@@ -740,7 +733,7 @@ function pantallaRevisar() {
         ]);
     }),
     campoTexto("nombre", "¿Cómo te llamas? Saldrá en tus diplomas", { maxlength: "30", autocomplete: "given-name", value: U.nombre, oninput: (e: Event) => { U.nombre = (e.target as HTMLInputElement).value; } }),
-    MODO === "cuenta" && !autorizado ? casilla() : null,
+    MODO === "cuenta" && !autorizado ? aviso() : null,
     h("div", { class: "stack", style: "margin-top:20px" },
       btn(marcados === 1 ? "Guardar 1" : `Guardar ${marcados}`, guardarFoto, "main"),
       link("Borrar lo leído y tomar otra foto", () => { F = []; guardarBorradorFoto(); ir("foto"); })),
@@ -1443,8 +1436,7 @@ function pantallaCanjear() {
     if (!/^M27[A-Z0-9]{8}$/.test(limpio)) { nota.textContent = "Revisa el código. Empieza por M27 y tiene dos grupos de cuatro."; return; }
     const codigo = `M27 ${limpio.slice(3, 7)} ${limpio.slice(7)}`;
     if (MODO === "cuenta") {
-      if (faltaCasilla()) { nota.textContent = "Marca la casilla para activar tu código."; return; }
-      if (!(await hacer({ accion: "canjear", codigo, autorizo }))) return;
+      if (!(await hacer({ accion: "canjear", codigo, autorizo: true }))) return;
     } else {
       const r = S.regalos.find((x) => x.codigo === codigo);
       const plan = r?.plan ?? "personal";
@@ -1464,7 +1456,7 @@ function pantallaCanjear() {
       h("p", null, "Para activarlo necesitas tu cuenta. Es gratis."),
       btn("Entrar y activar", () => location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=canjear${U.codigo ? `&codigo=${encodeURIComponent(U.codigo)}` : ""}`)}`), "main"),
     ] : [
-      MODO === "cuenta" && !autorizado ? casilla() : null,
+      MODO === "cuenta" && !autorizado ? aviso() : null,
       h("div", { style: "margin-top:20px" }, btn("Activar", activar, "main")),
     ],
   ];
@@ -1472,8 +1464,7 @@ function pantallaCanjear() {
 
 // ---------- importar lo del navegador a la cuenta ----------
 async function pasarALaCuenta(local: Estado) {
-  if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
-  if (!(await hacer({ accion: "importar", items: local.items, nombre: local.nombre, autorizo }))) return;
+  if (!(await hacer({ accion: "importar", items: local.items, nombre: local.nombre, autorizo: true }))) return;
   try { localStorage.removeItem(CLAVE); } catch {}
   U.vista = "inicio";
   leerDireccion();
@@ -1485,7 +1476,7 @@ function pantallaImportar() {
     h("h1", null, "Guarda lo que ya creaste"),
     h("p", null, "Esto está en tu navegador. Pásalo a tu cuenta para no perderlo."),
     local.items.map((i) => tarjeta("tint", tinte(i), h("h3", null, i.titulo), h("p", { style: "margin:0" }, textoAvance(i, hoy())))),
-    casilla(),
+    autorizado ? null : aviso(),
     h("div", { class: "stack", style: "margin-top:20px" },
       btn("Guardar en mi cuenta", () => pasarALaCuenta(local), "main"),
       link("Ahora no", () => { U.vista = "inicio"; leerDireccion(); pintar(); })),
@@ -1663,7 +1654,6 @@ async function arrancar() {
       U.vista = "guardar";
       // Solo se guarda sin preguntar lo que se autorizó hace menos de un día en este navegador.
       pasarYa = pendiente.autorizo && Date.now() - pendiente.ms < 86_400_000;
-      if (pasarYa) autorizo = true;
     }
   }
   if (vista === "importar") U.vista = "importar";

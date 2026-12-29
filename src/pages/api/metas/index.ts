@@ -93,7 +93,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   // Guardar en la cuenta pide la autorización de datos la primera vez.
   if (accion === "crear" || accion === "importar" || accion === "canjear") {
     if (!(await autorizado(s))) {
-      if (c.autorizo !== true) return json({ error: "Marca la casilla para guardar en tu cuenta." }, 400);
+      if (c.autorizo !== true) return json({ error: "Actualiza la página y vuelve a tocar Guardar." }, 400);
       if (!(await registrarAutorizacion(s.p.email, "metas"))) return json({ error: "No pudimos guardar. Intenta de nuevo." }, 500);
     }
   }
