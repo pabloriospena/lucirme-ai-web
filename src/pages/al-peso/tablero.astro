@@ -22,7 +22,8 @@ const hayBase = hayBaseDeDatos() && (await hayAlPeso(sql()).catch(() => false));
 const yo = persona && hayBase
   ? await usuarioId({ clerkUserId: persona.clerkUserId, email: persona.email }).catch(() => undefined)
   : undefined;
-const modo = yo ? "cuenta" : previa ? "local" : "muestra";
+// Sin sesión se anota en el navegador. El ejemplo solo queda para cuando hay sesión y no hay dónde guardar.
+const modo = yo ? "cuenta" : !persona || previa ? "local" : "muestra";
 
 // Al volver de Wompi llega ?id= con la transacción. El aviso de Wompi también activa el mes por su cuenta.
 const transaccion = Astro.url.searchParams.get("id");
@@ -57,7 +58,7 @@ const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-cente
 ---
 
 <LayoutV2 sesion={sesion} title="Tu tablero de gastos | Al Peso" description="Tus gastos e ingresos del mes en un solo tablero." noindex sinAvance sinChat>
-  <div id="al-peso" data-modo={modo} data-plan={plan ? "si" : "no"} class="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6 sm:px-8">
+  <div id="al-peso" data-modo={modo} data-plan={plan ? "si" : "no"} data-entrar={entrar} class="ph-no-capture mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6 sm:px-8">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <a href="/al-peso" class={enlace}>Al Peso</a>
@@ -81,6 +82,9 @@ const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-cente
     </div>
 
     <p data-aviso hidden role="status" class="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-[14px] border-[0.8px] border-v2-control bg-v2-superficie px-4 py-3 text-center text-sm font-semibold text-v2-texto shadow-lg"></p>
+
+    <div data-resumen></div>
+    <div data-sigue hidden></div>
 
     {modo !== "muestra" && (
       <form data-form="anotar" class={`${tarjeta} flex flex-col gap-3`} aria-labelledby="t-anotar" novalidate>
@@ -108,15 +112,17 @@ const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-cente
         {modo === "cuenta" && (
           <p class="text-[13px] leading-5 text-v2-suave">Al guardar autorizas a LuciRMe AI a guardar tus movimientos para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
         )}
+        {modo === "local" && (
+          <p class="text-[13px] leading-5 text-v2-suave">Sin cuenta, lo que anotes queda solo en este navegador. <a href={entrar} class="underline">Entra para guardarlo</a>.</p>
+        )}
       </form>
     )}
 
-    <div data-resumen class="grid gap-3 sm:grid-cols-3"></div>
     <button type="button" data-ver-ejemplo hidden class={`${secundario} self-start`}>Ver con un ejemplo</button>
 
     <section data-obligaciones class={`${tarjeta} flex flex-col gap-2`}></section>
     {modo === "cuenta" && (
-      <p class="-mt-2 text-[13px] leading-5 text-v2-suave">Al guardar una obligación autorizas a LuciRMe AI a guardarla para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
+      <p data-nota-obligaciones class="-mt-2 text-[13px] leading-5 text-v2-suave">Al guardar una obligación autorizas a LuciRMe AI a guardarla para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
     )}
 
     <div class="grid items-start gap-4 md:grid-cols-2">
@@ -141,7 +147,7 @@ const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-cente
                 <textarea name="texto" rows="4" class={`${campo} py-3`} placeholder="Compraste $ ... en ... el ... a las ..."></textarea>
               </label>
               <p class="text-sm text-v2-suave">Se guarda el valor, la fecha y a quién. Los números de cuenta y de tarjeta se descartan.</p>
-              <button class={`${primario} self-start`}>Leer alertas</button>
+              <button class={`${secundario} self-start`}>Leer alertas</button>
               <p data-leido role="status" class="text-sm font-semibold text-v2-texto"></p>
             </form>
             {reenvio && (
@@ -169,7 +175,7 @@ const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-cente
           <div class="flex flex-col items-start gap-2">
             <p class="text-base leading-6 text-v2-cuerpo">Con el mes de Al Peso {reenvio ? "pegas o reenvías" : "pegas"} las alertas de tu banco y sus movimientos quedan en tu tablero. Vale {PRECIO} y no se renueva solo.</p>
             {modo !== "cuenta"
-              ? <a href={entrar} class={primario}>Entrar para activarlo</a>
+              ? <a href={entrar} class={secundario}>Entrar para activarlo</a>
               : hayCobroServicio()
                 ? <a href="/api/al-peso/pagar" class={primario}>Pagar un mes, {PRECIO}</a>
                 : <p class="text-sm font-semibold text-v2-suave">En este momento no podemos cobrar. Intenta más tarde.</p>}
@@ -184,7 +190,7 @@ const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-cente
         <label class={rotulo}>Copia las filas de Excel, de Sheets, de tu extracto o de Gemini
           <textarea data-tabla-texto rows="4" class={`${campo} py-3`} placeholder="Fecha  Detalle  Valor"></textarea>
         </label>
-        <p class="text-sm text-v2-suave">Reconozco las columnas y tú las revisas antes de guardar. No pegues números de cuenta ni de tarjeta.</p>
+        <p class="text-sm text-v2-suave">Reconozco las columnas y tú las revisas antes de guardar.{!planHasta && " La primera tabla es gratis con tu cuenta."} No pegues números de cuenta ni de tarjeta.</p>
         <button type="button" data-tabla-revisar class={`${secundario} self-start`}>Revisar la tabla</button>
         <div data-tabla-vista></div>
         {modo === "cuenta" && (
@@ -212,7 +218,7 @@ const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-cente
       <p class="text-[13px] leading-5 text-v2-suave">Gemini lee tu correo con las condiciones de Google. Compara los valores con los de tu banco antes de guardarlos. En cuentas del trabajo, quien las administra puede tener esta conexión apagada.</p>
     </section>
 
-    <section class={`${tarjeta} flex flex-col gap-2`} aria-labelledby="t-movimientos">
+    <section data-movimientos class={`${tarjeta} flex flex-col gap-2`} aria-labelledby="t-movimientos">
       <h2 id="t-movimientos" class="text-lg font-bold text-v2-texto">Movimientos</h2>
       <div class="grid gap-2 sm:grid-cols-2">
         <input data-buscar type="search" placeholder="Buscar" aria-label="Buscar en los movimientos del mes" class={campo} />

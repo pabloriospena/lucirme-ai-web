@@ -67,17 +67,21 @@ export const POST: APIRoute = async ({ locals, request }) => {
       noLeidos = l.omitidas;
       accion = { accion: "obligaciones", filas: l.obligaciones, mes: String(c.mes) };
     } else {
-      // Traer movimientos en bloque es lo mismo que traerlos del banco.
-      if (!(await planDe(s.db, s.id))) return json({ error: "Guardar movimientos desde una tabla es parte del mes de pago." }, 402);
+      // Traer movimientos en bloque es parte del mes de pago. La primera tabla es gratis.
+      const gratis = !(await planDe(s.db, s.id));
+      if (gratis && (await leerEstado(s.db, s.id)).estado.tablaUsada) return json({ error: "Tu primera tabla ya la guardaste. Las siguientes son parte del mes de pago." }, 402);
       const l = movimientosDeTabla(tabla, hoy);
       noLeidos = l.omitidas;
-      accion = { accion: "agregar", nuevos: l.movimientos };
+      accion = { accion: "agregar", nuevos: l.movimientos, gratis };
     }
   } else if (c.accion === "anotar") {
     const nuevo = validar({ ...c.mov, origen: "mano" });
     if (!nuevo) return json({ error: "Revisa el valor y la fecha." }, 400);
     accion = { accion: "agregar", nuevos: [nuevo] };
-  } else if (c.accion === "categoria") accion = { accion: "categoria", id: String(c.id), categoria: String(c.categoria) };
+  } else if (c.accion === "editar") accion = { accion: "editar", id: String(c.id), monto: Number(c.monto), fecha: String(c.fecha), detalle: String(c.detalle ?? "") };
+  else if (c.accion === "restaurar") accion = { accion: "restaurar", mov: c.mov ?? {}, ligas: Array.isArray(c.ligas) ? c.ligas.slice(0, 24) : [] };
+  else if (c.accion === "importar") accion = { accion: "importar", estado: c.estado };
+  else if (c.accion === "categoria") accion = { accion: "categoria", id: String(c.id), categoria: String(c.categoria) };
   else if (c.accion === "borrar") accion = { accion: "borrar", id: String(c.id) };
   else if (c.accion === "tope") accion = { accion: "tope", categoria: String(c.categoria), monto: Number(c.monto) };
   else if (c.accion === "obligacion") accion = { accion: "obligacion", id: c.id ? String(c.id) : undefined, nombre: String(c.nombre ?? ""), monto: Number(c.monto), dia: Number(c.dia), categoria: String(c.categoria), mes: String(c.mes) };
@@ -89,7 +93,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     return json({ estado: (await leerEstado(s.db, s.id)).estado, agregados: 0, repetidos: 0, noLeidos: 0 });
   } else return json({ error: "datos-invalidos" }, 400);
 
-  const antes = ["agregar", "obligacion", "obligaciones"].includes(accion.accion) ? (await leerEstado(s.db, s.id)).estado : undefined;
+  const antes = ["agregar", "obligacion", "obligaciones", "importar"].includes(accion.accion) ? (await leerEstado(s.db, s.id)).estado : undefined;
   const primera = Boolean(antes) && !antes!.movimientos.length && !antes!.obligaciones.length;
   const hecho = await guardarAccion(s.db, s.id, accion);
   if (primera && (hecho.estado.movimientos.length || hecho.estado.obligaciones.length)) {
