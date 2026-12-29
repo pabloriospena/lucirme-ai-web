@@ -18,7 +18,11 @@ export interface PlanActivo {
   nombres: string[];
 }
 export interface Regalo { codigo: string; plan: ClavePlan }
-export interface Estado { nombre: string; items: Item[]; plan: PlanActivo | null; regalos: Regalo[] }
+export interface Estado {
+  nombre: string; items: Item[]; plan: PlanActivo | null; regalos: Regalo[];
+  /** Lo armado que ya está en la cuenta y todavía no se paga. */
+  borradores?: DatosItem[];
+}
 
 export const estadoVacio = (): Estado => ({ nombre: "", items: [], plan: null, regalos: [] });
 
