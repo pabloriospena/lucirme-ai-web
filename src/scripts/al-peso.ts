@@ -272,7 +272,8 @@ export const iniciar = (raiz: HTMLElement) => {
       const leida = leerTabla(texto, hoy)!;
       tabla = { texto, leida: { ...leida, como: "movimientos" }, donde: "gas" };
       pintar();
-      return pintarTabla();
+      pintarTabla();
+      return irA('[data-tabla-vista="gas"]');
     }
     pintarTabla();
     const obligaciones = estado().obligaciones;
@@ -284,6 +285,7 @@ export const iniciar = (raiz: HTMLElement) => {
     pintar();
     if (!revision.length) return avisar("No encontré valores. Di qué fue y cuánto.", true);
     if (todos.length > MAX_GASTOS) avisar(`Van los primeros ${MAX_GASTOS}. Para listas largas pega la tabla.`);
+    irA("[data-revision]");
   };
 
   const guardarGastos = async () => {
@@ -308,7 +310,8 @@ export const iniciar = (raiz: HTMLElement) => {
     } else revObl = leerObligaciones(texto).slice(0, 30);
     pintar();
     pintarTabla();
-    if (!tabla && !revObl.length) avisar("No encontré valores. Escribe qué pagas y cuánto.", true);
+    if (!tabla && !revObl.length) return avisar("No encontré valores. Escribe qué pagas y cuánto.", true);
+    irA(tabla ? '[data-tabla-vista="obl"]' : "[data-rev-obl]");
   };
 
   const guardarRevObligaciones = async () => {

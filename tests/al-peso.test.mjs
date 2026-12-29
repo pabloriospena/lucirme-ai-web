@@ -335,6 +335,15 @@ test("lee lo dictado, escrito o pegado sin inventar", () => {
   assert.ok(!esTabla("Almuerzo 18 mil, taxi 9 mil\nMercado 50 mil, gas 30 mil", hoy));
 });
 
+test("la e antes de i separa como la y", () => {
+  assert.deepEqual(leerObligaciones("Arriendo 1.200.000 el 5, energía 160 mil el 18 e internet 90 mil el 15").map((f) => [f.nombre, f.monto, f.dia]), [
+    ["Arriendo", 1_200_000, 5], ["Energía", 160_000, 18], ["Internet", 90_000, 15],
+  ]);
+  assert.deepEqual(leerObligaciones("Agua e higiene 50 mil").map((f) => [f.nombre, f.monto]), [["Agua e higiene", 50_000]]);
+  assert.deepEqual(leerGastos("almuerzo 18 mil e internet 90 mil", "2026-12-29").map((g) => [g.detalle, g.monto]), [["Almuerzo", 18_000], ["Internet", 90_000]]);
+  assert.deepEqual(leerGastos("20 mil en taxi e impuestos 30 mil", "2026-12-29").map((g) => g.detalle), ["Taxi", "Impuestos"]);
+});
+
 test("los cuatro tipos de obligación y lo que queda libre", () => {
   const hoy = "2026-12-20";
   let e = operar(estadoVacio(), { accion: "ingreso", monto: 4000000 }, hoy).estado;

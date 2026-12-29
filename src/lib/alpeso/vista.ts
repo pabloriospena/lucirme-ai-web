@@ -40,8 +40,9 @@ export const vistaResumen = (e: Estado, mes: string) => {
 const PRINCIPAL = "inline-flex min-h-[48px] cursor-pointer items-center justify-center self-start rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
 const TINTE = "rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4 sm:p-5 flex flex-col gap-2";
 
-const formIngreso = (actual = 0) => `<form data-form="ingreso" class="flex flex-col gap-2" novalidate>
-  <label class="${ROTULO}">Cuánto te entra al mes<input name="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="${actual ? pesos(actual) : ""}" class="${CAMPO}" /></label>
+// Con título arriba, el rótulo queda solo para lectores de pantalla y no se repite.
+const formIngreso = (actual = 0, conTitulo = false) => `<form data-form="ingreso" class="flex flex-col gap-2" novalidate>
+  <label class="${ROTULO}"><span${conTitulo ? ' class="sr-only"' : ""}>Cuánto te entra al mes</span><input name="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="${actual ? pesos(actual) : ""}" class="${CAMPO}" /></label>
   <button class="${PRINCIPAL}">Ver cuánto me queda</button>
 </form>`;
 
@@ -262,7 +263,7 @@ export const vistaResultado = (e: Estado, hoy: string, o: { editando?: boolean; 
   const r = libreDe(e, mes, hoy);
   const editable = o.editable !== false;
   const cuerpo = !r.entra || o.editando
-    ? `<div class="${TINTE}"><h2 class="${H2}">Cuánto te entra al mes</h2><p class="${SUAVE}">Con un solo número ves cuánto te queda libre.</p>${editable ? formIngreso(e.ingreso) : ""}</div>`
+    ? `<div class="${TINTE}"><h2 class="${H2}">Cuánto te entra al mes</h2><p class="${SUAVE}">Con un solo número ves cuánto te queda libre.</p>${editable ? formIngreso(e.ingreso, true) : ""}</div>`
     : `<div class="${TINTE}">
       <h2 class="${H2}">De ${pesos(r.entra)} ya tienen dueño ${pesos(r.obligado)}</h2>
       <p class="${SUAVE}">${r.entra >= r.obligado ? `Te quedan ${pesos(r.entra - r.obligado)} para vivir el mes, unos ${pesos(Math.floor((r.entra - r.obligado) / 30))} por día.` : `Te faltan ${pesos(r.obligado - r.entra)} para cubrirlas.`}</p>
