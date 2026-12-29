@@ -35,8 +35,17 @@ export const codigoDe = async (db: Db, usuarioId: string): Promise<string> => {
 };
 
 export const borrarTodo = async (db: Db, usuarioId: string) => {
-  // Se conserva que ya usó la tabla gratis.
-  await db`update al_peso set datos = case when datos->>'tablaUsada' = 'true' then '{"tablaUsada":true}'::jsonb else '{}'::jsonb end, confirmacion_gmail = null, version = version + 1, actualizado_at = now() where usuario_id = ${usuarioId}`;
+  // Se conserva que ya usó la tabla gratis y cuántos audios lleva hoy.
+  await db`update al_peso set datos = jsonb_strip_nulls(jsonb_build_object('tablaUsada', datos->'tablaUsada', 'voz', datos->'voz')), confirmacion_gmail = null, version = version + 1, actualizado_at = now() where usuario_id = ${usuarioId}`;
+};
+
+/** Suma un audio al día y devuelve cuántos van. Queda en la base para que el tope sea exacto. */
+export const contarVoz = async (db: Db, usuarioId: string, dia: string): Promise<number> => {
+  await db`insert into al_peso (usuario_id) values (${usuarioId}) on conflict (usuario_id) do nothing`;
+  const [f] = await db`update al_peso set datos = jsonb_set(datos, '{voz}', jsonb_build_object('dia', ${dia}::text, 'n',
+    case when datos->'voz'->>'dia' = ${dia}::text then (datos->'voz'->>'n')::int + 1 else 1 end)), version = version + 1
+    where usuario_id = ${usuarioId} returning (datos->'voz'->>'n')::int as n`;
+  return Number(f.n);
 };
 
 export interface Correo { para: string; de: string; asunto?: string; texto?: string; html?: string }

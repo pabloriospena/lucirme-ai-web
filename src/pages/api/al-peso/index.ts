@@ -4,7 +4,7 @@ import { enVistaPrevia } from "../../../data/en-venta.ts";
 import { leerAlertas } from "../../../lib/alpeso/alertas.ts";
 import { columnasValidas, leerTabla, movimientosDeTabla, obligacionesDeTabla } from "../../../lib/alpeso/tabla.ts";
 import { borrarTodo, codigoDe, guardarAccion, hayAlPeso, leerEstado } from "../../../lib/alpeso/datos.ts";
-import { hoyColombia, validar, type Accion } from "../../../lib/alpeso/movimientos.ts";
+import { hoyColombia, validar, type Accion, type DatosObligacion } from "../../../lib/alpeso/movimientos.ts";
 import { registrarAutorizacion } from "../../../lib/autorizaciones.ts";
 import { estadoCuenta, hayAutoservicio } from "../../../lib/autoservicio/resultados.ts";
 import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
@@ -29,6 +29,14 @@ const planDe = async (db: ReturnType<typeof sql>, id: string) =>
   enVistaPrevia() || Boolean((await hayAutoservicio(db)) && (await estadoCuenta(db, id, "alpeso")).planHasta);
 
 const dominio = () => (process.env.AL_PESO_CORREO || "").trim();
+
+const obligacion = (o: any): DatosObligacion => ({
+  nombre: String(o?.nombre ?? ""), monto: Number(o?.monto), dia: Number(o?.dia), categoria: String(o?.categoria),
+  cada: o?.cada === undefined ? undefined : Number(o.cada),
+  cambia: o?.cambia === undefined ? undefined : o.cambia === true,
+  cuotas: o?.cuotas === undefined ? undefined : Number(o.cuotas),
+  toca: o?.toca ? String(o.toca) : undefined,
+});
 
 export const GET: APIRoute = async ({ locals }) => {
   const s = await abrir(locals);
@@ -84,7 +92,14 @@ export const POST: APIRoute = async ({ locals, request }) => {
   else if (c.accion === "categoria") accion = { accion: "categoria", id: String(c.id), categoria: String(c.categoria) };
   else if (c.accion === "borrar") accion = { accion: "borrar", id: String(c.id) };
   else if (c.accion === "tope") accion = { accion: "tope", categoria: String(c.categoria), monto: Number(c.monto) };
-  else if (c.accion === "obligacion") accion = { accion: "obligacion", id: c.id ? String(c.id) : undefined, nombre: String(c.nombre ?? ""), monto: Number(c.monto), dia: Number(c.dia), categoria: String(c.categoria), mes: String(c.mes) };
+  else if (c.accion === "obligacion") accion = { accion: "obligacion", id: c.id ? String(c.id) : undefined, mes: String(c.mes), ...obligacion(c) };
+  else if (c.accion === "obligaciones") accion = { accion: "obligaciones", filas: (Array.isArray(c.filas) ? c.filas.slice(0, 30) : []).map(obligacion), mes: String(c.mes) };
+  else if (c.accion === "gastos") accion = { accion: "gastos", items: (Array.isArray(c.items) ? c.items : []).map((g: any) => ({
+    detalle: String(g?.detalle ?? ""), monto: Number(g?.monto), fecha: String(g?.fecha), sentido: g?.sentido === "entra" ? "entra" as const : "sale" as const,
+    categoria: g?.categoria ? String(g.categoria) : undefined, obligacion: g?.obligacion ? String(g.obligacion) : undefined,
+  })) };
+  else if (c.accion === "valor") accion = { accion: "valor", id: String(c.id), mes: String(c.mes), monto: Number(c.monto) };
+  else if (c.accion === "ingreso") accion = { accion: "ingreso", monto: Number(c.monto) };
   else if (c.accion === "quitarObligacion") accion = { accion: "quitarObligacion", id: String(c.id) };
   else if (c.accion === "pagada") accion = { accion: "pagada", id: String(c.id), mes: String(c.mes), mov: c.mov ? String(c.mov) : undefined };
   else if (c.accion === "noPagada") accion = { accion: "noPagada", id: String(c.id), mes: String(c.mes) };
@@ -93,10 +108,10 @@ export const POST: APIRoute = async ({ locals, request }) => {
     return json({ estado: (await leerEstado(s.db, s.id)).estado, agregados: 0, repetidos: 0, noLeidos: 0 });
   } else return json({ error: "datos-invalidos" }, 400);
 
-  const antes = ["agregar", "obligacion", "obligaciones", "importar"].includes(accion.accion) ? (await leerEstado(s.db, s.id)).estado : undefined;
-  const primera = Boolean(antes) && !antes!.movimientos.length && !antes!.obligaciones.length;
+  const antes = ["agregar", "gastos", "obligacion", "obligaciones", "importar", "ingreso"].includes(accion.accion) ? (await leerEstado(s.db, s.id)).estado : undefined;
+  const primera = Boolean(antes) && !antes!.movimientos.length && !antes!.obligaciones.length && !antes!.ingreso;
   const hecho = await guardarAccion(s.db, s.id, accion);
-  if (primera && (hecho.estado.movimientos.length || hecho.estado.obligaciones.length)) {
+  if (primera && (hecho.estado.movimientos.length || hecho.estado.obligaciones.length || hecho.estado.ingreso)) {
     await registrarAutorizacion(s.p.email, "alpeso");
     await capturar("alpeso_primer_movimiento", s.id, { desde: c.accion }, s.p.email);
   }

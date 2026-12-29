@@ -39,15 +39,17 @@ export const ejemplo = (hoy: string): Estado => {
   nuevos.push({ fecha: moverDias(hoy, -1), hora: "19:30", monto: 62_000, detalle: "Pizzería del barrio", medio: "Tarjeta débito", sentido: "sale", origen: "banco" });
   let { estado } = operar(estadoVacio(), { accion: "agregar", nuevos }, hoy);
   const mes = hoy.slice(0, 7);
-  const obligaciones: [string, number, number, string][] = [
+  // Una de cada tipo, para que se vea el análisis: fijas, una que cambia, una por cuotas y una que llega cada año.
+  const obligaciones: [string, number, number, string, { cambia?: boolean; cuotas?: number; cada?: number; toca?: string }?][] = [
     ["Arriendo apartamento", 1_350_000, 2, "Vivienda"],
-    ["EPM servicios", 182_700, 10, "Servicios"],
+    ["EPM servicios", 182_700, 10, "Servicios", { cambia: true }],
     ["Claro internet", 89_900, 15, "Servicios"],
-    ["Cuota libre inversión", 420_000, 17, "Pago de deuda"],
+    ["Cuota libre inversión", 420_000, 17, "Pago de deuda", { cuotas: 8 }],
     ["Administración", 310_000, 28, "Vivienda"],
+    ["SOAT", 640_000, 12, "Transporte", { cada: 12, toca: moverMes(mes, 3) }],
   ];
-  for (const [nombre, monto, dia, categoria] of obligaciones) {
-    estado = operar(estado, { accion: "obligacion", nombre, monto, dia, categoria, mes: moverMes(mes, -5) }, hoy).estado;
+  for (const [nombre, monto, dia, categoria, extra] of obligaciones) {
+    estado = operar(estado, { accion: "obligacion", nombre, monto, dia, categoria, mes: moverMes(mes, -5), ...extra }, hoy).estado;
   }
   // Lo que ya entró del banco queda marcado como pagado.
   for (const o of estado.obligaciones) {
