@@ -1,0 +1,38 @@
+---
+// Cabecera propia de cada microSaaS. Reemplaza la cabecera de la web en su portada (LayoutV2 con sinCabecera),
+// igual que la portada de Metas y la de Comparopóliza. El isotipo vuelve a LuciRMe AI.
+// En celular son dos filas: nombre con la acción principal, y debajo las partes de la página y la cuenta.
+import { iconoCuenta, RUTA_ENTRAR, type SesionV2 } from "../../lib/cuenta-v2.ts";
+
+interface Props {
+  nombre: string;
+  sesion: SesionV2;
+  // Partes de la misma portada.
+  enlaces: { href: string; texto: string }[];
+  // La herramienta. corto es el texto del botón en celular.
+  accion: { href: string; texto: string; corto: string };
+}
+
+const { nombre, sesion, enlaces, accion } = Astro.props;
+const cuenta = iconoCuenta(sesion);
+// Quien entra desde aquí vuelve a la herramienta, no al inicio de la web.
+const hrefCuenta = sesion.conSesion ? cuenta.href : `${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(accion.href)}`;
+const enlace = "inline-flex min-h-11 items-center whitespace-nowrap text-[13px] font-semibold text-v2-cuerpo hover:text-v2-texto sm:text-sm";
+---
+
+<header class="border-b-[0.8px] border-v2-borde bg-v2-superficie px-4 sm:px-8" data-cabecera-producto>
+  <div class="mx-auto flex max-w-[896px] flex-wrap items-center gap-x-2 py-2 sm:gap-x-3 lg:flex-nowrap">
+    <a href="/" class="flex h-11 w-9 shrink-0 items-center justify-center" aria-label="Volver a LuciRMe AI">
+      <img src="/isotipo-lucirme.svg" alt="" width="31" height="32" class="h-8 w-auto" />
+    </a>
+    <a href={Astro.url.pathname} class="inline-flex min-h-11 min-w-0 flex-1 items-center text-base font-extrabold leading-tight text-v2-texto sm:text-lg lg:flex-none">{nombre}</a>
+    <nav aria-label={nombre} class="order-last flex w-full items-center justify-between gap-3 lg:order-none lg:ml-4 lg:w-auto lg:flex-1 lg:justify-start lg:gap-5">
+      {enlaces.map((e) => <a href={e.href} class={enlace}>{e.texto}</a>)}
+      <a href={hrefCuenta} class={`${enlace} !text-v2-accion lg:ml-auto`} data-cuenta-producto>{cuenta.nombre}</a>
+    </nav>
+    <a href={accion.href} class="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-v2-accion px-4 text-sm font-bold text-v2-accion-texto hover:bg-v2-accion-hover sm:px-5">
+      <span class="sm:hidden">{accion.corto}</span>
+      <span class="hidden sm:inline">{accion.texto}</span>
+    </a>
+  </div>
+</header>

@@ -1,6 +1,7 @@
 ---
 // Portada de Al Peso, gastos e ingresos del mes. El tablero está en /al-peso/tablero. Se llega por enlace o desde
 // Recursos, sin indexar y fuera del menú y del sitemap. El ejemplo es inventado y lo dice en la página.
+import CabeceraProducto from "../components/v2/CabeceraProducto.astro";
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import { enVistaPrevia } from "../data/en-venta.ts";
 import { ejemplo } from "../lib/alpeso/ejemplo.ts";
@@ -55,7 +56,14 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
   noindex
   sinAvance
   sinChat
+  sinCabecera
 >
+  <CabeceraProducto
+    nombre="Al Peso"
+    sesion={sesion}
+    enlaces={[{ href: "#ejemplo", texto: "Ejemplo" }, { href: "#como-funciona", texto: "Cómo funciona" }, { href: "#preguntas", texto: "Preguntas" }]}
+    accion={{ href: TABLERO, texto: "Abrir mi tablero", corto: "Abrir" }}
+  />
   <div class="mx-auto flex w-full max-w-[960px] flex-col gap-10 px-4 py-6 sm:px-8">
     <header class="flex flex-col items-start gap-4 rounded-[32px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5 sm:p-8">
       <p class="text-sm font-semibold text-v2-cuerpo">Al Peso, tu plata peso por peso</p>
@@ -87,7 +95,7 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
       </div>
     </section>
 
-    <section aria-labelledby="t-como" class="flex flex-col gap-4">
+    <section id="como-funciona" aria-labelledby="t-como" class="scroll-mt-4 flex flex-col gap-4">
       <h2 id="t-como" class={h2}>Cómo funciona</h2>
       <ol class="grid gap-3 md:grid-cols-3">
         {pasos.map(([nombre, texto], i) => (
@@ -102,7 +110,7 @@ const primario = "inline-flex min-h-[52px] cursor-pointer items-center justify-c
       </ol>
     </section>
 
-    <section aria-labelledby="t-preguntas" class="flex flex-col gap-4">
+    <section id="preguntas" aria-labelledby="t-preguntas" class="scroll-mt-4 flex flex-col gap-4">
       <h2 id="t-preguntas" class={h2}>Preguntas frecuentes</h2>
       <div class="flex flex-col divide-y divide-v2-borde rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-5">
         {preguntas.map(([p, r]) => (
