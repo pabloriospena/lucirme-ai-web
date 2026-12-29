@@ -1,7 +1,7 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
 import { dentroDeApp } from "../lib/en-app.ts";
-import { ATAJOS_DIAS, CON_PUNTOS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, SEMANAS, TIPOS, TODOS_LOS_DIAS, VECES, esPlan, esTipo, precio, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import { ATAJOS_DIAS, CON_PUNTOS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, SEMANAS, TIPOS, VECES, esPlan, esTipo, precio, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, puedeCrear, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
@@ -20,8 +20,8 @@ const CLAVE_RECORRIDO = "lucirme-metas-recorrido";
 const CLAVE_PENDIENTE = "lucirme-metas-pendiente";
 const APP = "/metas/mi-ano";
 
-type Vista = "cargando" | "importar" | "nueva" | "cantidad" | "recordar" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear" | "foto" | "revisar" | "rituales" | "cuenta" | "guardar";
-const VISTAS: Vista[] = ["nueva", "cantidad", "recordar", "calendario", "inicio", "detalle", "diplomas", "compartir", "planes", "regalo", "plan", "canjear", "foto", "revisar", "rituales", "cuenta", "guardar"];
+type Vista = "cargando" | "importar" | "nueva" | "resumen" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear" | "foto" | "revisar" | "rituales" | "cuenta" | "guardar";
+const VISTAS: Vista[] = ["nueva", "resumen", "calendario", "inicio", "detalle", "diplomas", "compartir", "planes", "regalo", "plan", "canjear", "foto", "revisar", "rituales", "cuenta", "guardar"];
 interface Borrador { tipo: ClaveTipo; titulo: string; meta: number; porSemana: number }
 
 const raiz = document.getElementById("metas-app")!;
@@ -64,8 +64,6 @@ const U = {
   codigo: "",
   para: "",
   mensaje: "",
-  dias: [...TODOS_LOS_DIAS] as number[],
-  hora: "070000",
   salto: 0,
   nombre: "",
   aviso: "",
@@ -277,15 +275,26 @@ function marcar(k: ClaveTipo) {
 }
 
 function seguirCon() {
-  ir("cantidad", { borradores: E.map((k) => {
+  ir("resumen", { borradores: E.map((k) => {
     const t = tipoDe(k);
     const antes = U.borradores.find((b) => b.tipo === k);
     return antes ?? { tipo: k, titulo: PROPIOS.includes(k) ? "" : t.nombre, meta: t.opciones?.[1][1] ?? 0, porSemana: t.semana ?? 0 };
   }) });
 }
 
+/** Con qué días y hora queda cada uno. Se cambian después en Recordatorios. */
+const conAviso = (d: Borrador): DatosItem => ({ ...d, dias: diasPropuestos(d.porSemana), hora: "070000" });
+
+/** Sin cuenta, lo armado espera en este navegador para que no se pierda al recargar o al crear la cuenta. */
+function recordarArmado(guardar = false) {
+  if (MODO !== "local" || !U.borradores.length) return;
+  // Lo que ya se pidió guardar no se reemplaza por algo que apenas se está mirando.
+  if (!guardar && leerPendiente()?.guardar) return;
+  guardarPendiente({ items: U.borradores.map(conAviso), nombre: U.nombre.trim(), autorizo: false, ms: Date.now(), guardar });
+}
+
 function nueva() {
-  const seguir = btn(E.length > 1 ? `Seguir con ${E.length}` : "Seguir", seguirCon, "main") as HTMLButtonElement;
+  const seguir = btn(E.length > 1 ? `Crear ${E.length}` : "Crear", seguirCon, "main") as HTMLButtonElement;
   seguir.disabled = !E.length;
   return [
     link(S.items.length ? "Volver a mis metas" : "Volver al inicio", () => (S.items.length ? ir("inicio") : location.assign("/metas"))),
@@ -310,7 +319,7 @@ function nueva() {
 const listo = (d: Borrador) => (tipoDe(d.tipo).clase === "proposito" ? d.porSemana > 0 : d.meta > 0) && d.titulo.trim().length > 0;
 
 /** La cantidad de una meta o las veces de un propósito. */
-function ajustes(d: Borrador, n: number, alCambiar: () => void): Hijo[] {
+function ajustes(d: Borrador, n: number, alCambiar: () => void, conTitulo = true): Hijo[] {
   const t = tipoDe(d.tipo);
   const esProp = t.clase === "proposito";
   const titulo = (ejemplo: string) => campoTexto(`titulo-${n}`, esProp ? "Mi propósito" : "Mi meta es", {
@@ -319,7 +328,7 @@ function ajustes(d: Borrador, n: number, alCambiar: () => void): Hijo[] {
   });
   if (esProp) {
     return [
-      PROPIOS.includes(d.tipo) ? titulo("Regar mis plantas") : null,
+      conTitulo && PROPIOS.includes(d.tipo) ? titulo("Regar mis plantas") : null,
       h("label", { class: "campo" }, "Veces por semana"),
       h("div", { class: "row" }, VECES.map((v) => chip(v === 7 ? "Todos los días" : String(v), d.porSemana === v, () => { d.porSemana = v; pintar(); }))),
       h("p", { class: "muted", style: "margin:10px 0 0" }, `${veces(d.porSemana)}. ${ritmo(d)}`),
@@ -332,7 +341,7 @@ function ajustes(d: Borrador, n: number, alCambiar: () => void): Hijo[] {
   const chips = t.opciones!.map(([etiqueta, v]) => chip(`${etiqueta} ${numero(v / factor)}`, d.meta === v, () => { d.meta = v; pintar(); }));
   const cifra = t.dinero ? "O escribe la cifra en pesos" : t.semanal ? `O escribe el número de ${t.unidad![1]} a la semana` : "O escribe el número";
   return [
-    d.tipo === "propia" ? titulo("Visitar pueblos") : null,
+    conTitulo && d.tipo === "propia" ? titulo("Visitar pueblos") : null,
     h("div", { class: "row", style: "margin:14px 0 0" }, chips),
     h("label", { class: "campo", for: `cifra-${n}` }, cifra),
     h("input", {
@@ -348,21 +357,41 @@ function ajustes(d: Borrador, n: number, alCambiar: () => void): Hijo[] {
   ];
 }
 
-function pasoCantidad() {
+/** Cuánto es, en una línea. */
+function enCorto(d: Borrador) {
+  if (tipoDe(d.tipo).clase === "proposito") return veces(d.porSemana);
+  if (!(d.meta > 0)) return "Escribe un número mayor que cero.";
+  if (esSemanal(d)) return `${cantidad(d, metaSemanal(d))} a la semana.`;
+  return `${cantidad(d, d.meta)} en el año. ${ritmo(d)}`;
+}
+
+/** Lo abierto con Ajustar. */
+const abiertos = new Set<ClaveTipo>();
+
+/** Lo recién armado, con valores ya puestos. Todo se puede ajustar, nada es obligatorio salvo el nombre de lo propio. */
+function resumen() {
   const lista = U.borradores;
-  const una = lista.length === 1 ? tipoDe(lista[0].tipo) : null;
-  const seguir = btn("Seguir", () => ir("recordar", {
-    dias: lista.length === 1 && lista[0].porSemana ? diasPropuestos(lista[0].porSemana) : [...TODOS_LOS_DIAS], nombre: U.nombre || S.nombre,
-  }), "main") as HTMLButtonElement;
-  const revisar = () => { seguir.disabled = !lista.every(listo); };
-  revisar();
+  const unaClase = lista.every((d) => tipoDe(d.tipo).clase === tipoDe(lista[0].tipo).clase) ? tipoDe(lista[0].tipo).clase : null;
+  recordarArmado();
   return [
     link("Volver", () => ir("nueva")), puntos(2),
-    h("h1", null, !una ? "Ajusta cada una" : una.clase === "proposito" ? "¿Cada cuánto quieres cumplirlo?" : una.pregunta!),
-    lista.map((d, n) => (una
-      ? h("div", { style: "margin-bottom:8px" }, ajustes(d, n, revisar))
-      : tarjeta("tint", `--c:${TIPOS[d.tipo].color}`, h("h3", null, tipoDe(d.tipo).nombre), ajustes(d, n, revisar)))),
-    h("div", { style: "margin-top:20px" }, seguir),
+    h("h1", null, lista.length > 1 ? "Así quedan" : unaClase === "proposito" ? "Así queda tu propósito" : "Así queda tu meta"),
+    h("p", null, "Ya tiene todo para empezar. Si quieres, lo ajustas ahora o después."),
+    lista.map((d, n) => {
+      const linea = h("p", { style: "margin:0" }, enCorto(d));
+      const cambiar = () => { linea.textContent = enCorto(d); recordarArmado(); };
+      const abierto = abiertos.has(d.tipo);
+      return tarjeta("tint", `--c:${TIPOS[d.tipo].color};margin-bottom:12px`,
+        PROPIOS.includes(d.tipo) ? campoTexto(`titulo-${n}`, tipoDe(d.tipo).clase === "proposito" ? "¿Cuál es tu propósito?" : "¿Cuál es tu meta?", {
+          maxlength: "40", placeholder: tipoDe(d.tipo).clase === "proposito" ? "Regar mis plantas" : "Visitar pueblos", value: d.titulo,
+          oninput: (e: Event) => { d.titulo = (e.target as HTMLInputElement).value; recordarArmado(); },
+        }) : h("h3", null, d.titulo),
+        linea,
+        abierto ? ajustes(d, n, cambiar, false) : null,
+        link(abierto ? "Cerrar" : "Ajustar", () => { if (abierto) abiertos.delete(d.tipo); else abiertos.add(d.tipo); pintar(); }));
+    }),
+    MODO === "cuenta" && !autorizado ? casilla() : null,
+    h("div", { style: "margin-top:20px" }, btn("Guardar", crear, "main")),
   ];
 }
 
@@ -403,11 +432,14 @@ async function crear() {
 async function crearBorradores() {
   // Si ya se guardó, el botón no se queda sin respuesta.
   if (!U.borradores.length) return ir(S.items.length ? "inicio" : "nueva");
+  if (!U.borradores.every(listo)) {
+    return toast(U.borradores.some((b) => !b.titulo.trim()) ? "Ponle nombre a lo que escribes tú." : "Escribe un número mayor que cero.");
+  }
   if (faltaCasilla()) return toast("Marca la casilla para guardar en tu cuenta.");
   if (!caben(U.borradores.map((b) => b.tipo))) return ir("planes", { porque: "meta", esRegalo: false });
   // Para guardar hace falta la cuenta. Lo armado espera en el navegador mientras se crea.
   if (MODO === "local") {
-    guardarPendiente({ items: U.borradores.map((d) => ({ ...d, dias: U.dias, hora: U.hora })), nombre: U.nombre.trim(), autorizo: false, ms: Date.now() });
+    recordarArmado(true);
     medir("metas_cuenta_pedida", { cuantos: U.borradores.length });
     return ir("cuenta");
   }
@@ -415,7 +447,7 @@ async function crearBorradores() {
   if (nombre !== S.nombre && !(await hacer({ accion: "nombre", nombre }))) return;
   const antes = new Set(S.items.map((i) => i.id));
   for (const d of [...U.borradores]) {
-    const item: DatosItem = { ...d, dias: U.dias, hora: U.hora };
+    const item = conAviso(d);
     const r = await hacer({ accion: "crear", item, autorizo });
     if (!r) break;
     U.borradores = U.borradores.filter((x) => x !== d);
@@ -432,19 +464,26 @@ async function crearBorradores() {
 const pedirIdeasDe = (ids: string[]) => void (async () => { for (const id of ids) await api({ accion: "ideas", id }).catch(() => {}); })();
 
 // ---------- crear la cuenta para guardar ----------
-interface Pendiente { items: DatosItem[]; nombre: string; autorizo: boolean; ms: number }
+/** guardar: ya se tocó Guardar. Si no, apenas se está mirando cómo quedó. */
+interface Pendiente { items: DatosItem[]; nombre: string; autorizo: boolean; ms: number; guardar: boolean }
 const leerPendiente = (): Pendiente | null => {
   try {
     const x = JSON.parse(localStorage.getItem(CLAVE_PENDIENTE) ?? "null");
-    const items = Array.isArray(x?.items) ? (x.items.map(validarDatos).filter(Boolean) as DatosItem[]) : [];
-    return items.length ? { items, nombre: String(x.nombre ?? "").slice(0, 30), autorizo: x.autorizo === true, ms: Number(x.ms) || 0 } : null;
+    const items = Array.isArray(x?.items) ? (x.items.map((i: any) => {
+      const v = validarDatos(i);
+      if (v) return v;
+      // Lo propio sin nombre todavía se conserva mientras se escribe.
+      const conNombre = x.guardar === false && PROPIOS.includes(i?.tipo) && !String(i?.titulo ?? "").trim() ? validarDatos({ ...i, titulo: "-" }) : null;
+      return conNombre ? { ...conNombre, titulo: "" } : null;
+    }).filter(Boolean) as DatosItem[]) : [];
+    return items.length ? { items, nombre: String(x.nombre ?? "").slice(0, 30), autorizo: x.autorizo === true, ms: Number(x.ms) || 0, guardar: x.guardar !== false } : null;
   } catch { return null; }
 };
 const guardarPendiente = (p: Pendiente | null) => {
   try { if (p) localStorage.setItem(CLAVE_PENDIENTE, JSON.stringify(p)); else localStorage.removeItem(CLAVE_PENDIENTE); }
   catch { toast("Este navegador no deja guardar. Lo que anotes se pierde al cerrar."); }
 };
-const descartarPendiente = () => { guardarPendiente(null); E = []; U.borradores = []; ir("nueva"); };
+const descartarPendiente = () => { guardarPendiente(null); E = []; U.borradores = []; abiertos.clear(); ir("nueva"); };
 const tarjetasPendientes = (p: Pendiente) => p.items.map((d) => tarjeta("tint", tinte(d), h("h3", null, d.titulo),
   h("p", { style: "margin:0" }, tipoDe(d.tipo).clase === "proposito" ? veces(d.porSemana) : ritmo(d))));
 /** "guardarla", "guardarlo" o "guardarlos", según lo que se armó. */
@@ -460,7 +499,7 @@ function pantallaCuenta() {
     location.assign(`${raiz.dataset.entrar}?${crearCuenta ? "crear=1&" : ""}redirect_url=${encodeURIComponent(`${APP}?v=guardar`)}`);
   };
   return [
-    link("Volver", () => ir("recordar")), puntos(3),
+    link("Volver", () => ir("resumen")), puntos(3),
     h("h1", null, `Crea tu cuenta para ${guardarlo(p)}`),
     h("p", null, dentroDeApp(navigator.userAgent) ? "Es gratis, con un código que llega a tu correo." : "Es gratis, con Google o con un código que llega a tu correo."),
     tarjetasPendientes(p),
@@ -548,19 +587,6 @@ function tarjetaContar(nuevos: Item[]) {
     h("div", { class: "row" }, whatsapp,
       btn("Compartir en historia", () => ir("compartir", { compartirId: uno?.id ?? "" }), "small teal")),
     P ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Ganas ${PUNTOS_INVITADO_PAGA} puntos cuando alguien que crea su cuenta con tu enlace paga un plan.`) : null);
-}
-
-function recordar() {
-  const n = U.borradores.length;
-  return [
-    link("Volver", () => ir("cantidad")), puntos(3),
-    h("h1", null, "¿Cuándo te lo recordamos?"),
-    n > 1 ? h("p", null, "Sirve para todas. Después puedes cambiar el de cada una.") : null,
-    elegirRecordatorio(U.dias, U.hora, (dias, hora) => { U.dias = dias; U.hora = hora; pintar(); }),
-    campoTexto("nombre", "¿Cómo te llamas? Saldrá en tus diplomas", { maxlength: "30", autocomplete: "given-name", value: U.nombre, oninput: (e: Event) => { U.nombre = (e.target as HTMLInputElement).value; } }),
-    MODO === "cuenta" && !autorizado ? casilla() : null,
-    h("div", { style: "margin-top:24px" }, btn(n > 1 ? `Crear ${n}` : "Crear", crear, "main")),
-  ];
 }
 
 // ---------- desde una foto ----------
@@ -882,6 +908,15 @@ function descargar(nombre: string, datos: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** El nombre ya no se pregunta antes de crear. Se puede dejar aquí, después de guardar. */
+function pedirNombre() {
+  if (!U.nuevos.length || S.nombre.trim()) return null;
+  let escrito = "";
+  return h("div", { style: "margin-top:18px" },
+    campoTexto("nombre", "¿Cómo te llamas? Saldrá en tus diplomas", { maxlength: "30", autocomplete: "given-name", oninput: (e: Event) => { escrito = (e.target as HTMLInputElement).value; } }),
+    btn("Guardar mi nombre", async () => { if (escrito.trim() && (await hacer({ accion: "nombre", nombre: escrito.trim() }))) pintar(); }, "small"));
+}
+
 function calendario() {
   const nota = h("p", { class: "muted", role: "status" });
   const varios = U.nuevos.length > 1 ? S.items.filter((i) => U.nuevos.includes(i.id)) : [];
@@ -900,6 +935,7 @@ function calendario() {
           enlace("Google Calendar", urlGoogleCalendar(i, hoy()), "btn small", true),
           link("Cambiar", () => ir("calendario", { id: i.id, nuevos: [] }))))),
       h("div", { class: "stack", style: "margin-top:22px" }, archivo(varios), nota, link("Ir a mis metas", () => ir("inicio", { nuevos: [] }))),
+      pedirNombre(),
     ];
   }
   const i = actual();
@@ -915,6 +951,7 @@ function calendario() {
       nota,
       h("p", { class: "muted" }, "Si cambias los días o la hora, borra el aviso anterior en tu calendario."),
       link("Ir a mis metas", () => ir("inicio"))),
+    pedirNombre(),
   ];
 }
 
@@ -954,7 +991,7 @@ function inicio() {
   const enCasa = (i: Item) => (i.compartida ? h("div", { class: "muted" }, i.mia ? "Compartida en casa" : "Compartida contigo") : null);
   return [
     U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
-    leerPendiente() ? h("div", { class: "aviso" }, "Tienes algo sin guardar. ", link("Terminar de guardarlo", () => ir(MODO === "local" ? "cuenta" : "guardar"))) : null,
+    leerPendiente() ? h("div", { class: "aviso" }, "Tienes algo sin guardar. ", link("Terminar de guardarlo", () => ir(MODO === "cuenta" ? "guardar" : leerPendiente()!.guardar ? "cuenta" : "resumen"))) : null,
     senalar(tarjeta("deep", null, h("div", { class: "row between" },
       h("div", null, h("h3", null, S.nombre ? `Hola, ${S.nombre.trim()}` : "Hola"), h("p", { style: "margin:0;font-size:14px" }, textoNivel(S.items))),
       anillo(razonDelAno(S.items, hoy()), 96, "#FB923C", "Mi", "año", "rgba(255,255,255,.18)"))), "ano"),
@@ -1503,7 +1540,7 @@ function dibujarRecorrido(moverse = false) {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && guia.firstChild) terminarRecorrido(); });
 
 // ---------- reportar un problema ----------
-const PANTALLA_DICE: Partial<Record<Vista, string>> = { nueva: "Crear", cantidad: "Cantidad", recordar: "Recordatorio", inicio: "Hoy", detalle: "Detalle", diplomas: "Diplomas", compartir: "Compartir", planes: "Planes", regalo: "Regalo", plan: "Mi plan", canjear: "Canjear código", foto: "Cargar foto", revisar: "Revisar foto", rituales: "Rituales" };
+const PANTALLA_DICE: Partial<Record<Vista, string>> = { nueva: "Crear", resumen: "Resumen", inicio: "Hoy", detalle: "Detalle", diplomas: "Diplomas", compartir: "Compartir", planes: "Planes", regalo: "Regalo", plan: "Mi plan", canjear: "Canjear código", foto: "Cargar foto", revisar: "Revisar foto", rituales: "Rituales" };
 
 function hojaReporte(pantalla: string) {
   const nota = h("p", { class: "muted", role: "alert" });
@@ -1539,7 +1576,7 @@ const pieReporte = () => (U.vista === "cargando" ? null : h("p", { style: "text-
 // ---------- pintar ----------
 const PANTALLAS: Record<Vista, () => Hijo[]> = {
   cargando: () => [h("p", { class: "muted", role: "status" }, "Cargando tus metas")],
-  importar: pantallaImportar, nueva, cantidad: pasoCantidad, recordar, calendario, inicio, detalle,
+  importar: pantallaImportar, nueva, resumen, calendario, inicio, detalle,
   diplomas: pantallaDiplomas, compartir: pantallaCompartir, planes, regalo: pantallaRegalo, plan: pantallaPlan, canjear: pantallaCanjear,
   foto: pantallaFoto, revisar: pantallaRevisar, rituales, cuenta: pantallaCuenta, guardar: pantallaGuardar,
 };
@@ -1550,7 +1587,7 @@ function pintar() {
   if (U.vista === "guardar" && MODO === "local") U.vista = "cuenta";
   if ((U.vista === "cuenta" || U.vista === "guardar") && !leerPendiente()) U.vista = S.items.length ? "inicio" : "nueva";
   if (["inicio", "detalle", "diplomas", "compartir", "calendario"].includes(U.vista) && !S.items.length) U.vista = "nueva";
-  if ((U.vista === "cantidad" || U.vista === "recordar") && !U.borradores.length) U.vista = "nueva";
+  if (U.vista === "resumen" && !U.borradores.length) U.vista = "nueva";
   if (U.vista === "regalo" && !S.regalos.length) U.vista = "planes";
   if (U.vista === "plan" && !S.plan) U.vista = "planes";
   if (U.vista === "revisar" && !F.length) U.vista = "foto";
@@ -1614,10 +1651,8 @@ async function arrancar() {
   if (pendiente) {
     U.borradores = pendiente.items.map(({ tipo, titulo, meta, porSemana }) => ({ tipo, titulo, meta, porSemana }));
     E = pendiente.items.map((d) => d.tipo);
-    U.dias = pendiente.items[0].dias;
-    U.hora = pendiente.items[0].hora;
     const volvio = U.vista === "guardar" || U.vista === "nueva" || (U.vista === "inicio" && (MODO === "cuenta" || !S.items.length));
-    if (volvio && MODO === "local") U.vista = "cuenta";
+    if (volvio && MODO === "local") U.vista = pendiente.guardar ? "cuenta" : "resumen";
     else if (volvio && (U.vista === "guardar" || caben(E))) {
       vista = null;
       U.vista = "guardar";
