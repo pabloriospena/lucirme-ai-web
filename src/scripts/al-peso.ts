@@ -2,19 +2,24 @@
 // en este navegador. Las cuentas y el HTML salen de src/lib/alpeso.
 import { leerAlertas } from "../lib/alpeso/alertas.ts";
 import { archivoCalendario } from "../lib/alpeso/calendario.ts";
+import { categoriaObligacion, esTabla, leerGastos, leerObligaciones, obligacionDe, valorDicho, type FilaDicha } from "../lib/alpeso/dictado.ts";
 import { ejemplo } from "../lib/alpeso/ejemplo.ts";
 import { columnasValidas, leerTabla, movimientosDeTabla, obligacionesDeTabla, type Campo, type Como, type Tabla } from "../lib/alpeso/tabla.ts";
 import {
-  aCsv, estadoVacio, hoyColombia, ligasDe, moverMes, nombreMes, operar, pagosFijos, pesos, sigueDe, validar, type Accion, type Estado, type Liga, type Movimiento, type Sentido,
+  aCsv, categorizar, estadoVacio, hoyColombia, ligasDe, moverMes, nombreMes, operar, pagosFijos, pesos, sigueDe, validar, MAX_GASTOS, type Accion, type Estado, type Gasto, type Liga, type Movimiento, type Sentido,
 } from "../lib/alpeso/movimientos.ts";
 import {
-  FILAS_A_LA_VISTA, filtrar, leerMonto, vistaCategorias, vistaChips, vistaFijos, vistaMeses, vistaMovimientos, vistaObligaciones, vistaLibre, vistaSemana, vistaCambios, vistaTabla,
-  vistaImportar, vistaSigue, type Permiso,
+  FILAS_A_LA_VISTA, filtrar, formObligacion, leerMonto, vistaApartado, vistaCambian, vistaCambios, vistaCategorias, vistaChips, vistaConfirmar, vistaFijos, vistaImportar,
+  vistaLiberar, vistaLibre, vistaMeses, vistaMovimientos, vistaObligaciones, vistaPagar, vistaReparto, vistaResultado, vistaRevision, vistaRevObligaciones, vistaSemana,
+  vistaSigue, vistaSugeridas, vistaTabla, SUGERIDAS, type Permiso, type Sugerida,
 } from "../lib/alpeso/vista.ts";
 
 const CLAVE = "lucirme-al-peso";
 const DESPUES = "lucirme-al-peso-despues";
 type Modo = "cuenta" | "local" | "muestra";
+type Paso = "obl" | "gas" | "todo";
+/** El audio más largo que se graba de una vez. */
+const MAX_SEGUNDOS = 60;
 
 export const iniciar = (raiz: HTMLElement) => {
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => raiz.querySelector<T>(s)!;
@@ -25,16 +30,22 @@ export const iniciar = (raiz: HTMLElement) => {
   let mes = hoy.slice(0, 7);
   let cuantas = FILAS_A_LA_VISTA;
   let ocupado = false;
-  let obligacionesPintadas = "";
+  const pintado = new Map<string, string>();
   let plan = raiz.dataset.plan !== "no";
-  let tabla: { texto: string; leida: Tabla } | null = null;
+  let tabla: { texto: string; leida: Tabla; donde: "obl" | "gas" } | null = null;
+  let paso: Paso | null = null;
+  let nueva: Sugerida | null = null;
+  let editandoIngreso = false;
+  let revision: Gasto[] = [];
+  let revObl: FilaDicha[] = [];
+  let grabando: { parar: () => void } | null = null;
+  let escuchando = false;
   const entrar = raiz.dataset.entrar ?? "/v2/entrar";
   let despues = false;
   try { despues = localStorage.getItem(DESPUES) === "1"; } catch { /* sin almacenamiento */ }
   /** Lo anotado sin cuenta que espera que la persona diga si pasa a la suya. */
   let pendiente: Estado | null = null;
   let borrado: { mov: Movimiento; ligas: Liga[] } | null = null;
-  let siguePintado = "";
   const estado = () => demo ?? mio;
 
   let reloj: ReturnType<typeof setTimeout> | undefined;
@@ -55,53 +66,104 @@ export const iniciar = (raiz: HTMLElement) => {
     if (texto) reloj = setTimeout(() => { p.hidden = true; }, deshacer ? 10000 : 6000);
   };
 
+  /** Solo cambia lo que de verdad cambió, para no borrar lo que se esté escribiendo. Lo abierto sigue abierto. */
+  const poner = (sel: string, html: string) => {
+    const el = raiz.querySelector<HTMLElement>(sel);
+    if (!el) return;
+    el.hidden = !html;
+    if (pintado.get(sel) === html) return;
+    const abiertos = [...el.querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.abre);
+    el.innerHTML = html;
+    pintado.set(sel, html);
+    el.querySelectorAll<HTMLDetailsElement>("details[data-abre]").forEach((d) => { d.open = abiertos.includes(d.dataset.abre); });
+  };
+  const mostrar = (sel: string, si: boolean) => raiz.querySelectorAll<HTMLElement>(sel).forEach((el) => { el.hidden = !si; });
+
+  const sinDatos = (e: Estado) => !e.movimientos.length && !e.obligaciones.length && !e.ingreso;
+  /** La pestaña que se ve: la escogida o, al llegar, obligaciones si no hay nada y todo si ya hay. */
+  const pestana = (): Paso => paso ?? (sinDatos(estado()) ? "obl" : "todo");
+
   const pintar = () => {
     const e = estado();
+    const editable = !demo && modo !== "muestra";
+    const mesHoy = hoy.slice(0, 7);
+    const enCurso = mes === mesHoy;
+    const sinNada = sinDatos(e);
+    const ver = pestana();
+    raiz.querySelectorAll<HTMLElement>("[data-tab]").forEach((el) => { el.hidden = el.dataset.tab !== ver; });
+    raiz.querySelectorAll<HTMLButtonElement>("[data-paso]").forEach((b) => {
+      if (b.dataset.paso === ver) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    mostrar("[data-mes-nav]", ver !== "obl");
+    const nombre = nombreMes(mes);
+    $("[data-mes]").textContent = nombre[0].toUpperCase() + nombre.slice(1);
+    $<HTMLButtonElement>("[data-mes-siguiente]").disabled = mes >= mesHoy;
+    mostrar("[data-avance-obl]", !e.obligaciones.length);
+    mostrar("[data-avance-gas]", !e.movimientos.length);
+
+    // Paso 1: obligaciones.
+    poner("[data-nueva]", !editable ? "" : nueva ? formObligacion(hoy, undefined, nueva) : vistaSugeridas(e));
+    poner("[data-rev-obl]", revObl.length ? vistaRevObligaciones(revObl) : "");
+    poner("[data-lista-obl]", vistaObligaciones(e, hoy, editable));
+    // Con un formulario o una revisión a medias no se muestra lo de abajo, para que haya un solo botón principal.
+    poner("[data-resultado]", nueva || revObl.length ? "" : vistaResultado(e, hoy, {
+      editando: editandoIngreso, editable, guardar: modo === "local" && !demo && !despues ? entrar : undefined,
+    }));
+
+    // Paso 2: gastos.
+    poner("[data-revision]", revision.length ? vistaRevision(revision, e.obligaciones, hoy) : "");
+    raiz.querySelectorAll("[data-hablar], [data-leer-gastos]").forEach((b) => b.toggleAttribute("data-suave", revision.length > 0));
     const filtro = $<HTMLSelectElement>("[data-filtro]");
     const usadas = [...new Set(e.movimientos.filter((m) => m.fecha.startsWith(mes)).map((m) => m.categoria))].sort();
     const elegida = usadas.includes(filtro.value) ? filtro.value : "";
     filtro.replaceChildren(new Option("Todas las categorías", ""), ...usadas.map((c) => new Option(c, c)));
     filtro.value = elegida;
-    const nombre = nombreMes(mes);
-    $("[data-mes]").textContent = nombre[0].toUpperCase() + nombre.slice(1);
-    $<HTMLButtonElement>("[data-mes-siguiente]").disabled = mes >= hoy.slice(0, 7);
-    const enCurso = mes === hoy.slice(0, 7);
-    const sinNada = !e.movimientos.length && !e.obligaciones.length;
-    // Sin datos no se muestran cifras en cero ni tarjetas vacías.
-    const mostrar = (s: string, si: boolean) => { const el = raiz.querySelector<HTMLElement>(s); if (el) el.hidden = !si; };
-    $("[data-resumen]").innerHTML = sinNada ? "" : vistaLibre(e, mes, hoy);
-    mostrar("[data-resumen]", !sinNada);
-    const sigue = demo ? "" : pendiente ? vistaImportar(pendiente.movimientos.length + pendiente.obligaciones.length)
-      : enCurso ? vistaSigue(sigueDe(e, hoy, modo === "cuenta" || despues), entrar) : "";
-    if (sigue !== siguePintado) $("[data-sigue]").innerHTML = siguePintado = sigue;
-    mostrar("[data-sigue]", Boolean(sigue));
-    for (const s of ["[data-obligaciones]", "[data-nota-obligaciones]", "[data-categorias]", "[data-cambios]", "[data-meses]", "[data-movimientos]"]) mostrar(s, !sinNada);
-    mostrar("[data-semana]", !sinNada && enCurso);
-    mostrar("[data-fijos]", !sinNada && enCurso);
-    // Solo se vuelve a pintar si cambió, para no borrar lo que se esté escribiendo en un formulario.
-    const html = vistaObligaciones(e, mes, hoy, modo !== "muestra");
-    if (html !== obligacionesPintadas) {
-      const caja = $("[data-obligaciones]");
-      // Lo que estaba abierto sigue abierto.
-      const abiertos = [...caja.querySelectorAll<HTMLDetailsElement>("details[open]")].map((d) => d.dataset.abre);
-      caja.innerHTML = obligacionesPintadas = html;
-      caja.querySelectorAll<HTMLDetailsElement>("details").forEach((d) => { d.open = abiertos.includes(d.dataset.abre); });
-    }
+    mostrar("[data-movimientos]", e.movimientos.length > 0);
+    const busca = $<HTMLInputElement>("[data-buscar]").value;
+    $("[data-lista]").innerHTML = vistaMovimientos(filtrar(e, mes, busca, elegida), cuantas,
+      busca || elegida ? undefined : `Todavía no hay movimientos en ${nombreMes(mes).split(" ")[0]}.`);
+
+    // Paso 3: todo el mes.
+    mostrar("[data-vacio]", sinNada);
+    poner("[data-resumen]", sinNada ? "" : vistaLibre(e, mes, hoy, editandoIngreso, editable));
+    const hayPrincipal = !sinNada && (editandoIngreso || vistaLibre(e, mes, hoy, false, editable).includes("data-form=\"ingreso\""));
+    // Lo anotado sin cuenta se pregunta arriba, se esté en la pestaña que se esté.
+    poner("[data-importar-caja]", !demo && pendiente ? vistaImportar(Math.max(1, pendiente.movimientos.length + pendiente.obligaciones.length)) : "");
+    const pendienteDe = demo || sinNada || !enCurso ? undefined : sigueDe(e, hoy);
+    const sigue = pendienteDe ? vistaSigue(pendienteDe, !hayPrincipal) : "";
+    poner("[data-sigue]", sigue);
+    poner("[data-confirmar-caja]", sinNada || !editable || !enCurso ? "" : vistaConfirmar(e, mes, !hayPrincipal && !sigue));
+    poner("[data-reparto]", sinNada ? "" : vistaReparto(e, mes, hoy));
+    poner("[data-pagar]", sinNada ? "" : vistaPagar(e, mes, hoy, editable));
+    poner("[data-cambian]", sinNada ? "" : vistaCambian(e, mes));
+    poner("[data-liberar]", sinNada ? "" : vistaLiberar(e, mes));
+    poner("[data-apartado]", sinNada ? "" : vistaApartado(e, mes));
+    mostrar("[data-categorias], [data-cambios], [data-meses]", !sinNada && e.movimientos.length > 0);
+    mostrar("[data-semana], [data-fijos]", !sinNada && enCurso && e.movimientos.length > 0);
     const tope = $("[data-categorias]").querySelector("details")?.open;
     $("[data-categorias]").innerHTML = vistaCategorias(e, mes);
     if (tope) $("[data-categorias]").querySelector("details")!.open = true;
     $("[data-semana]").innerHTML = vistaSemana(e, hoy);
     $("[data-cambios]").innerHTML = vistaCambios(e, mes, hoy);
-    $("[data-fijos]").innerHTML = vistaFijos(e, hoy, modo !== "muestra");
+    $("[data-fijos]").innerHTML = vistaFijos(e, hoy, editable);
     $("[data-meses]").innerHTML = vistaMeses(e, mes);
-    const busca = $<HTMLInputElement>("[data-buscar]").value;
-    $("[data-lista]").innerHTML = vistaMovimientos(filtrar(e, mes, busca, elegida), cuantas,
-      busca || elegida ? undefined : `Todavía no hay movimientos en ${nombreMes(mes).split(" ")[0]}.`);
+
     $("[data-demo]").hidden = !demo;
     $("[data-volver]").hidden = modo === "muestra";
-    const vacio = mio.movimientos.length === 0 && mio.obligaciones.length === 0;
-    $("[data-ver-ejemplo]").hidden = Boolean(demo) || !vacio;
-    $("[data-pie]").hidden = Boolean(demo) || vacio;
+    const vacio = !mio.movimientos.length && !mio.obligaciones.length && !mio.ingreso;
+    mostrar("[data-ver-ejemplo]", !demo && vacio);
+    mostrar("[data-pie]", !demo && !vacio);
+    mostrar("[data-solo-mio]", !demo);
+  };
+
+  const irPaso = (p: Paso) => {
+    paso = p;
+    nueva = null;
+    editandoIngreso = false;
+    if (p === "obl") mes = hoy.slice(0, 7);
+    avisar("");
+    pintar();
+    window.scrollTo?.({ top: 0 });
   };
 
   const pintarChips = () => {
@@ -125,6 +187,8 @@ export const iniciar = (raiz: HTMLElement) => {
 
   /** Hace un cambio en lo propio. En el ejemplo no se guarda nada. */
   const hacer = async (accion: Accion, cuerpo: Record<string, unknown>) => {
+    // Al guardar lo primero no se cambia de pestaña.
+    paso = pestana();
     if (demo) { demo = operar(demo, accion).estado; pintar(); return { agregados: 0, repetidos: 0 }; }
     if (ocupado) return undefined;
     ocupado = true;
@@ -167,11 +231,9 @@ export const iniciar = (raiz: HTMLElement) => {
     avisar(`Anotado, ${pesos(monto)} en ${categoria}.`);
   };
 
-  const traer = async (form: HTMLFormElement) => {
+  const traer = async (campo: HTMLTextAreaElement, salida: HTMLElement) => {
     if (demo) { avisar("Estás en el ejemplo. Vuelve a lo tuyo para traer tus alertas.", true); return; }
-    const campo = form.elements.namedItem("texto") as HTMLTextAreaElement;
     const texto = campo.value.trim();
-    const salida = $("[data-leido]");
     const leido = leerAlertas(texto);
     if (!leido.movimientos.length) {
       salida.textContent = "No encontré movimientos. Pega el texto de la alerta de Bancolombia, con el valor y la fecha.";
@@ -189,6 +251,92 @@ export const iniciar = (raiz: HTMLElement) => {
     pintar();
   };
 
+  /** Lo que se dictó, escribió o pegó de los gastos: alertas, una tabla o frases. */
+  const revisarGastos = () => {
+    if (demo) return avisar("Estás en el ejemplo. Vuelve a lo tuyo para anotar.", true);
+    const campo = $<HTMLTextAreaElement>("[data-texto-gastos]");
+    const texto = campo.value.trim();
+    const salida = $("[data-leido-gastos]");
+    salida.textContent = "";
+    tabla = null;
+    revision = [];
+    if (!texto) { avisar("Escribe o pega qué gastaste.", true); pintarTabla(); return pintar(); }
+    if (leerAlertas(texto).movimientos.length) {
+      pintarTabla();
+      pintar();
+      if (plan) return void traer(campo, salida);
+      salida.innerHTML = `Las alertas del banco son parte del mes de Al Peso. <a href="#banco" data-abrir-banco class="font-bold text-v2-accion underline underline-offset-4">Actívalo aquí</a>.`;
+      return;
+    }
+    if (esTabla(texto, hoy)) {
+      const leida = leerTabla(texto, hoy)!;
+      tabla = { texto, leida: { ...leida, como: "movimientos" }, donde: "gas" };
+      pintar();
+      return pintarTabla();
+    }
+    pintarTabla();
+    const obligaciones = estado().obligaciones;
+    const todos = leerGastos(texto, hoy);
+    revision = todos.slice(0, MAX_GASTOS).map((g) => {
+      const o = g.sentido === "sale" ? obligacionDe(g.detalle, obligaciones, g.fecha.slice(0, 7)) : undefined;
+      return { ...g, categoria: categorizar({ sentido: g.sentido, detalle: g.detalle }, estado().reglas), obligacion: o?.id };
+    });
+    pintar();
+    if (!revision.length) return avisar("No encontré valores. Di qué fue y cuánto.", true);
+    if (todos.length > MAX_GASTOS) avisar(`Van los primeros ${MAX_GASTOS}. Para listas largas pega la tabla.`);
+  };
+
+  const guardarGastos = async () => {
+    if (!revision.length) return;
+    const items = revision;
+    const h = await hacer({ accion: "gastos", items }, { accion: "gastos", items });
+    if (!h) return;
+    revision = [];
+    $<HTMLTextAreaElement>("[data-texto-gastos]").value = "";
+    mes = items.map((g) => g.fecha.slice(0, 7)).sort().at(-1)!;
+    pintar();
+    avisar(h.agregados === 1 ? "Guardado." : `Guardados ${h.agregados}.`);
+  };
+
+  const revisarObligaciones = () => {
+    if (demo) return avisar("Estás en el ejemplo. Vuelve a lo tuyo para anotar.", true);
+    const texto = $<HTMLTextAreaElement>("[data-texto-obl]").value.trim();
+    tabla = null;
+    revObl = [];
+    if (texto && esTabla(texto, hoy)) {
+      tabla = { texto, leida: { ...leerTabla(texto, hoy)!, como: "obligaciones" }, donde: "obl" };
+    } else revObl = leerObligaciones(texto).slice(0, 30);
+    pintar();
+    pintarTabla();
+    if (!tabla && !revObl.length) avisar("No encontré valores. Escribe qué pagas y cuánto.", true);
+  };
+
+  const guardarRevObligaciones = async () => {
+    const filas = revObl.map((f) => ({ ...f, cambia: /energia|agua|\bgas\b|tarjeta/i.test(f.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "")) }));
+    const h = await obligar({ accion: "obligaciones", filas, mes: hoy.slice(0, 7) }, "Obligaciones guardadas.");
+    if (!h) return;
+    revObl = [];
+    $<HTMLTextAreaElement>("[data-texto-obl]").value = "";
+    pintar();
+  };
+
+  const confirmarValores = async () => {
+    const campos = [...raiz.querySelectorAll<HTMLInputElement>("[data-valor]")];
+    const e = estado();
+    const valores = campos.map((c) => {
+      const o = e.obligaciones.find((x) => x.id === c.dataset.valor);
+      return o ? { id: o.id, monto: c.value.trim() ? valorDicho(c.value) || leerMonto(c.value) : o.monto } : undefined;
+    });
+    if (valores.some((v) => v && !v.monto)) return avisar("Revisa los valores, en pesos.", true);
+    let n = 0;
+    for (const v of valores) {
+      if (!v) continue;
+      const accion: Accion = { accion: "valor", id: v.id, mes, monto: v.monto };
+      if (await hacer(accion, { ...accion })) n++;
+    }
+    if (n) avisar(n === 1 ? "Valor confirmado." : "Valores confirmados.");
+  };
+
   /** Cambios de obligaciones: la misma acción sirve aquí y en el servidor. */
   const obligar = async (accion: Accion, aviso: string) => {
     const h = await hacer(accion, { ...accion });
@@ -197,40 +345,43 @@ export const iniciar = (raiz: HTMLElement) => {
   };
 
   const guardarObligacion = async (form: HTMLFormElement) => {
-    const valor = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).value.trim();
+    const campo = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    const valor = (n: string) => campo(n).value.trim();
     const nombre = valor("nombre");
-    const monto = leerMonto(valor("monto"));
+    const monto = leerMonto(valor("monto")) || valorDicho(valor("monto"));
     const dia = Number(valor("dia"));
+    const cada = Number(valor("cada")) || 1;
+    const cuotas = campo("conCuotas").checked ? Number(valor("cuotas")) : 0;
     if (!nombre) return avisar("Escribe qué pagas.", true);
     if (!monto) return avisar("Escribe cuánto es, en pesos.", true);
     if (!Number.isInteger(dia) || dia < 1 || dia > 31) return avisar("El día va del 1 al 31.", true);
+    if (campo("conCuotas").checked && (!Number.isInteger(cuotas) || cuotas < 1)) return avisar("Escribe cuántas cuotas faltan.", true);
     const id = form.dataset.id;
     // Se cierra el formulario para que al volver a pintar quede a la vista la lista.
     const abierto = form.closest("details");
     if (abierto) abierto.open = false;
-    const h = await obligar({ accion: "obligacion", id, nombre, monto, dia, categoria: valor("categoria"), mes }, id ? "Cambios guardados." : "Obligación guardada.");
-    if (!h && abierto) abierto.open = true;
+    const antes = nueva;
+    if (!id) nueva = null;
+    const h = await obligar({
+      accion: "obligacion", id, nombre, monto, dia, categoria: valor("categoria"), mes: hoy.slice(0, 7),
+      cada, cambia: campo("cambia").checked, cuotas, toca: cada > 1 ? valor("toca") : undefined,
+    }, id ? "Cambios guardados." : "Obligación guardada.");
+    if (!h) { nueva = antes; if (abierto) abierto.open = true; }
   };
 
   const permiso = (): Permiso => (plan ? "plan" : modo !== "cuenta" ? "entrar" : mio.tablaUsada ? "pagar" : "gratis");
 
   const pintarTabla = () => {
-    const caja = raiz.querySelector("[data-tabla-vista]");
-    if (caja) caja.innerHTML = tabla ? vistaTabla(tabla.leida, hoy, permiso(), entrar) : "";
-  };
-
-  const revisarTabla = () => {
-    const texto = $<HTMLTextAreaElement>("[data-tabla-texto]").value;
-    const leida = leerTabla(texto, hoy);
-    tabla = leida ? { texto, leida } : null;
-    pintarTabla();
-    if (!leida) avisar("No encontré una tabla. Pega al menos dos columnas, como el nombre y el valor.", true);
+    for (const donde of ["obl", "gas"] as const) {
+      const caja = raiz.querySelector<HTMLElement>(`[data-tabla-vista="${donde}"]`);
+      if (caja) caja.innerHTML = tabla?.donde === donde ? vistaTabla(tabla.leida, hoy, permiso(), entrar) : "";
+    }
   };
 
   const guardarTabla = async () => {
     if (demo) return avisar("Estás en el ejemplo. Vuelve a lo tuyo para guardar.", true);
     if (!tabla) return;
-    const { texto, leida } = tabla;
+    const { texto, leida, donde } = tabla;
     const esMov = leida.como === "movimientos";
     const filas = esMov ? movimientosDeTabla(leida, hoy).movimientos : [];
     const accion: Accion = esMov
@@ -242,7 +393,7 @@ export const iniciar = (raiz: HTMLElement) => {
     const ya = h.repetidos ? `, ${h.repetidos} ${esMov ? "que ya estaban" : "actualizadas"}` : "";
     avisar(`Listo, ${nuevos}${ya}.`);
     tabla = null;
-    $<HTMLTextAreaElement>("[data-tabla-texto]").value = "";
+    $<HTMLTextAreaElement>(donde === "obl" ? "[data-texto-obl]" : "[data-texto-gastos]").value = "";
     pintarTabla();
     if (esMov && filas.length) { mes = filas.map((m) => m.fecha.slice(0, 7)).sort().at(-1)!; pintar(); }
   };
@@ -296,11 +447,58 @@ export const iniciar = (raiz: HTMLElement) => {
   };
 
   const guardarIngreso = async (form: HTMLFormElement) => {
-    const monto = leerMonto((form.elements.namedItem("monto") as HTMLInputElement).value);
+    const texto = (form.elements.namedItem("monto") as HTMLInputElement).value;
+    const monto = leerMonto(texto) || valorDicho(texto);
     if (!monto) return avisar("Escribe cuánto te entra, en pesos.", true);
-    const mov = { fecha: hoy, hora: "", monto, sentido: "entra" as const, categoria: "Sueldo y pagos", detalle: "Ingreso del mes", medio: "" as const, origen: "mano" as const };
-    const h = await hacer({ accion: "agregar", nuevos: [mov] }, { accion: "anotar", mov });
-    if (h?.agregados) avisar(`Anotado, entran ${pesos(monto)}.`);
+    editandoIngreso = false;
+    const accion: Accion = { accion: "ingreso", monto };
+    const h = await hacer(accion, { ...accion });
+    if (h) avisar(`Listo, te entran ${pesos(monto)} al mes.`);
+    else { editandoIngreso = true; pintar(); }
+  };
+
+  /** Graba hasta un minuto, lo pasa a texto en el servidor y lo deja en el cuadro para revisarlo. */
+  const hablar = async () => {
+    if (grabando) return grabando.parar();
+    if (escuchando) return;
+    const boton = $<HTMLButtonElement>("[data-hablar]");
+    let flujo: MediaStream;
+    // Un segundo toque mientras el navegador pide permiso no abre otra grabación.
+    escuchando = true;
+    try { flujo = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { return avisar("No se pudo usar el micrófono. Usa el de tu teclado.", true); }
+    finally { escuchando = false; }
+    const tipo = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder.isTypeSupported?.(t)) ?? "";
+    const grabadora = new MediaRecorder(flujo, { ...(tipo ? { mimeType: tipo } : {}), audioBitsPerSecond: 32_000 });
+    const trozos: Blob[] = [];
+    grabadora.addEventListener("dataavailable", (ev) => { if (ev.data.size) trozos.push(ev.data); });
+    const reloj = setTimeout(() => grabando?.parar(), MAX_SEGUNDOS * 1000);
+    grabando = { parar: () => { clearTimeout(reloj); grabando = null; if (grabadora.state !== "inactive") grabadora.stop(); } };
+    grabadora.addEventListener("stop", async () => {
+      flujo.getTracks().forEach((t) => t.stop());
+      escuchando = true;
+      boton.textContent = "Pasando a texto";
+      boton.disabled = true;
+      try {
+        const real = grabadora.mimeType || tipo || "audio/webm";
+        const datos = new FormData();
+        datos.append("audio", new Blob(trozos, { type: real }), `nota.${real.includes("mp4") ? "m4a" : real.includes("ogg") ? "ogg" : "webm"}`);
+        const r = await fetch("/api/al-peso/voz", { method: "POST", body: datos });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.texto) throw new Error(d.error ?? "No pudimos escuchar el audio. Intenta de nuevo.");
+        const campo = $<HTMLTextAreaElement>("[data-texto-gastos]");
+        campo.value = campo.value.trim() ? `${campo.value.trim()}, ${d.texto}` : d.texto;
+        revisarGastos();
+      } catch (e) {
+        avisar(e instanceof Error ? e.message : "No pudimos escuchar el audio.", true);
+      } finally {
+        escuchando = false;
+        boton.textContent = "Hablar";
+        boton.disabled = false;
+      }
+    });
+    grabadora.start();
+    boton.textContent = "Listo, ya terminé";
   };
 
   const irA = (s: string) => raiz.querySelector<HTMLElement>(s)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
@@ -322,7 +520,7 @@ export const iniciar = (raiz: HTMLElement) => {
       // Con Enter no se elige categoría: hay que tocar una.
       if (boton?.name !== "categoria") { avisar("Toca la categoría para guardar.", true); return; }
       void anotar(form, boton.value);
-    } else if (form.dataset.form === "alertas") void traer(form);
+    } else if (form.dataset.form === "alertas") void traer(form.elements.namedItem("texto") as HTMLTextAreaElement, $("[data-leido]"));
     else if (form.dataset.form === "editar") void editar(form);
     else if (form.dataset.form === "ingreso") void guardarIngreso(form);
     else if (form.dataset.form === "obligacion") void guardarObligacion(form);
@@ -343,6 +541,25 @@ export const iniciar = (raiz: HTMLElement) => {
       tabla.leida = { ...tabla.leida, como: t.value as Como };
       pintarTabla();
     } else if (t.name === "sentido") pintarChips();
+    else if (t.name === "cada") {
+      const caja = t.form?.querySelector<HTMLElement>("[data-campo-toca]");
+      if (caja) caja.hidden = t.value === "1";
+    } else if (t.name === "conCuotas") {
+      const caja = t.form?.querySelector<HTMLElement>("[data-campo-cuotas]");
+      if (caja) caja.hidden = !(t as unknown as HTMLInputElement).checked;
+    } else if (t.name === "cambia") {
+      const rotulo = t.form?.querySelector("[data-rotulo-monto]");
+      if (rotulo) rotulo.textContent = (t as unknown as HTMLInputElement).checked ? "Cuánto, más o menos" : "Cuánto";
+    } else if (t.dataset.rv !== undefined) {
+      // Sin volver a pintar, para que no se pierda el toque que sigue.
+      const g = revision[Number(t.dataset.rv)];
+      const monto = leerMonto(t.value) || valorDicho(t.value);
+      if (g && monto) g.monto = monto;
+      if (g) t.value = pesos(g.monto);
+    } else if (t.dataset.rc !== undefined) {
+      const g = revision[Number(t.dataset.rc)];
+      if (g) g.categoria = t.value;
+    }
     else if (t.dataset.categoria) void hacer({ accion: "categoria", id: t.dataset.categoria, categoria: t.value }, { accion: "categoria", id: t.dataset.categoria, categoria: t.value });
     else if (t.hasAttribute("data-filtro")) { cuantas = FILAS_A_LA_VISTA; pintar(); }
   });
@@ -352,9 +569,39 @@ export const iniciar = (raiz: HTMLElement) => {
   });
 
   raiz.addEventListener("click", (ev) => {
-    const b = (ev.target as HTMLElement).closest("button");
+    const destino = ev.target as HTMLElement;
+    if (destino.closest("[data-abrir-banco]")) {
+      const banco = raiz.querySelector<HTMLDetailsElement>("#banco details");
+      if (banco) banco.open = true;
+      return;
+    }
+    const b = destino.closest("button");
     if (!b) return;
-    if (b.dataset.borrar) void borrar(b.dataset.borrar);
+    if (b.dataset.paso) irPaso(b.dataset.paso as Paso);
+    else if (b.dataset.ir) irPaso(b.dataset.ir as Paso);
+    else if (b.dataset.sugerida) {
+      nueva = SUGERIDAS.find((x) => x.nombre === b.dataset.sugerida) ?? { nombre: "Otra" };
+      pintar();
+      const form = raiz.querySelector<HTMLFormElement>("[data-nueva] form");
+      (form?.elements.namedItem(nueva.nombre === "Otra" ? "nombre" : "monto") as HTMLInputElement | null)?.focus();
+    } else if (b.hasAttribute("data-cancelar")) { nueva = null; pintar(); }
+    else if (b.hasAttribute("data-otro-ingreso")) {
+      editandoIngreso = true;
+      pintar();
+      raiz.querySelector<HTMLInputElement>('[data-tab]:not([hidden]) [data-form="ingreso"] input')?.focus();
+    } else if (b.hasAttribute("data-leer-gastos")) revisarGastos();
+    else if (b.hasAttribute("data-leer-obl")) revisarObligaciones();
+    else if (b.dataset.sacar !== undefined) { revision.splice(Number(b.dataset.sacar), 1); pintar(); }
+    else if (b.dataset.soltar !== undefined) {
+      const g = revision[Number(b.dataset.soltar)];
+      if (g) g.obligacion = undefined;
+      pintar();
+    } else if (b.hasAttribute("data-guardar-gastos")) void guardarGastos();
+    else if (b.dataset.sacarObl !== undefined) { revObl.splice(Number(b.dataset.sacarObl), 1); pintar(); }
+    else if (b.hasAttribute("data-guardar-obl")) void guardarRevObligaciones();
+    else if (b.hasAttribute("data-confirmar")) void confirmarValores();
+    else if (b.hasAttribute("data-hablar")) void hablar();
+    else if (b.dataset.borrar) void borrar(b.dataset.borrar);
     else if (b.hasAttribute("data-deshacer")) void deshacer();
     else if (b.hasAttribute("data-importar")) void pasarALaCuenta();
     else if (b.hasAttribute("data-descartar")) { olvidarLocal(); pintar(); }
@@ -362,18 +609,14 @@ export const iniciar = (raiz: HTMLElement) => {
       despues = true;
       try { localStorage.setItem(DESPUES, "1"); } catch { /* sin almacenamiento */ }
       pintar();
-    } else if (b.hasAttribute("data-ir-anotar")) {
-      irA('[data-form="anotar"]');
-      raiz.querySelector<HTMLInputElement>('[data-form="anotar"] [name="monto"]')?.focus({ preventScroll: true });
-    } else if (b.hasAttribute("data-nueva-obligacion")) {
-      const d = raiz.querySelector<HTMLDetailsElement>('[data-obligaciones] details[data-abre="nueva"]');
-      $("[data-obligaciones]").hidden = false;
-      if (d) { d.open = true; d.scrollIntoView?.({ behavior: "smooth", block: "center" }); d.querySelector<HTMLInputElement>('[name="nombre"]')?.focus({ preventScroll: true }); }
     } else if (b.hasAttribute("data-ver-otros")) {
+      paso = "gas";
+      // El filtro se arma al pintar y luego se escoge.
+      pintar();
       $<HTMLSelectElement>("[data-filtro]").value = "Otros";
       pintar();
       irA("[data-lista]");
-    } else if (b.hasAttribute("data-ver-semana")) irA("[data-semana]");
+    }
     else if (b.dataset.pagada) void obligar({ accion: "pagada", id: b.dataset.pagada, mes, mov: b.dataset.mov }, "Marcada como pagada.");
     else if (b.dataset.noPagada) void obligar({ accion: "noPagada", id: b.dataset.noPagada, mes }, "Vuelve a quedar por pagar.");
     else if (b.dataset.quitarObligacion) void obligar({ accion: "quitarObligacion", id: b.dataset.quitarObligacion }, "Obligación quitada. Tus movimientos siguen.");
@@ -384,11 +627,10 @@ export const iniciar = (raiz: HTMLElement) => {
     else if (b.hasAttribute("data-ver-mas")) { cuantas += FILAS_A_LA_VISTA; pintar(); }
     else if (b.hasAttribute("data-mes-anterior")) { mes = moverMes(mes, -1); cuantas = FILAS_A_LA_VISTA; pintar(); }
     else if (b.hasAttribute("data-mes-siguiente")) { mes = moverMes(mes, 1); cuantas = FILAS_A_LA_VISTA; pintar(); }
-    else if (b.hasAttribute("data-ver-ejemplo")) { demo = ejemplo(hoy); mes = hoy.slice(0, 7); avisar(""); pintar(); }
-    else if (b.hasAttribute("data-volver")) { demo = null; mes = hoy.slice(0, 7); avisar(""); pintar(); }
+    else if (b.hasAttribute("data-ver-ejemplo")) { demo = ejemplo(hoy); mes = hoy.slice(0, 7); revision = []; revObl = []; tabla = null; pintarTabla(); irPaso("todo"); }
+    else if (b.hasAttribute("data-volver")) { demo = null; mes = hoy.slice(0, 7); paso = null; irPaso(mio.movimientos.length || mio.obligaciones.length ? "todo" : "obl"); }
     else if (b.hasAttribute("data-descargar")) descargar("\ufeff" + aCsv(mio.movimientos), "text/csv;charset=utf-8", `al-peso-${hoy}.csv`);
     else if (b.hasAttribute("data-calendario")) descargar(archivoCalendario(estado().obligaciones, hoy), "text/calendar;charset=utf-8", "al-peso-pagos.ics");
-    else if (b.hasAttribute("data-tabla-revisar")) revisarTabla();
     else if (b.hasAttribute("data-tabla-guardar")) void guardarTabla();
     else if (b.hasAttribute("data-copiar-texto")) {
       const texto = raiz.querySelector(`[data-texto="${b.dataset.copiarTexto}"]`)?.textContent ?? "";
@@ -398,6 +640,8 @@ export const iniciar = (raiz: HTMLElement) => {
       if (b.dataset.seguro) {
         delete b.dataset.seguro;
         b.textContent = "Borrar todo";
+        revision = [];
+        revObl = [];
         void hacer({ accion: "borrarTodo" }, { accion: "borrarTodo" });
       } else {
         b.dataset.seguro = "1";
@@ -411,6 +655,12 @@ export const iniciar = (raiz: HTMLElement) => {
 
   const arrancar = async () => {
     pintarChips();
+    // El micrófono solo donde el navegador deja grabar y hay dónde pasarlo a texto.
+    const puedeHablar = raiz.dataset.voz === "si" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof window.MediaRecorder === "function";
+    mostrar("[data-hablar]", puedeHablar);
+    mostrar("[data-sin-voz]", !puedeHablar);
+    const ancla = location.hash;
+    if (ancla === "#banco" || ancla === "#tabla" || ancla === "#gemini") paso = "gas";
     const fecha = raiz.querySelector<HTMLInputElement>('[name="fecha"]');
     if (fecha) fecha.value = hoy;
     let enNavegador: Estado | null = null;
@@ -425,7 +675,7 @@ export const iniciar = (raiz: HTMLElement) => {
         const d = await conCuenta();
         mio = d.estado;
         plan = Boolean(d.plan);
-        if (enNavegador && (enNavegador.movimientos.length || enNavegador.obligaciones.length)) pendiente = enNavegador;
+        if (enNavegador && (enNavegador.movimientos.length || enNavegador.obligaciones.length || enNavegador.ingreso)) pendiente = enNavegador;
         // La parte del reenvío solo está en la página con plan y con dónde recibir correo.
         const direccion = raiz.querySelector<HTMLElement>("[data-direccion]");
         if (direccion && d.correo) {

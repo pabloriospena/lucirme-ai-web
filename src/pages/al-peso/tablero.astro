@@ -49,22 +49,32 @@ const rotulo = "flex min-w-0 flex-col gap-1.5 text-sm font-bold text-v2-texto";
 const primario = "inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
 const secundario = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-5 text-base font-bold text-v2-accion";
 // Lo que se le pide a Gemini. La persona lo copia y lo pega allá.
+const PEDIDO_OBLIGACIONES = "@Gmail Busca las facturas y alertas de pago de los últimos tres meses. Devuélveme solo una tabla con las columnas Nombre, Valor y Día de vencimiento de lo que pago cada mes. No inventes filas. No incluyas números de cuenta ni de tarjeta.";
 const PEDIDOS = [
   { id: "tabla", titulo: "La tabla de tu mes, para pegarla aquí", texto: "@Gmail Busca los correos de alertas de Bancolombia de este mes. Devuélveme solo una tabla con las columnas Fecha, Detalle, Valor y Tipo. La fecha en día, mes y año, el valor en pesos sin decimales y en Tipo la palabra gasto o ingreso. No inventes filas. No incluyas números de cuenta ni de tarjeta." },
   { id: "cambios", titulo: "El resumen de lo que cambió de precio", texto: "@Gmail Busca las facturas y alertas de pago de este mes y del mes pasado. Haz una tabla con lo que pago cada mes, el valor del mes pasado, el de este mes y la diferencia. Dime qué subió. No inventes valores. No incluyas números de cuenta ni de tarjeta." },
 ];
+// La voz es gratis con cuenta. En vista previa no se puede entrar, así que se prueba sin ella.
+const voz = modo === "cuenta" || previa;
+const editable = modo !== "muestra";
 const enlace = "inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-v2-accion underline underline-offset-4";
 const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full px-5 text-base font-bold text-v2-cuerpo has-[:checked]:bg-v2-accion has-[:checked]:text-v2-accion-texto has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v2-foco";
+// Deja de ser el botón de color cuando hay algo por guardar.
+const suave = "data-[suave]:border-[0.8px] data-[suave]:border-v2-control data-[suave]:bg-v2-fondo data-[suave]:text-v2-accion data-[suave]:hover:bg-v2-chip";
+const nota = "text-[13px] leading-5 text-v2-suave";
+const caja = "rounded-[14px] border-[0.8px] border-v2-borde bg-v2-superficie px-4 py-3 text-[15px] leading-6 text-v2-texto";
+const resumen = "flex min-h-11 cursor-pointer items-center text-base font-bold text-v2-texto";
+const PASOS = [["obl", "Obligaciones"], ["gas", "Gastos"], ["todo", "Ver todo"]];
 ---
 
 <LayoutV2 sesion={sesion} title="Tu tablero de gastos | Al Peso" description="Tus gastos e ingresos del mes en un solo tablero." noindex sinAvance sinChat>
-  <div id="al-peso" data-modo={modo} data-plan={plan ? "si" : "no"} data-entrar={entrar} class="ph-no-capture mx-auto flex w-full max-w-[960px] flex-col gap-4 px-4 py-6 sm:px-8">
+  <div id="al-peso" data-modo={modo} data-plan={plan ? "si" : "no"} data-entrar={entrar} data-voz={voz ? "si" : "no"} class="ph-no-capture mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-6 sm:px-8">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <a href="/al-peso" class={enlace}>Al Peso</a>
         <h1 class="text-[28px] font-extrabold leading-tight text-v2-texto sm:text-[36px]">Tu tablero</h1>
       </div>
-      <div class="flex items-center gap-1">
+      <div data-mes-nav class="flex items-center gap-1">
         <button type="button" data-mes-anterior aria-label="Mes anterior" class="h-11 w-11 cursor-pointer rounded-full border-[0.8px] border-v2-control text-xl text-v2-accion">‹</button>
         <p data-mes aria-live="polite" class="min-w-[9.5rem] text-center text-base font-bold text-v2-texto"></p>
         <button type="button" data-mes-siguiente aria-label="Mes siguiente" class="h-11 w-11 cursor-pointer rounded-full border-[0.8px] border-v2-control text-xl text-v2-accion disabled:cursor-default disabled:opacity-40">›</button>
@@ -81,65 +91,128 @@ const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-cente
       <button type="button" data-volver class={enlace}>Volver a lo mío</button>
     </div>
 
-    <p data-aviso hidden role="status" class="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-[14px] border-[0.8px] border-v2-control bg-v2-superficie px-4 py-3 text-center text-sm font-semibold text-v2-texto shadow-lg"></p>
+    <p data-aviso hidden role="status" class="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-[14px] border-[0.8px] border-v2-control bg-v2-superficie px-4 py-3 text-center text-sm font-semibold text-v2-texto shadow-lg"></p>
 
-    <div data-resumen></div>
-    <div data-sigue hidden></div>
+    <div data-importar-caja></div>
 
-    {modo !== "muestra" && (
-      <form data-form="anotar" class={`${tarjeta} flex flex-col gap-3`} aria-labelledby="t-anotar" novalidate>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="t-anotar" class="text-lg font-bold text-v2-texto">Anotar</h2>
-          <div class="flex rounded-full border-[0.8px] border-v2-borde bg-v2-superficie p-1" role="radiogroup" aria-label="Tipo">
-            <label class={segmento}><input type="radio" name="sentido" value="sale" checked class="sr-only" />Gasto</label>
-            <label class={segmento}><input type="radio" name="sentido" value="entra" class="sr-only" />Ingreso</label>
-          </div>
+    <section data-tab="obl" hidden class="flex flex-col gap-4" aria-labelledby="t-obl">
+      <div data-avance-obl class="flex gap-1" aria-hidden="true"><span class="h-1.5 flex-1 rounded-full bg-v2-accion"></span><span class="h-1.5 flex-1 rounded-full bg-v2-barra-fondo"></span><span class="h-1.5 flex-1 rounded-full bg-v2-barra-fondo"></span></div>
+      <div>
+        <h2 id="t-obl" class="text-[22px] font-extrabold text-v2-texto">Tus obligaciones</h2>
+        <p class="text-[15px] leading-6 text-v2-cuerpo">Se anotan una sola vez. Después solo las corriges.</p>
+      </div>
+      <div data-nueva class={`${tarjeta} flex flex-col gap-2`}></div>
+      {editable && (
+        <div data-solo-mio>
+          <details class={tarjeta}>
+            <summary class={resumen}>Poner varias de una vez, dictando o pegando</summary>
+            <div class="flex flex-col gap-3 pt-2">
+              <textarea data-texto-obl rows="4" class={`${campo} py-3`} aria-label="Tus obligaciones en texto" placeholder="Arriendo 1.200.000 el 5 y internet 90 mil el 15"></textarea>
+              <button type="button" data-leer-obl class={`${secundario} self-start`}>Revisar</button>
+              <div data-tabla-vista="obl"></div>
+              <p class={nota}>Puedes pedirle la lista a Gemini con tu Gmail y pegar aquí su tabla.</p>
+              <details>
+                <summary class={enlace}>Ver el pedido para Gemini</summary>
+                <div class="flex flex-col items-start gap-2 pt-1">
+                  <p data-texto="obligaciones" class={caja}>{PEDIDO_OBLIGACIONES}</p>
+                  <button type="button" data-copiar-texto="obligaciones" class={secundario}>Copiar el pedido</button>
+                </div>
+              </details>
+            </div>
+          </details>
         </div>
-        <label class={rotulo}>Cuánto
-          <input name="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" class={`${campo} !text-[24px] font-extrabold`} />
-        </label>
-        <p class="text-sm text-v2-suave">Toca la categoría y queda guardado.</p>
-        {/* Con Enter se envía este botón y no la primera categoría. */}
-        <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Guardar</button>
-        <div data-chips class="flex flex-wrap gap-2"></div>
-        <details>
-          <summary class={enlace}>Nota y fecha</summary>
-          <div class="grid gap-3 pt-1 sm:grid-cols-2">
-            <label class={rotulo}>En qué<input name="detalle" maxlength="80" class={campo} /></label>
-            <label class={rotulo}>Fecha<input name="fecha" type="date" class={campo} /></label>
+      )}
+      <div data-rev-obl></div>
+      <section data-lista-obl class={`${tarjeta} flex flex-col gap-2`}></section>
+      {modo === "cuenta" && (
+        <p class={nota}>Al guardar autorizas a LuciRMe AI a guardar tus obligaciones para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
+      )}
+      <div data-resultado class="flex flex-col gap-4"></div>
+      <button type="button" data-ver-ejemplo hidden class={`${secundario} self-start`}>Ver con un ejemplo</button>
+    </section>
+
+    <section data-tab="gas" hidden class="flex flex-col gap-4" aria-labelledby="t-gas">
+      <div data-avance-gas class="flex gap-1" aria-hidden="true"><span class="h-1.5 flex-1 rounded-full bg-v2-accion"></span><span class="h-1.5 flex-1 rounded-full bg-v2-accion"></span><span class="h-1.5 flex-1 rounded-full bg-v2-barra-fondo"></span></div>
+      <div>
+        <h2 id="t-gas" class="text-[22px] font-extrabold text-v2-texto">Tus gastos</h2>
+        <p class="text-[15px] leading-6 text-v2-cuerpo">Habla, escribe o pega. Revisas antes de guardar.</p>
+      </div>
+
+      {editable && (
+        <div id="tabla" data-solo-mio class="flex scroll-mt-24 flex-col gap-3">
+          <button type="button" data-hablar hidden class={`${primario} min-h-[72px] w-full !rounded-[20px] !text-lg disabled:opacity-60 ${suave}`}>Hablar</button>
+          <p data-sin-voz hidden class={nota}>Para hablar, toca el micrófono de tu teclado.{modo === "local" && " Con tu cuenta también puedes hablar aquí."}</p>
+          <textarea data-texto-gastos rows="4" class={`${campo} py-3`} aria-label="Tus gastos en texto" placeholder="Almuerzo 18 mil, gasolina 60 mil, ayer mercado 230.000"></textarea>
+          <button type="button" data-leer-gastos class={voz ? `${secundario} self-start` : `${primario} ${suave}`}>Revisar</button>
+          <p data-leido-gastos role="status" class="text-sm font-semibold text-v2-texto"></p>
+          <div data-tabla-vista="gas"></div>
+          <p class={nota}>También reconozco una tabla copiada de Excel, de tu extracto o de Gemini.{!planHasta && " La primera tabla es gratis con tu cuenta."} No pegues números de cuenta ni de tarjeta.{voz && " Lo que grabas se pasa a texto con inteligencia artificial y el audio no se guarda."}</p>
+          {modo === "cuenta" && (
+            <p class={nota}>Al guardar o grabar autorizas a LuciRMe AI a guardar tus movimientos y a procesar el audio para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
+          )}
+          {modo === "local" && (
+            <p class={nota}>Sin cuenta, lo que anotes queda solo en este navegador. <a href={entrar} class="underline">Entra para guardarlo</a>. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
+          )}
+        </div>
+      )}
+      <div data-revision></div>
+
+      {editable && (
+        <div data-solo-mio>
+          <details class={tarjeta}>
+            <summary class={resumen}>Anotar uno a mano</summary>
+            <form data-form="anotar" class="flex flex-col gap-3 pt-2" aria-label="Anotar uno a mano" novalidate>
+              <div class="flex self-start rounded-full border-[0.8px] border-v2-borde bg-v2-superficie p-1" role="radiogroup" aria-label="Tipo">
+                <label class={segmento}><input type="radio" name="sentido" value="sale" checked class="sr-only" />Gasto</label>
+                <label class={segmento}><input type="radio" name="sentido" value="entra" class="sr-only" />Ingreso</label>
+              </div>
+              <label class={rotulo}>Cuánto
+                <input name="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" class={`${campo} !text-[24px] font-extrabold`} />
+              </label>
+              <p class="text-sm text-v2-suave">Toca la categoría y queda guardado.</p>
+              {/* Con Enter se envía este botón y no la primera categoría. */}
+              <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Guardar</button>
+              <div data-chips class="flex flex-wrap gap-2"></div>
+              <details>
+                <summary class={enlace}>Nota y fecha</summary>
+                <div class="grid gap-3 pt-1 sm:grid-cols-2">
+                  <label class={rotulo}>En qué<input name="detalle" maxlength="80" class={campo} /></label>
+                  <label class={rotulo}>Fecha<input name="fecha" type="date" class={campo} /></label>
+                </div>
+              </details>
+            </form>
+          </details>
+        </div>
+      )}
+
+      <div id="gemini" class="scroll-mt-24">
+        <details class={tarjeta}>
+          <summary class={resumen}>Traerlos de tu correo con Gemini</summary>
+          <div class="flex flex-col gap-3 pt-2">
+            <ol class="flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-6 text-v2-cuerpo">
+              <li>En Gmail, abre <strong>Configuración</strong> y activa <strong>Funciones inteligentes en otros productos de Google</strong>.</li>
+              <li>Entra a <a href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" class="font-bold text-v2-accion underline underline-offset-4">gemini.google.com</a> con la misma cuenta y deja activo <strong>Conservar la actividad</strong>.</li>
+              <li>Copia uno de estos pedidos, pégalo en Gemini y, si te lo ofrece, conecta Google Workspace.</li>
+            </ol>
+            {PEDIDOS.map((p) => (
+              <details class="border-t-[0.8px] border-v2-borde pt-1">
+                <summary class={enlace}>{p.titulo}</summary>
+                <div class="flex flex-col items-start gap-2 pt-1">
+                  <p data-texto={p.id} class={caja}>{p.texto}</p>
+                  <button type="button" data-copiar-texto={p.id} class={secundario}>Copiar el pedido</button>
+                </div>
+              </details>
+            ))}
+            <p class={nota}>Gemini lee tu correo con las condiciones de Google. Compara los valores con los de tu banco antes de guardarlos. En cuentas del trabajo, quien las administra puede tener esta conexión apagada.</p>
           </div>
         </details>
-        {modo === "cuenta" && (
-          <p class="text-[13px] leading-5 text-v2-suave">Al guardar autorizas a LuciRMe AI a guardar tus movimientos para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
-        )}
-        {modo === "local" && (
-          <p class="text-[13px] leading-5 text-v2-suave">Sin cuenta, lo que anotes queda solo en este navegador. <a href={entrar} class="underline">Entra para guardarlo</a>.</p>
-        )}
-      </form>
-    )}
-
-    <button type="button" data-ver-ejemplo hidden class={`${secundario} self-start`}>Ver con un ejemplo</button>
-
-    <section data-obligaciones class={`${tarjeta} flex flex-col gap-2`}></section>
-    {modo === "cuenta" && (
-      <p data-nota-obligaciones class="-mt-2 text-[13px] leading-5 text-v2-suave">Al guardar una obligación autorizas a LuciRMe AI a guardarla para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
-    )}
-
-    <div class="grid items-start gap-4 md:grid-cols-2">
-      <section data-categorias class={`${tarjeta} flex flex-col gap-3`}></section>
-      <div class="flex flex-col gap-4">
-        <section data-semana class={`${tarjeta} flex flex-col gap-1`}></section>
-        <section data-fijos class={`${tarjeta} flex flex-col gap-2`}></section>
       </div>
-    </div>
 
-    <section data-cambios class={`${tarjeta} flex flex-col gap-2`}></section>
-
-    <section data-meses class={`${tarjeta} flex flex-col gap-2`}></section>
-
-    {modo !== "muestra" && (
-      <section id="banco" class={`${tarjeta} flex scroll-mt-24 flex-col gap-3`} aria-labelledby="t-banco">
-        <h2 id="t-banco" class="text-lg font-bold text-v2-texto">Traer del banco</h2>
+      {editable && (
+        <div id="banco" data-solo-mio class="scroll-mt-24">
+          <details class={tarjeta} open={Boolean(transaccion) || undefined}>
+            <summary class={resumen}>Traer las alertas de tu banco</summary>
+            <div class="flex flex-col gap-3 pt-2">
         {plan ? (
           <>
             <form data-form="alertas" class="flex flex-col gap-2">
@@ -181,58 +254,60 @@ const segmento = "flex min-h-11 flex-1 cursor-pointer items-center justify-cente
                 : <p class="text-sm font-semibold text-v2-suave">En este momento no podemos cobrar. Intenta más tarde.</p>}
           </div>
         )}
-      </section>
-    )}
+            </div>
+          </details>
+        </div>
+      )}
 
-    {modo !== "muestra" && (
-      <section id="tabla" class={`${tarjeta} flex scroll-mt-24 flex-col gap-3`} aria-labelledby="t-tabla">
-        <h2 id="t-tabla" class="text-lg font-bold text-v2-texto">Pegar una tabla</h2>
-        <label class={rotulo}>Copia las filas de Excel, de Sheets, de tu extracto o de Gemini
-          <textarea data-tabla-texto rows="4" class={`${campo} py-3`} placeholder="Fecha  Detalle  Valor"></textarea>
-        </label>
-        <p class="text-sm text-v2-suave">Reconozco las columnas y tú las revisas antes de guardar.{!planHasta && " La primera tabla es gratis con tu cuenta."} No pegues números de cuenta ni de tarjeta.</p>
-        <button type="button" data-tabla-revisar class={`${secundario} self-start`}>Revisar la tabla</button>
-        <div data-tabla-vista></div>
-        {modo === "cuenta" && (
-          <p class="text-[13px] leading-5 text-v2-suave">Al guardar autorizas a LuciRMe AI a guardar tus movimientos y obligaciones para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
-        )}
+      <section data-movimientos class={`${tarjeta} flex flex-col gap-2`} aria-labelledby="t-movimientos">
+        <h2 id="t-movimientos" class="text-lg font-bold text-v2-texto">Movimientos</h2>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <input data-buscar type="search" placeholder="Buscar" aria-label="Buscar en los movimientos del mes" class={campo} />
+          <select data-filtro aria-label="Categoría" class={campo}><option value="">Todas las categorías</option></select>
+        </div>
+        <div data-lista></div>
       </section>
-    )}
-
-    <section id="gemini" class={`${tarjeta} flex scroll-mt-24 flex-col gap-3`} aria-labelledby="t-gemini">
-      <h2 id="t-gemini" class="text-lg font-bold text-v2-texto">Pídele el resumen a Gemini con tu Gmail</h2>
-      <ol class="flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-6 text-v2-cuerpo">
-        <li>En Gmail, abre <strong>Configuración</strong> y activa <strong>Funciones inteligentes en otros productos de Google</strong>.</li>
-        <li>Entra a <a href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" class="font-bold text-v2-accion underline underline-offset-4">gemini.google.com</a> con la misma cuenta y deja activo <strong>Conservar la actividad</strong>.</li>
-        <li>Copia uno de estos pedidos, pégalo en Gemini y, si te lo ofrece, conecta Google Workspace.</li>
-      </ol>
-      {PEDIDOS.map((p) => (
-        <details class="border-t-[0.8px] border-v2-borde pt-1">
-          <summary class={enlace}>{p.titulo}</summary>
-          <div class="flex flex-col items-start gap-2 pt-1">
-            <p data-texto={p.id} class="rounded-[14px] border-[0.8px] border-v2-borde bg-v2-superficie px-4 py-3 text-[15px] leading-6 text-v2-texto">{p.texto}</p>
-            <button type="button" data-copiar-texto={p.id} class={secundario}>Copiar el pedido</button>
-          </div>
-        </details>
-      ))}
-      <p class="text-[13px] leading-5 text-v2-suave">Gemini lee tu correo con las condiciones de Google. Compara los valores con los de tu banco antes de guardarlos. En cuentas del trabajo, quien las administra puede tener esta conexión apagada.</p>
     </section>
 
-    <section data-movimientos class={`${tarjeta} flex flex-col gap-2`} aria-labelledby="t-movimientos">
-      <h2 id="t-movimientos" class="text-lg font-bold text-v2-texto">Movimientos</h2>
-      <div class="grid gap-2 sm:grid-cols-2">
-        <input data-buscar type="search" placeholder="Buscar" aria-label="Buscar en los movimientos del mes" class={campo} />
-        <select data-filtro aria-label="Categoría" class={campo}><option value="">Todas las categorías</option></select>
+    <section data-tab="todo" hidden class="flex flex-col gap-4" aria-label="Todo tu mes">
+      <div data-vacio hidden class="flex flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4 sm:p-5">
+        <p class="text-[15px] leading-6 text-v2-cuerpo">Aquí ves cuánto te queda libre. Empieza por tus obligaciones o mira un ejemplo.</p>
+        <button type="button" data-ir="obl" class={primario}>Anotar mis obligaciones</button>
+        <button type="button" data-ver-ejemplo class={secundario}>Ver con un ejemplo</button>
       </div>
-      <div data-lista></div>
+      <div data-resumen></div>
+      <div data-sigue></div>
+      <div data-confirmar-caja></div>
+      <section data-reparto class={`${tarjeta} flex flex-col gap-2`}></section>
+      <section data-pagar class={`${tarjeta} flex flex-col gap-2`}></section>
+      <section data-cambian class={`${tarjeta} flex flex-col gap-2`}></section>
+      <section data-liberar class={`${tarjeta} flex flex-col gap-2`}></section>
+      <section data-apartado class={`${tarjeta} flex flex-col gap-2`}></section>
+      <section data-categorias class={`${tarjeta} flex flex-col gap-3`}></section>
+      <section data-cambios class={`${tarjeta} flex flex-col gap-2`}></section>
+      <section data-semana class={`${tarjeta} flex flex-col gap-1`}></section>
+      <section data-fijos class={`${tarjeta} flex flex-col gap-2`}></section>
+      <section data-meses class={`${tarjeta} flex flex-col gap-2`}></section>
+      <div data-pie hidden class="flex flex-wrap items-center gap-3">
+        <button type="button" data-descargar class={secundario}>Descargar todo en CSV</button>
+        <button type="button" data-borrar-todo class={enlace}>Borrar todo</button>
+      </div>
     </section>
 
-    <div data-pie hidden class="flex flex-wrap items-center gap-3">
-      <button type="button" data-descargar class={secundario}>Descargar todo en CSV</button>
-      <button type="button" data-borrar-todo class={enlace}>Borrar todo</button>
-    </div>
+    <nav aria-label="Secciones" class="fixed inset-x-0 bottom-0 z-40 flex justify-center gap-1 border-t-[0.8px] border-v2-borde bg-v2-fondo px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom,0px))]">
+      {PASOS.map(([id, nombre], i) => (
+        <button type="button" data-paso={id} class="min-h-[52px] max-w-[170px] flex-1 cursor-pointer rounded-[14px] text-[13px] font-bold text-v2-suave aria-[current=page]:bg-v2-marca-tinte aria-[current=page]:text-v2-accion">
+          <span class="block text-[15px]">{i + 1}</span>{nombre}
+        </button>
+      ))}
+    </nav>
   </div>
 </LayoutV2>
+
+<style is:global>
+  /* La barra de pestañas no tapa el pie de la página. */
+  body:has(#al-peso) { padding-bottom: 80px; }
+</style>
 
 <script>
   import { iniciar } from "../../scripts/al-peso.ts";
