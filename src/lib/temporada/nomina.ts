@@ -1,6 +1,8 @@
 // Cuánto cuesta la nómina en 2026 y en 2027. Sin dependencias, lo usan el navegador y el servidor. Cifras:
 // salario mínimo 2027, Decreto 1985 del 23 de diciembre de 2026; auxilio de transporte, Decreto 1986 de la misma fecha;
 // recargo por descanso obligatorio, artículo 14 de la Ley 2466 de 2025; jornada de 42 horas, divisor de 210.
+// Exoneración desde 2027, artículos 23 y 25 de la Ley 2646 de 2026: cubre hasta 3 mínimos y sobre el exceso hay tarifas propias.
+// Las vacaciones no incluyen el descanso obligatorio trabajado (artículo 192 del Código Sustantivo del Trabajo).
 export const CIFRAS = {
   2026: { minimo: 1_750_905, auxilio: 249_095 },
   2027: { minimo: 1_927_746, auxilio: 294_254 },
@@ -12,6 +14,9 @@ export const MAX_GRUPOS = 6;
 
 const APORTES = { pension: 0.12, arl: 0.00522, caja: 0.04 };
 const EXONERABLES = { salud: 0.085, icbf: 0.03, sena: 0.02 };
+/** Desde 2027, lo que paga una empresa exonerada sobre lo que pase de 3 mínimos. */
+const EXCESO_2027 = { salud: 0.15, icbf: 0.05, sena: 0.03 };
+const suma = (t: Record<string, number>) => Object.values(t).reduce((a, b) => a + b, 0);
 const PRESTACIONES = { prima: 0.0833, cesantias: 0.0833, intereses: 0.01 };
 const VACACIONES = 0.0417;
 
@@ -53,9 +58,12 @@ export const costoGrupo = (g: Grupo, n: Nomina, m: Momento): Costo => {
   const recargos = n.horas * (salario / HORAS_MES) * m.recargo;
   const devengado = salario + recargos;
   const auxilio = salario <= 2 * minimo ? aux : 0;
-  const prestaciones = (devengado + auxilio) * (PRESTACIONES.prima + PRESTACIONES.cesantias + PRESTACIONES.intereses) + devengado * VACACIONES;
-  const libre = n.exonerada && salario < 10 * minimo;
-  const aportes = devengado * (APORTES.pension + APORTES.arl + APORTES.caja + (libre ? 0 : EXONERABLES.salud + EXONERABLES.icbf + EXONERABLES.sena));
+  const prestaciones = (devengado + auxilio) * (PRESTACIONES.prima + PRESTACIONES.cesantias + PRESTACIONES.intereses) + salario * VACACIONES;
+  // Salud, ICBF y SENA. Hasta 2026 la exoneración cubre a quien gana menos de 10 mínimos. Desde 2027, hasta 3.
+  const exonerables = !n.exonerada ? devengado * suma(EXONERABLES)
+    : m.anio === 2026 ? (salario < 10 * minimo ? 0 : devengado * suma(EXONERABLES))
+    : Math.max(0, devengado - 3 * minimo) * suma(EXCESO_2027);
+  const aportes = devengado * (APORTES.pension + APORTES.arl + APORTES.caja) + exonerables;
   const por = (x: number) => Math.round(x * g.personas);
   const c = { salarios: por(salario), recargos: por(recargos), auxilio: por(auxilio), prestaciones: por(prestaciones), aportes: por(aportes) };
   return { ...c, total: c.salarios + c.recargos + c.auxilio + c.prestaciones + c.aportes };
