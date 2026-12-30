@@ -44,6 +44,10 @@ export const PRODUCTOS = {
     base: "/kit-campana", nombre: "Kit de campaña", centavos: 14_990_000,
     desde: "2027-02-01", hasta: "2027-10-24", desdeTexto: "1 de febrero", hastaTexto: "24 de octubre", diasSinPago: 7,
   },
+  "nomina-2027": {
+    base: "/nomina-2027", nombre: "Nómina 2027", centavos: 3_990_000,
+    desde: "2026-12-30", hasta: "2027-12-31", desdeTexto: "30 de diciembre de 2026", hastaTexto: "31 de diciembre de 2027", diasSinPago: 3,
+  },
 } satisfies Record<string, Producto>;
 
 export type ClaveProducto = keyof typeof PRODUCTOS;

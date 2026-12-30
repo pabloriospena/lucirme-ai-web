@@ -12,6 +12,7 @@ import { esRutaSecreta } from "../src/lib/temporada/privado.ts";
 import { validarTarjeta } from "../src/lib/temporada/tarjeta.ts";
 import { sortear, validarGrupo } from "../src/lib/temporada/sorteo.ts";
 import { escribirKit, leerKit, validarCampana } from "../src/lib/temporada/kit.ts";
+import { CIFRAS, costo, MOMENTOS, resumen, validarNomina } from "../src/lib/temporada/nomina.ts";
 
 process.env.WOMPI_LLAVE_PUBLICA = "pub_test_abc";
 process.env.WOMPI_SECRETO_INTEGRIDAD = "secreto";
@@ -145,4 +146,23 @@ test("el kit pide lo mínimo, lee lo que devuelve la IA y no deja gastar dos ver
   assert.equal(await tomarGeneracion(db, pedido.id, 2), true);
   await anotarKit(db, pedido.id, kit);
   assert.equal(await tomarGeneracion(db, pedido.id, 2), false);
+});
+
+test("la nómina usa las cifras de los decretos y el recargo sube en julio", () => {
+  assert.equal(Math.round(CIFRAS[2026].minimo * 1.101), CIFRAS[2027].minimo);
+  assert.equal(CIFRAS[2027].minimo + CIFRAS[2027].auxilio, 2_222_000);
+  const n = validarNomina({ minimos: 1, horas: 0, exonerada: true });
+  const [hoy, enero] = [costo(n, MOMENTOS[0]), costo(n, MOMENTOS[1])];
+  assert.equal(hoy.salarios, 1_750_905);
+  assert.equal(enero.salarios, 1_927_746);
+  assert.equal(enero.auxilio, 294_254);
+  assert.equal(enero.aportes, Math.round(1_927_746 * 0.16522));
+  assert.equal(enero.prestaciones, Math.round((1_927_746 + 294_254) * 0.1766 + 1_927_746 * 0.0417));
+  const conDomingos = validarNomina({ grupos: [{ personas: 2, salario: 6_000_000, alza: 5 }], horas: 14, exonerada: false });
+  assert.equal(costo(conDomingos, MOMENTOS[1]).recargos, Math.round(14 * (6_300_000 / 210) * 0.9 * 2));
+  assert.equal(costo(conDomingos, MOMENTOS[2]).recargos, Math.round(14 * (6_300_000 / 210) * 1 * 2));
+  assert.equal(costo(conDomingos, MOMENTOS[2]).auxilio, 0);
+  assert.match(validarNomina({ grupos: [{ personas: 1, salario: 100 }] }), /mínimo/);
+  assert.match(validarNomina({}), /al menos una/);
+  assert.ok(resumen(n).diferencia > 0);
 });
