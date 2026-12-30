@@ -238,7 +238,10 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
         : "";
       error.textContent = falta;
       error.classList.toggle("hidden", !falta);
-      if (falta) return e.preventDefault();
+      const medir = (evento: string, props: Record<string, unknown>) =>
+        (window as any).posthog?.capture(evento, { herramienta: "Comparador", ...props }, { send_instantly: true, transport: "sendBeacon" });
+      if (falta) { medir("herramienta_falta", { mensaje: falta }); return e.preventDefault(); }
+      medir("herramienta_enviada", { archivos: archivos.length });
       const boton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
       boton.disabled = true;
       boton.textContent = "Comparando";
