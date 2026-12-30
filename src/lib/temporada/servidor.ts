@@ -2,9 +2,9 @@
 import { enVistaPrevia } from "../../data/en-venta.ts";
 import { hayBaseDeDatos, sql } from "../db.ts";
 import { hoyColombia } from "../metas/hoy.ts";
-import { venta, type ClaveProducto } from "./catalogo.ts";
+import { PRODUCTOS, venta, type ClaveProducto } from "./catalogo.ts";
 import { hayCobroTemporada } from "./cobro.ts";
-import { borrarPedido, hayTemporada, vencidos } from "./datos.ts";
+import { borrarPedido, hayTemporada, vencidos, type Pedido } from "./datos.ts";
 import { borrarFotos, hayFotos } from "./fotos.ts";
 
 export const baseLista = async () => (hayBaseDeDatos() && (await hayTemporada(sql()).catch(() => false)) ? sql() : undefined);
@@ -30,9 +30,5 @@ export const limpiar = async () => {
   }
 };
 
-/** Para páginas con enlaces secretos: fuera de buscadores, sin caché y sin mandar la dirección a terceros. */
-export const cabecerasPrivadas = (headers: Headers) => {
-  headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-  headers.set("Cache-Control", "private, no-store");
-  headers.set("Referrer-Policy", "strict-origin");
-};
+/** La familia suma mensajes hasta el día de la fecha, pagada o no. */
+export const aportesAbiertos = (p: Pedido) => p.estado !== "revertido" && (enVistaPrevia() || hoyColombia() <= PRODUCTOS[p.producto].hasta);

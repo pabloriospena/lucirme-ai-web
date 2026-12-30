@@ -67,6 +67,8 @@ export const AUTORIZACION = {
   avisoClaude:"Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",
   proyecto: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi idea para revisarla y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
   temporadaRegalo: "Autorizo a LuciRMe AI a guardar mi correo, los nombres, el mensaje y las fotos para armar este regalo y entregar su enlace. Confirmo que puedo compartirlos. Acepto que el enlace queda listo apenas pago y que no hay devoluciones.",
+  temporadaFamilia: "Autorizo a LuciRMe AI a guardar mi correo, los nombres, los mensajes y las fotos para armar esta tarjeta y entregar su enlace. Confirmo que puedo compartirlos. Acepto que el enlace queda listo apenas pago y que no hay devoluciones.",
+  temporadaAporte: "Autorizo a LuciRMe AI a guardar mi nombre, mi mensaje y mi foto para mostrarlos en esta tarjeta. Confirmo que puedo compartirlos.",
   reto: "Autorizo a LuciRMe AI a guardar mi nombre, mi WhatsApp, mi correo y los datos de mi idea para revisarla y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
 } as const;
 

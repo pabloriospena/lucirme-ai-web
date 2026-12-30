@@ -6,7 +6,7 @@ import { json } from "../../../lib/cuenta-peticion.ts";
 import { contar } from "../../../lib/limite.ts";
 import { MAX_ENVIO, MAX_FOTO, MAX_FOTOS, PRODUCTOS, esProducto } from "../../../lib/temporada/catalogo.ts";
 import { urlCobroTemporada } from "../../../lib/temporada/cobro.ts";
-import { borrarPedido, COOKIE_MIS, crearPedido, marcarPagado, sumarMis } from "../../../lib/temporada/datos.ts";
+import { borrarPedido, COOKIE_MIS, crearPedido, marcarPagado, secreto, sumarMis } from "../../../lib/temporada/datos.ts";
 import { esJpeg, guardarFoto, hayFotos } from "../../../lib/temporada/fotos.ts";
 import { baseLista, estadoVenta, limpiar, sinCobroReal } from "../../../lib/temporada/servidor.ts";
 import { esCorreo, validarTarjeta } from "../../../lib/temporada/tarjeta.ts";
@@ -48,9 +48,10 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
   const db = await baseLista();
   if (!db || (fotos.length && !hayFotos())) return json({ error: NO }, 503);
   await limpiar().catch((e) => console.warn("[temporada] limpieza", e));
-  if (!(await registrarAutorizacion(email, "temporadaRegalo"))) return json({ error: NO }, 503);
+  const familia = Boolean(PRODUCTOS[producto].familia);
+  if (!(await registrarAutorizacion(email, familia ? "temporadaFamilia" : "temporadaRegalo"))) return json({ error: NO }, 503);
 
-  const { pedido, llave } = await crearPedido(db, { producto, email, datos: tarjeta, fotos: fotos.length });
+  const { pedido, llave } = await crearPedido(db, { producto, email, datos: familia ? { ...tarjeta, invita: secreto() } : tarjeta, fotos: fotos.length });
   try {
     for (const [i, f] of fotos.entries()) await guardarFoto(pedido.id, String(i), f);
   } catch (e) {
@@ -63,6 +64,8 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
   });
 
   const listo = `${PRODUCTOS[producto].base}/listo`;
+  // La tarjeta de familia se paga después, cuando ya sumaron los demás.
+  if (familia) return json({ ir: listo });
   if (sinCobroReal()) {
     await marcarPagado(db, pedido.id, `previa_${pedido.id}`, 0);
     return json({ ir: listo });

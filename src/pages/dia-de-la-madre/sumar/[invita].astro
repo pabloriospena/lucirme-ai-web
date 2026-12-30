@@ -1,0 +1,10 @@
+---
+import Sumar from "../../../components/temporada/Sumar.astro";
+import { cargarInvitacion } from "../../../lib/temporada/vista.ts";
+export const prerender = false;
+
+const pedido = await cargarInvitacion("dia-de-la-madre", Astro.params.invita ?? "");
+if (!pedido) Astro.response.status = 404;
+---
+
+<Sumar producto="dia-de-la-madre" pedido={pedido} />

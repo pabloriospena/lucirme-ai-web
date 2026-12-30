@@ -13,12 +13,22 @@ export interface Producto {
   hastaTexto: string;
   /** Días que se conserva lo que quedó sin pagar. */
   diasSinPago: number;
+  /** Tarjeta de familia: se guarda sin pagar, otras personas suman mensajes y se paga al final. */
+  familia?: boolean;
 }
 
 export const PRODUCTOS = {
   "san-valentin": {
     base: "/san-valentin", nombre: "Regalo de San Valentín", centavos: 1_990_000,
     desde: "2027-01-25", hasta: "2027-02-14", desdeTexto: "25 de enero", hastaTexto: "14 de febrero", diasSinPago: 3,
+  },
+  "dia-de-la-madre": {
+    base: "/dia-de-la-madre", nombre: "Tarjeta para mamá", centavos: 2_490_000, familia: true,
+    desde: "2027-04-19", hasta: "2027-05-09", desdeTexto: "19 de abril", hastaTexto: "9 de mayo", diasSinPago: 45,
+  },
+  "dia-del-padre": {
+    base: "/dia-del-padre", nombre: "Tarjeta para papá", centavos: 2_490_000, familia: true,
+    desde: "2027-05-31", hasta: "2027-06-20", desdeTexto: "31 de mayo", hastaTexto: "20 de junio", diasSinPago: 45,
   },
 } satisfies Record<string, Producto>;
 
@@ -32,6 +42,7 @@ export const venta = (p: ClaveProducto, hoy: string): "antes" | "abierta" | "cer
 /** Cuánto dura un enlace pagado. Después se borran los datos y las fotos. */
 export const DIAS_PAGADO = 365;
 export const MAX_FOTOS = 6;
+export const MAX_APORTES = 12;
 /** Por foto, ya reducida en el navegador. */
 export const MAX_FOTO = 900_000;
 /** Todo el envío. Vercel no deja pasar más de 4,5 MB. */

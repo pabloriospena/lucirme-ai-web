@@ -1,6 +1,6 @@
 // Entrega una foto. Con el enlace (?t=) solo si está pagado y vigente. Con la llave del navegador (?id=) también antes.
 import type { APIRoute } from "astro";
-import { COOKIE_MIS, pedidoMio, pedidoPorToken, vigente } from "../../../lib/temporada/datos.ts";
+import { aportesDe, COOKIE_MIS, pedidoMio, pedidoPorToken, vigente } from "../../../lib/temporada/datos.ts";
 import { hayFotos, leerFoto } from "../../../lib/temporada/fotos.ts";
 import { baseLista } from "../../../lib/temporada/servidor.ts";
 
@@ -16,7 +16,11 @@ export const GET: APIRoute = async ({ cookies, url }) => {
     ? await pedidoPorToken(db, token).then((p) => (vigente(p) ? p : undefined))
     : await pedidoMio(db, cookies.get(COOKIE_MIS)?.value, url.searchParams.get("id") ?? "");
   const n = url.searchParams.get("n") ?? "";
-  if (!pedido || !/^\d$/.test(n) || Number(n) >= pedido.fotos) return no();
+  if (!pedido) return no();
+  // n es el número de una foto del pedido, o a-<clave> para la de un mensaje de la familia.
+  const esPropia = /^\d$/.test(n) && Number(n) < pedido.fotos;
+  const esAporte = !esPropia && (await aportesDe(db, pedido.id)).some((a) => a.foto && n === `a-${a.clave}`);
+  if (!esPropia && !esAporte) return no();
   const stream = await leerFoto(pedido.id, n).catch(() => undefined);
   if (!stream) return no();
   return new Response(stream as ReadableStream, {

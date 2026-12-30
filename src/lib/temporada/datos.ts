@@ -60,6 +60,23 @@ export const borrarPedido = async (db: Db, id: string) => {
   await db`delete from temporada_pedidos where id = ${id}`;
 };
 
+// ---------- Lo que suma la familia ----------
+export interface Aporte { id: string; pedido_id: string; clave: string; datos: { nombre: string; mensaje: string; acepta: string }; foto: boolean }
+
+export const pedidoPorInvitacion = async (db: Db, invita: string): Promise<Pedido | undefined> =>
+  esSecreto(invita) ? ((await db`select * from temporada_pedidos where datos->>'invita' = ${invita}`)[0] as Pedido | undefined) : undefined;
+
+export const aportesDe = async (db: Db, pedidoId: string) =>
+  (await db`select * from temporada_aportes where pedido_id = ${pedidoId} order by creado_at, id`) as Aporte[];
+
+export const sumarAporte = async (db: Db, pedidoId: string, clave: string, datos: object, foto: boolean, tope: number) =>
+  (await db`insert into temporada_aportes (pedido_id, clave, datos, foto)
+    select ${pedidoId}, ${clave}, ${JSON.stringify(datos)}, ${foto}
+    where (select count(*) from temporada_aportes where pedido_id = ${pedidoId}) < ${tope} returning id`).length > 0;
+
+export const quitarAporte = async (db: Db, pedidoId: string, clave: string) =>
+  (await db`delete from temporada_aportes where pedido_id = ${pedidoId} and clave = ${clave} returning foto`) as { foto: boolean }[];
+
 // ---------- La llave en el navegador ----------
 export const COOKIE_MIS = "temporada_mis";
 const MAX_MIS = 12;

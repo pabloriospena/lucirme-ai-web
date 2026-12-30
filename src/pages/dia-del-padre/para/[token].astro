@@ -1,0 +1,11 @@
+---
+import Ver from "../../../components/temporada/Ver.astro";
+import { COOKIE_MIS } from "../../../lib/temporada/datos.ts";
+import { cargarVer } from "../../../lib/temporada/vista.ts";
+export const prerender = false;
+
+const datos = await cargarVer("dia-del-padre", Astro.params.token ?? "", Astro.cookies.get(COOKIE_MIS)?.value);
+if (!datos) Astro.response.status = 404;
+---
+
+<Ver producto="dia-del-padre" datos={datos} />

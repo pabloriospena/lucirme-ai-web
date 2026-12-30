@@ -7,7 +7,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { leerCancion } from "../src/lib/temporada/cancion.ts";
 import { PRODUCTOS, venta } from "../src/lib/temporada/catalogo.ts";
 import { aplicarPagoTemporada, esReferenciaTemporada, urlCobroTemporada, verificarPagoTemporada } from "../src/lib/temporada/cobro.ts";
-import { crearPedido, pedidoMio, pedidoPorToken, sumarMis, vencidos, vigente } from "../src/lib/temporada/datos.ts";
+import { aportesDe, crearPedido, pedidoMio, pedidoPorInvitacion, pedidoPorToken, quitarAporte, secreto, sumarAporte, sumarMis, vencidos, vigente } from "../src/lib/temporada/datos.ts";
+import { esRutaSecreta } from "../src/lib/temporada/privado.ts";
 import { validarTarjeta } from "../src/lib/temporada/tarjeta.ts";
 
 process.env.WOMPI_LLAVE_PUBLICA = "pub_test_abc";
@@ -73,4 +74,21 @@ test("la venta abre y cierra en sus fechas", () => {
   assert.equal(venta("san-valentin", "2027-01-25"), "abierta");
   assert.equal(venta("san-valentin", "2027-02-14"), "abierta");
   assert.equal(venta("san-valentin", "2027-02-15"), "cerrada");
+});
+
+test("la tarjeta de familia recibe mensajes hasta el tope y solo se borra el que se pide", async () => {
+  const db = await base();
+  const invita = secreto();
+  const { pedido } = await crearPedido(db, { producto: "dia-de-la-madre", email: "a@b.co", datos: { ...datos, invita }, fotos: 0 });
+  assert.equal((await pedidoPorInvitacion(db, invita)).id, pedido.id);
+  assert.equal(await pedidoPorInvitacion(db, secreto()), undefined);
+  const claves = [secreto(), secreto(), secreto()];
+  assert.equal(await sumarAporte(db, pedido.id, claves[0], { nombre: "Luis", mensaje: "a" }, false, 2), true);
+  assert.equal(await sumarAporte(db, pedido.id, claves[1], { nombre: "Mateo", mensaje: "b" }, true, 2), true);
+  assert.equal(await sumarAporte(db, pedido.id, claves[2], { nombre: "Otro", mensaje: "c" }, false, 2), false);
+  assert.deepEqual(await quitarAporte(db, pedido.id, claves[1]), [{ foto: true }]);
+  assert.deepEqual((await aportesDe(db, pedido.id)).map((a) => a.datos.nombre), ["Luis"]);
+  assert.equal(esRutaSecreta("/dia-de-la-madre/sumar/x"), true);
+  assert.equal(esRutaSecreta("/san-valentin/para/x"), true);
+  assert.equal(esRutaSecreta("/san-valentin"), false);
 });

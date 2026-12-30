@@ -1,0 +1,116 @@
+---
+// La pantalla de entrega: el enlace para mandar, el pago que falta y, en las tarjetas de familia, la invitación y los
+// mensajes que van llegando. Solo muestra lo que este navegador guardó. Sin medición, porque lleva enlaces secretos.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { PRODUCTOS, precio, type Producto } from "../../lib/temporada/catalogo.ts";
+import { verificarPagoTemporada } from "../../lib/temporada/cobro.ts";
+import { aportesDe, COOKIE_MIS, misPedidos, type Aporte, type Pedido } from "../../lib/temporada/datos.ts";
+import { medirPagoTemporada } from "../../lib/temporada/medir.ts";
+import { aportesAbiertos, baseLista, estadoVenta } from "../../lib/temporada/servidor.ts";
+import { TEXTOS, type ClaveRegalo } from "../../lib/temporada/textos.ts";
+
+interface Props { producto: ClaveRegalo }
+const { producto } = Astro.props;
+const { base, nombre, familia } = PRODUCTOS[producto] as Producto;
+const T = TEXTOS[producto];
+const mio = familia ? "Mi tarjeta" : "Mi regalo";
+
+const db = await baseLista();
+const transaccion = Astro.url.searchParams.get("id");
+let pendiente = false;
+if (db && transaccion) {
+  const r = await verificarPagoTemporada(db, transaccion).catch(() => undefined);
+  if (r && "pedido" in r) await medirPagoTemporada(r);
+  pendiente = r?.estado === "sin-aprobar";
+}
+const pedidos: (Pedido & { aportes: Aporte[] })[] = [];
+if (db) {
+  for (const p of await misPedidos(db, Astro.cookies.get(COOKIE_MIS)?.value, producto)) pedidos.push({ ...p, aportes: familia ? await aportesDe(db, p.id) : [] });
+}
+const abierta = estadoVenta(producto) === "abierta";
+const completa = (ruta: string) => new URL(`${base}/${ruta}`, Astro.url.origin).href;
+const wa = (texto: string) => `https://wa.me/?text=${encodeURIComponent(texto)}`;
+---
+
+<LayoutTemporada title={`${mio} | LuciRMe AI`} description="Tu enlace para mandar." tema={T.tema} marca={nombre} inicio={base} enlaces={[[`${base}#armar`, "Armar otro"]]} privado>
+  <section class="band ph-no-capture">
+    <div class="armar">
+      {pendiente && <p class="aviso">Tu pago todavía está en revisión. Actualiza esta página en unos minutos.</p>}
+      {Astro.url.searchParams.get("pago") === "no" && <p class="aviso">No pudimos abrir el pago. Intenta en unos minutos.</p>}
+      {!pedidos.length && (
+        <Fragment>
+          <h2>Aquí no hay nada guardado todavía</h2>
+          <p>Se ve en el mismo celular y navegador donde lo armaste.</p>
+          <p><a class="btn main" href={`${base}#armar`}>Armar</a></p>
+        </Fragment>
+      )}
+      {pedidos.map((p) => (
+        <div class="card">
+          <h2 style="margin-top:0">Para {p.datos.para}</h2>
+          {p.estado === "revertido" && <p>El pago se anuló, así que el enlace quedó cerrado.</p>}
+
+          {p.datos.invita && aportesAbiertos(p) && (
+            <Fragment>
+              <h3>Invita a la familia</h3>
+              <p>Cada persona suma su mensaje y una foto.</p>
+              <div class="stack">
+                <a class="btn teal" href={wa(`Estoy armando una tarjeta para ${p.datos.para}. Suma tu mensaje y tu foto aquí: ${completa(`sumar/${p.datos.invita}`)}`)} target="_blank" rel="noopener noreferrer">Invitar por WhatsApp</a>
+                <button type="button" class="btn" data-copiar={completa(`sumar/${p.datos.invita}`)}>Copiar la invitación</button>
+              </div>
+              <h3 style="margin-top:18px">Mensajes que han llegado: {p.aportes.length}</h3>
+              {p.aportes.length > 0 && (
+                <ul class="aportes">
+                  {p.aportes.map((a) => (
+                    <li>
+                      <p><b>{a.datos.nombre}</b><br />{a.datos.mensaje}</p>
+                      <form method="post" action="/api/temporada/quitar">
+                        <input type="hidden" name="id" value={p.id} />
+                        <input type="hidden" name="clave" value={a.clave} />
+                        <button class="link" type="submit">Quitar</button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Fragment>
+          )}
+
+          {p.estado === "sin-pagar" && (
+            <div class="stack">
+              {familia && <a class="btn" href={completa(`para/${p.token}`)}>Ver cómo va</a>}
+              <p style="margin:0">{familia ? "Cuando estén todos los mensajes, paga y sale el enlace para entregarla." : "Falta el pago para tener el enlace."}</p>
+              {abierta ? <a class="btn main" href={`/api/temporada/pagar?id=${p.id}`}>Pagar {precio(producto)}</a> : <p>La venta no está abierta en este momento.</p>}
+            </div>
+          )}
+
+          {p.estado === "pagado" && (
+            <Fragment>
+              <h3>Para entregar</h3>
+              <p>Ya está listo. Manda este enlace solo a quien lo va a recibir.</p>
+              <p class="enlace">{completa(`para/${p.token}`)}</p>
+              <div class="stack">
+                <a class="btn main" href={wa(`${T.envio} ${completa(`para/${p.token}`)}`)} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+                <button type="button" class="btn" data-copiar={completa(`para/${p.token}`)}>Copiar el enlace</button>
+                <a class="btn" href={completa(`para/${p.token}`)} target="_blank" rel="noopener">Ver cómo lo ve</a>
+              </div>
+            </Fragment>
+          )}
+        </div>
+      ))}
+      {pedidos.length > 0 && <p><a class="link" href={`${base}#armar`}>Armar otro</a></p>}
+    </div>
+  </section>
+
+  <script>
+    for (const b of document.querySelectorAll<HTMLButtonElement>("[data-copiar]")) {
+      b.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(b.dataset.copiar!);
+          b.textContent = "Copiado";
+        } catch {
+          b.textContent = b.dataset.copiar!;
+        }
+      });
+    }
+  </script>
+</LayoutTemporada>

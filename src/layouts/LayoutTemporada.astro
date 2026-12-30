@@ -5,7 +5,6 @@ import "../styles/global.css";
 import "../styles/metas.css";
 import "../styles/temporada.css";
 import PostHog from "../components/PostHog.astro";
-import { cabecerasPrivadas } from "../lib/temporada/servidor.ts";
 
 interface Props {
   title: string;
@@ -18,8 +17,7 @@ interface Props {
   sinMarco?: boolean;
 }
 const { title, description, tema, marca, inicio, enlaces = [], privado = false, sinMarco = false } = Astro.props;
-if (privado) cabecerasPrivadas(Astro.response.headers);
-else Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
+// Las cabeceras de las páginas privadas las pone el middleware (lib/temporada/privado.ts).
 ---
 
 <!doctype html>

@@ -1,0 +1,102 @@
+---
+// La portada y el armado de un regalo o una tarjeta, en la misma página.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { MAX_FOTOS, PRODUCTOS, precio, type Producto } from "../../lib/temporada/catalogo.ts";
+import { estadoVenta } from "../../lib/temporada/servidor.ts";
+import { TEXTOS, type ClaveRegalo, type TextosRegalo } from "../../lib/temporada/textos.ts";
+
+interface Props { producto: ClaveRegalo }
+const { producto: P } = Astro.props;
+const { nombre, base, desdeTexto, hastaTexto, diasSinPago, familia } = PRODUCTOS[P] as Producto;
+const T: TextosRegalo = TEXTOS[P];
+const venta = estadoVenta(P);
+const mio = familia ? "Mi tarjeta" : "Mi regalo";
+---
+
+<LayoutTemporada title={T.titulo} description={T.descripcion} tema={T.tema} marca={nombre} inicio={base} enlaces={[["#armar", "Armar"], ["#preguntas", "Preguntas"], [`${base}/listo`, mio]]}>
+  <section class="hero">
+    <div class="wrap two">
+      <div>
+        <h1>{T.hero[0]} <em>{T.hero[1]}</em></h1>
+        <p>{T.entrada(precio(P))}</p>
+        <div class="cta"><a class="btn main" href="#armar">{T.boton}</a></div>
+        <p class="nota">{T.fecha}</p>
+      </div>
+      <div class="ejemplo" aria-label="Ejemplo">
+        <h3>{T.ejemplo.titulo}</h3>
+        <p>{T.ejemplo.sub}</p>
+        <div class="fotos-demo" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p>{T.ejemplo.frase}</p>
+        <div class="barra-cancion">{T.ejemplo.pie}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band soft">
+    <div class="wrap">
+      <h2>Tres pasos</h2>
+      <div class="cols">
+        {T.pasos(precio(P)).map(([t, d], i) => (
+          <div class="card"><div class="step-n">{i + 1}</div><h3>{t}</h3><p style="margin:0">{d}</p></div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="armar">
+    {/* ph-no-capture: nombres, mensajes y fotos no quedan en la medición ni en las grabaciones. */}
+    <form class="armar ph-no-capture" data-armar data-producto={P} novalidate>
+      <h2>{T.armar}</h2>
+      <label class="campo" for="para">{T.para[0]}</label>
+      <input type="text" id="para" name="para" maxlength="40" placeholder={T.para[1]} autocomplete="off" />
+      <label class="campo" for="de">{T.de[0]}</label>
+      <input type="text" id="de" name="de" maxlength="40" placeholder={T.de[1]} autocomplete="off" />
+      <label class="campo" for="mensaje">{T.mensaje[0]}</label>
+      <textarea id="mensaje" name="mensaje" maxlength="1200" placeholder={T.mensaje[1]}></textarea>
+      <label class="campo" for="fotos">Fotos, hasta {MAX_FOTOS}</label>
+      <input type="file" id="fotos" accept="image/*" multiple data-fotos />
+      <ul class="miniaturas" data-miniaturas></ul>
+      <label class="campo" for="cancion">{T.cancion}</label>
+      <input type="text" id="cancion" name="cancion" maxlength="300" inputmode="url" placeholder="https://open.spotify.com/track/…" autocomplete="off" />
+      <p class="nota">Cópialo desde Compartir en Spotify, YouTube, Apple Music o Deezer.</p>
+      {T.desde && (
+        <Fragment>
+          <label class="campo" for="desde">{T.desde}</label>
+          <input type="date" id="desde" name="desde" />
+        </Fragment>
+      )}
+      <p style="margin-top:20px"><button type="button" class="btn" data-ver>Ver cómo queda</button></p>
+
+      <label class="campo" for="email">Tu correo, para el pago</label>
+      <input type="email" id="email" name="email" maxlength="254" autocomplete="email" />
+      <label class="consent"><input type="checkbox" name="acepta" /><span>{familia ? AUTORIZACION.temporadaFamilia : AUTORIZACION.temporadaRegalo}</span></label>
+      <p class="error" role="alert" data-error></p>
+      <p style="margin-top:14px">
+        {venta === "abierta"
+          ? <button type="submit" class="btn main">{familia ? "Guardar e invitar" : `Guardar y pagar ${precio(P)}`}</button>
+          : <button type="submit" class="btn main" disabled>{venta === "antes" ? `Disponible desde el ${desdeTexto}` : `Se vendió hasta el ${hastaTexto}`}</button>}
+      </p>
+      <p class="legal">{familia ? `Pagas ${precio(P)} después, cuando la vayas a entregar. ` : ""}Pago único con Wompi, en pesos colombianos.</p>
+      <noscript><p class="error">Activa JavaScript para armarlo.</p></noscript>
+    </form>
+  </section>
+
+  <section class="band soft" id="preguntas">
+    <div class="wrap">
+      <h2>Preguntas</h2>
+      {T.preguntas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}
+      <details>
+        <summary>Condiciones y tus datos</summary>
+        <p>Este producto lo ofrece Pablo Ríos Peña (LuciRMe AI), responsable de los datos. Guardamos el correo de quien paga, los nombres, los mensajes, el enlace de la canción, las fechas y las fotos, solo para mostrarlos a quien tenga el enlace y para atender el pago. El correo de quien paga también lo recibe Wompi. Las fotos se guardan en un almacén privado y la base de datos es de Neon, sobre los servidores de Vercel.</p>
+        <p>Sube solo fotos y textos que puedas compartir, de personas adultas o con permiso de quien responde por ellas, y sin contenido sexual, violento o que humille a alguien. Podemos retirar lo que incumpla.</p>
+        <p>Lo que no se paga se borra a los {diasSinPago} días. Lo pagado se muestra durante un año y después se borra. Puedes pedir antes que lo borremos, consultar o corregir tus datos escribiendo a pablo@lucirme.com.</p>
+        <p>El acceso al enlace empieza apenas pagas y con tu acuerdo, así que no aplica el derecho de retracto ni hay devoluciones. Si pagaste y el enlace no funciona, escríbenos. La venta va del {desdeTexto} al {hastaTexto} de 2027.</p>
+      </details>
+    </div>
+  </section>
+
+  <script>
+    import "../../scripts/temporada/armar-regalo.ts";
+  </script>
+</LayoutTemporada>

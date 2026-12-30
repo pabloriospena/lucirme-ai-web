@@ -4,6 +4,8 @@ import { leerCancion } from "../../lib/temporada/cancion.ts";
 
 export interface Regalo {
   para: string; de: string; mensaje: string; cancion: string; desde: string; fotos: string[];
+  /** Mensajes del resto de la familia. */
+  aportes?: { nombre: string; mensaje: string; foto?: string }[];
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, clase = "", texto = "") => {
@@ -53,7 +55,20 @@ export const pintarRegalo = (donde: HTMLElement, r: Regalo) => {
       });
       hoja.append(fotos);
     }
-    hoja.append(el("div", "carta", r.mensaje), el("p", "firma", `Con amor, ${r.de}`), el("p", "pie", "Hecho con LuciRMe AI"));
+    hoja.append(el("div", "carta", r.mensaje), el("p", "firma", `Con amor, ${r.de}`));
+    for (const a of r.aportes ?? []) {
+      const carta = el("div", "carta aporte");
+      if (a.foto) {
+        const img = el("img");
+        img.src = a.foto;
+        img.alt = `Foto de ${a.nombre}`;
+        img.loading = "lazy";
+        carta.append(img);
+      }
+      carta.append(el("p", "", a.mensaje), el("b", "", a.nombre));
+      hoja.append(carta);
+    }
+    hoja.append(el("p", "pie", "Hecho con LuciRMe AI"));
     window.scrollTo(0, 0);
   });
 };
