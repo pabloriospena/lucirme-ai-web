@@ -95,6 +95,7 @@ const boton = "inline-flex min-h-[52px] cursor-pointer items-center justify-cent
       $("[data-h-reiniciar]").addEventListener("click", function () { vista("entrada"); var f = form.querySelector("input, textarea"); if (f) f.focus(); });
       $("[data-h-copiar]").addEventListener("click", function () {
         var texto = salida.textContent;
+        if (window.posthog) window.posthog.capture("herramienta_copiada", { herramienta: nombre });
         var ok = function () { etCopiar.textContent = "¡Copiado!"; aviso.textContent = "Resultado copiado."; setTimeout(function () { etCopiar.textContent = "Copiar resultado"; aviso.textContent = ""; }, 2000); };
         var no = function () { aviso.textContent = "No se pudo copiar. Selecciona el texto y cópialo a mano."; var r = document.createRange(); r.selectNodeContents(salida); var s = getSelection(); s.removeAllRanges(); s.addRange(r); salida.focus(); };
         if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(texto).then(ok, no); else no();

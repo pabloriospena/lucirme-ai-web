@@ -18,6 +18,12 @@ const CLAVE = "lucirme-al-peso";
 const DESPUES = "lucirme-al-peso-despues";
 type Modo = "cuenta" | "local" | "muestra";
 type Paso = "obl" | "gas" | "todo";
+// Medición (30 dic 2026). Solo qué se hizo y cuántos: nunca valores, nombres ni lo que se escribe, pega o dicta.
+const medir = (evento: string, props: Record<string, unknown> = {}, opciones?: Record<string, unknown>) => {
+  try { (window as any).posthog?.capture(evento, props, opciones); } catch {}
+};
+/** Al tocar algo que saca de la página, el evento se manda de una. */
+const AL_SALIR = { send_instantly: true, transport: "sendBeacon" };
 /** El audio más largo que se graba de una vez. */
 const MAX_SEGUNDOS = 60;
 
@@ -189,6 +195,8 @@ export const iniciar = (raiz: HTMLElement) => {
   const hacer = async (accion: Accion, cuerpo: Record<string, unknown>) => {
     // Al guardar lo primero no se cambia de pestaña.
     paso = pestana();
+    const primero = sinDatos(mio);
+    const guardado = (agregados?: number) => medir("alpeso_guardado", { accion: cuerpo.accion, modo, agregados, primero });
     if (demo) { demo = operar(demo, accion).estado; pintar(); return { agregados: 0, repetidos: 0 }; }
     if (ocupado) return undefined;
     ocupado = true;
@@ -196,16 +204,20 @@ export const iniciar = (raiz: HTMLElement) => {
       if (modo === "cuenta") {
         const d = await conCuenta(cuerpo);
         mio = d.estado;
+        guardado(d.agregados);
         pintar();
         return d as { agregados: number; repetidos: number; noLeidos?: number };
       }
       const h = operar(mio, accion);
       mio = h.estado;
+      guardado(h.agregados);
       guardarLocal();
       pintar();
       return h;
     } catch (e) {
-      avisar(e instanceof Error ? e.message : "No pudimos guardar. Intenta de nuevo.", true);
+      const mensaje = e instanceof Error ? e.message : "No pudimos guardar. Intenta de nuevo.";
+      medir("alpeso_error", { donde: `guardar:${cuerpo.accion}`, mensaje: mensaje.slice(0, 160) });
+      avisar(mensaje, true);
       return undefined;
     } finally {
       ocupado = false;
@@ -236,6 +248,7 @@ export const iniciar = (raiz: HTMLElement) => {
     const texto = campo.value.trim();
     const leido = leerAlertas(texto);
     if (!leido.movimientos.length) {
+      medir("alpeso_revisado", { que: "gastos", como: "alertas", encontrados: 0 });
       salida.textContent = "No encontré movimientos. Pega el texto de la alerta de Bancolombia, con el valor y la fecha.";
       return;
     }
@@ -261,9 +274,11 @@ export const iniciar = (raiz: HTMLElement) => {
     tabla = null;
     revision = [];
     if (!texto) { avisar("Escribe o pega qué gastaste.", true); pintarTabla(); return pintar(); }
-    if (leerAlertas(texto).movimientos.length) {
+    const alertas = leerAlertas(texto).movimientos.length;
+    if (alertas) {
       pintarTabla();
       pintar();
+      medir("alpeso_revisado", { que: "gastos", como: "alertas", encontrados: alertas, permiso: permiso() });
       if (plan) return void traer(campo, salida);
       salida.innerHTML = `Las alertas del banco son parte del mes de Al Peso. <a href="#banco" data-abrir-banco class="font-bold text-v2-accion underline underline-offset-4">Actívalo aquí</a>.`;
       return;
@@ -271,6 +286,7 @@ export const iniciar = (raiz: HTMLElement) => {
     if (esTabla(texto, hoy)) {
       const leida = leerTabla(texto, hoy)!;
       tabla = { texto, leida: { ...leida, como: "movimientos" }, donde: "gas" };
+      medir("alpeso_revisado", { que: "gastos", como: "tabla", permiso: permiso() });
       pintar();
       return pintarTabla();
     }
@@ -282,6 +298,7 @@ export const iniciar = (raiz: HTMLElement) => {
       return { ...g, categoria: categorizar({ sentido: g.sentido, detalle: g.detalle }, estado().reglas), obligacion: o?.id };
     });
     pintar();
+    medir("alpeso_revisado", { que: "gastos", como: "frases", encontrados: todos.length });
     if (!revision.length) return avisar("No encontré valores. Di qué fue y cuánto.", true);
     if (todos.length > MAX_GASTOS) avisar(`Van los primeros ${MAX_GASTOS}. Para listas largas pega la tabla.`);
   };
@@ -306,6 +323,7 @@ export const iniciar = (raiz: HTMLElement) => {
     if (texto && esTabla(texto, hoy)) {
       tabla = { texto, leida: { ...leerTabla(texto, hoy)!, como: "obligaciones" }, donde: "obl" };
     } else revObl = leerObligaciones(texto).slice(0, 30);
+    if (texto) medir("alpeso_revisado", tabla ? { que: "obligaciones", como: "tabla", permiso: permiso() } : { que: "obligaciones", como: "frases", encontrados: revObl.length });
     pintar();
     pintarTabla();
     if (!tabla && !revObl.length) avisar("No encontré valores. Escribe qué pagas y cuánto.", true);
@@ -466,7 +484,7 @@ export const iniciar = (raiz: HTMLElement) => {
     // Un segundo toque mientras el navegador pide permiso no abre otra grabación.
     escuchando = true;
     try { flujo = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch { return avisar("No se pudo usar el micrófono. Usa el de tu teclado.", true); }
+    catch { medir("alpeso_voz", { resultado: "sin_microfono" }); return avisar("No se pudo usar el micrófono. Usa el de tu teclado.", true); }
     finally { escuchando = false; }
     const tipo = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder.isTypeSupported?.(t)) ?? "";
     const grabadora = new MediaRecorder(flujo, { ...(tipo ? { mimeType: tipo } : {}), audioBitsPerSecond: 32_000 });
@@ -488,8 +506,10 @@ export const iniciar = (raiz: HTMLElement) => {
         if (!r.ok || !d.texto) throw new Error(d.error ?? "No pudimos escuchar el audio. Intenta de nuevo.");
         const campo = $<HTMLTextAreaElement>("[data-texto-gastos]");
         campo.value = campo.value.trim() ? `${campo.value.trim()}, ${d.texto}` : d.texto;
+        medir("alpeso_voz", { resultado: "texto" });
         revisarGastos();
       } catch (e) {
+        medir("alpeso_voz", { resultado: "error" });
         avisar(e instanceof Error ? e.message : "No pudimos escuchar el audio.", true);
       } finally {
         escuchando = false;
@@ -498,6 +518,7 @@ export const iniciar = (raiz: HTMLElement) => {
       }
     });
     grabadora.start();
+    medir("alpeso_voz", { resultado: "grabando" });
     boton.textContent = "Listo, ya terminé";
   };
 
@@ -575,8 +596,16 @@ export const iniciar = (raiz: HTMLElement) => {
       if (banco) banco.open = true;
       return;
     }
+    const enlace = destino.closest("a")?.getAttribute("href");
+    if (enlace) {
+      if (enlace === "/api/al-peso/pagar") medir("alpeso_pagar_tocado", { modo }, AL_SALIR);
+      else if (enlace.startsWith(entrar)) medir("alpeso_entrar_tocado", { modo, con_datos: !sinDatos(mio) }, AL_SALIR);
+      return;
+    }
     const b = destino.closest("button");
     if (!b) return;
+    const pestanaTocada = b.dataset.paso || b.dataset.ir;
+    if (pestanaTocada) medir("alpeso_pestana", { pestana: pestanaTocada, ejemplo: Boolean(demo) });
     if (b.dataset.paso) irPaso(b.dataset.paso as Paso);
     else if (b.dataset.ir) irPaso(b.dataset.ir as Paso);
     else if (b.dataset.sugerida) {
@@ -627,10 +656,10 @@ export const iniciar = (raiz: HTMLElement) => {
     else if (b.hasAttribute("data-ver-mas")) { cuantas += FILAS_A_LA_VISTA; pintar(); }
     else if (b.hasAttribute("data-mes-anterior")) { mes = moverMes(mes, -1); cuantas = FILAS_A_LA_VISTA; pintar(); }
     else if (b.hasAttribute("data-mes-siguiente")) { mes = moverMes(mes, 1); cuantas = FILAS_A_LA_VISTA; pintar(); }
-    else if (b.hasAttribute("data-ver-ejemplo")) { demo = ejemplo(hoy); mes = hoy.slice(0, 7); revision = []; revObl = []; tabla = null; pintarTabla(); irPaso("todo"); }
+    else if (b.hasAttribute("data-ver-ejemplo")) { medir("alpeso_ejemplo_visto", { modo }); demo = ejemplo(hoy); mes = hoy.slice(0, 7); revision = []; revObl = []; tabla = null; pintarTabla(); irPaso("todo"); }
     else if (b.hasAttribute("data-volver")) { demo = null; mes = hoy.slice(0, 7); paso = null; irPaso(mio.movimientos.length || mio.obligaciones.length ? "todo" : "obl"); }
-    else if (b.hasAttribute("data-descargar")) descargar("\ufeff" + aCsv(mio.movimientos), "text/csv;charset=utf-8", `al-peso-${hoy}.csv`);
-    else if (b.hasAttribute("data-calendario")) descargar(archivoCalendario(estado().obligaciones, hoy), "text/calendar;charset=utf-8", "al-peso-pagos.ics");
+    else if (b.hasAttribute("data-descargar")) medir("alpeso_descargado", { que: "csv" }), descargar("\ufeff" + aCsv(mio.movimientos), "text/csv;charset=utf-8", `al-peso-${hoy}.csv`);
+    else if (b.hasAttribute("data-calendario")) medir("alpeso_descargado", { que: "calendario" }), descargar(archivoCalendario(estado().obligaciones, hoy), "text/calendar;charset=utf-8", "al-peso-pagos.ics");
     else if (b.hasAttribute("data-tabla-guardar")) void guardarTabla();
     else if (b.hasAttribute("data-copiar-texto")) {
       const texto = raiz.querySelector(`[data-texto="${b.dataset.copiarTexto}"]`)?.textContent ?? "";
@@ -670,6 +699,8 @@ export const iniciar = (raiz: HTMLElement) => {
     } catch { /* lo guardado no sirve: se empieza de cero */ }
     if (modo === "local" && enNavegador) mio = enNavegador;
     pintar();
+    const abierto = () => medir("alpeso_abierto", { modo, con_datos: !sinDatos(mio), con_plan: plan });
+    if (modo !== "cuenta") abierto();
     if (modo === "cuenta") {
       try {
         const d = await conCuenta();
@@ -689,7 +720,9 @@ export const iniciar = (raiz: HTMLElement) => {
           $("[data-codigo]").textContent = d.confirmacion;
         }
         pintar();
+        abierto();
       } catch {
+        medir("alpeso_error", { donde: "cargar" });
         avisar("No pudimos cargar lo guardado. Recarga la página.", true);
       }
     }

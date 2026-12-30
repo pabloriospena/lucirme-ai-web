@@ -224,7 +224,7 @@ const tarjeta = "flex flex-col gap-3 rounded-2xl border-[0.8px] border-v2-borde 
           }
           estado.textContent = "Completamos " + n + " campos. Revísalos.";
         })
-        .catch(function () { err.textContent = "No pudimos leer ese texto. Revisa que sea tu CV e intenta de nuevo, o llena los pasos a mano."; err.classList.remove("hidden"); })
+        .catch(function () { if (window.posthog) window.posthog.capture("herramienta_error", { herramienta: "CV con IA" }); err.textContent = "No pudimos leer ese texto. Revisa que sea tu CV e intenta de nuevo, o llena los pasos a mano."; err.classList.remove("hidden"); })
         .finally(function () { btn.disabled = false; btn.textContent = original; });
     });
 
@@ -260,6 +260,7 @@ const tarjeta = "flex flex-col gap-3 rounded-2xl border-[0.8px] border-v2-borde 
     var res = $("cv-resultado");
     host.addEventListener("pasos-enviar", function () {
       $("cv-prompt").textContent = armarPrompt();
+      if (window.posthog) window.posthog.capture("herramienta_generada", { herramienta: "CV con IA" });
       $("cv-pasos").classList.add("hidden");
       res.classList.remove("hidden"); res.classList.add("flex");
       var t = $("cv-res-titulo"); t.setAttribute("tabindex", "-1"); t.focus();
@@ -272,6 +273,7 @@ const tarjeta = "flex flex-col gap-3 rounded-2xl border-[0.8px] border-v2-borde 
     $("cv-copiar").addEventListener("click", function () {
       var et = $("cv-copiar-etiqueta"), aviso = $("cv-copiar-aviso");
       var texto = $("cv-prompt").textContent;
+      if (window.posthog) window.posthog.capture("herramienta_copiada", { herramienta: "CV con IA" });
       var ok = function () { et.textContent = "¡Copiado!"; aviso.textContent = ""; setTimeout(function () { et.textContent = "Copiar prompt"; }, 2000); };
       var no = function () { aviso.textContent = "No pudimos copiar solo. Selecciona el texto y cópialo."; };
       if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(texto).then(ok, no); else no();
