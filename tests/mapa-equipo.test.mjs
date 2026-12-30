@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import * as M from "../src/lib/mapa-equipo.ts";
 import * as A from "../src/lib/acceso-equipo.ts";
+import * as E from "../src/lib/equipos.ts";
 import { bloques, DE_TODOS, IA_BLOQUE, loQueNombra, PLANTILLA_BLOQUE } from "../src/data/mapa-bloques.ts";
 import { demoMapa, leerMapaDemo } from "../src/data/equipo-demo.ts";
 
@@ -200,4 +201,16 @@ test("un equipo creado a mano abre los de su proyecto guiado, y un plan en borra
 test("sin las tablas nuevas el plan y los proyectos siguen abriendo", async () => {
   const { db, a } = await preparar({ tablas: false });
   assert.equal(await A.incluidoPorEquipo(db, LIA.email, "consulta-a-propuesta"), true);
+});
+
+test("lo que lee el mapa no alcanza para el menú: la página lee el equipo completo", async () => {
+  const { db, a } = await preparar();
+  // leerMapa no trae personas ni proyectos en `equipo`. Si la página se lo pasa al menú, se cae con cualquier equipo real.
+  assert.equal((await M.leerMapa(db, LIA, a)).equipo.miembros, undefined);
+  const e = await E.verEquipo(db, LIA, a);
+  assert.ok(e.miembros.some((m) => m.id === e.miembroId));
+  assert.ok(Array.isArray(e.proyectos));
+  const pagina = readFileSync(new URL("../src/pages/equipo/[equipo]/mapa.astro", import.meta.url), "utf8");
+  assert.doesNotMatch(pagina, /datos=\{datos\.equipo/);
+  assert.match(pagina, /datos=\{equipoMenu\}/);
 });

@@ -38,6 +38,8 @@ const lider = e?.rol === "lider";
 const yo = e?.miembros.find((m) => m.id === e!.miembroId);
 const iniciales = (texto = "") => texto.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
 const proyecto = e?.proyectos[0];
+// Un equipo puede llevar varios proyectos guiados: el menú dice cuántos y la página del proyecto deja pasar de uno a otro.
+const varios = (e?.proyectos.length ?? 0) > 1;
 const conRecorrido = Boolean(e) && esPanelDeEquipo(Astro.url.pathname);
 
 const ICONOS = {
@@ -52,7 +54,7 @@ type Clave = keyof typeof ICONOS;
 const menu: { clave: Clave; href: string; texto: string; corto: string; insignia?: string }[] = e ? [
   { clave: "inicio", href: base, texto: "Inicio", corto: "Inicio" },
   { clave: "mapa", href: `${base}/mapa`, texto: "Mapa de IA", corto: "Mapa" },
-  ...(proyecto ? [{ clave: "proyecto" as const, href: `${base}/${proyecto.id}`, texto: "Proyecto guiado", corto: "Tareas", insignia: progreso ? `${progreso.listas} de ${progreso.total}` : undefined }] : []),
+  ...(proyecto ? [{ clave: "proyecto" as const, href: `${base}/${proyecto.id}`, texto: varios ? "Proyectos guiados" : "Proyecto guiado", corto: "Tareas", insignia: varios ? String(e.proyectos.length) : progreso ? `${progreso.listas} de ${progreso.total}` : undefined }] : []),
   ...(lider && proyecto ? [{ clave: "avance" as const, href: `${base}/avance`, texto: "Avance del equipo", corto: "Avance" }] : []),
   { clave: "evidencias", href: `${base}/evidencias`, texto: "Evidencias", corto: "Evidencias" },
   ...(lider ? [{ clave: "personas" as const, href: `${base}/personas`, texto: "Tu equipo e invitar", corto: "Equipo" }] : []),
