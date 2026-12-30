@@ -1,6 +1,6 @@
 // Las rutas de temporada que llevan secretos en la dirección o muestran datos de una persona. El middleware les pone
 // las cabeceras: fuera de buscadores, sin caché y sin mandar la dirección completa a terceros.
-export const PRODUCTOS_TEMPORADA = ["san-valentin", "dia-de-la-madre", "dia-del-padre", "amigo-secreto", "amigo-secreto-navidad"];
+export const PRODUCTOS_TEMPORADA = ["san-valentin", "dia-de-la-madre", "dia-del-padre", "amigo-secreto", "amigo-secreto-navidad", "kit-campana"];
 const SECRETA = new RegExp(`^/(${PRODUCTOS_TEMPORADA.join("|")})/(listo|para|sumar|p)(/|$)`);
 
 export const esRutaSecreta = (ruta: string) => SECRETA.test(ruta);

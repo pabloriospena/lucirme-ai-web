@@ -1,0 +1,108 @@
+---
+// Kit de campaña para quienes aspiran en las elecciones regionales del 31 de octubre de 2027.
+// Fechas: Resolución 12338 de 2026 de la Registraduría y artículo 35 de la Ley 1475 de 2011.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { PRODUCTOS, precio } from "../../lib/temporada/catalogo.ts";
+import { CARGOS, MAX_GENERACIONES, TONOS } from "../../lib/temporada/kit.ts";
+import { estadoVenta } from "../../lib/temporada/servidor.ts";
+
+export const prerender = false;
+
+const P = "kit-campana";
+const { nombre, base, desdeTexto, hastaTexto, diasSinPago } = PRODUCTOS[P];
+const venta = estadoVenta(P);
+const trae = ["5 lemas", "Tu presentación de 30 segundos y un discurso de 2 minutos", "Tus propuestas redactadas", "8 publicaciones para redes y 3 guiones de video", "Mensajes de WhatsApp", "Preguntas difíciles y cómo responderlas"];
+const fechas = [
+  ["30 de junio a 31 de julio de 2027", "Inscripción de candidaturas."],
+  ["Desde el 31 de julio de 2027", "Propaganda en el espacio público, en los tres meses antes de votar."],
+  ["Desde el 1 de septiembre de 2027", "Propaganda en medios, en los 60 días antes de votar."],
+  ["31 de octubre de 2027", "Elecciones regionales."],
+];
+const preguntas = [
+  ["¿Inventa cosas?", "No debe. Escribe con lo que tú pones y deja marcado lo que falta por completar. Revisa todo antes de publicarlo."],
+  ["¿Ataca a otros candidatos?", "No. Solo escribe sobre ti y tus propuestas."],
+  ["¿Cuándo puedo publicar?", "Las fechas de arriba salen de la ley y del calendario de la Registraduría. La autoridad electoral puede dar más reglas, y el cumplimiento es de tu campaña."],
+  ["¿Puedo pedir otra versión?", `Sí, hasta ${MAX_GENERACIONES} versiones por kit.`],
+  ["¿Dónde queda mi kit?", "En este mismo celular o computador, en Mi kit. Descárgalo apenas salga."],
+  ["¿Hay devoluciones?", "No. El kit se entrega apenas pagas."],
+];
+---
+
+<LayoutTemporada title="Kit de campaña para las elecciones de 2027 | LuciRMe AI" description="Lemas, discurso, propuestas, publicaciones y guiones para tu campaña a las elecciones regionales." tema="campana" marca={nombre} inicio={base} enlaces={[["#armar", "Armar"], ["#fechas", "Fechas"], ["#preguntas", "Preguntas"], [`${base}/listo`, "Mi kit"]]}>
+  <section class="hero">
+    <div class="wrap two">
+      <div>
+        <h1>Tu campaña escrita <em>con tus propias propuestas.</em></h1>
+        <p>Cuentas quién eres y qué quieres hacer. Recibes los textos para empezar. Un solo pago de {precio(P)}.</p>
+        <div class="cta"><a class="btn main" href="#armar">Armar mi kit</a></div>
+        <p class="nota">Elecciones regionales del 31 de octubre de 2027.</p>
+      </div>
+      <div class="ejemplo" aria-label="Qué trae">
+        <h3>Trae</h3>
+        <ul class="plain-list" style="text-align:left">{trae.map((t) => <li>{t}</li>)}</ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band soft" id="fechas">
+    <div class="wrap">
+      <h2>Fechas que no puedes perder</h2>
+      <div class="cols">
+        {fechas.map(([t, d]) => <div class="card"><h3>{t}</h3><p style="margin:0">{d}</p></div>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="armar">
+    {/* ph-no-capture: los datos de la campaña no quedan en la medición ni en las grabaciones. */}
+    <form class="armar ph-no-capture" data-kit data-producto={P} novalidate>
+      <h2>Cuéntanos de la campaña</h2>
+      <label class="campo" for="nombre">Nombre de quien aspira</label>
+      <input type="text" id="nombre" name="nombre" maxlength="60" autocomplete="off" />
+      <label class="campo" for="cargo">¿A qué cargo?</label>
+      <select id="cargo" name="cargo"><option value="">Elige uno</option>{CARGOS.map((c) => <option>{c}</option>)}</select>
+      <label class="campo" for="lugar">Municipio o departamento</label>
+      <input type="text" id="lugar" name="lugar" maxlength="80" autocomplete="off" />
+      <label class="campo" for="movimiento">Partido o movimiento (opcional)</label>
+      <input type="text" id="movimiento" name="movimiento" maxlength="80" autocomplete="off" />
+      <label class="campo" for="historia">Quién es y qué ha hecho</label>
+      <textarea id="historia" name="historia" maxlength="1200"></textarea>
+      <label class="campo" for="propuestas">Ideas o propuestas, una por línea</label>
+      <textarea id="propuestas" name="propuestas" maxlength="1500"></textarea>
+      <label class="campo" for="publico">¿A quién le habla? (opcional)</label>
+      <input type="text" id="publico" name="publico" maxlength="200" placeholder="Comerciantes del centro, jóvenes, familias rurales" autocomplete="off" />
+      <label class="campo" for="tono">Tono</label>
+      <select id="tono" name="tono">{TONOS.map((t) => <option>{t}</option>)}</select>
+      <label class="campo" for="email">Tu correo, para el pago</label>
+      <input type="email" id="email" name="email" maxlength="254" autocomplete="email" />
+      <label class="consent"><input type="checkbox" name="acepta" /><span>{AUTORIZACION.temporadaKit}</span></label>
+      <p class="error" role="alert" data-error></p>
+      <p style="margin-top:14px">
+        {venta === "abierta"
+          ? <button type="submit" class="btn main">Guardar y pagar {precio(P)}</button>
+          : <button type="submit" class="btn main" disabled>{venta === "antes" ? `Disponible desde el ${desdeTexto}` : `Se vendió hasta el ${hastaTexto}`}</button>}
+      </p>
+      <p class="legal">Pago único con Wompi, en pesos colombianos.</p>
+      <noscript><p class="error">Activa JavaScript para armarlo.</p></noscript>
+    </form>
+  </section>
+
+  <section class="band soft" id="preguntas">
+    <div class="wrap">
+      <h2>Preguntas</h2>
+      {preguntas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}
+      <details>
+        <summary>Condiciones y tus datos</summary>
+        <p>Este producto lo ofrece Pablo Ríos Peña (LuciRMe AI), responsable de los datos. Guardamos el correo de quien paga y lo que escribas sobre la campaña, incluido el partido o movimiento y las propuestas, que son datos sensibles y no estás obligado a darlos. Los textos los escribe un modelo de inteligencia artificial que corre en Groq. El correo de quien paga también lo recibe Wompi. La base de datos es de Neon, sobre los servidores de Vercel.</p>
+        <p>Los textos son un punto de partida. Tu campaña revisa que sean ciertos, que cumplan las reglas electorales y de financiación, y responde por lo que publica. No publicamos nada por ti ni tenemos relación con ningún partido o candidatura.</p>
+        <p>Lo que no se paga se borra a los {diasSinPago} días. Lo pagado se conserva un año y después se borra. Puedes pedir antes que lo borremos, consultar o corregir tus datos escribiendo a pablo@lucirme.com.</p>
+        <p>El servicio empieza apenas pagas y con tu acuerdo, así que no aplica el derecho de retracto ni hay devoluciones. Si pagaste y el kit no sale, escríbenos. La venta va del {desdeTexto} al {hastaTexto} de 2027.</p>
+      </details>
+    </div>
+  </section>
+
+  <script>
+    import "../../scripts/temporada/kit.ts";
+  </script>
+</LayoutTemporada>

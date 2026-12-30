@@ -40,6 +40,10 @@ export const PRODUCTOS = {
     base: "/amigo-secreto-navidad", nombre: "Amigo secreto de Navidad", centavos: 990_000, sorteo: true,
     desde: "2027-11-01", hasta: "2027-12-24", desdeTexto: "1 de noviembre", hastaTexto: "24 de diciembre", diasSinPago: 3,
   },
+  "kit-campana": {
+    base: "/kit-campana", nombre: "Kit de campaña", centavos: 14_990_000,
+    desde: "2027-02-01", hasta: "2027-10-24", desdeTexto: "1 de febrero", hastaTexto: "24 de octubre", diasSinPago: 7,
+  },
 } satisfies Record<string, Producto>;
 
 export type ClaveProducto = keyof typeof PRODUCTOS;

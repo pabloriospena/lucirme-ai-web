@@ -7,10 +7,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { leerCancion } from "../src/lib/temporada/cancion.ts";
 import { PRODUCTOS, venta } from "../src/lib/temporada/catalogo.ts";
 import { aplicarPagoTemporada, esReferenciaTemporada, urlCobroTemporada, verificarPagoTemporada } from "../src/lib/temporada/cobro.ts";
-import { aportesDe, crearPedido, guardarDeseos, participante, pedidoMio, pedidoPorInvitacion, pedidoPorToken, quitarAporte, secreto, sumarAporte, sumarMis, vencidos, vigente } from "../src/lib/temporada/datos.ts";
+import { anotarKit, aportesDe, crearPedido, tomarGeneracion, guardarDeseos, participante, pedidoMio, pedidoPorInvitacion, pedidoPorToken, quitarAporte, secreto, sumarAporte, sumarMis, vencidos, vigente } from "../src/lib/temporada/datos.ts";
 import { esRutaSecreta } from "../src/lib/temporada/privado.ts";
 import { validarTarjeta } from "../src/lib/temporada/tarjeta.ts";
 import { sortear, validarGrupo } from "../src/lib/temporada/sorteo.ts";
+import { escribirKit, leerKit, validarCampana } from "../src/lib/temporada/kit.ts";
 
 process.env.WOMPI_LLAVE_PUBLICA = "pub_test_abc";
 process.env.WOMPI_SECRETO_INTEGRIDAD = "secreto";
@@ -121,4 +122,27 @@ test("el papelito solo se abre con el grupo pagado", async () => {
   assert.equal(p.para.datos.nombre, "Luis");
   assert.equal(p.para.datos.deseos, "Un libro");
   assert.equal(esRutaSecreta("/amigo-secreto-navidad/p/x"), true);
+});
+
+test("el kit pide lo mínimo, lee lo que devuelve la IA y no deja gastar dos versiones a la vez", async () => {
+  const c = { nombre: "Ana", cargo: "Concejo", lugar: "Envigado", historia: "Lleva diez años en la junta de acción comunal.", propuestas: "Más parques\nRutas seguras para ir al colegio", tono: "x" };
+  assert.equal(validarCampana(c).tono, "Cercano");
+  assert.match(validarCampana({ ...c, cargo: "Presidencia" }), /cargo/);
+  const respuesta = JSON.stringify({ lemas: ["a"], presentacion: "b", discurso: ["c"], propuestas: [{ titulo: "d", texto: "e" }], publicaciones: ["f"] });
+  const kit = await escribirKit(validarCampana(c), async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: respuesta } }] }) }));
+  assert.equal(kit.length, 5);
+  assert.equal(kit[3].textos[0], "d\ne");
+  assert.equal(await escribirKit(validarCampana(c), async () => ({ ok: false, status: 429 })), null);
+  assert.equal(leerKit("no es json"), null);
+
+  const db = await base();
+  const { pedido } = await crearPedido(db, { producto: "kit-campana", email: "a@b.co", datos: c, fotos: 0 });
+  assert.equal(await tomarGeneracion(db, pedido.id, 2), true);
+  assert.equal(await tomarGeneracion(db, pedido.id, 2), false, "ya se está escribiendo");
+  await anotarKit(db, pedido.id, null);
+  assert.equal(await tomarGeneracion(db, pedido.id, 2), true, "un fallo no gasta versión");
+  await anotarKit(db, pedido.id, kit);
+  assert.equal(await tomarGeneracion(db, pedido.id, 2), true);
+  await anotarKit(db, pedido.id, kit);
+  assert.equal(await tomarGeneracion(db, pedido.id, 2), false);
 });

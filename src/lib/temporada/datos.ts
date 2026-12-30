@@ -102,6 +102,22 @@ export const marcarAbierto = async (db: Db, clave: string) => {
   await db`update temporada_aportes set datos = datos || ${JSON.stringify({ abierto: true })}::jsonb where clave = ${clave}`;
 };
 
+// ---------- Kit de campaña ----------
+/** Aparta una versión antes de llamar a la IA, para que dos toques no gasten dos. Se libera sola a los 2 minutos. */
+export const tomarGeneracion = async (db: Db, id: string, tope: number, ahora = Date.now()) =>
+  (await db`update temporada_pedidos set datos = datos || jsonb_build_object('escribiendo', ${ahora}::bigint)
+    where id = ${id} and coalesce((datos->>'versiones')::int, 0) < ${tope}
+    and coalesce((datos->>'escribiendo')::bigint, 0) < ${ahora - 120_000} returning id`).length > 0;
+
+export const anotarKit = async (db: Db, id: string, kit: unknown) => {
+  if (kit) {
+    await db`update temporada_pedidos set datos = datos || jsonb_build_object('escribiendo', 0, 'kit', ${JSON.stringify(kit)}::jsonb,
+      'versiones', coalesce((datos->>'versiones')::int, 0) + 1) where id = ${id}`;
+  } else {
+    await db`update temporada_pedidos set datos = datos || jsonb_build_object('escribiendo', 0) where id = ${id}`;
+  }
+};
+
 // ---------- La llave en el navegador ----------
 export const COOKIE_MIS = "temporada_mis";
 const MAX_MIS = 12;
