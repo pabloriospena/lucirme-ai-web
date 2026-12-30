@@ -20,6 +20,9 @@ export const caminoDeDestino = (destino: string): string | undefined => {
   return propia ? (propia[1] === "product" ? "product-management" : propia[1]) : undefined;
 };
 
+/** Si vuelve a un paso, los botones lo dicen. Los de /camino/<slug>/paso-n cuentan aunque lleven a un recurso. */
+export const esPaso = (destino: string): boolean => Boolean(datosDePaso(ruta(destino))) || /\/paso-\d(\/|$)/.test(ruta(destino));
+
 /** El tema de la pregunta 2 al que pertenece un camino. Los caminos para cualquier persona no tienen tema. */
 export const temaDeCamino = (slug: string | undefined): string | undefined =>
   slug ? Object.keys(CAMINOS_POR_TEMA).find((t) => CAMINOS_POR_TEMA[t].includes(slug)) : undefined;

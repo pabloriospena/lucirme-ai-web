@@ -1,7 +1,7 @@
 // Las preguntas de /empezar al registrarse: a quién se le muestran, qué tema sale marcado y a dónde vuelve.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caminoDeDestino, esCuentaNueva, temaDeCamino, urlTrasRegistro, vueltaSegura } from "../src/lib/registro-preguntas.ts";
+import { caminoDeDestino, esCuentaNueva, esPaso, temaDeCamino, urlTrasRegistro, vueltaSegura } from "../src/lib/registro-preguntas.ts";
 import { pideCuenta } from "../src/lib/registro-paso.ts";
 import { todosLosCaminos } from "../src/data/caminos-45.ts";
 import { PARA_TODOS, TEMAS_RUTA } from "../src/data/ruta-personas.ts";
@@ -40,6 +40,11 @@ test("productos, equipos, portal y pagos no se interrumpen", () => {
     assert.equal(urlTrasRegistro(r), r, r);
   }
   for (const r of ["/", "/recursos", "/v2/destino", "/v2/mi-cuenta"]) assert.ok(urlTrasRegistro(r).startsWith("/empezar?registro=1&vuelta="), r);
+});
+
+test("reconoce cuándo la vuelta es un paso", () => {
+  for (const r of ["/camino/carrera-profesional/paso-2", "/ruta-product/paso-1/ejemplo-discovery", "/recursos/cv-con-ia", "/ruta-claude/paso-2?utm_source=x"]) assert.ok(esPaso(r), r);
+  for (const r of ["/v2/destino", "/camino/web", "/recursos"]) assert.ok(!esPaso(r), r);
 });
 
 test("la vuelta nunca sale del sitio", () => {
