@@ -158,6 +158,16 @@ test("la nómina usa las cifras de los decretos y el recargo sube en julio", () 
   assert.equal(enero.auxilio, 294_254);
   assert.equal(enero.aportes, Math.round(1_927_746 * 0.16522));
   assert.equal(enero.prestaciones, Math.round((1_927_746 + 294_254) * 0.1766 + 1_927_746 * 0.0417));
+  // Ley 2646: en 2027 la exoneración llega hasta 3 mínimos; sobre el exceso, 23 %. En 2026 sigue hasta 10.
+  const alto = validarNomina({ grupos: [{ personas: 1, salario: 8_000_000, alza: 0 }], exonerada: true });
+  assert.equal(costo(alto, MOMENTOS[0]).aportes, Math.round(8_000_000 * 0.16522));
+  assert.equal(costo(alto, MOMENTOS[1]).aportes, Math.round(8_000_000 * 0.16522 + (8_000_000 - 5_783_238) * 0.23));
+  const tope = validarNomina({ grupos: [{ personas: 1, salario: 5_783_238, alza: 0 }], exonerada: true });
+  assert.equal(costo(tope, MOMENTOS[1]).aportes, Math.round(5_783_238 * 0.16522));
+  // Las vacaciones se calculan sin los recargos de domingo.
+  const domingo = validarNomina({ grupos: [{ personas: 1, salario: 6_000_000, alza: 0 }], horas: 14 });
+  const c = costo(domingo, MOMENTOS[2]);
+  assert.equal(c.prestaciones, Math.round((6_000_000 + 400_000) * 0.1766 + 6_000_000 * 0.0417));
   const conDomingos = validarNomina({ grupos: [{ personas: 2, salario: 6_000_000, alza: 5 }], horas: 14, exonerada: false });
   assert.equal(costo(conDomingos, MOMENTOS[1]).recargos, Math.round(14 * (6_300_000 / 210) * 0.9 * 2));
   assert.equal(costo(conDomingos, MOMENTOS[2]).recargos, Math.round(14 * (6_300_000 / 210) * 1 * 2));
