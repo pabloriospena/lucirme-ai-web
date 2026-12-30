@@ -5,7 +5,7 @@ import { sql, hayBaseDeDatos } from "./lib/db.ts";
 import { COOKIE_UTM, VIDA_COOKIE_UTM, utmACookie, utmDeCookie, utmDeParametros } from "./lib/utm.ts";
 import { pideCuenta, urlRegistro } from "./lib/registro-paso.ts";
 import { datosDePaso } from "./lib/paso-info.ts";
-import { COOKIE_INTERNO, COOKIE_REGISTRO, visita } from "./lib/visita.ts";
+import { COOKIE_INTERNO, COOKIE_REGISTRO, productoDeRuta, visita } from "./lib/visita.ts";
 import { COOKIE_CORREOS, aceptarCorreosAlRegistrarse } from "./lib/casilla-registro.ts";
 import { personaDe } from "./lib/cuenta-peticion.ts";
 import { usuarioId } from "./lib/progreso-db.ts";
@@ -87,7 +87,9 @@ const datosDeVisita = (context) => {
   const url = new URL(context.request.url);
   const utm = utmDeCookie(context.cookies.get(COOKIE_UTM)?.value) ?? utmDeParametros(url.searchParams) ?? {};
   const desde = datosDePaso(context.cookies.get(COOKIE_REGISTRO)?.value ?? "");
+  const producto = productoDeRuta(url.pathname);
   return {
+    ...(producto && { producto }),
     interno: context.cookies.get(COOKIE_INTERNO)?.value === "1",
     ...(utm.source && { utm_source: utm.source }),
     ...(utm.medium && { utm_medium: utm.medium }),

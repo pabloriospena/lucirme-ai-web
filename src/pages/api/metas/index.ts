@@ -14,6 +14,7 @@ import {
   guardarBorradores, guardarNombre, hayMetas, importar, itemPropio, leerEstado, paseDe, quitarAvance, reclamar, type Fallo, type Hecho,
 } from "../../../lib/metas/datos.ts";
 import { pedirIdeas } from "../../../lib/metas/ideas.ts";
+import { datosPagoMetas } from "../../../lib/metas/medir.ts";
 import { usuarioId } from "../../../lib/progreso-db.ts";
 import { hoyColombia } from "../../../lib/metas/hoy.ts";
 
@@ -136,6 +137,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     if (r === "ya-tienes") return json({ error: MENSAJES["ya-tienes"] }, 400);
     if (r !== "listo") return json({ error: "No pudimos usar tus puntos. Intenta de nuevo." }, 503);
     if (!destino) await capturar("metas_canje_puntos", s.id, { plan: "personal" }, s.p.email);
+    else await capturar("metas_checkout_abierto", s.id, datosPagoMetas("personal", false, "wompi", true), s.p.email);
     return responder(s, { ...(destino && { destino }), puntos: await puntosDe(s, origen) });
   }
 

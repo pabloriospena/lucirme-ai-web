@@ -22,3 +22,9 @@ export const medirPagoMetas = async (r: PagoMetas, proveedor: Proveedor, transac
   const id = r.usuarioId ?? `compra_${createHash("sha256").update(`${proveedor}:${transaccion}`).digest("hex").slice(0, 24)}`;
   await capturar("metas_pago", id, { ...datosPagoMetas(r.plan, Boolean(r.regalo), proveedor, r.mitad, r.codigo), ...(!r.usuarioId && { sin_cuenta: true }) }, correo);
 };
+
+/** El pago que Wompi rechazó o que falló. El que sigue pendiente no se cuenta. */
+export const medirPagoRechazado = async (r: PagoMetas, estado: string, correo?: string) => {
+  if (r.estado !== "sin-aprobar" || !r.plan || !r.usuarioId || (estado !== "DECLINED" && estado !== "ERROR")) return;
+  await capturar("metas_pago_rechazado", r.usuarioId, { plan: r.plan, regalo: Boolean(r.regalo), proveedor: "wompi", estado }, correo);
+};
