@@ -1672,6 +1672,26 @@ function volverDeDolares() {
   history.replaceState(history.state, "", direccion("regalo"));
 }
 
+/** La meta escrita en la portada llega ya armada, con el número a la vista para cambiarlo. */
+function recibirEscrita(yaPidioGuardar: boolean) {
+  let titulo = "";
+  try {
+    titulo = (sessionStorage.getItem("lucirme-metas-escrita") ?? "").trim().slice(0, 40);
+    sessionStorage.removeItem("lucirme-metas-escrita");
+  } catch {}
+  if (!titulo) return;
+  empezoPrimera("propia", "propia");
+  // Si ya tenía cosas armadas sin guardar, la nueva se suma.
+  if (!U.borradores.some((b) => b.tipo === "propia" && b.titulo === titulo)) {
+    U.borradores = [{ tipo: "propia", titulo, meta: TIPOS.propia.opciones![1][1], porSemana: 0 }, ...U.borradores];
+  }
+  E = tiposDe(U.borradores);
+  abiertos.add("propia");
+  U.vista = "resumen";
+  if (yaPidioGuardar) recordarArmado(true);
+  history.replaceState(history.state, "", direccion("resumen"));
+}
+
 async function arrancar() {
   try {
     const r = JSON.parse(localStorage.getItem(CLAVE_REGALO) ?? "null");
@@ -1716,6 +1736,7 @@ async function arrancar() {
     if (U.vista === "guardar" || (U.vista === "planes" && pago) || ((U.vista === "inicio" || U.vista === "nueva") && !S.items.length)) U.vista = "guardar";
   }
   if (vista === "importar") U.vista = "importar";
+  else recibirEscrita(pendiente?.guardar === true);
   if (new URLSearchParams(location.search).get("pago") === "pendiente") volverDeDolares();
   pintar();
   try {
