@@ -33,8 +33,9 @@ export const valorDicho = (t: string) => {
   return x ? valorDe(x) : 0;
 };
 
+// "y", o "e" antes de i: "energía 160 mil e internet 90 mil".
 const limpiar = (t: string) => t
-  .replace(/^(?:[\s,.;:-]|y\s)+/i, "")
+  .replace(/^(?:[\s,.;:-]|y\s|e\s(?=h?[ií]))+/i, "")
   .replace(/^(hoy|ayer|anoche|antier|anteayer)(?:\s+|$)/i, "")
   .replace(/^(gast[eé]|pagu[eé]|compr[eé]|fueron|fue|me gast[eé])(?:\s+|$)/i, "")
   .replace(/^(en|de|por|el|la|los|las|un|una)(?:\s+|$)/i, "")
@@ -60,7 +61,7 @@ export const leerGastos = (texto: string, hoy: string): Gasto[] => {
       if (!nombre) {
         // "20 mil en taxi": el nombre viene después del valor.
         const hasta = hallados[i + 1]?.index ?? trozo.length;
-        const despues = trozo.slice(fin, hasta).split(/,|\.\s|\sy\s/)[0];
+        const despues = trozo.slice(fin, hasta).split(/,|\.\s|\sy\s|\se\s(?=h?[ií])/i)[0];
         nombre = limpiar(despues);
         if (nombre) { fin += despues.length; cuando += despues; }
       }
@@ -88,14 +89,16 @@ export const categoriaObligacion = (nombre: string) => {
 export const leerObligaciones = (texto: string): FilaDicha[] => {
   const out: FilaDicha[] = [];
   const trozos = String(texto ?? "").slice(0, 5000).split(/\n|;|\.\s|,\s+/).flatMap((linea) => {
-    // Una "y" separa dos obligaciones solo si lo de antes ya trae su valor.
-    const partes = linea.split(/\s+y\s+(?!medio\b)/i);
-    return partes.reduce<string[]>((juntas, p) => {
-      const ultima = juntas.at(-1);
-      if (ultima === undefined || valorDicho(ultima) >= 100) juntas.push(p);
-      else juntas[juntas.length - 1] = `${ultima} y ${p}`;
-      return juntas;
-    }, []);
+    // Una "y" o una "e" separa dos obligaciones solo si lo de antes ya trae su valor.
+    // Quedan los trozos en las posiciones pares y la conjunción de cada corte en las impares.
+    const partes = linea.split(/\s+(y(?!\s+medio\b)|e(?=\s+h?[ií]))\s+/i);
+    const juntas = [partes[0]];
+    for (let i = 2; i < partes.length; i += 2) {
+      const ultima = juntas.at(-1)!;
+      if (valorDicho(ultima) >= 100) juntas.push(partes[i]);
+      else juntas[juntas.length - 1] = `${ultima} ${partes[i - 1]} ${partes[i]}`;
+    }
+    return juntas;
   });
   for (const linea of trozos) {
     let dia = 0;

@@ -288,7 +288,8 @@ export const iniciar = (raiz: HTMLElement) => {
       tabla = { texto, leida: { ...leida, como: "movimientos" }, donde: "gas" };
       medir("alpeso_revisado", { que: "gastos", como: "tabla", permiso: permiso() });
       pintar();
-      return pintarTabla();
+      pintarTabla();
+      return irA('[data-tabla-vista="gas"]');
     }
     pintarTabla();
     const obligaciones = estado().obligaciones;
@@ -301,6 +302,7 @@ export const iniciar = (raiz: HTMLElement) => {
     medir("alpeso_revisado", { que: "gastos", como: "frases", encontrados: todos.length });
     if (!revision.length) return avisar("No encontré valores. Di qué fue y cuánto.", true);
     if (todos.length > MAX_GASTOS) avisar(`Van los primeros ${MAX_GASTOS}. Para listas largas pega la tabla.`);
+    irA("[data-revision]");
   };
 
   const guardarGastos = async () => {
@@ -326,7 +328,8 @@ export const iniciar = (raiz: HTMLElement) => {
     if (texto) medir("alpeso_revisado", tabla ? { que: "obligaciones", como: "tabla", permiso: permiso() } : { que: "obligaciones", como: "frases", encontrados: revObl.length });
     pintar();
     pintarTabla();
-    if (!tabla && !revObl.length) avisar("No encontré valores. Escribe qué pagas y cuánto.", true);
+    if (!tabla && !revObl.length) return avisar("No encontré valores. Escribe qué pagas y cuánto.", true);
+    irA(tabla ? '[data-tabla-vista="obl"]' : "[data-rev-obl]");
   };
 
   const guardarRevObligaciones = async () => {
