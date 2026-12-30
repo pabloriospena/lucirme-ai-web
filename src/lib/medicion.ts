@@ -7,6 +7,8 @@
 // El distinct_id es el id de la cuenta en Neon, nunca el correo. Si PostHog falla, la web sigue igual.
 
 export type EventoMedicion =
+  // Ruta guardada desde las preguntas al registrarse (30 dic 2026). Sin las respuestas.
+  | "ruta_guardada"
   | "registro_cuenta" | "primer_paso" | "invitacion_con_cuenta" | "canje_hecho"
   // Premium de personas (corte B, 17 dic 2026): solo el servidor sabe cuándo se confirma o se cancela.
   | "suscripcion_confirmada" | "suscripcion_canjeada" | "suscripcion_cancelada"
