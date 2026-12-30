@@ -7,7 +7,7 @@ import {
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
   textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
-import { EL_31, MAX_RITUALES, RECETAS, RITUALES, archivoAvisoRituales, comoVanRituales, conPara, hayRituales, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
+import { MAX_RITUALES, RECETAS, RITUALES, archivoAvisoRituales, comoVanRituales, conPara, el31, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
 import { diploma, historia, historiaPlan, historiaRituales, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
 
 const CLAVE = "lucirme-metas";
@@ -1005,7 +1005,7 @@ function elegirRituales(): Hijo[] {
   return [
     link("Volver", () => (R.length ? (eligiendo = null, pintar()) : salirDeRituales())),
     h("h1", null, "¿Qué rituales vas a hacer este fin de año?"),
-    h("p", null, "Marca los que quieras y añade los tuyos. Esta sección está disponible hasta el 5 de enero."),
+    h("p", null, "Marca los que quieras y añade los tuyos. Es gratis siempre y sin cuenta."),
     h("div", { class: "row", style: "margin-bottom:8px" },
       chip("Espirituales", false, () => irA("espirituales")),
       chip("Añadir uno mío", false, () => { irA("otro-ritual"); otro.focus({ preventScroll: true }); })),
@@ -1055,9 +1055,9 @@ function avisoRituales() {
     h("h2", { style: "margin-top:0" }, "Recordármelo el 31"),
     h("p", null, "Tu calendario te avisa el 31 de diciembre a las 6 de la tarde con tu lista."),
     h("div", { class: "stack" },
-      alTocar(enlace("Agregar a Google Calendar", urlAvisoRituales(R), "btn main", true), () => medir("metas_recordatorio_agregado", { como: "google", que: "rituales" })),
+      alTocar(enlace("Agregar a Google Calendar", urlAvisoRituales(R, hoy()), "btn main", true), () => medir("metas_recordatorio_agregado", { como: "google", que: "rituales" })),
       btn("Archivo para iPhone u Outlook", () => (medir("metas_recordatorio_agregado", { como: "archivo", que: "rituales" }), descargar("rituales-31-diciembre.ics",
-        new Blob([archivoAvisoRituales(R, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""))], { type: "text/calendar" })))),
+        new Blob([archivoAvisoRituales(R, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""), hoy())], { type: "text/calendar" })))),
       btn("Cerrar", cerrarHoja)));
 }
 
@@ -1070,7 +1070,7 @@ function rituales(): Hijo[] {
     link("Volver", salirDeRituales),
     h("h1", null, tituloRituales(hoy())),
     tarjeta("deep", null, h("div", { class: "row between" },
-      h("div", null, h("h3", { role: "status" }, comoVanRituales(R)), h("p", { style: "margin:0;font-size:14px" }, "Disponible hasta el 5 de enero.")),
+      h("div", null, h("h3", { role: "status" }, comoVanRituales(R)), h("p", { style: "margin:0;font-size:14px" }, "Gratis siempre y sin cuenta.")),
       anillo(n / R.length, 96, "#FBBF24", String(n), `de ${R.length}`, "rgba(255,255,255,.18)"))),
     h("div", { style: "margin-bottom:14px" }, btn("Compartir mis rituales", compartirRituales, "main")),
     h("div", { class: "stack" }, R.map((r) => conReceta(h("button", { type: "button", class: "opt ritual", style: "--c:#0F766E", "aria-pressed": String(r.hecho), onclick: () => {
@@ -1082,19 +1082,17 @@ function rituales(): Hijo[] {
     h("div", { class: "stack", style: "margin-top:20px" },
       btn("Compartir mis rituales", compartirRituales, "main"),
       link("Ver otras formas de compartir", hojaRituales),
-      hoy() <= EL_31 ? btn("Recordármelo el 31", avisoRituales) : null,
+      hoy() <= el31(hoy()) ? btn("Recordármelo el 31", avisoRituales) : null,
       btn("Cambiar mi lista", () => { eligiendo = R.map((r) => ({ ...r })); pintar(); })),
     h("p", { class: "muted", style: "text-align:center" }, "Tu lista se guarda en este navegador."),
   ];
 }
 
-/** La entrada a los rituales, mientras dura la temporada. */
-const entradaRituales = () => (hayRituales(hoy())
-  ? h("button", { type: "button", class: "opt", style: "margin-bottom:12px", onclick: () => ir("rituales") },
+/** La entrada a los rituales. */
+const entradaRituales = () => (h("button", { type: "button", class: "opt", style: "margin-bottom:12px", onclick: () => ir("rituales") },
       h("span", { class: "swatch", style: "--c:#EA580C" }),
       h("span", null, h("b", null, "Rituales de fin de año"),
-        h("small", null, R.length ? `${hechos(R)} de ${R.length} hechos` : "Arma tu lista para el 31")))
-  : null);
+        h("small", null, R.length ? `${hechos(R)} de ${R.length} hechos` : "Arma tu lista para el 31"))));
 
 // ---------- calendario ----------
 function descargar(nombre: string, datos: Blob) {
@@ -1712,7 +1710,7 @@ const pasosRecorrido = (): [string, string][] => [
   ["ano", "Aquí ves tu nivel y cómo va tu año."],
   ["hoy", "Marca tus propósitos de hoy y anota los avances de tus metas."],
   ["sumar", "Con estos botones sumas más propósitos y metas."],
-  ...(hayRituales(hoy()) ? [["rituales", "Aquí está tu lista de rituales para el 31."] as [string, string]] : []),
+  ["rituales", "Aquí está tu lista de rituales para el 31."],
   ["nav", "Abajo están tus diplomas y la imagen para compartir."],
 ];
 const senalar = <T extends Node | null>(el: T, paso: string) => { if (el) (el as unknown as HTMLElement).dataset.recorrido = paso; return el; };
@@ -1808,7 +1806,6 @@ function pintar() {
   if (U.vista === "regalo" && !S.regalos.length) U.vista = "planes";
   if (U.vista === "plan" && !S.plan) U.vista = "planes";
   if (U.vista === "revisar" && !F.length) U.vista = "foto";
-  if (U.vista === "rituales" && !hayRituales(hoy())) U.vista = S.items.length ? "inicio" : "nueva";
   if ((U.vista === "cuenta" || U.vista === "guardar") && !S.plan && vistaPintada !== U.vista) medir("metas_planes_vistos", { plan: U.plan, regalo: false, motivo: "guardar", con_cuenta: MODO === "cuenta" });
   if (U.vista === "planes" && vistaPintada !== "planes") medir("metas_planes_vistos", { plan: U.plan, regalo: U.esRegalo, motivo: U.porque || "directo", con_cuenta: MODO === "cuenta" });
   // La app cambia de pantalla sin cambiar de ruta, así que PostHog no las ve solo.

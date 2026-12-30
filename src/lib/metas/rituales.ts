@@ -1,10 +1,9 @@
 // Rituales de fin de año, pedido por Pablo el 26 dic 2026. La persona elige los que va a hacer, suma los suyos y
-// va marcando. Hay dos grupos, de siempre y espirituales. Es gratis, se guarda solo en el navegador y la sección se ve hasta el 5 de enero.
+// va marcando. Hay dos grupos, de siempre y espirituales. Es gratis siempre, sin cuenta, y se guarda solo en el navegador (30 dic 2026).
 import { limpiar } from "./estado.ts";
 
-export const RITUALES_HASTA = "2027-01-05";
-export const EL_31 = "2026-12-31";
-export const hayRituales = (hoy: string) => hoy <= RITUALES_HASTA;
+/** El 31 del que se habla hoy. Los primeros cinco días de enero todavía es el que acaba de pasar. */
+export const el31 = (hoy: string) => `${Number(hoy.slice(0, 4)) - (hoy.slice(5) <= "01-05" ? 1 : 0)}-12-31`;
 export const MAX_RITUALES = 40;
 
 /** `para` dice de una para qué es, corto, porque se ve en la lista y viaja en lo que se comparte. */
@@ -169,7 +168,7 @@ export const hechos = (lista: MiRitual[]) => lista.filter((r) => r.hecho).length
 export const conPara = (lista: MiRitual[]) => lista.map((r) => ({ ...r, para: RITUALES.find((c) => c.id === r.id)?.para }));
 
 export const tituloRituales = (hoy: string) =>
-  hoy > EL_31 ? "Así recibiste el año" : hoy === EL_31 ? "Hoy es 31. Marca los que vayas haciendo" : "Tus rituales para el 31";
+  hoy > el31(hoy) ? "Así recibiste el año" : hoy === el31(hoy) ? "Hoy es 31. Marca los que vayas haciendo" : "Tus rituales para el 31";
 
 /** Cuántos faltan. */
 export const comoVanRituales = (lista: MiRitual[]) => {
@@ -188,11 +187,12 @@ export const textoRituales = (lista: MiRitual[]) => {
 // El aviso del 31 a las 6 de la tarde, con la lista.
 const AVISO = "Mis rituales de fin de año";
 const cuerpo = (lista: MiRitual[]) => `${lista.map((r) => r.nombre).join(", ")}.`;
-export const urlAvisoRituales = (lista: MiRitual[]) =>
-  `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(AVISO)}&dates=20261231T180000/20261231T190000&ctz=America/Bogota&details=${encodeURIComponent(cuerpo(lista))}`;
-export const archivoAvisoRituales = (lista: MiRitual[], sello: string) => {
+const dia31 = (hoy: string) => el31(hoy).replaceAll("-", "");
+export const urlAvisoRituales = (lista: MiRitual[], hoy: string) =>
+  `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(AVISO)}&dates=${dia31(hoy)}T180000/${dia31(hoy)}T190000&ctz=America/Bogota&details=${encodeURIComponent(cuerpo(lista))}`;
+export const archivoAvisoRituales = (lista: MiRitual[], sello: string, hoy: string) => {
   const e = (v: string) => v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LuciRMe AI//Metas y propositos//ES", "BEGIN:VEVENT",
-    "UID:rituales-2026@metas", `DTSTAMP:${sello}`, "DTSTART:20261231T180000", "DURATION:PT1H", `SUMMARY:${e(AVISO)}`, `DESCRIPTION:${e(cuerpo(lista))}`,
+    `UID:rituales-${el31(hoy).slice(0, 4)}@metas`, `DTSTAMP:${sello}`, `DTSTART:${dia31(hoy)}T180000`, "DURATION:PT1H", `SUMMARY:${e(AVISO)}`, `DESCRIPTION:${e(cuerpo(lista))}`,
     "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${e(AVISO)}`, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 };

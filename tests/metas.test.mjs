@@ -333,11 +333,12 @@ test("con plan no hay límite de metas y propósitos", async () => {
   for (let i = 0; i < 15; i++) assert.equal((await crearItem(db, ana, leer, HOY)).ok, true);
 });
 
-test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () => {
-  const { RITUALES, hayRituales, misRituales, comoVanRituales, tituloRituales, textoRituales, urlAvisoRituales, archivoAvisoRituales } = await import("../src/lib/metas/rituales.ts");
-  assert.equal(hayRituales("2026-12-26"), true);
-  assert.equal(hayRituales("2027-01-05"), true);
-  assert.equal(hayRituales("2027-01-06"), false);
+test("rituales de fin de año, gratis siempre y sin repetidos", async () => {
+  const { RITUALES, el31, misRituales, comoVanRituales, tituloRituales, textoRituales, urlAvisoRituales, archivoAvisoRituales } = await import("../src/lib/metas/rituales.ts");
+  assert.equal(el31("2026-12-26"), "2026-12-31");
+  assert.equal(el31("2027-01-05"), "2026-12-31");
+  assert.equal(el31("2027-01-06"), "2027-12-31");
+  assert.equal(el31("2028-12-31"), "2028-12-31");
   assert.equal(RITUALES.length, 25);
   assert.equal(RITUALES.filter((r) => r.espiritual).length, 13);
   for (const id of ["uvas", "sahumerio", "incienso", "vela", "bano", "sal"]) assert.ok(RITUALES.find((r) => r.id === id)?.cuidado, id);
@@ -349,11 +350,14 @@ test("rituales de fin de año, hasta el 5 de enero y sin repetidos", async () =>
   assert.equal(tituloRituales("2026-12-28"), "Tus rituales para el 31");
   assert.equal(tituloRituales("2026-12-31"), "Hoy es 31. Marca los que vayas haciendo");
   assert.equal(tituloRituales("2027-01-02"), "Así recibiste el año");
+  assert.equal(tituloRituales("2027-03-10"), "Tus rituales para el 31");
   assert.equal(textoRituales(lista), "Ya hice 1 de 2 rituales de fin de año. Comer las doce uvas, para la suerte. Arma los tuyos.");
   assert.equal(textoRituales(lista.map((r) => ({ ...r, hecho: false }))), "Estos son mis rituales de fin de año. Comer las doce uvas, para la suerte. Bailar. Arma los tuyos.");
   for (const r of RITUALES) assert.match(r.para, /^Para [a-záéíóúñ ]{3,30}$/, r.id);
-  assert.match(urlAvisoRituales(lista), /dates=20261231T180000/);
-  const ics = archivoAvisoRituales(lista, "20261226T000000Z");
+  assert.match(urlAvisoRituales(lista, "2026-12-26"), /dates=20261231T180000/);
+  assert.match(urlAvisoRituales(lista, "2027-03-10"), /dates=20271231T180000/);
+  const ics = archivoAvisoRituales(lista, "20261226T000000Z", "2026-12-26");
+  assert.ok(archivoAvisoRituales(lista, "20270310T000000Z", "2027-03-10").includes("DTSTART:20271231T180000"));
   assert.ok(ics.includes("DTSTART:20261231T180000\r\n"));
   assert.ok(ics.includes("DESCRIPTION:Comer las doce uvas\\, Bailar."));
   assert.deepEqual(misRituales("x"), []);
