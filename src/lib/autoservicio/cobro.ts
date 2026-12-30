@@ -3,6 +3,7 @@
 // El pago se aplica con el aviso de Wompi y también al volver del checkout, preguntándole a Wompi por la transacción.
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "../cuenta-datos.ts";
+import { capturar } from "../medicion.ts";
 
 export type TipoPago = "uno" | "mes";
 /** Precios en centavos de peso. Propuesta suelta 32.000 aprobada el 23 dic 2026. El mes está propuesto, sin aprobar. */
@@ -45,6 +46,10 @@ export const urlCobroServicio = (p: { servicio: string; tipo: TipoPago; usuarioI
   return u.href;
 };
 
+/** La salida al checkout, para saber cuántos llegan a Wompi y cuántos terminan pagando. */
+export const medirSalida = (servicio: string, tipo: TipoPago, usuarioId: string, email: string) =>
+  capturar("checkout_abierto", usuarioId, { producto: servicio, tipo, proveedor: "wompi", moneda: "COP", valor: (PRECIOS_SERVICIO[servicio]?.[tipo] ?? 0) / 100 }, email);
+
 export interface PagoAplicado {
   estado: "aplicado" | "repetido" | "sin-aprobar" | "monto-distinto" | "ajena" | "sin-usuario" | "revertido";
   usuarioId?: string;
@@ -78,6 +83,8 @@ export const aplicarPagoServicio = async (db: Db, t: any): Promise<PagoAplicado>
         where usuario_id = ${usuarioId} and servicio = ${servicio} and estado = 'aprobada'), now())) + interval '1 month' end)
     on conflict (transaccion) do nothing returning transaccion`;
   if (!nuevo.length) return { estado: "repetido", ...base };
+  // Aquí llega una sola vez por transacción, venga del aviso o del regreso del checkout.
+  await capturar("compra_confirmada", usuarioId, { producto: servicio, tipo, proveedor: "wompi", moneda: "COP", valor: centavos / 100 }, String(t?.customer_email ?? ""));
 
   if (resultadoId) {
     const medio = tipo === "mes" ? "plan" : "pago";

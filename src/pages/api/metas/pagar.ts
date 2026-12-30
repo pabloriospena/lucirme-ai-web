@@ -9,6 +9,8 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { DESCUENTO, esCodigoDescuento, esPlan, hayDescuento, HASTA } from "../../../lib/metas/catalogo.ts";
 import { urlCobroMetas, urlCobroPolarMetas } from "../../../lib/metas/cobro.ts";
 import { hayMetas } from "../../../lib/metas/datos.ts";
+import { capturar } from "../../../lib/medicion.ts";
+import { datosPagoMetas } from "../../../lib/metas/medir.ts";
 import { hoyColombia } from "../../../lib/metas/hoy.ts";
 import { usuarioId } from "../../../lib/progreso-db.ts";
 
@@ -38,5 +40,6 @@ export const GET: APIRoute = async ({ locals, url, redirect }) => {
   const destino = enDolares
     ? urlCobroPolarMetas({ plan, regalo, usuarioId: id, email: persona.email })
     : urlCobroMetas({ plan, regalo, usuarioId: id, email: persona.email, volver: new URL(APP, url.origin).href, codigo: codigo !== null });
+  if (destino) await capturar("metas_checkout_abierto", id, datosPagoMetas(plan, regalo, enDolares ? "polar" : "wompi", false, codigo !== null), persona.email);
   return redirect(destino ?? `${volver}&pago=no`);
 };

@@ -4,8 +4,8 @@ import { registrarAutorizacion } from "../../../lib/autorizaciones.ts";
 import { json } from "../../../lib/cuenta-peticion.ts";
 import { contar } from "../../../lib/limite.ts";
 import { PRODUCTOS } from "../../../lib/temporada/catalogo.ts";
-import { urlCobroTemporada } from "../../../lib/temporada/cobro.ts";
 import { COOKIE_MIS, crearPedido, marcarPagado, sumarMis } from "../../../lib/temporada/datos.ts";
+import { irAPagar } from "../../../lib/temporada/medir.ts";
 import { validarNomina } from "../../../lib/temporada/nomina.ts";
 import { baseLista, estadoVenta, limpiar, sinCobroReal } from "../../../lib/temporada/servidor.ts";
 import { esCorreo } from "../../../lib/temporada/tarjeta.ts";
@@ -46,5 +46,5 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
     await marcarPagado(db, pedido.id, `previa_${pedido.id}`, 0);
     return json({ ir: listo });
   }
-  return json({ ir: urlCobroTemporada(pedido, new URL(listo, url.origin).href) ?? listo });
+  return json({ ir: await irAPagar(pedido, new URL(listo, url.origin).href) ?? listo });
 };

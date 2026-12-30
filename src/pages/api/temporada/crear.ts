@@ -5,8 +5,8 @@ import { registrarAutorizacion } from "../../../lib/autorizaciones.ts";
 import { json } from "../../../lib/cuenta-peticion.ts";
 import { contar } from "../../../lib/limite.ts";
 import { MAX_ENVIO, MAX_FOTO, MAX_FOTOS, PRODUCTOS, esProducto } from "../../../lib/temporada/catalogo.ts";
-import { urlCobroTemporada } from "../../../lib/temporada/cobro.ts";
 import { borrarPedido, COOKIE_MIS, crearPedido, marcarPagado, secreto, sumarMis } from "../../../lib/temporada/datos.ts";
+import { irAPagar } from "../../../lib/temporada/medir.ts";
 import { esJpeg, guardarFoto, hayFotos } from "../../../lib/temporada/fotos.ts";
 import { baseLista, estadoVenta, limpiar, sinCobroReal } from "../../../lib/temporada/servidor.ts";
 import { esCorreo, validarTarjeta } from "../../../lib/temporada/tarjeta.ts";
@@ -70,7 +70,7 @@ export const POST: APIRoute = async ({ request, cookies, url, clientAddress }) =
     await marcarPagado(db, pedido.id, `previa_${pedido.id}`, 0);
     return json({ ir: listo });
   }
-  const pago = urlCobroTemporada(pedido, new URL(listo, url.origin).href);
+  const pago = await irAPagar(pedido, new URL(listo, url.origin).href);
   // Guardado queda: en la pantalla siguiente puede volver a intentar el pago.
   return json({ ir: pago ?? listo });
 };

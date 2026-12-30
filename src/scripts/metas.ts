@@ -81,6 +81,12 @@ const medir = (evento: string, props: Record<string, unknown> = {}, opciones?: R
   // La medición nunca frena un botón.
   try { (window as any).posthog?.capture(evento, props, opciones); } catch {}
 };
+/** Para lo que se toca justo antes de salir de la página. */
+const AL_SALIR = { send_instantly: true, transport: "sendBeacon" };
+/** Lo que le falló a la persona. Solo el aviso de la app, nunca lo que escribió. */
+const falla = (donde: string, mensaje: string) => medir("metas_error", { donde, mensaje: mensaje.slice(0, 160) });
+/** Suma la medición a un enlace sin cambiar lo que hace. */
+const alTocar = <T extends HTMLElement>(el: T, fn: () => void) => { el.addEventListener("click", fn); return el; };
 
 // ---------- DOM ----------
 type Hijo = Node | string | number | false | null | undefined | Hijo[];
@@ -218,7 +224,9 @@ async function hacer(a: Accion | Record<string, unknown>): Promise<false | { id?
     guardarLocal(S);
     return {};
   } catch (e) {
-    toast(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos guardar. Revisa tu conexión.");
+    const mensaje = e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos guardar. Revisa tu conexión.";
+    falla(`guardar-${(a as any).accion}`, mensaje);
+    toast(mensaje);
     return false;
   } finally {
     ocupado = false;
@@ -447,7 +455,9 @@ async function crear() {
 async function crearBorradores() {
   // Si ya se guardó, el botón no se queda sin respuesta.
   if (!U.borradores.length) return ir(S.items.length ? "inicio" : "nueva");
-  if (!U.borradores.every(listo)) {
+  const completo = U.borradores.every(listo);
+  medir("metas_guardar_tocado", { cuantos: U.borradores.length, completo, con_cuenta: MODO === "cuenta", con_plan: Boolean(S.plan) });
+  if (!completo) {
     return toast(U.borradores.some((b) => !b.titulo.trim()) ? "Ponle nombre a lo que escribes tú." : "Escribe un número mayor que cero.");
   }
   // Sin plan se pasa a la pantalla del precio. Sin cuenta, lo armado espera en el navegador mientras se crea.
@@ -518,10 +528,10 @@ function ponerDescuento(si: boolean) {
   U.descuento = si;
   try { if (si) localStorage.setItem(CLAVE_CODIGO, DESCUENTO.codigo); else localStorage.removeItem(CLAVE_CODIGO); } catch {}
 }
-function aplicarDescuento() {
+function aplicarDescuento(como: "escrito" | "enlace") {
   ponerDescuento(true);
   U.plan = "personal";
-  medir("metas_codigo_aplicado", { codigo: DESCUENTO.codigo });
+  medir("metas_codigo_aplicado", { codigo: DESCUENTO.codigo, como });
 }
 
 const avisoSinGuardar = () => (U.sinGuardar ? h("div", { class: "aviso", role: "status" }, "Tu plan sigue sin guardar.") : null);
@@ -590,7 +600,7 @@ function miniHistoria() {
   const dibujar = () => { miniatura = { clave, url: historiaPlan(lista).toDataURL("image/png") }; img.src = miniatura.url; };
   if (miniatura.clave === clave) img.src = miniatura.url;
   else { dibujar(); listas().then(dibujar); }
-  return h("button", { type: "button", class: "reto-historia", "aria-label": "Ver mi historia", onclick: compartirPlan }, img);
+  return h("button", { type: "button", class: "reto-historia", "aria-label": "Ver mi historia", onclick: () => { medir("metas_reto_abierto", { desde: "miniatura" }); compartirPlan(); } }, img);
 }
 
 /** La invitación a compartir por el 50%, debajo del pago. */
@@ -601,7 +611,7 @@ const tarjetaReto = () => tarjeta("deep reto", null,
       h("p", { class: "reto-frase" }, "Comparte tus retos en tu historia y etiquétame."),
       h("p", { class: "reto-usuario" }, "@lucirmeai")),
     miniHistoria()),
-  btn("Compartir mi historia", compartirPlan, "main"),
+  btn("Compartir mi historia", () => { medir("metas_reto_abierto", { desde: "boton" }); compartirPlan(); }, "main"),
   h("p", { class: "reto-nota" }, "Te mando el código para el plan Personal. Vale hasta el jueves 31."));
 
 /** Para llevarse el plan sin guardarlo. Lo manda la persona desde su propio correo. */
@@ -619,9 +629,9 @@ function pantallaPagar(): Hijo[] {
   const usarCodigo = () => {
     if (!escrito.trim()) return toast("Escribe el código.");
     if (/^M27/i.test(escrito.trim())) return ir("canjear", { codigo: escrito.trim() });
-    if (!esCodigoDescuento(escrito)) return toast("Revisa el código.");
-    if (!hayDescuento()) return toast("Ese código ya venció.");
-    aplicarDescuento();
+    if (!esCodigoDescuento(escrito)) { medir("metas_codigo_rechazado", { motivo: "no-valido" }); return toast("Revisa el código."); }
+    if (!hayDescuento()) { medir("metas_codigo_rechazado", { motivo: "vencido" }); return toast("Ese código ya venció."); }
+    aplicarDescuento("escrito");
     pintar();
   };
   const armado = () => U.borradores.map(conAviso);
@@ -630,11 +640,12 @@ function pantallaPagar(): Hijo[] {
     guardarPendiente(pendiente);
     // En la vista previa no se puede iniciar sesión ni cobrar, así que las dos cosas se saltan.
     if (PREVIA) { if (pagar) darPlanEnPrevia(pagar.plan); return simularCuenta(pendiente); }
-    if (crearCuenta) medir("metas_cuenta_pedida", { cuantos: pendiente.items.length });
+    if (crearCuenta) medir("metas_cuenta_pedida", { cuantos: pendiente.items.length }, AL_SALIR);
+    else medir("metas_entrar_tocado", { desde: "guardar" }, AL_SALIR);
     location.assign(`${raiz.dataset.entrar}?${crearCuenta ? "crear=1&" : ""}redirect_url=${encodeURIComponent(`${APP}?v=guardar`)}`);
   };
   const pagar = async (usd: boolean) => {
-    if (!aceptaPago) return toast("Marca la casilla para pagar.");
+    if (!aceptaPago) { medir("metas_falta", { que: "casilla", pantalla: U.vista }); return toast("Marca la casilla para pagar."); }
     if (!U.borradores.every(listo)) return ir("resumen");
     const codigo = !usd && rebaja;
     medir("metas_pago_iniciado", { plan: p, regalo: false, moneda: usd ? "USD" : "COP", valor: usd ? PLANES[p].usd : pesosDe(p), con_cuenta: !local, ...(codigo && { con_codigo: true }) },
@@ -679,7 +690,7 @@ function pantallaPagar(): Hijo[] {
       local && !PREVIA ? link("Ya tengo cuenta", () => aEntrar(false)) : null,
       !local && P?.total ? link("Tengo puntos", conMisPuntos) : null,
       link("Tengo un código", () => ir("canjear")),
-      enlace("Envíame el plan por correo", correoDelPlan(), "link"),
+      alTocar(enlace("Envíame el plan por correo", correoDelPlan(), "link"), () => medir("metas_compartida", { que: "plan-armado", red: "correo" })),
       link("Empezar de nuevo", descartarPendiente)),
   ];
 }
@@ -817,7 +828,7 @@ async function cargarFoto(archivo: File) {
   }
   leyendo = false;
   problemaFoto = problema;
-  if (problema) { pintar(); toast(problema); }
+  if (problema) { falla("foto", problema); pintar(); toast(problema); }
   else if (U.vista === "foto") ir("revisar");
   else pintar();
 }
@@ -834,7 +845,7 @@ function pantallaFoto() {
     h("p", null, "Escribe en papel tus metas y propósitos, uno por línea, y tómale una foto. Antes de guardar revisas lo que leímos."),
     sinCuenta ? [
       h("p", null, "Para leer tu foto entra con tu cuenta. Es gratis."),
-      btn("Entrar y cargar mi foto", () => location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=foto`)}`), "main"),
+      btn("Entrar y cargar mi foto", () => (medir("metas_entrar_tocado", { desde: "foto" }, AL_SALIR), location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=foto`)}`)), "main"),
     ] : [
       h("label", { class: "consent" },
         h("input", { type: "checkbox", id: "acepta-foto", checked: aceptaFoto, onchange: (e: Event) => { aceptaFoto = (e.target as HTMLInputElement).checked; } }),
@@ -858,6 +869,7 @@ async function guardarDeFoto() {
   if (!elegidos.length) return toast("Marca al menos uno.");
   if (elegidos.some((x) => !x.titulo.trim() || (tipoDe(x.tipo).clase === "meta" && !(x.meta > 0)))) return toast("Completa el nombre y el número de lo marcado.");
   if (!S.plan) {
+    medir("metas_guardar_tocado", { cuantos: elegidos.length, completo: true, con_cuenta: MODO === "cuenta", con_plan: false, desde: "foto" });
     U.borradores = elegidos.map((x) => ({ tipo: x.tipo, titulo: x.titulo.trim(), meta: x.meta, porSemana: x.porSemana }));
     E = tiposDe(U.borradores);
     F = [];
@@ -958,7 +970,11 @@ function elegirRituales(): Hijo[] {
     const n = e.findIndex((r) => r.id === id);
     if (n >= 0) e.splice(n, 1);
     else if (e.length >= MAX_RITUALES) return toast("Ya tienes muchos. Quita uno para sumar otro.");
-    else e.push({ id, nombre, hecho: false });
+    else {
+      e.push({ id, nombre, hecho: false });
+      // Los escritos a mano van como "propio", nunca con su texto.
+      medir("metas_ritual_marcado", { lugar: "app", ritual: enCatalogo(id) ? id : "propio", cuantos: e.length });
+    }
     pintar();
   };
   const opcion = (id: string, nombre: string) => conReceta(h("button", { type: "button", class: "opt", "aria-pressed": String(e.some((r) => r.id === id)), onclick: () => alternar(id, nombre) },
@@ -1039,9 +1055,9 @@ function avisoRituales() {
     h("h2", { style: "margin-top:0" }, "Recordármelo el 31"),
     h("p", null, "Tu calendario te avisa el 31 de diciembre a las 6 de la tarde con tu lista."),
     h("div", { class: "stack" },
-      enlace("Agregar a Google Calendar", urlAvisoRituales(R), "btn main", true),
-      btn("Archivo para iPhone u Outlook", () => descargar("rituales-31-diciembre.ics",
-        new Blob([archivoAvisoRituales(R, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""))], { type: "text/calendar" }))),
+      alTocar(enlace("Agregar a Google Calendar", urlAvisoRituales(R), "btn main", true), () => medir("metas_recordatorio_agregado", { como: "google", que: "rituales" })),
+      btn("Archivo para iPhone u Outlook", () => (medir("metas_recordatorio_agregado", { como: "archivo", que: "rituales" }), descargar("rituales-31-diciembre.ics",
+        new Blob([archivoAvisoRituales(R, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""))], { type: "text/calendar" })))),
       btn("Cerrar", cerrarHoja)));
 }
 
@@ -1059,6 +1075,7 @@ function rituales(): Hijo[] {
     h("div", { style: "margin-bottom:14px" }, btn("Compartir mis rituales", compartirRituales, "main")),
     h("div", { class: "stack" }, R.map((r) => conReceta(h("button", { type: "button", class: "opt ritual", style: "--c:#0F766E", "aria-pressed": String(r.hecho), onclick: () => {
       r.hecho = !r.hecho;
+      if (r.hecho) medir("metas_ritual_hecho", { ritual: enCatalogo(r.id) ? r.id : "propio" });
       guardarRituales();
       pintar();
     } }, textoDeRitual(r, enCatalogo(r.id), r.hecho), h("span", { class: "mark" }, chulo())), enCatalogo(r.id)))),
@@ -1101,7 +1118,9 @@ function pedirNombre() {
 function calendario() {
   const nota = h("p", { class: "muted", role: "status" });
   const varios = U.nuevos.length > 1 ? S.items.filter((i) => U.nuevos.includes(i.id)) : [];
+  const recordado = (como: "google" | "archivo") => medir("metas_recordatorio_agregado", { como, que: "metas" });
   const archivo = (items: Item[]) => btn("Archivo para iPhone u Outlook", () => {
+    recordado("archivo");
     descargar("metas-y-propositos.ics", new Blob([archivoCalendario(items, hoy())], { type: "text/calendar" }));
     nota.textContent = "Abre el archivo descargado para sumarlo a tu calendario.";
   });
@@ -1113,7 +1132,7 @@ function calendario() {
       varios.map((i) => tarjeta("tint", tinte(i), h("h3", null, i.titulo),
         h("p", null, `${textoDias(i.dias)}, ${i.hora.slice(0, 2)}:${i.hora.slice(2, 4)}`),
         h("div", { class: "row" },
-          enlace("Google Calendar", urlGoogleCalendar(i, hoy()), "btn small", true),
+          alTocar(enlace("Google Calendar", urlGoogleCalendar(i, hoy()), "btn small", true), () => recordado("google")),
           link("Cambiar", () => ir("calendario", { id: i.id, nuevos: [] }))))),
       h("div", { class: "stack", style: "margin-top:22px" }, archivo(varios), nota, link("Ir a mis metas", () => ir("inicio", { nuevos: [] }))),
       pedirNombre(),
@@ -1127,7 +1146,7 @@ function calendario() {
     U.nuevos.includes(i.id) ? tarjetaContar([i]) : null,
     i.mia ? elegirRecordatorio(i.dias, i.hora, async (dias, hora) => { if (await hacer({ accion: "editar", id: i.id, dias, hora })) pintar(); }) : null,
     h("div", { class: "stack", style: "margin-top:22px" },
-      enlace("Agregar a Google Calendar", urlGoogleCalendar(i, hoy()), "btn main", true),
+      alTocar(enlace("Agregar a Google Calendar", urlGoogleCalendar(i, hoy()), "btn main", true), () => recordado("google")),
       archivo([i]),
       nota,
       h("p", { class: "muted" }, "Si cambias los días o la hora, borra el aviso anterior en tu calendario."),
@@ -1363,7 +1382,7 @@ function panelCompartir(dibujar: () => HTMLCanvasElement, nombre: string, alt: s
       red("Facebook", `https://www.facebook.com/sharer/sharer.php?u=${u}`),
       red("LinkedIn", `https://www.linkedin.com/sharing/share-offsite/?url=${u}`),
       red("X", `https://x.com/intent/tweet?text=${encodeURIComponent(texto)}&url=${u}`),
-      btn("Copiar texto", () => copiar(`${texto} ${sitio}`, nota), "small")),
+      btn("Copiar texto", () => { medir("metas_compartida", { que, red: "copiar" }); copiar(`${texto} ${sitio}`, nota); }, "small")),
     btn("Descargar imagen", () => { nota.textContent = bajar() ? "Imagen descargada." : "Mantén presionada la imagen para guardarla."; medir("metas_compartida", { que, red: "descarga" }); }, "teal"),
     h("p", { class: "muted", style: "margin-top:8px" }, "En Facebook, LinkedIn y X adjunta la imagen que descargaste."),
     nota,
@@ -1425,8 +1444,8 @@ function tarjetaInvita() {
     h("p", null, `Ganas ${PUNTOS_INVITADO_PAGA} puntos cuando alguien que crea su cuenta con tu enlace paga un plan.`),
     h("p", { class: "muted", style: "overflow-wrap:anywhere" }, miEnlace.replace(/^https?:\/\//, "")),
     h("div", { class: "row" },
-      btn("Copiar mi enlace", () => copiar(miEnlace, nota), "small teal", { "data-copiar-enlace": "" }),
-      enlace("Enviar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(texto)}`, "btn small", true)),
+      btn("Copiar mi enlace", () => { medir("metas_compartida", { que: "invitacion", red: "copiar" }); copiar(miEnlace, nota); }, "small teal", { "data-copiar-enlace": "" }),
+      alTocar(enlace("Enviar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(texto)}`, "btn small", true), () => medir("metas_compartida", { que: "invitacion", red: "WhatsApp" }))),
     nota);
 }
 
@@ -1443,7 +1462,9 @@ function conPuntos(acepto: () => boolean, pedirCasilla: () => void, medirMitad: 
       if (d.destino) { medirMitad(); location.assign(d.destino); }
       else { confeti(36); if (!estrenar()) ir("plan"); }
     } catch (e) {
-      toast(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos usar tus puntos. Revisa tu conexión.");
+      const mensaje = e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos usar tus puntos. Revisa tu conexión.";
+      falla("puntos", mensaje);
+      toast(mensaje);
     } finally {
       ocupado = false;
     }
@@ -1506,7 +1527,7 @@ function planes() {
   const medirPago = (moneda: "COP" | "USD", valor: number) =>
     medir("metas_pago_iniciado", { plan: p, regalo: U.esRegalo, moneda, valor, con_cuenta: MODO === "cuenta" }, { send_instantly: true, transport: "sendBeacon" });
   const acepto = () => (U.esRegalo ? aceptaRegalo : aceptaPago);
-  const pedirCasilla = () => toast("Marca la casilla para pagar.");
+  const pedirCasilla = () => { medir("metas_falta", { que: "casilla", pantalla: "planes" }); toast("Marca la casilla para pagar."); };
   const condicion = h("label", { class: "consent" },
     h("input", { type: "checkbox", id: "acepta", checked: acepto(), onchange: (e: Event) => {
       const marcada = (e.target as HTMLInputElement).checked;
@@ -1570,9 +1591,9 @@ function pantallaRegalo() {
     campoTexto("mensaje", "Tu mensaje", { maxlength: "90", value: U.mensaje, oninput: (e: Event) => { U.mensaje = (e.target as HTMLInputElement).value; imagen.actualizar(); } }),
     h("div", { class: "code", style: "margin-top:16px" }, r.codigo),
     h("div", { class: "stack" },
-      btn("Descargar tarjeta", () => { const f = imagen.archivo(); if (f) descargar("regalo.png", f); nota.textContent = f ? "Tarjeta descargada." : "Mantén presionada la imagen para guardarla."; }, "teal"),
-      enlace("Enviar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(texto)}`, "btn", true),
-      btn("Copiar texto", () => copiar(texto, nota)), nota,
+      btn("Descargar tarjeta", () => { medir("metas_compartida", { que: "regalo", red: "descarga" }); const f = imagen.archivo(); if (f) descargar("regalo.png", f); nota.textContent = f ? "Tarjeta descargada." : "Mantén presionada la imagen para guardarla."; }, "teal"),
+      alTocar(enlace("Enviar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(texto)}`, "btn", true), () => medir("metas_compartida", { que: "regalo", red: "WhatsApp" })),
+      btn("Copiar texto", () => { medir("metas_compartida", { que: "regalo", red: "copiar" }); copiar(texto, nota); }), nota,
       link(S.items.length ? "Ir a mis metas" : "Volver al inicio", () => (S.items.length ? ir("inicio") : location.assign("/metas")))),
   ];
 }
@@ -1599,7 +1620,7 @@ function pantallaPlan() {
       plan.codigo ? [
         h("p", null, libres > 0 ? `Quien tenga cuenta entra con este código y puede sumar en lo que compartas.` : "Tu plan ya no tiene cupos libres."),
         h("div", { class: "code" }, plan.codigo),
-        libres > 0 ? enlace("Invitar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(`Hagamos juntos las metas y propósitos del año. Entra aquí ${urlCanje(plan.codigo)}`)}`, "btn", true) : null,
+        libres > 0 ? alTocar(enlace("Invitar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(`Hagamos juntos las metas y propósitos del año. Entra aquí ${urlCanje(plan.codigo)}`)}`, "btn", true), () => medir("metas_compartida", { que: "grupo", red: "WhatsApp" })) : null,
       ] : null,
       plan.titular && plan.id === "familia" ? [
         h("label", { class: "campo", for: "persona" }, "Personas sin cuenta, como un niño"),
@@ -1620,9 +1641,9 @@ function pantallaCanjear() {
   // El de descuento no necesita cuenta. Se guarda y se usa al pagar.
   const esRebaja = () => {
     if (!esCodigoDescuento(U.codigo)) return false;
-    if (!hayDescuento()) { nota.textContent = "Ese código ya venció."; return true; }
+    if (!hayDescuento()) { medir("metas_codigo_rechazado", { motivo: "vencido" }); nota.textContent = "Ese código ya venció."; return true; }
     if (S.plan) { nota.textContent = "Ya tienes un plan."; return true; }
-    aplicarDescuento();
+    aplicarDescuento("escrito");
     U.codigo = "";
     if (U.borradores.length) ir(MODO === "local" ? "cuenta" : "guardar");
     else { ir("nueva"); toast("Listo. Arma tu plan y al guardar pagas la mitad."); }
@@ -1631,7 +1652,7 @@ function pantallaCanjear() {
   const activar = async () => {
     if (esRebaja()) return;
     const limpio = U.codigo.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (!/^M27[A-Z0-9]{8}$/.test(limpio)) { nota.textContent = "Revisa el código. Empieza por M27 y tiene dos grupos de cuatro."; return; }
+    if (!/^M27[A-Z0-9]{8}$/.test(limpio)) { medir("metas_codigo_rechazado", { motivo: "no-valido" }); nota.textContent = "Revisa el código. Empieza por M27 y tiene dos grupos de cuatro."; return; }
     const codigo = `M27 ${limpio.slice(3, 7)} ${limpio.slice(7)}`;
     if (MODO === "cuenta") {
       if (!(await hacer({ accion: "canjear", codigo, autorizo: true }))) return;
@@ -1654,7 +1675,7 @@ function pantallaCanjear() {
     campo, nota,
     sinCuenta ? [
       h("p", null, "Para activarlo necesitas tu cuenta. Es gratis."),
-      btn("Entrar y activar", () => { if (!esRebaja()) location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=canjear${U.codigo ? `&codigo=${encodeURIComponent(U.codigo)}` : ""}`)}`); }, "main"),
+      btn("Entrar y activar", () => { if (!esRebaja()) medir("metas_entrar_tocado", { desde: "canjear" }, AL_SALIR), location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=canjear${U.codigo ? `&codigo=${encodeURIComponent(U.codigo)}` : ""}`)}`); }, "main"),
     ] : [
       MODO === "cuenta" && !autorizado ? aviso() : null,
       h("div", { style: "margin-top:20px" }, btn("Activar", activar, "main")),
@@ -1750,7 +1771,7 @@ function hojaReporte(pantalla: string) {
     nota.textContent = "Enviando tu reporte.";
     const r = await fetch("/api/metas/reportar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: que.value, correo: correo.value, pantalla, sitio: trampa.value }) }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    if (!r?.ok || !d?.ok) { enviar.disabled = false; nota.textContent = d?.error || "No pudimos enviarlo. Intenta de nuevo."; return; }
+    if (!r?.ok || !d?.ok) { enviar.disabled = false; nota.textContent = d?.error || "No pudimos enviarlo. Intenta de nuevo."; falla("reporte", nota.textContent!); return; }
     medir("metas_reporte", { pantalla });
     hoja(
       h("h2", { style: "margin-top:0" }, "Gracias. Recibimos tu reporte."),
@@ -1790,6 +1811,8 @@ function pintar() {
   if (U.vista === "rituales" && !hayRituales(hoy())) U.vista = S.items.length ? "inicio" : "nueva";
   if ((U.vista === "cuenta" || U.vista === "guardar") && !S.plan && vistaPintada !== U.vista) medir("metas_planes_vistos", { plan: U.plan, regalo: false, motivo: "guardar", con_cuenta: MODO === "cuenta" });
   if (U.vista === "planes" && vistaPintada !== "planes") medir("metas_planes_vistos", { plan: U.plan, regalo: U.esRegalo, motivo: U.porque || "directo", con_cuenta: MODO === "cuenta" });
+  // La app cambia de pantalla sin cambiar de ruta, así que PostHog no las ve solo.
+  if (U.vista !== "cargando" && vistaPintada !== U.vista) medir("metas_pantalla", { pantalla: U.vista, con_cuenta: MODO === "cuenta", con_plan: Boolean(S.plan) });
   vistaPintada = U.vista;
   app.replaceChildren(...([PANTALLAS[U.vista](), pieReporte()] as any[]).flat(Infinity).filter(Boolean));
   const pestanas: [Vista, string][] = [["inicio", "Hoy"], ["diplomas", "Diplomas"], ["compartir", "Compartir"]];
@@ -1856,15 +1879,17 @@ async function arrancar() {
   if (MODO === "cuenta") {
     try { await api(); }
     catch {
+      falla("cargar", "No pudimos cargar tus metas.");
       app.replaceChildren(h("p", null, "No pudimos cargar tus metas."), btn("Intentar de nuevo", () => location.reload(), "main"));
       return;
     }
     const local = leerLocal();
     if (local.items.length && !S.items.some((i) => i.mia)) vista = "importar";
   } else S = leerLocal();
-  leerDireccion();
+  const pago = leerDireccion();
+  if (pago === "no" || pago === "codigo" || pago === "pendiente") medir("metas_pago_no_completado", { motivo: pago === "no" ? "no-disponible" : pago });
   // Se puede llegar con el código ya puesto en el enlace.
-  if (esCodigoDescuento(U.codigo)) { U.codigo = ""; if (hayDescuento()) aplicarDescuento(); if (U.vista === "canjear") U.vista = "inicio"; }
+  if (esCodigoDescuento(U.codigo)) { U.codigo = ""; if (hayDescuento()) aplicarDescuento("enlace"); if (U.vista === "canjear") U.vista = "inicio"; }
   const pendiente = leerPendiente();
   if (pendiente) { try { U.sinGuardar = !sessionStorage.getItem(CLAVE_AQUI); sessionStorage.setItem(CLAVE_AQUI, "1"); } catch {} }
   U.nombre = S.nombre || pendiente?.nombre || "";
@@ -1888,7 +1913,6 @@ async function arrancar() {
     U.sinGuardar = true;
     U.borradores = comoBorradores(S.borradores);
     E = tiposDe(U.borradores);
-    const pago = new URLSearchParams(location.search).get("pago");
     if (U.vista === "guardar" || (U.vista === "planes" && pago) || ((U.vista === "inicio" || U.vista === "nueva") && !S.items.length)) U.vista = "guardar";
   }
   if (vista === "importar") U.vista = "importar";
