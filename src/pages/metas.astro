@@ -6,7 +6,7 @@ import { enVistaPrevia } from "../data/en-venta.ts";
 import { leerSesion, RUTA_MI_CUENTA } from "../lib/cuenta-v2.ts";
 import { faltaPara2027, HASTA_TEXTO, PLANES, precio, precioUsd, type ClavePlan } from "../lib/metas/catalogo.ts";
 import { hoyColombia } from "../lib/metas/hoy.ts";
-import { hayRituales } from "../lib/metas/rituales.ts";
+import { EL_31, hayRituales, RITUALES } from "../lib/metas/rituales.ts";
 
 export const prerender = false;
 
@@ -17,6 +17,12 @@ const APP = "/metas/mi-ano";
 const planes = Object.keys(PLANES) as ClavePlan[];
 const regalar = `${APP}?v=planes&regalo=1`;
 const conRituales = hayRituales(hoyColombia());
+// Mientras dura la temporada los rituales van primero, como sección completa, y las metas después (pedido del 30 dic).
+const Titulo = conRituales ? "h2" : "h1";
+const grupos = [
+  { id: "siempre", nombre: "De siempre", lista: RITUALES.filter((r) => !r.espiritual) },
+  { id: "espiritual", nombre: "Espirituales", lista: RITUALES.filter((r) => r.espiritual) },
+];
 const faltan = faltaPara2027(hoyColombia());
 
 // Anillo del año, doce tramos como los meses.
@@ -63,7 +69,7 @@ const preguntas = [
         <span class="brand">Metas y propósitos del año</span>
         <nav aria-label="Metas y propósitos">
           <a class="link" href="#planes">Planes</a>
-          {conRituales && <a class="link" href={`${APP}?v=rituales`}>Rituales</a>}
+          {conRituales && <a class="link" href="#rituales">Rituales</a>}
           <a class="link" href={`${APP}?v=canjear`}>Tengo un código</a>
           <a class="link" href={`${APP}?v=inicio`}>Ir a mis metas</a>
         </nav>
@@ -75,10 +81,46 @@ const preguntas = [
       <a class="franja sin-guardar" href={`${APP}?v=resumen`} data-sin-guardar hidden><span>Tu plan sigue sin guardar.</span> <u>Verlo</u></a>
     )}
 
-    <section class="hero">
+    {conRituales && (
+      <section class="hero rito" id="rituales">
+        <div class="wrap">
+          <h1>Rituales de fin de año <em>{hoyColombia() > EL_31 ? "Marca los que hiciste." : "Marca los que vas a hacer."}</em></h1>
+          <p>Gratis y sin cuenta, hasta el 5 de enero.</p>
+          {/* ph-no-capture: lo que cada quien marca no queda en las grabaciones. */}
+          <div class="ph-no-capture" data-rituales>
+            <div class="grupos">
+              {grupos.map((g, i) => <button type="button" class="chip" data-grupo={g.id} aria-pressed={i === 0 ? "true" : "false"}>{g.nombre}</button>)}
+            </div>
+            {grupos.map((g, i) => (
+              <div class="ritos" data-lista={g.id} hidden={i !== 0}>
+                {g.lista.map((r) => (
+                  <button type="button" class="rito-op" data-ritual={r.id} data-nombre={r.nombre} aria-pressed="false">
+                    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d={chulo} /></svg></span>
+                    <b>{r.nombre}</b>
+                    <small>{r.para}</small>
+                    {r.cuidado && <small class="cuidado">{r.cuidado}</small>}
+                  </button>
+                ))}
+              </div>
+            ))}
+            <p class="nota"><a href={`${APP}?v=rituales`}>Ver cómo se hace cada uno y añadir los tuyos</a></p>
+            <div class="rito-barra" data-barra hidden>
+              <b role="status" data-cuantos></b>
+              <div>
+                <a class="btn small" href={`${APP}?v=rituales`}>Ver mi lista</a>
+                <button type="button" class="btn main small" data-a-la-meta>Anotar mi primera meta</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    )}
+
+    <section class="hero" id="meta">
       <div class="wrap two">
         <div>
-          <h1>Anota tus metas del 2027 <em>y mira cuánto llevas.</em></h1>
+          {conRituales && <p class="invita" data-invita hidden>Ya tienes tus rituales. Ahora anota tu primera meta.</p>}
+          <Titulo>Anota tus metas del 2027 <em>y mira cuánto llevas.</em></Titulo>
           {conCuenta ? (
             <div class="cta">
               <a class="btn main" href={`${APP}?v=inicio`}>Ir a mis metas</a>
@@ -110,10 +152,6 @@ const preguntas = [
         </div>
       </div>
     </section>
-
-    {conRituales && (
-      <a class="franja" href={`${APP}?v=rituales`}><span>Rituales de fin de año, gratis hasta el 5 de enero.</span> <u>Arma tu lista</u></a>
-    )}
 
     <section class="band">
       <div class="wrap">
@@ -212,6 +250,8 @@ const preguntas = [
     </section>
   </div>
   <script>
+    import { MAX_RITUALES, misRituales } from "../lib/metas/rituales.ts";
+
     // Toque en un botón para empezar. Si la medición aún no cargó, lo envía la app al abrir, para no perderlo.
     const empezar = (boton: string) => {
       try {
@@ -240,6 +280,54 @@ const preguntas = [
       } catch {}
       location.assign(`${escribir.getAttribute("action")}?v=${paso}`);
     });
+
+    // Los rituales marcados aquí quedan en la misma lista de la app, en este navegador.
+    const caja = document.querySelector<HTMLElement>("[data-rituales]");
+    if (caja) {
+      const CLAVE = "lucirme-metas-rituales";
+      const leer = () => {
+        try { return misRituales(JSON.parse(localStorage.getItem(CLAVE) ?? "[]")); } catch { return []; }
+      };
+      let lista = leer();
+      let medido = false;
+      const opciones = [...caja.querySelectorAll<HTMLButtonElement>("[data-ritual]")];
+      const barra = caja.querySelector<HTMLElement>("[data-barra]")!;
+      const cuantos = caja.querySelector("[data-cuantos]")!;
+      const invita = document.querySelector<HTMLElement>("[data-invita]");
+      const pintar = () => {
+        opciones.forEach((b) => b.setAttribute("aria-pressed", String(lista.some((r) => r.id === b.dataset.ritual))));
+        const n = lista.length;
+        barra.hidden = !n;
+        if (invita) invita.hidden = !n;
+        cuantos.textContent = n === 1 ? "1 ritual en tu lista" : `${n} rituales en tu lista`;
+      };
+      opciones.forEach((b) => b.addEventListener("click", () => {
+        lista = leer().length ? leer() : lista;
+        const i = lista.findIndex((r) => r.id === b.dataset.ritual);
+        // El que ya está hecho no se borra con un toque, se cambia en la lista.
+        if (i >= 0 && lista[i].hecho) { cuantos.textContent = "Ese ya lo hiciste. Cámbialo en tu lista."; return; }
+        if (i >= 0) lista.splice(i, 1);
+        else if (lista.length < MAX_RITUALES) lista.push({ id: b.dataset.ritual!, nombre: b.dataset.nombre!, hecho: false });
+        try { if (lista.length) localStorage.setItem(CLAVE, JSON.stringify(lista)); else localStorage.removeItem(CLAVE); } catch {}
+        const ph = (window as any).posthog;
+        if (!medido && i < 0 && ph?.__loaded) { medido = true; ph.capture("metas_ritual_marcado", { lugar: "portada" }); }
+        pintar();
+      }));
+      const grupos = [...caja.querySelectorAll<HTMLButtonElement>("[data-grupo]")];
+      grupos.forEach((g) => g.addEventListener("click", () => {
+        grupos.forEach((x) => x.setAttribute("aria-pressed", String(x === g)));
+        caja.querySelectorAll<HTMLElement>("[data-lista]").forEach((l) => { l.hidden = l.dataset.lista !== g.dataset.grupo; });
+      }));
+      caja.querySelector("[data-a-la-meta]")!.addEventListener("click", () => {
+        const campo = document.querySelector<HTMLInputElement>("#meta-escrita");
+        empezar("rituales");
+        document.querySelector("#meta")!.scrollIntoView({ behavior: "smooth", block: "start" });
+        campo?.focus({ preventScroll: true });
+      });
+      // Al volver atrás desde la app, la lista puede haber cambiado.
+      window.addEventListener("pageshow", () => { lista = leer(); pintar(); });
+      pintar();
+    }
 
     const demo = document.querySelector<HTMLElement>("[data-demo]")!;
     const botones = [...demo.querySelectorAll<HTMLButtonElement>(".opt")];
