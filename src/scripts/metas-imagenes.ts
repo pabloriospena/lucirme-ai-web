@@ -139,7 +139,7 @@ export function historiaPlan(lista: { titulo: string; tipo: ClaveTipo }[]) {
   const [c, x] = lienzo(1080, 1920, "#0F3D3A");
   x.fillStyle = "#FFFFFF";
   x.font = F(800, 92);
-  lineas(x, "Mis metas para 2027", 540, 200, 900, 104);
+  lineas(x, "Mis retos para 2027", 540, 200, 900, 104);
   x.fillStyle = "#99F6E4";
   x.font = F(600, 44);
   x.fillText("Este año las voy a cumplir", 540, 410);

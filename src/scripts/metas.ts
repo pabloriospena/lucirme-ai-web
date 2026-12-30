@@ -537,16 +537,72 @@ const filaPlan = (d: Borrador) => h("div", { class: "fila-plan", style: `--c:${T
 const ocultas = new Set<number>();
 function compartirPlan() {
   const visibles = U.borradores.filter((_, n) => !ocultas.has(n));
-  const texto = "Estas son mis metas para 2027.";
   hoja(
-    h("h2", { style: "margin-top:0" }, "Tu plan en una historia"),
-    h("p", null, "Quita lo que prefieras no mostrar. Las cifras no salen."),
-    h("div", { class: "row", style: "margin-bottom:12px" }, U.borradores.map((d, n) =>
-      chip(d.titulo, !ocultas.has(n), () => { if (ocultas.has(n)) ocultas.delete(n); else ocultas.add(n); compartirPlan(); }))),
-    visibles.length ? panelCompartir(() => historiaPlan(visibles), "mi-plan-2027.png", "Imagen de mis metas para 2027", texto, "plan-armado")
+    h("h2", { style: "margin-top:0" }, "Comparte tus retos"),
+    h("p", null, "Súbela a tu historia y etiqueta a @lucirmeai. Las cifras no salen."),
+    U.borradores.length > 1 ? h("div", { class: "row", style: "margin-bottom:12px" }, U.borradores.map((d, n) =>
+      chip(d.titulo, !ocultas.has(n), () => { if (ocultas.has(n)) ocultas.delete(n); else ocultas.add(n); compartirPlan(); }))) : null,
+    visibles.length ? panelHistoria(() => historiaPlan(visibles))
       : h("p", { class: "aviso" }, "Deja al menos una para crear la imagen."),
     h("div", { class: "stack", style: "margin-top:10px" }, btn("Cerrar", cerrarHoja)));
 }
+
+/** Solo lo que sirve para una historia. Un botón grande y, donde el celular no deja compartir, guardar la imagen. */
+function panelHistoria(dibujar: () => HTMLCanvasElement) {
+  const nombre = "mis-retos-2027.png";
+  const imagen = bloqueImagen(dibujar, nombre, "Imagen de mis retos para 2027");
+  imagen.img.classList.add("historia");
+  const nota = h("p", { class: "muted", role: "status", style: "margin:10px 0 0" });
+  const enApp = dentroDeApp(navigator.userAgent);
+  let conMenu = false;
+  try { conMenu = Boolean(navigator.canShare?.({ files: [new File([], nombre, { type: "image/png" })] })); } catch {}
+  const guardar = () => {
+    const f = enApp ? null : imagen.archivo();
+    if (f) descargar(nombre, f);
+    nota.textContent = f ? "Imagen descargada. Súbela a tu historia y etiqueta a @lucirmeai."
+      : "Mantén presionada la imagen para guardarla. Luego súbela a tu historia y etiqueta a @lucirmeai.";
+    medir("metas_compartida", { que: "plan-armado", red: "descarga" });
+  };
+  const compartir = async () => {
+    const f = imagen.archivo();
+    if (!f) return;
+    // Se copia la etiqueta antes de abrir el menú, para pegarla en la historia.
+    navigator.clipboard?.writeText("@lucirmeai").then(() => { nota.textContent = "Copiamos @lucirmeai para que lo pegues en tu historia."; }, () => {});
+    try { await navigator.share({ files: [f] }); medir("metas_compartida", { que: "plan-armado", red: "menu" }); }
+    catch (e) { if ((e as Error).name !== "AbortError") nota.textContent = "No se pudo abrir. Guarda la imagen y súbela."; }
+  };
+  return [
+    imagen.img,
+    h("div", { class: "stack" },
+      conMenu ? btn("Compartir en mi historia", compartir, "main") : null,
+      btn("Guardar la imagen", guardar, conMenu ? "" : "main")),
+    nota,
+  ];
+}
+
+let miniatura = { clave: "", url: "" };
+/** La historia en pequeño, para que se vea qué se va a compartir. */
+function miniHistoria() {
+  const visibles = U.borradores.filter((_, n) => !ocultas.has(n));
+  const lista = visibles.length ? visibles : U.borradores;
+  const clave = lista.map((d) => `${d.tipo} ${d.titulo}`).join("\n");
+  const img = h("img", { alt: "Así se ve tu historia" }) as HTMLImageElement;
+  const dibujar = () => { miniatura = { clave, url: historiaPlan(lista).toDataURL("image/png") }; img.src = miniatura.url; };
+  if (miniatura.clave === clave) img.src = miniatura.url;
+  else { dibujar(); listas().then(dibujar); }
+  return h("button", { type: "button", class: "reto-historia", "aria-label": "Ver mi historia", onclick: compartirPlan }, img);
+}
+
+/** La invitación a compartir por el 50%, debajo del pago. */
+const tarjetaReto = () => tarjeta("deep reto", null,
+  h("h2", null, "¿Quieres un ", h("em", null, "50%"), " de descuento?"),
+  h("div", { class: "reto-fila" },
+    h("div", null,
+      h("p", { class: "reto-frase" }, "Comparte tus retos en tu historia y etiquétame."),
+      h("p", { class: "reto-usuario" }, "@lucirmeai")),
+    miniHistoria()),
+  btn("Compartir mi historia", compartirPlan, "main"),
+  h("p", { class: "reto-nota" }, "Te mando el código para el plan Personal. Vale hasta el jueves 31."));
 
 /** Para llevarse el plan sin guardarlo. Lo manda la persona desde su propio correo. */
 const correoDelPlan = () => {
@@ -618,10 +674,7 @@ function pantallaPagar(): Hijo[] {
     ],
     h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar."),
     local ? h("p", { class: "muted" }, dentroDeApp(navigator.userAgent) ? "Primero creas tu cuenta, con un código que llega a tu correo." : "Primero creas tu cuenta, con Google o con un código al correo.") : null,
-    hayDescuento() && !U.descuento ? tarjeta("", "margin:12px 0",
-      h("h3", null, "Compártelo y paga la mitad"),
-      h("p", null, "Súbelo a tu historia y etiqueta a @lucirmeai. Te mandamos un código del 50% para el plan Personal, válido hasta el jueves 31."),
-      btn("Crear mi historia", compartirPlan, "teal")) : null,
+    hayDescuento() && !U.descuento ? tarjetaReto() : null,
     h("div", { class: "stack" },
       local && !PREVIA ? link("Ya tengo cuenta", () => aEntrar(false)) : null,
       !local && P?.total ? link("Tengo puntos", conMisPuntos) : null,
