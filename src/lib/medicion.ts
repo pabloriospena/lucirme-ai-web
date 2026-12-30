@@ -80,7 +80,10 @@ export type EventoTeams =
   | "onboarding_bloque_completado" | "plan_generado" | "plan_generado_fallido" | "plan_aprobado" | "mejorar_plan_abierto"
   | "pago_iniciado" | "pago_confirmado" | "renovacion" | "plan_cambiado" | "cancelacion" | "invitacion_enviada"
   | "invitacion_aceptada" | "evidencia_creada" | "evidencia_validada" | "revision_pedida" | "ajuste_plan_resuelto"
-  | "sugerencia_agregada" | "sugerencia_descartada" | "sugerencia_avance" | "sugerencia_hecha";
+  | "sugerencia_agregada" | "sugerencia_descartada" | "sugerencia_avance" | "sugerencia_hecha"
+  | "bloque_agregado" | "bloque_descartado" | "bloque_solicitado"
+  // Entradas al mapa de IA y a cada proyecto guiado (30 dic 2026).
+  | "mapa_abierto" | "proyecto_abierto";
 
 export const cuerpoDeEventoTeams = (evento: EventoTeams, equipoId: string, props: Record<string, unknown> = {}, correo?: string) => ({
   api_key: CLAVE_PUBLICA,

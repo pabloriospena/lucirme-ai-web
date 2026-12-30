@@ -8,6 +8,7 @@ import Entrar from "../../../components/equipo/Entrar.astro";
 import SinAcceso from "../../../components/equipo/SinAcceso.astro";
 import Ladrillo from "../../../components/equipo/Ladrillo.astro";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
+import { verEquipo } from "../../../lib/equipos.ts";
 import { personaPortal } from "../../../lib/portal-sesion.ts";
 import {
   agregarBloque, CADA, descartarBloque, ESTADOS_SOLICITUD, leerMapa, MAX_QUE, MOTIVOS_AHORA_NO, puedeCambiar, quitarBloque,
@@ -71,8 +72,11 @@ if (persona && Astro.request.method === "POST") {
   return volver(ok ? `ok=${ok}` : "error=1");
 }
 
+// El equipo del menú (con sus personas y proyectos) se lee aparte: leerMapa solo trae lo necesario para el mapa.
 const datos = demo ? demoMapa(rolDemo, leerMapaDemo(Astro.cookies.get(DEMO_MAPA_COOKIE)?.value))
   : persona ? await leerMapa(db!, persona, equipo) : undefined;
+const equipoMenu = demo ? (datos?.equipo as any as Awaited<ReturnType<typeof verEquipo>>) : datos ? await verEquipo(db!, persona!, equipo) : undefined;
+if (datos && !demo) await capturarTeams("mapa_abierto", equipo, { bloques: datos.mapa.total }, persona!.email);
 
 const AVISOS: Record<string, string> = {
   agregado: "Listo, el bloque ya está en el mapa.",
@@ -104,7 +108,7 @@ const opcion = "flex min-h-11 cursor-pointer items-center gap-2 rounded-full bor
 ---
 
 {!persona ? <Entrar destino={ruta} /> : !datos || !mapa ? <SinAcceso correo={persona.email} destino={base} /> : (
-  <LayoutEquipo titulo="Mapa de IA" inicio={base} ancho="amplio" datos={datos.equipo as any} actual="mapa">
+  <LayoutEquipo titulo="Mapa de IA" inicio={base} ancho="amplio" datos={equipoMenu} actual="mapa">
     <div class="flex flex-col gap-2">
       <h1 class={titulo}>Lo que tu equipo sabe hacer con IA</h1>
       {mapa.total > 0 && (
