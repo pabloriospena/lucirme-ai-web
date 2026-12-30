@@ -9,6 +9,7 @@ import { RECURSOS, GUIAS_SUELTAS, type Recurso } from "../data/recursos.ts";
 import { LABORATORIOS, labVisible } from "../data/laboratorios.ts";
 import { TEMAS } from "../data/temas.ts";
 import { soloPremium } from "../data/en-venta.ts";
+import { LISTADO_TEMPORADA } from "./temporada/listado.ts";
 import type { Buscable } from "./recursos-buscar.ts";
 
 export interface Item extends Buscable {
@@ -62,6 +63,7 @@ const OTRAS_PALABRAS: Record<string, string> = {
   "/arriendo-al-dia": "arrendamiento contrato alquiler",
   "/metas": "propositos año nuevo habitos 2027 objetivos diploma",
   "/al-peso": "gastos ingresos plata presupuesto bancolombia finanzas personales",
+  ...Object.fromEntries(LISTADO_TEMPORADA.map((p) => [p.url, p.claves])),
 };
 
 // Las que no viven en recursos.ts: productos que funcionan solos, colecciones y guías sueltas.
@@ -71,6 +73,7 @@ const PRODUCTOS: Item[] = [
   { id: "/arriendo-al-dia", url: "/arriendo-al-dia", tipo: "h", titulo: "Arriendo al Día", detalle: "Sube tu contrato y mira fechas, reajuste y carta.", nota: "Tus primeros contratos son gratis", claves: "", temas: ["clientes"] },
   { id: "/metas", url: "/metas", tipo: "h", titulo: "Metas y propósitos del año", detalle: "Define lo que quieres lograr, registra cada avance y gana diplomas.", nota: "Una meta y un propósito son gratis", claves: "", temas: ["cuidarte"] },
   { id: "/al-peso", url: "/al-peso", tipo: "h", titulo: "Al Peso", detalle: "Tus gastos e ingresos del mes en un solo tablero.", nota: "Anotar es gratis. Traer del banco es de pago", claves: "", temas: ["cuidarte"] },
+  ...LISTADO_TEMPORADA.map((p): Item => ({ id: p.url, url: p.url, tipo: "h", titulo: p.titulo, detalle: p.detalle, nota: p.venta, claves: "", temas: [p.tema] })),
 ];
 
 const GUIAS_APARTE: { url: string; titulo: string; detalle: string; tema: string }[] = [
@@ -163,4 +166,4 @@ export const PARA_TI: Record<string, string[]> = {
 };
 
 /** Las herramientas que se ven antes de pedir todas. */
-export const HERRAMIENTAS_A_LA_VISTA = ["/comparador-proveedores", "/propuesta-express", "/arriendo-al-dia", "/metas", "/al-peso", "/recursos/cv-con-ia"];
+export const HERRAMIENTAS_A_LA_VISTA = ["/comparador-proveedores", "/propuesta-express", "/arriendo-al-dia", "/metas", "/al-peso", ...LISTADO_TEMPORADA.map((p) => p.url), "/recursos/cv-con-ia"];

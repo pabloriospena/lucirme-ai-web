@@ -1,0 +1,106 @@
+---
+// Calculadora de cuánto sube la nómina en 2027. El cálculo es gratis y en el navegador. El informe mes a mes se paga.
+// Desde aquí se llega a los planes para empresas.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { PRODUCTOS, precio } from "../../lib/temporada/catalogo.ts";
+import { CIFRAS, INFLACION, MAX_GRUPOS, pesos } from "../../lib/temporada/nomina.ts";
+import { estadoVenta } from "../../lib/temporada/servidor.ts";
+
+export const prerender = false;
+
+const P = "nomina-2027";
+const { nombre, base, diasSinPago } = PRODUCTOS[P];
+const venta = estadoVenta(P);
+const cambios = [
+  ["Salario mínimo", `${pesos(CIFRAS[2027].minimo)} desde el 1 de enero. Decreto 1985 de 2026.`],
+  ["Auxilio de transporte", `${pesos(CIFRAS[2027].auxilio)} desde el 1 de enero. Decreto 1986 de 2026.`],
+  ["Domingos y festivos", "El recargo pasa de 90 % a 100 % el 1 de julio. Ley 2466 de 2025."],
+];
+const preguntas = [
+  ["¿Qué incluye el costo?", "Sueldo, recargos por horas en domingo o festivo, auxilio de transporte, prima, cesantías e intereses, vacaciones, pensión, ARL de riesgo I, caja de compensación y, si tu empresa no está exonerada, salud, ICBF y SENA."],
+  ["¿Qué no incluye?", "Salario integral, dotación, horas extra, recargo nocturno ni ARL de riesgos más altos."],
+  ["¿Reemplaza a mi contador?", "No. Sirve para presupuestar. Revisa los números con quien liquida tu nómina."],
+  ["¿Qué trae el informe?", "Los doce meses de 2027, cada grupo y cada concepto por separado, en una tabla para descargar o imprimir."],
+  ["¿Hay devoluciones?", "No. El informe se entrega apenas pagas."],
+];
+---
+
+<LayoutTemporada title="¿Cuánto te sube la nómina en 2027? | LuciRMe AI" description="Calcula gratis cuánto sube tu nómina en 2027 con el nuevo salario mínimo, el auxilio de transporte y el recargo dominical." tema="nomina" marca={nombre} inicio={base} enlaces={[["#calcular", "Calcular"], ["#preguntas", "Preguntas"], [`${base}/listo`, "Mi informe"]]}>
+  <section class="hero">
+    <div class="wrap two">
+      <div>
+        <h1>¿Cuánto te sube <em>la nómina en 2027?</em></h1>
+        <p>Escribe cuántas personas tienes y cuánto ganan. El resultado es gratis y sale al instante.</p>
+        <div class="cta"><a class="btn main" href="#calcular">Calcular gratis</a></div>
+      </div>
+      <div class="ejemplo" aria-label="Lo que cambia en 2027">
+        <ul class="plain-list" style="text-align:left">{cambios.map(([t, d]) => <li><b>{t}</b><br />{d}</li>)}</ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="calcular">
+    {/* ph-no-capture: las cifras de la empresa no quedan en la medición ni en las grabaciones. */}
+    <form class="armar ph-no-capture" data-nomina data-producto={P} data-max={MAX_GRUPOS} data-inflacion={INFLACION} novalidate>
+      <h2>Tu nómina de hoy</h2>
+      <label class="campo" for="minimos">¿Cuántas personas ganan el mínimo?</label>
+      <input type="number" id="minimos" name="minimos" min="0" inputmode="numeric" />
+      <h3 style="margin-top:20px">Quienes ganan más</h3>
+      <p class="nota">Agrupa por sueldo. El alza empieza en {String(INFLACION).replace(".", ",")} %, la inflación anual a noviembre; cámbiala por la tuya.</p>
+      <div data-grupos></div>
+      <p><button type="button" class="btn small" data-sumar-grupo>Agregar un grupo</button></p>
+      <label class="campo" for="horas">Horas en domingo o festivo por persona al mes (opcional)</label>
+      <input type="number" id="horas" name="horas" min="0" max="100" inputmode="numeric" />
+      <label class="consent"><input type="checkbox" name="exonerada" checked /><span>Mi empresa está exonerada de salud, SENA e ICBF (artículo 114-1 del Estatuto Tributario). Si no sabes, pregunta a tu contador.</span></label>
+      <p class="error" role="alert" data-error></p>
+      <p style="margin-top:14px"><button type="button" class="btn main" data-calcular>Calcular</button></p>
+
+      <div data-resultado hidden aria-live="polite">
+        <div class="card deep">
+          <p style="margin:0">En 2027 tu nómina cuesta</p>
+          <h2 style="color:#fff;margin:4px 0;font-size:36px" data-diferencia></h2>
+          <p style="margin:0" data-anio></p>
+        </div>
+        <div class="card" data-meses></div>
+        <div class="card tint">
+          <h3>¿Cómo lo compensas?</h3>
+          <p>Un equipo que usa bien la inteligencia artificial hace más con las mismas horas. Mira los planes para empresas.</p>
+          <p style="margin:0"><a class="btn teal small" href="/empresas?utm_source=nomina-2027&utm_medium=calculadora" data-planes>Ver planes para empresas</a></p>
+        </div>
+
+        <h3 style="margin-top:22px">Informe 2027 mes a mes, {precio(P)}</h3>
+        <p>Los doce meses, por grupo y por concepto, para descargar y presentar.</p>
+        <label class="campo" for="email">Tu correo, para el pago</label>
+        <input type="email" id="email" name="email" maxlength="254" autocomplete="email" />
+        <label class="consent"><input type="checkbox" name="acepta" /><span>{AUTORIZACION.temporadaNomina}</span></label>
+        <p class="error" role="alert" data-error-pago></p>
+        <p style="margin-top:14px">
+          {venta === "abierta"
+            ? <button type="submit" class="btn main">Guardar y pagar {precio(P)}</button>
+            : <button type="submit" class="btn main" disabled>No está a la venta</button>}
+        </p>
+        <p class="legal">Pago único con Wompi, en pesos colombianos.</p>
+      </div>
+      <noscript><p class="error">Activa JavaScript para calcular.</p></noscript>
+    </form>
+  </section>
+
+  <section class="band soft" id="preguntas">
+    <div class="wrap">
+      <h2>Preguntas</h2>
+      {preguntas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}
+      <details>
+        <summary>Condiciones y tus datos</summary>
+        <p>Este producto lo ofrece Pablo Ríos Peña (LuciRMe AI), responsable de los datos. El cálculo gratis se hace en tu navegador y no nos llega. Si compras el informe, guardamos tu correo y las cifras que escribiste, sin nombres de personas. El correo de quien paga también lo recibe Wompi. La base de datos es de Neon, sobre los servidores de Vercel.</p>
+        <p>Es una estimación para presupuestar y no es asesoría laboral, contable ni tributaria.</p>
+        <p>Lo que no se paga se borra a los {diasSinPago} días. Lo pagado se conserva un año y después se borra. Puedes pedir antes que lo borremos, consultar o corregir tus datos escribiendo a pablo@lucirme.com.</p>
+        <p>El servicio empieza apenas pagas y con tu acuerdo, así que no aplica el derecho de retracto ni hay devoluciones. Si pagaste y el informe no sale, escríbenos.</p>
+      </details>
+    </div>
+  </section>
+
+  <script>
+    import "../../scripts/temporada/nomina.ts";
+  </script>
+</LayoutTemporada>

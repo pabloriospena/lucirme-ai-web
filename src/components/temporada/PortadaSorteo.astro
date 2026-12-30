@@ -1,0 +1,111 @@
+---
+// Portada y armado del amigo secreto.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { PRODUCTOS, precio } from "../../lib/temporada/catalogo.ts";
+import { estadoVenta } from "../../lib/temporada/servidor.ts";
+import { MAX_PERSONAS, MIN_PERSONAS } from "../../lib/temporada/sorteo.ts";
+
+interface Props { producto: "amigo-secreto" | "amigo-secreto-navidad" }
+const { producto: P } = Astro.props;
+const { nombre, base, desdeTexto, hastaTexto, diasSinPago } = PRODUCTOS[P];
+const navidad = P === "amigo-secreto-navidad";
+const venta = estadoVenta(P);
+const tema = navidad ? "navidad" : "amistad";
+const fiesta = navidad ? "esta Navidad" : "este Amor y Amistad";
+const preguntas = [
+  ["¿Necesitan cuenta?", "No. Cada persona abre su propio enlace."],
+  ["¿Quién paga?", `Quien organiza, una sola vez: ${precio(P)} por grupo.`],
+  ["¿Puedo evitar que dos se salgan entre sí?", "Sí. Anota esas parejas y el sorteo las respeta."],
+  ["¿El organizador ve a quién le tocó cada uno?", "Su pantalla no lo muestra. Como reparte los enlaces, el juego cuenta con que abra solo el suyo."],
+  ["¿Cuántas personas?", `De ${MIN_PERSONAS} a ${MAX_PERSONAS}.`],
+  ["¿Y si pierdo los enlaces?", "Vuelve en el mismo celular y toca Mi grupo."],
+  ["¿Hay devoluciones?", "No. Los enlaces quedan listos apenas pagas."],
+];
+---
+
+<LayoutTemporada
+  title={`${nombre} | LuciRMe AI`}
+  description="Sortea el amigo secreto, manda a cada persona su enlace y que anote lo que quiere."
+  tema={tema}
+  marca={navidad ? "Amigo secreto de Navidad" : "Amigo secreto"}
+  inicio={base}
+  enlaces={[["#armar", "Sortear"], ["#preguntas", "Preguntas"], [`${base}/listo`, "Mi grupo"]]}
+>
+  <section class="hero">
+    <div class="wrap two">
+      <div>
+        <h1>Amigo secreto sin papelitos <em>y sin que nadie se saque a sí mismo.</em></h1>
+        <p>Escribes los nombres, se sortea y cada persona recibe su enlace. Allí ve a quién le regala y lo que esa persona quiere. {precio(P)} por grupo, sin cuentas.</p>
+        <div class="cta"><a class="btn main" href="#armar">Hacer el sorteo</a></div>
+        <p class="nota">Para {fiesta}.</p>
+      </div>
+      <div class="ejemplo" aria-label="Ejemplo">
+        <p>Hola, Camila</p>
+        <p style="margin:0">Te tocó regalarle a</p>
+        <h3 style="font-size:34px;margin:6px 0 12px">Andrés</h3>
+        <p>«Un libro de cocina o café de origen.»</p>
+        <div class="barra-cancion">Hasta $50.000</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band soft">
+    <div class="wrap">
+      <h2>Tres pasos</h2>
+      <div class="cols">
+        {[["Escribe", "Los nombres del grupo y, si quieres, quiénes no se regalan."], ["Paga", `${precio(P)} una vez y sale un enlace por persona.`], ["Reparte", "Mandas cada enlace por WhatsApp y cada quien anota qué quiere."]].map(([t, d], i) => (
+          <div class="card"><div class="step-n">{i + 1}</div><h3>{t}</h3><p style="margin:0">{d}</p></div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="armar">
+    {/* ph-no-capture: los nombres no quedan en la medición ni en las grabaciones. */}
+    <form class="armar ph-no-capture" data-sorteo data-producto={P} novalidate>
+      <h2>Arma el grupo</h2>
+      <label class="campo" for="grupo">Nombre del grupo</label>
+      <input type="text" id="grupo" name="grupo" maxlength="60" placeholder={navidad ? "La novena de los Ríos" : "La oficina del tercer piso"} autocomplete="off" />
+      <label class="campo" for="de">Tu nombre</label>
+      <input type="text" id="de" name="de" maxlength="40" autocomplete="off" />
+      <label class="campo" for="personas">Quiénes juegan, uno por línea (inclúyete)</label>
+      <textarea id="personas" name="personas" maxlength="1200" placeholder={"Camila\nAndrés\nLaura"}></textarea>
+      <label class="campo" for="vetos">No se regalan entre sí (opcional)</label>
+      <textarea id="vetos" name="vetos" maxlength="1200" placeholder="Camila, Andrés" style="min-height:70px"></textarea>
+      <label class="campo" for="presupuesto">Valor del regalo (opcional)</label>
+      <input type="text" id="presupuesto" name="presupuesto" maxlength="40" placeholder="Hasta $50.000" autocomplete="off" />
+      <label class="campo" for="fecha">Día de la entrega (opcional)</label>
+      <input type="date" id="fecha" name="fecha" />
+      <label class="campo" for="email">Tu correo, para el pago</label>
+      <input type="email" id="email" name="email" maxlength="254" autocomplete="email" />
+      <label class="consent"><input type="checkbox" name="acepta" /><span>{AUTORIZACION.temporadaSorteo}</span></label>
+      <p class="error" role="alert" data-error></p>
+      <p style="margin-top:14px">
+        {venta === "abierta"
+          ? <button type="submit" class="btn main">Sortear y pagar {precio(P)}</button>
+          : <button type="submit" class="btn main" disabled>{venta === "antes" ? `Disponible desde el ${desdeTexto}` : `Se vendió hasta el ${hastaTexto}`}</button>}
+      </p>
+      <p class="legal">Pago único con Wompi, en pesos colombianos.</p>
+      <noscript><p class="error">Activa JavaScript para hacer el sorteo.</p></noscript>
+    </form>
+  </section>
+
+  <section class="band soft" id="preguntas">
+    <div class="wrap">
+      <h2>Preguntas</h2>
+      {preguntas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}
+      <details>
+        <summary>Condiciones y tus datos</summary>
+        <p>Este producto lo ofrece Pablo Ríos Peña (LuciRMe AI), responsable de los datos. Guardamos el correo de quien paga, los nombres del grupo, el valor y el día que pongas y lo que cada persona anote que quiere, solo para hacer el sorteo y mostrarlo en cada enlace. El correo de quien paga también lo recibe Wompi. La base de datos es de Neon, sobre los servidores de Vercel.</p>
+        <p>Incluye solo a personas que sepan del juego, adultas o con permiso de quien responde por ellas.</p>
+        <p>Lo que no se paga se borra a los {diasSinPago} días. Lo pagado se muestra durante un año y después se borra. Puedes pedir antes que lo borremos, consultar o corregir tus datos escribiendo a pablo@lucirme.com.</p>
+        <p>El servicio empieza apenas pagas y con tu acuerdo, así que no aplica el derecho de retracto ni hay devoluciones. Si pagaste y los enlaces no funcionan, escríbenos. La venta va del {desdeTexto} al {hastaTexto} de 2027.</p>
+      </details>
+    </div>
+  </section>
+
+  <script>
+    import "../../scripts/temporada/sorteo.ts";
+  </script>
+</LayoutTemporada>

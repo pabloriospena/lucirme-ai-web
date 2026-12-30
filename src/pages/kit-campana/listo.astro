@@ -1,0 +1,82 @@
+---
+// El kit pagado. Solo lo ve el navegador que lo armó. Sin medición.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { PRODUCTOS, precio } from "../../lib/temporada/catalogo.ts";
+import { verificarPagoTemporada } from "../../lib/temporada/cobro.ts";
+import { COOKIE_MIS, misPedidos } from "../../lib/temporada/datos.ts";
+import { MAX_GENERACIONES } from "../../lib/temporada/kit.ts";
+import { medirPagoTemporada } from "../../lib/temporada/medir.ts";
+import { baseLista, estadoVenta } from "../../lib/temporada/servidor.ts";
+
+export const prerender = false;
+
+const P = "kit-campana";
+const { base, nombre } = PRODUCTOS[P];
+const db = await baseLista();
+const transaccion = Astro.url.searchParams.get("id");
+let pendiente = false;
+if (db && transaccion) {
+  const r = await verificarPagoTemporada(db, transaccion).catch(() => undefined);
+  if (r && "pedido" in r) await medirPagoTemporada(r);
+  pendiente = r?.estado === "sin-aprobar";
+}
+const pedidos = db ? await misPedidos(db, Astro.cookies.get(COOKIE_MIS)?.value, P) : [];
+---
+
+<LayoutTemporada title="Mi kit | LuciRMe AI" description="Los textos de tu campaña." tema="campana" marca={nombre} inicio={base} enlaces={[[`${base}#armar`, "Otro kit"]]} privado>
+  <section class="band ph-no-capture">
+    <div class="armar">
+      {pendiente && <p class="aviso">Tu pago todavía está en revisión. Actualiza esta página en unos minutos.</p>}
+      {Astro.url.searchParams.get("pago") === "no" && <p class="aviso">No pudimos abrir el pago. Intenta en unos minutos.</p>}
+      {!pedidos.length && (
+        <Fragment>
+          <h2>Aquí no hay ningún kit todavía</h2>
+          <p>Se ve en el mismo celular o computador donde lo armaste.</p>
+          <p><a class="btn main" href={`${base}#armar`}>Armar mi kit</a></p>
+        </Fragment>
+      )}
+      {pedidos.map((p) => (
+        <div data-pedido={p.id}>
+          <h2>{p.datos.nombre}, {p.datos.cargo}</h2>
+          {p.estado === "revertido" && <p>El pago se anuló, así que el kit quedó cerrado.</p>}
+          {p.estado === "sin-pagar" && (
+            <div class="stack">
+              <p style="margin:0">Falta el pago para escribir tu kit.</p>
+              {estadoVenta(P) === "abierta" ? <a class="btn main" href={`/api/temporada/pagar?id=${p.id}`}>Pagar {precio(P)}</a> : <p>La venta no está abierta en este momento.</p>}
+            </div>
+          )}
+          {p.estado === "pagado" && (
+            <Fragment>
+              {!p.datos.kit && <p class="aviso" data-escribiendo={p.id} role="status">Escribiendo tu kit. Tarda alrededor de un minuto.</p>}
+              {p.datos.kit && (
+                <Fragment>
+                  <div class="row" style="margin-bottom:14px">
+                    <button type="button" class="btn teal small" data-descargar>Descargar</button>
+                    {(p.datos.versiones ?? 0) < MAX_GENERACIONES && <button type="button" class="btn small" data-otra={p.id}>Escribir otra versión</button>}
+                  </div>
+                  <div data-kit-textos>
+                    {p.datos.kit.map((s: { titulo: string; textos: string[] }) => (
+                      <section>
+                        <h3>{s.titulo}</h3>
+                        {s.textos.map((t) => (
+                          <div class="card">
+                            <p class="texto-kit">{t}</p>
+                            <button type="button" class="link" data-copiar={t}>Copiar</button>
+                          </div>
+                        ))}
+                      </section>
+                    ))}
+                  </div>
+                </Fragment>
+              )}
+              <p class="error" role="alert" data-error></p>
+            </Fragment>
+          )}
+        </div>
+      ))}
+    </div>
+  </section>
+  <script>
+    import "../../scripts/temporada/kit.ts";
+  </script>
+</LayoutTemporada>

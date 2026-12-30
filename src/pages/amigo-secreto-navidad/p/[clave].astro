@@ -1,0 +1,14 @@
+---
+import Papelito from "../../../components/temporada/Papelito.astro";
+import { participante } from "../../../lib/temporada/datos.ts";
+import { baseLista } from "../../../lib/temporada/servidor.ts";
+export const prerender = false;
+
+const clave = Astro.params.clave ?? "";
+const db = await baseLista();
+const hallado = db ? await participante(db, clave) : undefined;
+const papel = hallado?.pedido.producto === "amigo-secreto-navidad" ? hallado : undefined;
+if (!papel) Astro.response.status = 404;
+---
+
+<Papelito producto="amigo-secreto-navidad" clave={clave} papel={papel} />

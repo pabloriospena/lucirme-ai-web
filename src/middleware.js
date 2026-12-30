@@ -10,6 +10,7 @@ import { COOKIE_CORREOS, aceptarCorreosAlRegistrarse } from "./lib/casilla-regis
 import { personaDe } from "./lib/cuenta-peticion.ts";
 import { usuarioId } from "./lib/progreso-db.ts";
 import { anotarApertura } from "./lib/recursos-aperturas.ts";
+import { PRODUCTOS_TEMPORADA, cabecerasPrivadas, esRutaSecreta } from "./lib/temporada/privado.ts";
 
 // Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
 // porque en Vercel el middleware responde 404 cuando la ruta no existe.
@@ -35,6 +36,7 @@ const PRIVATE_PREFIXES = [
   "/al-peso/",
   "/equipo/",
   "/metas/",
+  ...PRODUCTOS_TEMPORADA.map((p) => `/${p}/`),
   // Planes y páginas comerciales anteriores. Se conservan, pero sin indexar (decisión de Pablo, 27 nov 2026).
   "/empresas/",
   "/soluciones/",
@@ -48,6 +50,7 @@ const PRIVATE_EXACT = [
   "/comparador-proveedores",
   "/proyectos/reto",
   "/metas",
+  ...PRODUCTOS_TEMPORADA.map((p) => `/${p}`),
   "/al-peso",
   "/propuesta-express",
   "/propuesta",
@@ -150,6 +153,7 @@ const withRobotsHeader = async (pathname, run) => {
   if (response && isPrivate(pathname)) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
+  if (response && esRutaSecreta(pathname)) cabecerasPrivadas(response.headers);
   return response;
 };
 

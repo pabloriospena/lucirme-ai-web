@@ -10,6 +10,7 @@ import { CAMINOS_CON_LAB, labCaminoVisible, urlDelLab } from "../data/labs-camin
 import { LABORATORIOS, labVisible } from "../data/laboratorios.ts";
 import { RECURSOS, GUIAS_SUELTAS } from "../data/recursos.ts";
 import { textoPrecio } from "../data/precios.ts";
+import { LISTADO_TEMPORADA } from "./temporada/listado.ts";
 import { entregable } from "../data/en-venta.ts";
 import { claseAbierta } from "../data/clase-abierta.ts";
 import { HORARIO_PREMIUM, primeraSesionPremium } from "../data/sesion-premium.ts";
@@ -180,6 +181,15 @@ export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
       acceso: "gratis-parte",
       precio: `Los primeros ${GRATIS_ARRIENDO} contratos de cada cuenta son gratis. Después, ${pesos(PRECIOS_SERVICIO.arriendo.uno!)} por contrato o ${puntos(PUNTOS_ARRIENDO)}`,
     },
+    ...LISTADO_TEMPORADA.map((p): Entrada => ({
+      id: `producto:${p.url.slice(1)}`,
+      titulo: p.titulo,
+      url: p.url,
+      resumen: p.resumen,
+      claves: p.claves,
+      acceso: p.acceso,
+      precio: p.precio,
+    })),
     {
       id: "producto:comparopoliza",
       titulo: "Comparopóliza",

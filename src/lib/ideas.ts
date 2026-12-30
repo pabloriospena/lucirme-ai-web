@@ -54,6 +54,10 @@ export const EJEMPLOS_RETO = [
   { nombre: "Arriendo al Día", ruta: "/arriendo-al-dia", frase: "Lee tu contrato de arriendo y te da las fechas, el reajuste y la carta." },
   { nombre: "Metas y propósitos", ruta: "/metas", frase: "Define tus metas del año, registra avances y gana diplomas." },
   { nombre: "Al Peso", ruta: "/al-peso", frase: "Junta tus gastos e ingresos del mes en un tablero." },
+  { nombre: "Nómina 2027", ruta: "/nomina-2027", frase: "Calcula cuánto sube la nómina de una empresa en 2027." },
+  { nombre: "Regalo de San Valentín", ruta: "/san-valentin", frase: "Un regalo con fotos, canción y mensaje que se manda como enlace." },
+  { nombre: "Tarjetas para mamá y papá", ruta: "/dia-de-la-madre", frase: "Los hijos suman mensajes y fotos en una sola tarjeta." },
+  { nombre: "Amigo secreto", ruta: "/amigo-secreto", frase: "Sortea el grupo y manda a cada quien su enlace." },
 ];
 
 export interface DatosReto {

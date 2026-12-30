@@ -1,0 +1,106 @@
+---
+// El informe pagado. Solo lo ve el navegador que lo compró. Sin medición.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { PRODUCTOS, precio } from "../../lib/temporada/catalogo.ts";
+import { verificarPagoTemporada } from "../../lib/temporada/cobro.ts";
+import { COOKIE_MIS, misPedidos } from "../../lib/temporada/datos.ts";
+import { medirPagoTemporada } from "../../lib/temporada/medir.ts";
+import { costo, costoGrupo, MOMENTOS, pesos, resumen, sueldo, type Nomina } from "../../lib/temporada/nomina.ts";
+import { baseLista, estadoVenta } from "../../lib/temporada/servidor.ts";
+
+export const prerender = false;
+
+const P = "nomina-2027";
+const { base, nombre } = PRODUCTOS[P];
+const db = await baseLista();
+const transaccion = Astro.url.searchParams.get("id");
+let pendiente = false;
+if (db && transaccion) {
+  const r = await verificarPagoTemporada(db, transaccion).catch(() => undefined);
+  if (r && "pedido" in r) await medirPagoTemporada(r);
+  pendiente = r?.estado === "sin-aprobar";
+}
+const pedidos = db ? await misPedidos(db, Astro.cookies.get(COOKIE_MIS)?.value, P) : [];
+
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const CONCEPTOS = [["salarios", "Sueldos"], ["recargos", "Recargos"], ["auxilio", "Auxilio de transporte"], ["prestaciones", "Prestaciones y vacaciones"], ["aportes", "Aportes"], ["total", "Total"]] as const;
+---
+
+<LayoutTemporada title="Mi informe | LuciRMe AI" description="El informe de tu nómina 2027." tema="nomina" marca={nombre} inicio={base} enlaces={[[`${base}#calcular`, "Otro cálculo"]]} privado>
+  <section class="band ph-no-capture">
+    <div class="wrap">
+      {pendiente && <p class="aviso">Tu pago todavía está en revisión. Actualiza esta página en unos minutos.</p>}
+      {Astro.url.searchParams.get("pago") === "no" && <p class="aviso">No pudimos abrir el pago. Intenta en unos minutos.</p>}
+      {!pedidos.length && (
+        <Fragment>
+          <h2>Aquí no hay ningún informe todavía</h2>
+          <p>Se ve en el mismo celular o computador donde lo compraste.</p>
+          <p><a class="btn main small" href={`${base}#calcular`}>Calcular</a></p>
+        </Fragment>
+      )}
+      {pedidos.map((p) => {
+        if (p.estado === "revertido") return <p>El pago se anuló, así que el informe quedó cerrado.</p>;
+        const n = p.datos as Nomina;
+        if (p.estado === "sin-pagar") {
+          return (
+            <div class="card">
+              <p>Falta el pago para ver tu informe.</p>
+              {estadoVenta(P) === "abierta" && <a class="btn main small" href={`/api/temporada/pagar?id=${p.id}`}>Pagar {precio(P)}</a>}
+            </div>
+          );
+        }
+        const r = resumen(n);
+        const meses = MESES.map((mes, i) => ({ mes, c: costo(n, MOMENTOS[i < 6 ? 1 : 2]) }));
+        return (
+          <article data-informe>
+            <h2>Tu nómina en 2027: {pesos(r.anio)}</h2>
+            <p>Son {pesos(r.diferencia)} más que un año con los costos de hoy, con {r.personas} {r.personas === 1 ? "persona" : "personas"}.</p>
+            <p class="no-imprimir row">
+              <button type="button" class="btn teal small" data-csv>Descargar tabla</button>
+              <button type="button" class="btn small" data-imprimir>Imprimir o guardar en PDF</button>
+            </p>
+            <h3>Mes a mes</h3>
+            <div class="tabla">
+              <table data-tabla>
+                <thead><tr><th>Mes</th>{CONCEPTOS.map(([, t]) => <th>{t}</th>)}</tr></thead>
+                <tbody>
+                  {meses.map(({ mes, c }) => <tr><th>{mes} 2027</th>{CONCEPTOS.map(([k]) => <td>{pesos(c[k])}</td>)}</tr>)}
+                </tbody>
+              </table>
+            </div>
+            <h3>Por grupo, al mes</h3>
+            <div class="tabla">
+              <table data-tabla>
+                <thead><tr><th>Grupo</th>{MOMENTOS.map((m) => <th>{m.titulo}</th>)}</tr></thead>
+                <tbody>
+                  {n.grupos.map((g) => (
+                    <tr>
+                      <th>{g.personas} con {g.minimo ? "salario mínimo" : `${pesos(sueldo(g, 2026))} hoy`}</th>
+                      {MOMENTOS.map((m) => <td>{pesos(costoGrupo(g, n, m).total)}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p class="nota">Estimación para presupuestar. Cifras: Decretos 1985 y 1986 de 2026 y Ley 2466 de 2025. No incluye salario integral, dotación, horas extra ni recargo nocturno.</p>
+            <p class="no-imprimir"><a class="btn teal small" href="/empresas?utm_source=nomina-2027&utm_medium=informe">Ver planes para empresas</a></p>
+          </article>
+        );
+      })}
+    </div>
+  </section>
+  <script>
+    for (const informe of document.querySelectorAll("[data-informe]")) {
+      informe.querySelector("[data-imprimir]")?.addEventListener("click", () => window.print());
+      informe.querySelector("[data-csv]")?.addEventListener("click", () => {
+        const filas = Array.from(informe.querySelectorAll("[data-tabla]"), (t) =>
+          Array.from(t.querySelectorAll("tr"), (tr) => Array.from(tr.children, (c) => `"${c.textContent!.trim().replace(/^\$/, "").replace(/"/g, '""')}"`).join(";")).join("\n")).join("\n\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(["\ufeff" + filas], { type: "text/csv;charset=utf-8" }));
+        a.download = "nomina-2027.csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      });
+    }
+  </script>
+</LayoutTemporada>

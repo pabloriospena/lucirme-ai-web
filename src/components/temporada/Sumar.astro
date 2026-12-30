@@ -1,0 +1,41 @@
+---
+// Lo que ve un hermano con la invitación: suma su mensaje y su foto. No ve lo que escribieron los demás.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { PRODUCTOS } from "../../lib/temporada/catalogo.ts";
+import type { Pedido } from "../../lib/temporada/datos.ts";
+import { TEXTOS, type ClaveRegalo } from "../../lib/temporada/textos.ts";
+
+interface Props { producto: ClaveRegalo; pedido?: Pedido }
+const { producto, pedido: p } = Astro.props;
+const { base, nombre } = PRODUCTOS[producto];
+const abierta = Boolean(p);
+---
+
+<LayoutTemporada title={`Suma tu mensaje | ${nombre}`} description="Te invitaron a una tarjeta de familia." tema={TEXTOS[producto].tema} marca={nombre} inicio={base} privado>
+  <section class="band">
+    {!abierta ? (
+      <div class="armar">
+        <h2>Esta tarjeta ya no recibe mensajes</h2>
+        <p>Pídele la invitación de nuevo a quien la está armando.</p>
+      </div>
+    ) : (
+      <form class="armar ph-no-capture" data-sumar data-invita={Astro.params.invita} novalidate>
+        <h2>Súmate a la tarjeta para {p!.datos.para}</h2>
+        <p>{p!.datos.de} la está armando. Tu mensaje va junto a los de los demás.</p>
+        <label class="campo" for="nombre">Tu nombre</label>
+        <input type="text" id="nombre" name="nombre" maxlength="40" autocomplete="off" />
+        <label class="campo" for="mensaje">Tu mensaje</label>
+        <textarea id="mensaje" name="mensaje" maxlength="500"></textarea>
+        <label class="campo" for="foto">Una foto (opcional)</label>
+        <input type="file" id="foto" accept="image/*" />
+        <label class="consent"><input type="checkbox" name="acepta" /><span>{AUTORIZACION.temporadaAporte}</span></label>
+        <p class="error" role="alert" data-error></p>
+        <p style="margin-top:14px"><button type="submit" class="btn main">Sumar mi mensaje</button></p>
+      </form>
+    )}
+  </section>
+  <script>
+    import "../../scripts/temporada/sumar.ts";
+  </script>
+</LayoutTemporada>

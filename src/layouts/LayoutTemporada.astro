@@ -1,0 +1,64 @@
+---
+// Plantilla de los productos de temporada. Cada uno tiene su propio encabezado, sin enlaces al resto de la web, y su
+// propio pie. `privado` es para las páginas con enlaces secretos: sin medición ni grabación y sin mandar la dirección.
+import "../styles/global.css";
+import "../styles/metas.css";
+import "../styles/temporada.css";
+import PostHog from "../components/PostHog.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  tema: string;
+  marca: string;
+  inicio: string;
+  enlaces?: [string, string][];
+  privado?: boolean;
+  sinMarco?: boolean;
+}
+const { title, description, tema, marca, inicio, enlaces = [], privado = false, sinMarco = false } = Astro.props;
+// Las cabeceras de las páginas privadas las pone el middleware (lib/temporada/privado.ts).
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content="noindex, nofollow" />
+    {privado && <meta name="referrer" content="strict-origin" />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://lucirme.com/og/lucirme.jpg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" />
+    {!privado && <PostHog />}
+    {!privado && (
+      <script is:inline>
+        if (document.cookie.indexOf("lucirme_interno=1") !== -1) window.posthog.register({ interno: true });
+      </script>
+    )}
+  </head>
+  <body>
+    <div class={`metas temporada ${tema}`}>
+      {!sinMarco && (
+        <header class="top">
+          <div>
+            <a class="marca" href={inicio}>{marca}</a>
+            <nav aria-label={marca}>{enlaces.map(([href, texto]) => <a class="link" href={href}>{texto}</a>)}</nav>
+          </div>
+        </header>
+      )}
+      <main><slot /></main>
+      {!sinMarco && (
+        <footer>
+          <p>{marca}, un producto de LuciRMe AI.</p>
+          <p>¿Algo no funciona? Escribe a <a href="mailto:pablo@lucirme.com">pablo@lucirme.com</a></p>
+        </footer>
+      )}
+    </div>
+  </body>
+</html>

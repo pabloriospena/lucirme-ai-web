@@ -1,0 +1,28 @@
+---
+// Lo que ve quien recibe el enlace. Sin encabezado, sin medición, fuera de buscadores. Antes del pago, solo lo ve el
+// navegador que lo armó.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { PRODUCTOS } from "../../lib/temporada/catalogo.ts";
+import { TEXTOS, type ClaveRegalo } from "../../lib/temporada/textos.ts";
+
+interface Props { producto: ClaveRegalo; datos: string }
+const { producto, datos } = Astro.props;
+const listo = Boolean(datos);
+---
+
+<LayoutTemporada title="Tienes un regalo" description="Alguien armó algo para ti." tema={TEXTOS[producto].tema} marca={PRODUCTOS[producto].nombre} inicio={PRODUCTOS[producto].base} privado sinMarco>
+  <div class="regalo ph-no-capture" data-regalo>
+    {!listo && (
+      <div class="hoja sobre">
+        <h1>Este regalo no está disponible</h1>
+        <p>Revisa que el enlace esté completo o pídelo de nuevo a quien te lo mandó.</p>
+      </div>
+    )}
+  </div>
+  {listo && <script type="application/json" data-datos set:html={datos} />}
+  <script>
+    import { pintarRegalo } from "../../scripts/temporada/regalo.ts";
+    const datos = document.querySelector("[data-datos]");
+    if (datos) pintarRegalo(document.querySelector<HTMLElement>("[data-regalo]")!, JSON.parse(datos.textContent!));
+  </script>
+</LayoutTemporada>

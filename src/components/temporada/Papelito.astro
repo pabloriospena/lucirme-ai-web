@@ -1,0 +1,47 @@
+---
+// El papelito de una persona: a quién le regala y lo que esa persona quiere. Sin medición, fuera de buscadores.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { PRODUCTOS } from "../../lib/temporada/catalogo.ts";
+import type { participante } from "../../lib/temporada/datos.ts";
+
+interface Props { producto: "amigo-secreto" | "amigo-secreto-navidad"; clave: string; papel?: Awaited<ReturnType<typeof participante>> }
+const { producto, clave, papel } = Astro.props;
+const { base, nombre } = PRODUCTOS[producto];
+const dia = (f: string) => (f ? new Date(`${f}T12:00:00-05:00`).toLocaleDateString("es-CO", { day: "numeric", month: "long", timeZone: "America/Bogota" }) : "");
+---
+
+<LayoutTemporada title={`Tu papelito | ${nombre}`} description="Mira a quién te tocó." tema={producto === "amigo-secreto" ? "amistad" : "navidad"} marca={nombre} inicio={base} privado>
+  <section class="band">
+    <div class="armar ph-no-capture">
+      {!papel ? (
+        <Fragment>
+          <h2>Este papelito no está disponible</h2>
+          <p>Revisa que el enlace esté completo o pídelo de nuevo a quien organiza.</p>
+        </Fragment>
+      ) : (
+        <div data-papel data-clave={clave}>
+          <h2 style="margin-top:0">Hola, {papel.yo.datos.nombre}</h2>
+          <p>{papel.pedido.datos.grupo}. Organiza {papel.pedido.datos.de}.</p>
+          <p><button type="button" class="btn main" data-ver-papel>Ver a quién me tocó</button></p>
+          <div class="card tint" data-resultado hidden>
+            <p style="margin:0">Te tocó regalarle a</p>
+            <h2 style="margin:4px 0 12px;font-size:36px">{papel.para.datos.nombre}</h2>
+            <p>{papel.para.datos.deseos ? `Le gustaría: ${papel.para.datos.deseos}` : "Todavía no anotó lo que quiere. Vuelve a abrir este enlace más tarde."}</p>
+            {papel.pedido.datos.presupuesto && <p>Valor: {papel.pedido.datos.presupuesto}</p>}
+            {papel.pedido.datos.fecha && <p>Entrega: {dia(papel.pedido.datos.fecha)}</p>}
+          </div>
+          <form data-deseos novalidate>
+            <label class="campo" for="deseos">¿Qué te gustaría recibir?</label>
+            <textarea id="deseos" name="deseos" maxlength="400" style="min-height:90px">{papel.yo.datos.deseos}</textarea>
+            <p class="nota">Lo ve quien te regala. Al guardar autorizas a LuciRMe AI a guardarlo para mostrárselo.</p>
+            <p class="error" role="status" data-error></p>
+            <p><button type="submit" class="btn">Guardar lo que quiero</button></p>
+          </form>
+        </div>
+      )}
+    </div>
+  </section>
+  <script>
+    import "../../scripts/temporada/papelito.ts";
+  </script>
+</LayoutTemporada>
