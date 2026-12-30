@@ -77,6 +77,31 @@ export const sumarAporte = async (db: Db, pedidoId: string, clave: string, datos
 export const quitarAporte = async (db: Db, pedidoId: string, clave: string) =>
   (await db`delete from temporada_aportes where pedido_id = ${pedidoId} and clave = ${clave} returning foto`) as { foto: boolean }[];
 
+// ---------- Amigo secreto ----------
+export interface Persona { clave: string; datos: { orden: number; nombre: string; da: string; deseos: string; abierto?: boolean } }
+
+export const personasDe = async (db: Db, pedidoId: string) =>
+  ((await aportesDe(db, pedidoId)) as unknown as Persona[]).sort((a, b) => a.datos.orden - b.datos.orden);
+
+/** El papelito de una persona: solo existe si el grupo está pagado. */
+export const participante = async (db: Db, clave: string) => {
+  if (!esSecreto(clave)) return undefined;
+  const [fila] = await db`select pedido_id from temporada_aportes where clave = ${clave}`;
+  const pedido = fila ? await pedidoPorId(db, String(fila.pedido_id)) : undefined;
+  if (!vigente(pedido)) return undefined;
+  const personas = await personasDe(db, pedido.id);
+  const yo = personas.find((x) => x.clave === clave);
+  const para = yo && personas.find((x) => x.clave === yo.datos.da);
+  return yo && para ? { pedido, yo, para } : undefined;
+};
+
+export const guardarDeseos = async (db: Db, clave: string, deseos: string) => {
+  await db`update temporada_aportes set datos = datos || ${JSON.stringify({ deseos })}::jsonb where clave = ${clave}`;
+};
+export const marcarAbierto = async (db: Db, clave: string) => {
+  await db`update temporada_aportes set datos = datos || ${JSON.stringify({ abierto: true })}::jsonb where clave = ${clave}`;
+};
+
 // ---------- La llave en el navegador ----------
 export const COOKIE_MIS = "temporada_mis";
 const MAX_MIS = 12;

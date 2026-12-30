@@ -15,6 +15,8 @@ export interface Producto {
   diasSinPago: number;
   /** Tarjeta de familia: se guarda sin pagar, otras personas suman mensajes y se paga al final. */
   familia?: boolean;
+  /** Amigo secreto. */
+  sorteo?: boolean;
 }
 
 export const PRODUCTOS = {
@@ -29,6 +31,14 @@ export const PRODUCTOS = {
   "dia-del-padre": {
     base: "/dia-del-padre", nombre: "Tarjeta para papá", centavos: 2_490_000, familia: true,
     desde: "2027-05-31", hasta: "2027-06-20", desdeTexto: "31 de mayo", hastaTexto: "20 de junio", diasSinPago: 45,
+  },
+  "amigo-secreto": {
+    base: "/amigo-secreto", nombre: "Amigo secreto de Amor y Amistad", centavos: 990_000, sorteo: true,
+    desde: "2027-08-30", hasta: "2027-09-18", desdeTexto: "30 de agosto", hastaTexto: "18 de septiembre", diasSinPago: 3,
+  },
+  "amigo-secreto-navidad": {
+    base: "/amigo-secreto-navidad", nombre: "Amigo secreto de Navidad", centavos: 990_000, sorteo: true,
+    desde: "2027-11-01", hasta: "2027-12-24", desdeTexto: "1 de noviembre", hastaTexto: "24 de diciembre", diasSinPago: 3,
   },
 } satisfies Record<string, Producto>;
 

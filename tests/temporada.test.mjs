@@ -7,9 +7,10 @@ import { PGlite } from "@electric-sql/pglite";
 import { leerCancion } from "../src/lib/temporada/cancion.ts";
 import { PRODUCTOS, venta } from "../src/lib/temporada/catalogo.ts";
 import { aplicarPagoTemporada, esReferenciaTemporada, urlCobroTemporada, verificarPagoTemporada } from "../src/lib/temporada/cobro.ts";
-import { aportesDe, crearPedido, pedidoMio, pedidoPorInvitacion, pedidoPorToken, quitarAporte, secreto, sumarAporte, sumarMis, vencidos, vigente } from "../src/lib/temporada/datos.ts";
+import { aportesDe, crearPedido, guardarDeseos, participante, pedidoMio, pedidoPorInvitacion, pedidoPorToken, quitarAporte, secreto, sumarAporte, sumarMis, vencidos, vigente } from "../src/lib/temporada/datos.ts";
 import { esRutaSecreta } from "../src/lib/temporada/privado.ts";
 import { validarTarjeta } from "../src/lib/temporada/tarjeta.ts";
+import { sortear, validarGrupo } from "../src/lib/temporada/sorteo.ts";
 
 process.env.WOMPI_LLAVE_PUBLICA = "pub_test_abc";
 process.env.WOMPI_SECRETO_INTEGRIDAD = "secreto";
@@ -91,4 +92,33 @@ test("la tarjeta de familia recibe mensajes hasta el tope y solo se borra el que
   assert.equal(esRutaSecreta("/dia-de-la-madre/sumar/x"), true);
   assert.equal(esRutaSecreta("/san-valentin/para/x"), true);
   assert.equal(esRutaSecreta("/san-valentin"), false);
+});
+
+test("el sorteo no deja a nadie consigo mismo ni con quien no debe, y avisa cuando no se puede", () => {
+  for (let i = 0; i < 300; i++) {
+    const da = sortear(6, [[0, 1], [2, 3]]);
+    assert.equal(new Set(da).size, 6);
+    da.forEach((b, a) => assert.notEqual(a, b));
+    assert.ok(da[0] !== 1 && da[1] !== 0 && da[2] !== 3 && da[3] !== 2);
+  }
+  assert.equal(sortear(3, [[0, 1]]), null);
+  assert.equal(validarGrupo({ grupo: "G", de: "A", personas: "Ana\nLuis\nSofía", vetos: "ana, sofia" }).vetos[0].join(), "0,2");
+  assert.match(validarGrupo({ grupo: "G", de: "A", personas: "Ana\nana\nLuis" }), /repetido/);
+  assert.match(validarGrupo({ grupo: "G", de: "A", personas: "Ana\nLuis" }), /al menos 3/);
+  assert.match(validarGrupo({ grupo: "G", de: "A", personas: "Ana\nLuis\nSol", vetos: "Ana, Pedro" }), /No entendimos/);
+});
+
+test("el papelito solo se abre con el grupo pagado", async () => {
+  const db = await base();
+  const { pedido } = await crearPedido(db, { producto: "amigo-secreto", email: "a@b.co", datos: { grupo: "G" }, fotos: 0 });
+  const [a, b] = [secreto(), secreto()];
+  await sumarAporte(db, pedido.id, a, { orden: 0, nombre: "Ana", da: b, deseos: "" }, false, 30);
+  await sumarAporte(db, pedido.id, b, { orden: 1, nombre: "Luis", da: a, deseos: "" }, false, 30);
+  assert.equal(await participante(db, a), undefined);
+  await aplicarPagoTemporada(db, { id: "tx-9", reference: `tp_${pedido.id.replaceAll("-", "")}_0a0b0c0d`, status: "APPROVED", currency: "COP", amount_in_cents: 990000 });
+  await guardarDeseos(db, b, "Un libro");
+  const p = await participante(db, a);
+  assert.equal(p.para.datos.nombre, "Luis");
+  assert.equal(p.para.datos.deseos, "Un libro");
+  assert.equal(esRutaSecreta("/amigo-secreto-navidad/p/x"), true);
 });
