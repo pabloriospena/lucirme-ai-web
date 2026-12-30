@@ -38,7 +38,7 @@ function caja(x: CanvasRenderingContext2D, izq: number, arriba: number, w: numbe
   x.fill();
 }
 function ponerLogo(x: CanvasRenderingContext2D, cx: number, arriba: number, ancho: number) {
-  if (logo.complete && logo.naturalWidth !== 0) x.drawImage(logo, cx - ancho / 2, arriba, ancho, (ancho * 464) / 1648);
+  if (logo.complete && logo.naturalWidth !== 0) x.drawImage(logo, cx - ancho / 2, arriba, ancho, (ancho * 464) / 1714);
 }
 function anillo(x: CanvasRenderingContext2D, cx: number, cy: number, r: number, valor: number, color: string, pista: string) {
   x.lineWidth = r * 0.22;
