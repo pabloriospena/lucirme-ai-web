@@ -4,7 +4,7 @@ import "../styles/metas.css";
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import { enVistaPrevia } from "../data/en-venta.ts";
 import { leerSesion, RUTA_MI_CUENTA } from "../lib/cuenta-v2.ts";
-import { HASTA_TEXTO, PLANES, precio, precioUsd, type ClavePlan } from "../lib/metas/catalogo.ts";
+import { faltaPara2027, HASTA_TEXTO, PLANES, precio, precioUsd, type ClavePlan } from "../lib/metas/catalogo.ts";
 import { hoyColombia } from "../lib/metas/hoy.ts";
 import { hayRituales } from "../lib/metas/rituales.ts";
 
@@ -17,6 +17,7 @@ const APP = "/metas/mi-ano";
 const planes = Object.keys(PLANES) as ClavePlan[];
 const regalar = `${APP}?v=planes&regalo=1`;
 const conRituales = hayRituales(hoyColombia());
+const faltan = faltaPara2027(hoyColombia());
 
 // Anillo del año, doce tramos como los meses.
 const tramos = Array.from({ length: 12 }, (_, i) => {
@@ -70,6 +71,10 @@ const preguntas = [
       </div>
     </header>
 
+    {!conCuenta && (
+      <a class="franja sin-guardar" href={`${APP}?v=resumen`} data-sin-guardar hidden><span>Tu plan sigue sin guardar.</span> <u>Verlo</u></a>
+    )}
+
     <section class="hero">
       <div class="wrap two">
         <div>
@@ -86,7 +91,7 @@ const preguntas = [
               <div class="cta"><button class="btn main" type="submit">Armar mi plan</button></div>
             </form>
           )}
-          <p class="nota">{!conCuenta && `Lo armas sin cuenta. Guardarlo es un solo pago desde ${precio("personal")}. `}<a href={regalar}>Regalar un plan</a></p>
+          <p class="nota">{!conCuenta && `Lo armas sin cuenta. Guardarlo es un solo pago desde ${precio("personal")}. ${faltan ? `${faltan} ` : ""}`}<a href={regalar}>Regalar un plan</a></p>
         </div>
         <div class="demo" data-demo>
           <div class="head">
@@ -216,6 +221,12 @@ const preguntas = [
       } catch {}
     };
     document.querySelectorAll<HTMLAnchorElement>("[data-empezar]").forEach((a) => a.addEventListener("click", () => empezar(a.dataset.empezar!)));
+
+    // A quien dejó algo armado en este navegador se le recuerda arriba.
+    try {
+      const p = JSON.parse(localStorage.getItem("lucirme-metas-pendiente") ?? "null");
+      if (p?.items?.length) document.querySelector("[data-sin-guardar]")?.removeAttribute("hidden");
+    } catch {}
 
     // La meta escrita en la portada sigue en la app, ya armada. Sin escribir nada, abre la lista como antes.
     const escribir = document.querySelector<HTMLFormElement>("[data-escribir]");

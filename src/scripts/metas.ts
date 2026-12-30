@@ -1,14 +1,14 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
 import { dentroDeApp } from "../lib/en-app.ts";
-import { ATAJOS_DIAS, CON_PUNTOS, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, SEMANAS, TIPOS, VECES, esPlan, esTipo, precio, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import { ATAJOS_DIAS, CON_PUNTOS, DESCUENTO, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, SEMANAS, TIPOS, VECES, esCodigoDescuento, esPlan, esTipo, faltaPara2027, hayDescuento, precio, precioDescuento, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
   textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
 import { EL_31, MAX_RITUALES, RECETAS, RITUALES, archivoAvisoRituales, comoVanRituales, conPara, hayRituales, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
-import { diploma, historia, historiaRituales, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
+import { diploma, historia, historiaPlan, historiaRituales, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
 
 const CLAVE = "lucirme-metas";
 const CLAVE_REGALO = "lucirme-metas-regalo";
@@ -18,6 +18,10 @@ const CLAVE_RITUALES = "lucirme-metas-rituales";
 const CLAVE_RECORRIDO = "lucirme-metas-recorrido";
 /** Lo armado sin cuenta, mientras la persona la crea. */
 const CLAVE_PENDIENTE = "lucirme-metas-pendiente";
+/** El código de descuento que la persona ya puso en este navegador. */
+const CLAVE_CODIGO = "lucirme-metas-codigo";
+/** Marca de esta visita, para saber si lo armado viene de una anterior. */
+const CLAVE_AQUI = "lucirme-metas-aqui";
 const APP = "/metas/mi-ano";
 
 type Vista = "cargando" | "importar" | "nueva" | "resumen" | "calendario" | "inicio" | "detalle" | "diplomas" | "compartir" | "planes" | "regalo" | "plan" | "canjear" | "foto" | "revisar" | "rituales" | "cuenta" | "guardar";
@@ -60,6 +64,9 @@ const U = {
   plan: "personal" as ClavePlan,
   esRegalo: false,
   porque: "" as "" | "diploma",
+  descuento: false,
+  /** Lo armado viene de una visita anterior y sigue sin guardarse. */
+  sinGuardar: false,
   codigo: "",
   para: "",
   mensaje: "",
@@ -244,7 +251,9 @@ function leerDireccion() {
   if (q.get("codigo")) U.codigo = q.get("codigo")!.slice(0, 20);
   if (v === "detalle" && q.get("id")) U.id = q.get("id")!;
   const pago = q.get("pago");
+  if (pago === "codigo") ponerDescuento(false);
   U.aviso = pago === "no" ? "El pago no está disponible en este momento. Intenta más tarde."
+    : pago === "codigo" ? "Ese código ya no está disponible. El precio es el normal."
     : pago === "pendiente" ? "Todavía no vemos la aprobación del pago. Recarga en un momento." : "";
   return pago;
 }
@@ -378,6 +387,7 @@ function resumen() {
   recordarArmado();
   return [
     link("Volver", () => ir("nueva")), puntos(2),
+    avisoSinGuardar(),
     h("h1", null, lista.length > 1 ? "Así quedan" : unaClase === "proposito" ? "Así queda tu propósito" : "Así queda tu meta"),
     h("p", null, "Ya tiene todo para empezar. Si quieres, lo ajustas ahora o después."),
     lista.map((d, n) => {
@@ -395,6 +405,10 @@ function resumen() {
     }),
     MODO === "cuenta" && S.plan && !autorizado ? aviso() : null,
     h("div", { style: "margin-top:20px" }, btn(S.plan ? "Guardar" : "Guardar mi plan", crear, "main")),
+    !S.plan && lista.length === 1 ? tarjeta("", "margin-top:16px",
+      h("h3", null, "¿Sumas otra?"),
+      h("p", null, "Tu plan no tiene límite de metas ni propósitos, por el mismo precio."),
+      btn(tipoDe(lista[0].tipo).clase === "meta" ? "Sumar un propósito" : "Sumar una meta", () => ir("nueva", { clase: tipoDe(lista[0].tipo).clase === "meta" ? "proposito" : "meta" }), "small")) : null,
   ];
 }
 
@@ -464,7 +478,7 @@ const pedirIdeasDe = (ids: string[]) => void (async () => { for (const id of ids
 
 // ---------- crear la cuenta para guardar ----------
 /** guardar: ya se tocó Guardar. Si no, apenas se está mirando cómo quedó. */
-interface Pendiente { items: DatosItem[]; nombre: string; autorizo: boolean; ms: number; guardar: boolean; pagar?: { plan: ClavePlan; usd: boolean } }
+interface Pendiente { items: DatosItem[]; nombre: string; autorizo: boolean; ms: number; guardar: boolean; pagar?: { plan: ClavePlan; usd: boolean; codigo?: boolean } }
 const leerPendiente = (): Pendiente | null => {
   try {
     const x = JSON.parse(localStorage.getItem(CLAVE_PENDIENTE) ?? "null");
@@ -476,10 +490,11 @@ const leerPendiente = (): Pendiente | null => {
       return conNombre ? { ...conNombre, titulo: "" } : null;
     }).filter(Boolean) as DatosItem[]) : [];
     return items.length ? { items, nombre: String(x.nombre ?? "").slice(0, 30), autorizo: x.autorizo === true, ms: Number(x.ms) || 0, guardar: x.guardar !== false,
-      pagar: esPlan(x.pagar?.plan) ? { plan: x.pagar.plan, usd: x.pagar.usd === true } : undefined } : null;
+      pagar: esPlan(x.pagar?.plan) ? { plan: x.pagar.plan, usd: x.pagar.usd === true, ...(x.pagar.codigo === true && { codigo: true }) } : undefined } : null;
   } catch { return null; }
 };
 const guardarPendiente = (p: Pendiente | null) => {
+  try { if (p) sessionStorage.setItem(CLAVE_AQUI, "1"); } catch {}
   try { if (p) localStorage.setItem(CLAVE_PENDIENTE, JSON.stringify(p)); else localStorage.removeItem(CLAVE_PENDIENTE); }
   catch { toast("Este navegador no deja guardar. Lo que anotes se pierde al cerrar."); }
 };
@@ -491,12 +506,68 @@ const descartarPendiente = () => {
 const tarjetasPendientes = (p: Pendiente) => p.items.map((d) => tarjeta("tint", tinte(d), h("h3", null, d.titulo),
   h("p", { style: "margin:0" }, tipoDe(d.tipo).clase === "proposito" ? veces(d.porSemana) : ritmo(d))));
 // ---------- guardar es de pago ----------
-const urlPago = (plan: ClavePlan, usd: boolean) => `/api/metas/pagar?plan=${plan}&acepta=1${usd ? "&moneda=usd" : ""}`;
+const urlPago = (plan: ClavePlan, usd: boolean, codigo = false) =>
+  `/api/metas/pagar?plan=${plan}&acepta=1${usd ? "&moneda=usd" : ""}${codigo ? `&codigo=${DESCUENTO.codigo}` : ""}`;
+
+// ---------- el código del 50% ----------
+/** El descuento es solo del plan Personal para uno, en pesos. */
+const conDescuento = (plan: ClavePlan, regalo = false) => U.descuento && hayDescuento() && plan === "personal" && !regalo;
+const precioDe = (plan: ClavePlan, regalo = false) => (conDescuento(plan, regalo) ? precioDescuento : precio(plan));
+const pesosDe = (plan: ClavePlan, regalo = false) => (conDescuento(plan, regalo) ? DESCUENTO.centavos : PLANES[plan].centavos) / 100;
+function ponerDescuento(si: boolean) {
+  U.descuento = si;
+  try { if (si) localStorage.setItem(CLAVE_CODIGO, DESCUENTO.codigo); else localStorage.removeItem(CLAVE_CODIGO); } catch {}
+}
+function aplicarDescuento() {
+  ponerDescuento(true);
+  U.plan = "personal";
+  medir("metas_codigo_aplicado", { codigo: DESCUENTO.codigo });
+}
+
+const avisoSinGuardar = () => (U.sinGuardar ? h("div", { class: "aviso", role: "status" }, "Tu plan sigue sin guardar.") : null);
+
+/** Cada cosa armada con su barra en cero, para ver cómo se va a llevar antes de pagar. */
+const filaPlan = (d: Borrador) => h("div", { class: "fila-plan", style: `--c:${TIPOS[d.tipo].color}` },
+  h("b", null, d.titulo),
+  h("div", { class: "barra", "aria-hidden": "true" }, h("i", { style: "width:0%" })),
+  h("small", null, tipoDe(d.tipo).clase === "proposito" ? `0 de ${d.porSemana} esta semana`
+    : esSemanal(d) ? `0 de ${cantidad(d, metaSemanal(d))} esta semana` : `0 de ${cantidad(d, d.meta)}`));
+
+/** Lo que la persona no quiere que salga en su historia. */
+const ocultas = new Set<number>();
+function compartirPlan() {
+  const visibles = U.borradores.filter((_, n) => !ocultas.has(n));
+  const texto = "Estas son mis metas para 2027.";
+  hoja(
+    h("h2", { style: "margin-top:0" }, "Tu plan en una historia"),
+    h("p", null, "Quita lo que prefieras no mostrar. Las cifras no salen."),
+    h("div", { class: "row", style: "margin-bottom:12px" }, U.borradores.map((d, n) =>
+      chip(d.titulo, !ocultas.has(n), () => { if (ocultas.has(n)) ocultas.delete(n); else ocultas.add(n); compartirPlan(); }))),
+    visibles.length ? panelCompartir(() => historiaPlan(visibles), "mi-plan-2027.png", "Imagen de mis metas para 2027", texto, "plan-armado")
+      : h("p", { class: "aviso" }, "Deja al menos una para crear la imagen."),
+    h("div", { class: "stack", style: "margin-top:10px" }, btn("Cerrar", cerrarHoja)));
+}
+
+/** Para llevarse el plan sin guardarlo. Lo manda la persona desde su propio correo. */
+const correoDelPlan = () => {
+  const cuerpo = `Mi plan 2027\n\n${U.borradores.map((d) => `- ${d.titulo}. ${tipoDe(d.tipo).clase === "proposito" ? `${veces(d.porSemana)}.` : ritmo(d)}`).join("\n")}\n\nPara guardarlo, abre lucirme.com/metas en este mismo navegador.`;
+  return `mailto:?subject=${encodeURIComponent("Mi plan 2027")}&body=${encodeURIComponent(cuerpo)}`;
+};
 
 /** El plan armado con su precio. Desde aquí se crea la cuenta y se paga, y lo armado queda guardado solo. */
 function pantallaPagar(): Hijo[] {
   const local = MODO === "local";
   const p = U.plan;
+  const rebaja = conDescuento(p);
+  let escrito = "";
+  const usarCodigo = () => {
+    if (!escrito.trim()) return toast("Escribe el código.");
+    if (/^M27/i.test(escrito.trim())) return ir("canjear", { codigo: escrito.trim() });
+    if (!esCodigoDescuento(escrito)) return toast("Revisa el código.");
+    if (!hayDescuento()) return toast("Ese código ya venció.");
+    aplicarDescuento();
+    pintar();
+  };
   const armado = () => U.borradores.map(conAviso);
   const aEntrar = (crearCuenta: boolean, pagar?: Pendiente["pagar"]) => {
     const pendiente: Pendiente = { items: armado(), nombre: U.nombre.trim(), autorizo: true, ms: Date.now(), guardar: true, pagar };
@@ -509,11 +580,12 @@ function pantallaPagar(): Hijo[] {
   const pagar = async (usd: boolean) => {
     if (!aceptaPago) return toast("Marca la casilla para pagar.");
     if (!U.borradores.every(listo)) return ir("resumen");
-    medir("metas_pago_iniciado", { plan: p, regalo: false, moneda: usd ? "USD" : "COP", valor: usd ? PLANES[p].usd : PLANES[p].centavos / 100, con_cuenta: !local },
+    const codigo = !usd && rebaja;
+    medir("metas_pago_iniciado", { plan: p, regalo: false, moneda: usd ? "USD" : "COP", valor: usd ? PLANES[p].usd : pesosDe(p), con_cuenta: !local, ...(codigo && { con_codigo: true }) },
       { send_instantly: true, transport: "sendBeacon" });
-    if (local) return aEntrar(true, { plan: p, usd });
+    if (local) return aEntrar(true, { plan: p, usd, ...(codigo && { codigo }) });
     // Primero queda en la cuenta, así no se pierde si el pago se demora o se cierra la página.
-    if (await hacer({ accion: "borrador", items: armado(), autorizo: true })) { guardarPendiente(null); location.assign(urlPago(p, usd)); }
+    if (await hacer({ accion: "borrador", items: armado(), autorizo: true })) { guardarPendiente(null); location.assign(urlPago(p, usd, codigo)); }
   };
   const conMisPuntos = async () => {
     if (await hacer({ accion: "borrador", items: armado(), autorizo: true })) { guardarPendiente(null); ir("planes", { plan: "personal", esRegalo: false }); }
@@ -521,28 +593,40 @@ function pantallaPagar(): Hijo[] {
   return [
     link("Volver", () => ir("resumen")), puntos(3),
     U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
+    avisoSinGuardar(),
     h("h1", null, "Guarda tu plan"),
     h("p", null, `Es un solo pago con acceso hasta ${HASTA_TEXTO}. No se renueva.`),
-    tarjeta("tint", "--c:#0F766E;margin-bottom:12px", h("ul", { class: "plain-list" }, U.borradores.map((d) =>
-      h("li", null, h("b", null, d.titulo), `. ${tipoDe(d.tipo).clase === "proposito" ? `${veces(d.porSemana)}.` : ritmo(d)}`)))),
+    tarjeta("tint", "--c:#0F766E;margin-bottom:12px", h("h3", null, "Así vas a ver tu avance"), U.borradores.map(filaPlan)),
+    faltaPara2027(hoy()) ? h("p", { class: "cuenta-atras" }, faltaPara2027(hoy())) : null,
     h("div", { class: "stack" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
       h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: false }); U.plan = k; pintar(); } },
-        h("span", null, h("b", null, `${PLANES[k].nombre}, ${precio(k)} o ${precioUsd(k)}`), h("small", null, PLANES[k].linea))))),
+        h("span", null, h("b", null, `${PLANES[k].nombre}, ${precioDe(k)} o ${precioUsd(k)}`), h("small", null, conDescuento(k) ? `Antes ${precio(k)}. ${PLANES[k].linea}` : PLANES[k].linea))))),
+    !hayDescuento() ? null : U.descuento
+      ? h("p", { class: "aviso", role: "status" }, `Con ${DESCUENTO.codigo} el plan Personal queda en ${precioDescuento}, pagando en pesos hasta el jueves 31 de diciembre.`)
+      : [
+        campoTexto("descuento", "¿Tienes un código de descuento?", { maxlength: "20", autocapitalize: "characters", autocomplete: "off", oninput: (e: Event) => { escrito = (e.target as HTMLInputElement).value; } }),
+        h("div", { style: "margin:8px 0 4px" }, btn("Aplicar", usarCodigo, "small")),
+      ],
     hoy() > HASTA ? h("p", { class: "aviso" }, "Los planes del año ya cerraron.") : [
       h("label", { class: "consent" },
         h("input", { type: "checkbox", id: "acepta", checked: aceptaPago, onchange: (e: Event) => { aceptaPago = (e.target as HTMLInputElement).checked; } }),
         h("span", null, raiz.dataset.acepta!, " ", enlace("Términos", "/terminos", "", true), ".")),
       autorizado ? null : aviso(),
       h("div", { class: "stack", style: "margin-top:10px" },
-        btn(local ? `Crear mi cuenta y pagar ${precio(p)}` : `Pagar ${precio(p)}`, () => pagar(false), "main"),
+        btn(local ? `Crear mi cuenta y pagar ${precioDe(p)}` : `Pagar ${precioDe(p)}`, () => pagar(false), "main"),
         btn(`Pagar ${precioUsd(p)} desde otro país`, () => pagar(true))),
     ],
     h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar."),
     local ? h("p", { class: "muted" }, dentroDeApp(navigator.userAgent) ? "Primero creas tu cuenta, con un código que llega a tu correo." : "Primero creas tu cuenta, con Google o con un código al correo.") : null,
+    hayDescuento() && !U.descuento ? tarjeta("", "margin:12px 0",
+      h("h3", null, "Compártelo y paga la mitad"),
+      h("p", null, "Súbelo a tu historia y etiqueta a @lucirmeai. Te mandamos un código del 50% para el plan Personal, válido hasta el jueves 31."),
+      btn("Crear mi historia", compartirPlan, "teal")) : null,
     h("div", { class: "stack" },
       local && !PREVIA ? link("Ya tengo cuenta", () => aEntrar(false)) : null,
       !local && P?.total ? link("Tengo puntos", conMisPuntos) : null,
       link("Tengo un código", () => ir("canjear")),
+      enlace("Envíame el plan por correo", correoDelPlan(), "link"),
       link("Empezar de nuevo", descartarPendiente)),
   ];
 }
@@ -1347,10 +1431,12 @@ function planes() {
           : `Pagas una vez y tienes acceso hasta ${HASTA_TEXTO}.`;
   const p = U.plan;
   const yaLoTiene = !U.esRegalo && S.plan && asientos(S.plan) >= PLANES[p].asientos;
-  const etiqueta = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precio(p)}`;
+  const rebaja = conDescuento(p, U.esRegalo);
+  const etiqueta = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precioDe(p, U.esRegalo)}`;
   // En un regalo en dólares quedan anotados los códigos que ya había, para reconocer el nuevo al volver de Polar.
   const guardarRegalo = (dolares = false) => { try { localStorage.setItem(CLAVE_REGALO, JSON.stringify({ para: U.para, mensaje: U.mensaje, antes: dolares && U.esRegalo ? S.regalos.map((r) => r.codigo) : undefined })); } catch {} };
   const destino = `/api/metas/pagar?plan=${p}${U.esRegalo ? "&regalo=1" : ""}&acepta=1`;
+  const destinoPesos = rebaja ? `${destino}&codigo=${DESCUENTO.codigo}` : destino;
   const enDolares = () => {
     if (hoy() > HASTA) return null;
     const texto = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precioUsd(p)} desde otro país`;
@@ -1378,11 +1464,11 @@ function planes() {
   if (hoy() > HASTA) pagar = h("p", { class: "aviso" }, "Los planes del año ya cerraron.");
   else if (MODO === "local" && PREVIA) pagar = btn(etiqueta, () => (acepto() ? activarEnPrevia(p, U.esRegalo) : pedirCasilla()), "main");
   else {
-    pagar = enlace(etiqueta, destino, "btn main");
+    pagar = enlace(etiqueta, destinoPesos, "btn main");
     pagar.addEventListener("click", (e) => {
       if (!acepto()) { e.preventDefault(); return pedirCasilla(); }
       guardarRegalo();
-      medirPago("COP", PLANES[p].centavos / 100);
+      medirPago("COP", pesosDe(p, U.esRegalo));
     });
   }
   return [
@@ -1395,7 +1481,7 @@ function planes() {
       chip("Es un regalo", U.esRegalo, () => { if (!U.esRegalo) medir("metas_regalo_elegido", { plan: p }); U.esRegalo = true; pintar(); })),
     h("div", { class: "stack" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
       h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: U.esRegalo }); U.plan = k; pintar(); } },
-        h("span", null, h("b", null, `${PLANES[k].nombre}, ${precio(k)} o ${precioUsd(k)}`), h("small", null, PLANES[k].linea))))),
+        h("span", null, h("b", null, `${PLANES[k].nombre}, ${precioDe(k, U.esRegalo)} o ${precioUsd(k)}`), h("small", null, conDescuento(k, U.esRegalo) ? `Antes ${precio(k)}. ${PLANES[k].linea}` : PLANES[k].linea))))),
     U.esRegalo ? [
       campoTexto("para", "Para quién es", { maxlength: "30", value: U.para, oninput: (e: Event) => { U.para = (e.target as HTMLInputElement).value; } }),
       h("label", { class: "campo", for: "mensaje" }, "Tu mensaje"),
@@ -1478,7 +1564,19 @@ function pantallaPlan() {
 function pantallaCanjear() {
   const campo = h("input", { type: "text", id: "codigo", autocapitalize: "characters", placeholder: "M27 ABCD EFGH", value: U.codigo, oninput: (e: Event) => { U.codigo = (e.target as HTMLInputElement).value; } });
   const nota = h("p", { class: "muted", role: "alert" });
+  // El de descuento no necesita cuenta. Se guarda y se usa al pagar.
+  const esRebaja = () => {
+    if (!esCodigoDescuento(U.codigo)) return false;
+    if (!hayDescuento()) { nota.textContent = "Ese código ya venció."; return true; }
+    if (S.plan) { nota.textContent = "Ya tienes un plan."; return true; }
+    aplicarDescuento();
+    U.codigo = "";
+    if (U.borradores.length) ir(MODO === "local" ? "cuenta" : "guardar");
+    else { ir("nueva"); toast("Listo. Arma tu plan y al guardar pagas la mitad."); }
+    return true;
+  };
   const activar = async () => {
+    if (esRebaja()) return;
     const limpio = U.codigo.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (!/^M27[A-Z0-9]{8}$/.test(limpio)) { nota.textContent = "Revisa el código. Empieza por M27 y tiene dos grupos de cuatro."; return; }
     const codigo = `M27 ${limpio.slice(3, 7)} ${limpio.slice(7)}`;
@@ -1503,7 +1601,7 @@ function pantallaCanjear() {
     campo, nota,
     sinCuenta ? [
       h("p", null, "Para activarlo necesitas tu cuenta. Es gratis."),
-      btn("Entrar y activar", () => location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=canjear${U.codigo ? `&codigo=${encodeURIComponent(U.codigo)}` : ""}`)}`), "main"),
+      btn("Entrar y activar", () => { if (!esRebaja()) location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=canjear${U.codigo ? `&codigo=${encodeURIComponent(U.codigo)}` : ""}`)}`); }, "main"),
     ] : [
       MODO === "cuenta" && !autorizado ? aviso() : null,
       h("div", { style: "margin-top:20px" }, btn("Activar", activar, "main")),
@@ -1699,6 +1797,7 @@ async function arrancar() {
   } catch {}
   F = leerBorradorFoto();
   R = leerRituales();
+  try { U.descuento = esCodigoDescuento(localStorage.getItem(CLAVE_CODIGO)); } catch {}
   pintar();
   let vista: Vista | null = null;
   if (MODO === "cuenta") {
@@ -1711,7 +1810,10 @@ async function arrancar() {
     if (local.items.length && !S.items.some((i) => i.mia)) vista = "importar";
   } else S = leerLocal();
   leerDireccion();
+  // Se puede llegar con el código ya puesto en el enlace.
+  if (esCodigoDescuento(U.codigo)) { U.codigo = ""; if (hayDescuento()) aplicarDescuento(); if (U.vista === "canjear") U.vista = "inicio"; }
   const pendiente = leerPendiente();
+  if (pendiente) { try { U.sinGuardar = !sessionStorage.getItem(CLAVE_AQUI); sessionStorage.setItem(CLAVE_AQUI, "1"); } catch {} }
   U.nombre = S.nombre || pendiente?.nombre || "";
   let seguir = false;
   if (pendiente) {
@@ -1730,6 +1832,7 @@ async function arrancar() {
     }
   } else if (MODO === "cuenta" && !S.plan && S.borradores?.length) {
     // Armado y sin pagar, por ejemplo al volver de un pago que no se terminó.
+    U.sinGuardar = true;
     U.borradores = comoBorradores(S.borradores);
     E = tiposDe(U.borradores);
     const pago = new URLSearchParams(location.search).get("pago");
@@ -1757,7 +1860,7 @@ async function arrancar() {
   if (!(await hacer({ accion: "borrador", items: pendiente.items, autorizo: true }))) return;
   if (estrenar()) return;
   guardarPendiente(null);
-  if (pendiente.pagar && Date.now() - pendiente.ms < 3_600_000 && hoy() <= HASTA) location.assign(urlPago(pendiente.pagar.plan, pendiente.pagar.usd));
+  if (pendiente.pagar && Date.now() - pendiente.ms < 3_600_000 && hoy() <= HASTA) location.assign(urlPago(pendiente.pagar.plan, pendiente.pagar.usd, pendiente.pagar.codigo === true && hayDescuento()));
   else pintar();
 }
 arrancar();

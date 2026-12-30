@@ -92,6 +92,19 @@ export const esPlan = (p: unknown): p is ClavePlan => typeof p === "string" && O
 export const precio = (p: ClavePlan) => `${(PLANES[p].centavos / 100).toLocaleString("es-CO")} COP`;
 export const precioUsd = (p: ClavePlan) => `${PLANES[p].usd} USD`;
 
+/** Código que se le manda a quien comparte su plan y etiqueta a LuciRMe AI (Pablo, 29 dic 2026). Da el 50% del plan
+ *  Personal para uno mismo, solo en pesos, hasta el jueves 31 a medianoche de Bogotá. */
+export const DESCUENTO = { codigo: "METAS50", centavos: 1_495_000, hasta: "2026-12-31T23:59:59-05:00" } as const;
+export const esCodigoDescuento = (c: unknown) => String(c ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") === DESCUENTO.codigo;
+export const hayDescuento = (ahora = Date.now()) => ahora <= Date.parse(DESCUENTO.hasta);
+export const precioDescuento = `${(DESCUENTO.centavos / 100).toLocaleString("es-CO")} COP`;
+
+/** Cuántos días faltan para el 1 de enero de 2027, en una frase. `hoy` es la fecha como AAAA-MM-DD. */
+export const faltaPara2027 = (hoy: string) => {
+  const n = Math.round((Date.parse("2027-01-01") - Date.parse(hoy)) / 86_400_000);
+  return n > 1 ? `Quedan ${n} días para empezar 2027.` : n === 1 ? "Mañana empieza 2027." : "";
+};
+
 /** Los días de un recordatorio, de lunes a domingo. 0 es domingo. */
 export const DIAS: [number, string, string][] = [[1, "L", "lunes"], [2, "M", "martes"], [3, "M", "miércoles"], [4, "J", "jueves"], [5, "V", "viernes"], [6, "S", "sábado"], [0, "D", "domingo"]];
 export const TODOS_LOS_DIAS = [0, 1, 2, 3, 4, 5, 6];

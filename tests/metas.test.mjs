@@ -592,3 +592,44 @@ test("lo armado sin pagar no impide traer lo que ya estaba guardado en el navega
   assert.equal(e.items.length, 1);
   assert.equal(e.borradores.length, 1);
 });
+
+test("el código METAS50 cobra 14.950, vence el 31 y activa el plan", async () => {
+  const { DESCUENTO, esCodigoDescuento, hayDescuento, faltaPara2027 } = await import("../src/lib/metas/catalogo.ts");
+  assert.equal(esCodigoDescuento(" metas50 "), true);
+  assert.equal(esCodigoDescuento("METAS5"), false);
+  assert.equal(hayDescuento(Date.parse("2026-12-31T23:00:00-05:00")), true);
+  assert.equal(hayDescuento(Date.parse("2027-01-01T00:00:01-05:00")), false);
+  assert.equal(faltaPara2027("2026-12-30"), "Quedan 2 días para empezar 2027.");
+  assert.equal(faltaPara2027("2026-12-31"), "Mañana empieza 2027.");
+  assert.equal(faltaPara2027("2027-01-01"), "");
+
+  const real = Date.now;
+  Date.now = () => Date.parse("2026-12-30T12:00:00-05:00");
+  try {
+    const { db, usuario } = await base();
+    const ana = await usuario("ana");
+    const datos = { plan: "personal", regalo: false, usuarioId: ana, email: "a@b.co", volver: "https://x.test/", codigo: true };
+    const url = urlCobroMetas(datos);
+    const u = new URL(url);
+    assert.equal(u.searchParams.get("amount-in-cents"), "1495000");
+    assert.match(u.searchParams.get("reference"), /^mt_personal_codigo_[0-9a-f]{32}_[0-9a-f]{8}$/);
+    assert.equal(u.searchParams.get("expiration-time"), new Date(DESCUENTO.hasta).toISOString());
+    const firma = createHash("sha256").update(`${u.searchParams.get("reference")}1495000COP${u.searchParams.get("expiration-time")}secreto`).digest("hex");
+    assert.equal(u.searchParams.get("signature:integrity"), firma);
+    assert.equal(urlCobroMetas({ ...datos, plan: "pareja" }), null);
+    assert.equal(urlCobroMetas({ ...datos, regalo: true }), null);
+
+    assert.equal((await aplicarPagoMetas(db, tx(url, { amount_in_cents: 1494900 }))).estado, "monto-distinto");
+    const r = await aplicarPagoMetas(db, tx(url, { amount_in_cents: 1495000 }));
+    assert.equal(r.estado, "aplicado");
+    assert.equal(r.codigo, true);
+    assert.equal((await leerEstado(db, ana, HOY)).plan.id, "personal");
+
+    Date.now = () => Date.parse("2027-01-02T12:00:00-05:00");
+    assert.equal(urlCobroMetas(datos), null, "vencido no arma cobro");
+    // Un precio normal no se puede pagar con lo del código.
+    assert.equal((await aplicarPagoMetas(db, tx(cobro(ana, "personal"), { id: "2", amount_in_cents: 1495000 }))).estado, "monto-distinto");
+  } finally {
+    Date.now = real;
+  }
+});

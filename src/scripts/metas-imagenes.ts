@@ -1,5 +1,5 @@
 // Las imágenes que se comparten en Metas y propósitos: diploma, historia con las metas y tarjeta de regalo.
-import { HASTA_TEXTO, PLANES, TIPOS, type ClavePlan } from "../lib/metas/catalogo.ts";
+import { HASTA_TEXTO, PLANES, TIPOS, type ClavePlan, type ClaveTipo } from "../lib/metas/catalogo.ts";
 import { esProposito, etapa, diasDeSemana, razon, textoAvance, veces, total, type Hito, type Item } from "../lib/metas/estado.ts";
 
 const F = (peso: number, px: number) => `${peso} ${px}px "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif`;
@@ -131,6 +131,40 @@ export function historia(items: Item[], uno: Item | undefined, nombre: string, c
   x.fillStyle = "#0F766E";
   x.font = F(700, 40);
   x.fillText("lucirme.com", 540, 1832);
+  return c;
+}
+
+/** Historia con el plan recién armado, sin cifras. Quien la comparte elige qué muestra. */
+export function historiaPlan(lista: { titulo: string; tipo: ClaveTipo }[]) {
+  const [c, x] = lienzo(1080, 1920, "#0F3D3A");
+  x.fillStyle = "#FFFFFF";
+  x.font = F(800, 92);
+  lineas(x, "Mis metas para 2027", 540, 200, 900, 104);
+  x.fillStyle = "#99F6E4";
+  x.font = F(600, 44);
+  x.fillText("Este año las voy a cumplir", 540, 410);
+  const filas = lista.slice(0, lista.length > 7 ? 6 : 7);
+  let y = 480;
+  for (const i of filas) {
+    caja(x, 80, y, 920, 140, "#FFFFFF", 30);
+    caja(x, 120, y + 36, 18, 68, TIPOS[i.tipo].color, 9);
+    x.textAlign = "left";
+    x.fillStyle = "#0F172A";
+    x.font = F(700, 48);
+    x.fillText(i.titulo, 176, y + 87, 790);
+    x.textAlign = "center";
+    y += 160;
+  }
+  if (lista.length > filas.length) {
+    x.fillStyle = "#D9F4EF";
+    x.font = F(600, 44);
+    x.fillText(`Y ${lista.length - filas.length} más`, 540, y + 40);
+  }
+  caja(x, 80, 1650, 920, 210, "#FFFFFF", 30);
+  ponerLogo(x, 540, 1668, 420);
+  x.fillStyle = "#0F766E";
+  x.font = F(700, 44);
+  x.fillText("lucirme.com/metas", 540, 1834);
   return c;
 }
 
