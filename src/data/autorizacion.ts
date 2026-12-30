@@ -23,7 +23,8 @@
 // El retracto solo se menciona en el plan propio, porque su acceso empieza al pagar (Ley 1480, artículo 47). Sin revisión del asesor legal todavía.
 // alpeso (26 dic 2026): Al Peso guarda los movimientos que la persona anota o trae del banco, sin revisión del asesor legal todavía.
 // reto (29 dic 2026): ideas del reto de co-creadores en /proyectos/reto, sin revisión del asesor legal todavía.
-export const AUTORIZACION_VERSION = "2026-12-29.4";
+export const AUTORIZACION_VERSION = "2026-12-30.1";
+// temporadaRegalo (30 dic 2026): regalos y tarjetas de temporada, sin revisión del asesor legal todavía.
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
 
@@ -65,6 +66,7 @@ export const AUTORIZACION = {
   avisoPremium: "Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando este curso se pueda abrir. Puedo darme de baja cuando quiera.",
   avisoClaude:"Autorizo a LuciRMe AI a guardar mi correo y a escribirme cuando abran los Pasos 5 a 7 del Camino Claude. Puedo darme de baja cuando quiera.",
   proyecto: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi idea para revisarla y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
+  temporadaRegalo: "Autorizo a LuciRMe AI a guardar mi correo, los nombres, el mensaje y las fotos para armar este regalo y entregar su enlace. Confirmo que puedo compartirlos. Acepto que el enlace queda listo apenas pago y que no hay devoluciones.",
   reto: "Autorizo a LuciRMe AI a guardar mi nombre, mi WhatsApp, mi correo y los datos de mi idea para revisarla y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
 } as const;
 

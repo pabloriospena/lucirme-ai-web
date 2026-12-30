@@ -1,0 +1,111 @@
+---
+// Regalo de San Valentín: la portada y el armado en la misma página. Sin cuenta, un solo pago al guardar.
+import LayoutTemporada from "../../layouts/LayoutTemporada.astro";
+import { AUTORIZACION } from "../../data/autorizacion.ts";
+import { MAX_FOTOS, PRODUCTOS, precio } from "../../lib/temporada/catalogo.ts";
+import { estadoVenta } from "../../lib/temporada/servidor.ts";
+
+export const prerender = false;
+
+const P = "san-valentin";
+const { nombre, desdeTexto, hastaTexto } = PRODUCTOS[P];
+const venta = estadoVenta(P);
+const preguntas = [
+  ["¿Necesito cuenta?", "No. Armas el regalo, pagas una vez y recibes el enlace."],
+  ["¿Quién puede verlo?", "Quien tenga el enlace. No sale en buscadores y no se puede adivinar."],
+  ["¿Cómo suena la canción?", "Desde Spotify, YouTube, Apple Music o Deezer. Quien la recibe toca reproducir. Según su cuenta del servicio, puede oír solo un adelanto."],
+  ["¿Cuánto dura el enlace?", "Un año desde el pago."],
+  ["¿Y si pierdo el enlace?", "Vuelve a esta página en el mismo celular y toca Mi regalo."],
+  ["¿Hay devoluciones?", "No. El enlace queda listo apenas pagas."],
+];
+---
+
+<LayoutTemporada
+  title="Regalo de San Valentín | LuciRMe AI"
+  description="Arma un regalo para tu pareja con fotos, canción y mensaje, y mándalo como enlace."
+  tema="valentin"
+  marca={nombre}
+  inicio="/san-valentin"
+  enlaces={[["#armar", "Armarlo"], ["#preguntas", "Preguntas"], ["/san-valentin/listo", "Mi regalo"]]}
+>
+  <section class="hero">
+    <div class="wrap two">
+      <div>
+        <h1>Un regalo que se abre <em>con sus fotos y su canción.</em></h1>
+        <p>Escribes el mensaje, subes las fotos, pegas la canción y mandas un enlace. Es un solo pago de {precio(P)}, sin cuenta.</p>
+        <div class="cta"><a class="btn main" href="#armar">Armar el regalo</a></div>
+        <p class="nota">Para este 14 de febrero.</p>
+      </div>
+      <div class="ejemplo" aria-label="Ejemplo de un regalo">
+        <h3>Para Sofi</h3>
+        <p>812 días juntos</p>
+        <div class="fotos-demo" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p>«Todavía me acuerdo del día que te reíste tanto que se nos quemó el arroz.»</p>
+        <div class="barra-cancion">▶ La canción de los dos</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band soft">
+    <div class="wrap">
+      <h2>Tres pasos</h2>
+      <div class="cols">
+        {[["Arma", "Un mensaje, hasta 6 fotos y el enlace de su canción."], ["Míralo", "Lo ves igual que lo verá tu pareja, antes de pagar."], ["Mándalo", `Pagas ${precio(P)} una vez y envías el enlace por WhatsApp.`]].map(([t, d], i) => (
+          <div class="card"><div class="step-n">{i + 1}</div><h3>{t}</h3><p style="margin:0">{d}</p></div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="armar">
+    {/* ph-no-capture: nombres, mensaje y fotos no quedan en la medición ni en las grabaciones. */}
+    <form class="armar ph-no-capture" data-armar data-producto={P} novalidate>
+      <h2>Arma el regalo</h2>
+      <label class="campo" for="para">¿Para quién es?</label>
+      <input type="text" id="para" name="para" maxlength="40" placeholder="Su nombre o apodo" autocomplete="off" />
+      <label class="campo" for="de">¿De parte de quién?</label>
+      <input type="text" id="de" name="de" maxlength="40" placeholder="Tu nombre o apodo" autocomplete="off" />
+      <label class="campo" for="mensaje">Tu mensaje</label>
+      <textarea id="mensaje" name="mensaje" maxlength="1200" placeholder="Lo que quieres que lea"></textarea>
+      <label class="campo" for="fotos">Fotos, hasta {MAX_FOTOS}</label>
+      <input type="file" id="fotos" accept="image/*" multiple data-fotos />
+      <ul class="miniaturas" data-miniaturas></ul>
+      <label class="campo" for="cancion">Enlace de su canción (opcional)</label>
+      <input type="text" id="cancion" name="cancion" maxlength="300" inputmode="url" placeholder="https://open.spotify.com/track/…" autocomplete="off" />
+      <p class="nota">Cópialo desde Compartir en Spotify, YouTube, Apple Music o Deezer.</p>
+      <label class="campo" for="desde">¿Desde cuándo están juntos? (opcional)</label>
+      <input type="date" id="desde" name="desde" />
+      <p style="margin-top:20px"><button type="button" class="btn" data-ver>Ver cómo queda</button></p>
+
+      <label class="campo" for="email">Tu correo, para el pago</label>
+      <input type="email" id="email" name="email" maxlength="254" autocomplete="email" />
+      <label class="consent"><input type="checkbox" name="acepta" /><span>{AUTORIZACION.temporadaRegalo}</span></label>
+      <p class="error" role="alert" data-error></p>
+      <p style="margin-top:14px">
+        {venta === "abierta"
+          ? <button type="submit" class="btn main">Guardar y pagar {precio(P)}</button>
+          : <button type="submit" class="btn main" disabled>{venta === "antes" ? `Se envía desde el ${desdeTexto}` : `Se vendió hasta el ${hastaTexto}`}</button>}
+      </p>
+      <p class="legal">Pago único con Wompi, en pesos colombianos.</p>
+      <noscript><p class="error">Activa JavaScript para armar el regalo.</p></noscript>
+    </form>
+  </section>
+
+  <section class="band soft" id="preguntas">
+    <div class="wrap">
+      <h2>Preguntas</h2>
+      {preguntas.map(([p, r]) => <details><summary>{p}</summary><p>{r}</p></details>)}
+      <details>
+        <summary>Condiciones y tus datos</summary>
+        <p>Este producto lo ofrece Pablo Ríos Peña (LuciRMe AI), responsable de los datos. Guardamos tu correo, los nombres, el mensaje, el enlace de la canción, la fecha si la pones y las fotos, solo para mostrar el regalo a quien tenga el enlace y para atender el pago. El correo de quien paga también lo recibe Wompi. Las fotos se guardan en un almacén privado y la base de datos es de Neon, sobre los servidores de Vercel.</p>
+        <p>Sube solo fotos y textos que puedas compartir, de personas adultas o con permiso de quien responde por ellas, y sin contenido sexual, violento o que humille a alguien. Podemos retirar lo que incumpla.</p>
+        <p>Lo que no se paga se borra a los {PRODUCTOS[P].diasSinPago} días. Lo pagado se muestra durante un año y después se borra. Puedes pedir antes que lo borremos, consultar o corregir tus datos escribiendo a pablo@lucirme.com.</p>
+        <p>El acceso al enlace empieza apenas pagas y con tu acuerdo, así que no aplica el derecho de retracto ni hay devoluciones. Si pagaste y el enlace no funciona, escríbenos. La venta va del {desdeTexto} al {hastaTexto} de 2027.</p>
+      </details>
+    </div>
+  </section>
+
+  <script>
+    import "../../scripts/temporada/armar-regalo.ts";
+  </script>
+</LayoutTemporada>

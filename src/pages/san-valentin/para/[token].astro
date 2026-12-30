@@ -1,0 +1,33 @@
+---
+// El regalo, como lo ve quien lo recibe. Sin encabezado, sin medición, fuera de buscadores.
+import LayoutTemporada from "../../../layouts/LayoutTemporada.astro";
+import { pedidoPorToken, vigente } from "../../../lib/temporada/datos.ts";
+import { baseLista } from "../../../lib/temporada/servidor.ts";
+
+export const prerender = false;
+
+const db = await baseLista();
+const p = db && (await pedidoPorToken(db, Astro.params.token ?? ""));
+const listo = vigente(p || undefined) && p!.producto === "san-valentin";
+if (!listo) Astro.response.status = 404;
+const datos = listo
+  ? JSON.stringify({ ...p!.datos, fotos: Array.from({ length: p!.fotos }, (_, i) => `/api/temporada/foto?t=${p!.token}&n=${i}`) }).replaceAll("<", "\\u003c")
+  : "";
+---
+
+<LayoutTemporada title="Tienes un regalo" description="Alguien armó algo para ti." tema="valentin" marca="Regalo de San Valentín" inicio="/san-valentin" privado sinMarco>
+  <div class="regalo ph-no-capture" data-regalo>
+    {!listo && (
+      <div class="hoja sobre">
+        <h1>Este regalo no está disponible</h1>
+        <p>Revisa que el enlace esté completo o pídelo de nuevo a quien te lo mandó.</p>
+      </div>
+    )}
+  </div>
+  {listo && <script type="application/json" data-datos set:html={datos} />}
+  <script>
+    import { pintarRegalo } from "../../../scripts/temporada/regalo.ts";
+    const datos = document.querySelector("[data-datos]");
+    if (datos) pintarRegalo(document.querySelector<HTMLElement>("[data-regalo]")!, JSON.parse(datos.textContent!));
+  </script>
+</LayoutTemporada>

@@ -16,6 +16,8 @@ import { capturar, capturarTeams, type EventoTeams } from "../medicion.ts";
 import { aplicarPagoServicio, esReferenciaServicio } from "../autoservicio/cobro.ts";
 import { aplicarPagoMetas, aplicarPagoPolarMetas, esReferenciaMetas, planDePolar } from "../metas/cobro.ts";
 import { medirPagoMetas } from "../metas/medir.ts";
+import { aplicarPagoTemporada, esReferenciaTemporada } from "../temporada/cobro.ts";
+import { medirPagoTemporada } from "../temporada/medir.ts";
 import { anotarPolarPremium, aplicarWompiPremium, esAvisoPolarPremium, esReferenciaPremium } from "../premium.ts";
 
 // Eventos de Teams según lo que hizo el aviso. Repetidos o ignorados no se miden.
@@ -50,6 +52,12 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   // Servicios que funcionan solos (Propuesta Express): referencia sv_. Ver autoservicio/cobro.ts.
   if (proveedor.id === "wompi" && esReferenciaServicio(String(tx?.reference ?? ""))) {
     return json({ ok: true, servicio: (await aplicarPagoServicio(sql(), tx)).estado });
+  }
+  // Productos de temporada (regalos y tarjetas): referencia tp_. Ver temporada/cobro.ts.
+  if (proveedor.id === "wompi" && esReferenciaTemporada(String(tx?.reference ?? ""))) {
+    const r = await aplicarPagoTemporada(sql(), tx);
+    await medirPagoTemporada(r);
+    return json({ ok: true, temporada: r.estado });
   }
   // Planes de Metas y propósitos: referencia mt_. Ver metas/cobro.ts.
   if (proveedor.id === "wompi" && esReferenciaMetas(String(tx?.reference ?? ""))) {

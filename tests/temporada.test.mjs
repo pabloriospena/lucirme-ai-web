@@ -1,0 +1,76 @@
+// Productos de temporada: canción, validación, cobro por Wompi, llaves del navegador y limpieza. Contra PGlite.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { leerCancion } from "../src/lib/temporada/cancion.ts";
+import { PRODUCTOS, venta } from "../src/lib/temporada/catalogo.ts";
+import { aplicarPagoTemporada, esReferenciaTemporada, urlCobroTemporada, verificarPagoTemporada } from "../src/lib/temporada/cobro.ts";
+import { crearPedido, pedidoMio, pedidoPorToken, sumarMis, vencidos, vigente } from "../src/lib/temporada/datos.ts";
+import { validarTarjeta } from "../src/lib/temporada/tarjeta.ts";
+
+process.env.WOMPI_LLAVE_PUBLICA = "pub_test_abc";
+process.env.WOMPI_SECRETO_INTEGRIDAD = "secreto";
+
+const base = async () => {
+  const pg = new PGlite();
+  await pg.exec(readFileSync(new URL("../db/046_temporada.sql", import.meta.url), "utf8"));
+  await pg.exec(readFileSync(new URL("../db/046_temporada.sql", import.meta.url), "utf8"));
+  return async (t, ...v) => (await pg.query(t.reduce((s, x, i) => s + "$" + i + x), v)).rows;
+};
+const datos = { para: "Sofi", de: "Juan", mensaje: "Hola", cancion: "", desde: "" };
+const nuevo = (db) => crearPedido(db, { producto: "san-valentin", email: "a@b.co", datos, fotos: 2 });
+
+test("la canción solo sale de los servicios conocidos y el reproductor se arma con el identificador", () => {
+  assert.equal(leerCancion("https://open.spotify.com/intl-es/track/4uLU6hMCjMI75M1A2tKUQC?si=x").reproductor, "https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC");
+  assert.equal(leerCancion("https://youtu.be/dQw4w9WgXcQ?t=3").reproductor, "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+  assert.equal(leerCancion("https://music.apple.com/co/album/algo/123?i=456").reproductor, "https://embed.music.apple.com/co/album/algo/123?i=456");
+  assert.equal(leerCancion("https://www.deezer.com/es/track/3135556").reproductor, "https://widget.deezer.com/widget/auto/track/3135556");
+  for (const malo of ["", "hola", "javascript:alert(1)", "https://open.spotify.com.evil.com/track/4uLU6hMCjMI75M1A2tKUQC", "https://evil.com/?v=dQw4w9WgXcQ", "https://youtube.com/watch?v=corto"]) assert.equal(leerCancion(malo), null, malo);
+});
+
+test("la tarjeta pide nombres y mensaje y rechaza canciones de otros sitios", () => {
+  assert.equal(validarTarjeta(datos).para, "Sofi");
+  assert.match(validarTarjeta({ ...datos, mensaje: "  " }), /mensaje/);
+  assert.match(validarTarjeta({ ...datos, cancion: "https://evil.com/x.mp3" }), /Spotify/);
+});
+
+test("el pago abre el regalo una sola vez y solo con el monto del catálogo", async () => {
+  const db = await base();
+  const { pedido } = await nuevo(db);
+  const u = new URL(urlCobroTemporada(pedido, "https://lucirme.com/san-valentin/listo", 0));
+  const ref = u.searchParams.get("reference");
+  assert.ok(esReferenciaTemporada(ref));
+  assert.equal(u.searchParams.get("amount-in-cents"), "1990000");
+  assert.equal(u.searchParams.get("signature:integrity"), createHash("sha256").update(`${ref}1990000COP${u.searchParams.get("expiration-time")}secreto`).digest("hex"));
+  const t = { id: "tx-1", reference: ref, status: "APPROVED", currency: "COP", amount_in_cents: 1990000 };
+  assert.equal((await aplicarPagoTemporada(db, { ...t, amount_in_cents: 100 })).estado, "monto-distinto");
+  assert.equal((await aplicarPagoTemporada(db, { ...t, status: "PENDING" })).estado, "sin-aprobar");
+  assert.equal(vigente(await pedidoPorToken(db, pedido.token)), false, "sin pagar no se ve");
+  assert.equal((await verificarPagoTemporada(db, "tx-1", async () => ({ ok: true, json: async () => ({ data: t }) }))).estado, "aplicado");
+  assert.equal((await aplicarPagoTemporada(db, t)).estado, "repetido");
+  assert.equal(vigente(await pedidoPorToken(db, pedido.token)), true);
+  assert.equal((await aplicarPagoTemporada(db, { ...t, status: "VOIDED" })).estado, "revertido");
+  assert.equal(vigente(await pedidoPorToken(db, pedido.token)), false);
+});
+
+test("solo el navegador con la llave ve su pedido, y lo que no se paga vence", async () => {
+  const db = await base();
+  const { pedido, llave } = await nuevo(db);
+  const cookie = sumarMis("", pedido.id, llave);
+  assert.equal((await pedidoMio(db, cookie, pedido.id)).id, pedido.id);
+  assert.equal(await pedidoMio(db, sumarMis("", pedido.id, "A".repeat(22)), pedido.id), undefined);
+  assert.equal(await pedidoMio(db, "", pedido.id), undefined);
+  assert.equal(pedido.token.length, 22);
+  assert.equal((await vencidos(db)).length, 0);
+  assert.equal((await vencidos(db, Date.now() + 4 * 86_400_000)).length, 1);
+});
+
+test("la venta abre y cierra en sus fechas", () => {
+  assert.equal(PRODUCTOS["san-valentin"].centavos, 1_990_000);
+  assert.equal(venta("san-valentin", "2027-01-24"), "antes");
+  assert.equal(venta("san-valentin", "2027-01-25"), "abierta");
+  assert.equal(venta("san-valentin", "2027-02-14"), "abierta");
+  assert.equal(venta("san-valentin", "2027-02-15"), "cerrada");
+});
