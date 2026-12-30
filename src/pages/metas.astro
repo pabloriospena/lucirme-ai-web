@@ -103,11 +103,11 @@ const preguntas = [
                 ))}
               </div>
             ))}
-            <p class="nota"><a href={`${APP}?v=rituales`}>Ver cómo se hace cada uno y añadir los tuyos</a></p>
+            <p class="nota"><a href={`${APP}?v=rituales`} data-empezar="rituales-lista">Ver cómo se hace cada uno y añadir los tuyos</a></p>
             <div class="rito-barra" data-barra hidden>
               <b role="status" data-cuantos></b>
               <div>
-                <a class="btn small" href={`${APP}?v=rituales`}>Ver mi lista</a>
+                <a class="btn small" href={`${APP}?v=rituales`} data-empezar="rituales-lista">Ver mi lista</a>
                 <button type="button" class="btn main small" data-a-la-meta>Anotar mi primera meta</button>
               </div>
             </div>
@@ -227,7 +227,7 @@ const preguntas = [
               <div class="price">{precio(k)}</div>
               <p>o {precioUsd(k)} desde otro país</p>
               <p>{PLANES[k].linea}</p>
-              <a class="btn small" href={`${APP}?v=planes&plan=${k}`}>Elegir {PLANES[k].nombre}</a>
+              <a class="btn small" href={`${APP}?v=planes&plan=${k}`} data-plan={k}>Elegir {PLANES[k].nombre}</a>
             </div>
           ))}
         </div>
@@ -237,7 +237,7 @@ const preguntas = [
     <section class="band soft">
       <div class="wrap two">
         <div><h2>También se regala</h2><p>Eliges el plan, escribes un mensaje y envías una tarjeta con código.</p></div>
-        <div class="center"><a class="btn teal" href={regalar}>Armar mi regalo</a></div>
+        <div class="center"><a class="btn teal" href={regalar} data-empezar="regalo">Armar mi regalo</a></div>
       </div>
     </section>
 
@@ -261,6 +261,11 @@ const preguntas = [
       } catch {}
     };
     document.querySelectorAll<HTMLAnchorElement>("[data-empezar]").forEach((a) => a.addEventListener("click", () => empezar(a.dataset.empezar!)));
+
+    // El plan elegido desde los precios de la portada.
+    document.querySelectorAll<HTMLAnchorElement>("[data-plan]").forEach((a) => a.addEventListener("click", () => {
+      try { (window as any).posthog?.capture("metas_plan_elegido", { plan: a.dataset.plan, regalo: false, lugar: "portada" }, { send_instantly: true, transport: "sendBeacon" }); } catch {}
+    }));
 
     // A quien dejó algo armado en este navegador se le recuerda arriba.
     try {
@@ -289,7 +294,6 @@ const preguntas = [
         try { return misRituales(JSON.parse(localStorage.getItem(CLAVE) ?? "[]")); } catch { return []; }
       };
       let lista = leer();
-      let medido = false;
       const opciones = [...caja.querySelectorAll<HTMLButtonElement>("[data-ritual]")];
       const barra = caja.querySelector<HTMLElement>("[data-barra]")!;
       const cuantos = caja.querySelector("[data-cuantos]")!;
@@ -309,8 +313,8 @@ const preguntas = [
         if (i >= 0) lista.splice(i, 1);
         else if (lista.length < MAX_RITUALES) lista.push({ id: b.dataset.ritual!, nombre: b.dataset.nombre!, hecho: false });
         try { if (lista.length) localStorage.setItem(CLAVE, JSON.stringify(lista)); else localStorage.removeItem(CLAVE); } catch {}
-        const ph = (window as any).posthog;
-        if (!medido && i < 0 && ph?.__loaded) { medido = true; ph.capture("metas_ritual_marcado", { lugar: "portada" }); }
+        // Si la medición aún no cargó, queda en su cola y sale cuando cargue.
+        if (i < 0) try { (window as any).posthog?.capture("metas_ritual_marcado", { lugar: "portada", ritual: b.dataset.ritual, cuantos: lista.length }); } catch {}
         pintar();
       }));
       const grupos = [...caja.querySelectorAll<HTMLButtonElement>("[data-grupo]")];

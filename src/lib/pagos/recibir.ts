@@ -1,4 +1,5 @@
 // Punto de entrada común de los avisos de compra. Se usa desde /api/pagos/[proveedor] y /api/hotmart.
+import { createHash } from "node:crypto";
 import { hayBaseDeDatos, sql } from "../db.ts";
 import { aplicarEvento } from "./accesos.ts";
 import { hotmart } from "./hotmart.ts";
@@ -15,7 +16,7 @@ import { aplicarPolarTeams, aplicarWompiTeams, esAvisoPolarTeams, esReferenciaTe
 import { capturar, capturarTeams, type EventoTeams } from "../medicion.ts";
 import { aplicarPagoServicio, esReferenciaServicio } from "../autoservicio/cobro.ts";
 import { aplicarPagoMetas, aplicarPagoPolarMetas, esReferenciaMetas, planDePolar } from "../metas/cobro.ts";
-import { medirPagoMetas } from "../metas/medir.ts";
+import { medirPagoMetas, medirPagoRechazado } from "../metas/medir.ts";
 import { anotarPolarPremium, aplicarWompiPremium, esAvisoPolarPremium, esReferenciaPremium } from "../premium.ts";
 
 // Eventos de Teams según lo que hizo el aviso. Repetidos o ignorados no se miden.
@@ -28,6 +29,11 @@ const medirTeams: AlAplicar = (estado, equipoId, datos) =>
 import type { ProveedorPago } from "./tipos.ts";
 
 const PROVEEDORES: Record<string, ProveedorPago> = { [hotmart.id]: hotmart, [polar.id]: polar, [wompi.id]: wompi };
+
+// Quien patrocina no tiene cuenta: el evento va con un id de la transacción, sin correo.
+const medirPatrocinio = (producto: string, tx: any) =>
+  capturar("compra_confirmada", `compra_${createHash("sha256").update(`wompi:${String(tx?.id ?? "")}`).digest("hex").slice(0, 24)}`,
+    { producto, proveedor: "wompi", moneda: "COP", valor: Number(tx?.amount_in_cents) / 100, sin_cuenta: true }, String(tx?.customer_email ?? ""));
 
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -55,6 +61,7 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   if (proveedor.id === "wompi" && esReferenciaMetas(String(tx?.reference ?? ""))) {
     const r = await aplicarPagoMetas(sql(), tx);
     await medirPagoMetas(r, "wompi", String(tx?.id ?? ""), String(tx?.customer_email ?? ""));
+    await medirPagoRechazado(r, String(tx?.status ?? ""), String(tx?.customer_email ?? ""));
     return json({ ok: true, metas: r.estado });
   }
   // Planes de Metas pagados en dólares: se reconocen por el producto de Polar. Ver metas/cobro.ts.
@@ -68,7 +75,9 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   }
   // Patrocinio en Descubre: referencia pt_. Abre el proyecto. Ver patrocinios.ts.
   if (proveedor.id === "wompi" && esReferenciaPatrocinio(String(tx?.reference ?? ""))) {
-    return json({ ok: true, patrocinio: await aplicarPagoPatrocinio(sql(), tx) });
+    const patrocinio = await aplicarPagoPatrocinio(sql(), tx);
+    if (patrocinio === "pagado" || patrocinio === "pagado-y-abierto") await medirPatrocinio("patrocinio-descubre", tx);
+    return json({ ok: true, patrocinio });
   }
   // Patrocinio de un camino: referencia pc_. Aparta la semana y avisa a quien administra. Ver patrocinio-camino.ts.
   if (proveedor.id === "wompi" && esReferenciaCamino(String(tx?.reference ?? ""))) {
@@ -76,6 +85,7 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
     const camino = r.solicitud?.camino ?? "";
     const aviso = avisoDePago(r, caminoNuevoPorSlug(camino)?.titulo ?? camino, String(tx?.id ?? ""));
     if (aviso) await avisarSolicitud(aviso);
+    if (r.estado === "pagado") await medirPatrocinio("patrocinio-camino", tx);
     return json({ ok: true, patrocinioCamino: r.estado });
   }
   // Planes de LuciRMe Teams para empresas: referencia lt_ en Wompi, productos de POLAR_TEAMS en Polar. Ver pagos-teams.ts.

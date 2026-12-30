@@ -12,6 +12,15 @@ export interface Visita {
   utm_campaign?: string;
   camino?: string;
   paso?: number;
+  /** Producto desde el que se hizo la petición, para saber de dónde sale un registro. */
+  producto?: string;
 }
+
+const PRODUCTOS_WEB = ["metas", "al-peso", "comparador-proveedores", "arriendo-al-dia", "propuesta-express"];
+export const productoDeRuta = (ruta: string): string | undefined => {
+  const partes = ruta.split("/").filter(Boolean);
+  const primera = partes[0] === "api" ? partes[1] : partes[0];
+  return PRODUCTOS_WEB.find((p) => p === primera);
+};
 
 export const visita = new AsyncLocalStorage<Visita>();

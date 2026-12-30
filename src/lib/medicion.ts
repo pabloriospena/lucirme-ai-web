@@ -20,7 +20,9 @@ export type EventoMedicion =
   | "comparativo_generado" | "comparativo_abierto"
   // Metas y propósitos (26 dic 2026). En el navegador se miden metas_compartida, metas_regreso, metas_planes_vistos,
   // metas_plan_elegido, metas_regalo_elegido, metas_pago_iniciado, metas_empezar_tocado y metas_primera_iniciada.
-  | "metas_creada" | "metas_primer_avance" | "metas_pago" | "metas_codigo_activado"
+  | "metas_creada" | "metas_primer_avance" | "metas_pago" | "metas_codigo_activado" | "metas_canje_puntos"
+  // Salida al checkout y pago que el proveedor rechazó (30 dic 2026).
+  | "metas_checkout_abierto" | "metas_pago_rechazado" | "checkout_abierto"
   // Compras confirmadas por el aviso del proveedor (pagos/medir-compra.ts).
   | "compra_confirmada"
   | "prueba_empezada" | "prueba_enviada" | "prueba_validada" | "prueba_anulada" | "prueba_aviso_inscrito";
