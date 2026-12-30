@@ -33,7 +33,7 @@ const dibujar = (titulo: string, linea: string, fecha: string) => {
   x.fillStyle = "#0F766E";
   x.font = F(800, 44);
   x.fillText("LOGRO HECHO EN", 600, 240);
-  if (logo.complete && logo.naturalWidth) x.drawImage(logo, 300, 290, 600, (600 * 464) / 1648);
+  if (logo.complete && logo.naturalWidth) x.drawImage(logo, 300, 290, 600, (600 * 464) / 1714);
   x.fillStyle = "#45556C";
   x.font = F(600, 44);
   x.fillText(fechaLogro(fecha), 600, 560);
