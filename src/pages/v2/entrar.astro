@@ -12,16 +12,32 @@ import { dentroDeApp } from "../../lib/en-app.ts";
 import { RUTA_DESTINO, idClerk } from "../../lib/cuenta-v2.ts";
 import { datosDePaso } from "../../lib/paso-info.ts";
 import { COOKIE_REGISTRO } from "../../lib/visita.ts";
+import { esCuentaNueva, urlTrasRegistro, vueltaSegura } from "../../lib/registro-preguntas.ts";
 
 // Solo destinos dentro del sitio, para que nadie use esta página para mandar a otra web.
 const pedido = Astro.url.searchParams.get("redirect_url") ?? "";
-const destino = pedido.startsWith("/") && !pedido.startsWith("//") ? pedido : RUTA_DESTINO;
+const destino = vueltaSegura(pedido, RUTA_DESTINO);
+// Una cuenta nueva pasa primero por las cinco preguntas, que se pueden saltar, y luego sigue a su destino.
+// Las invitaciones de equipo (__clerk_ticket) entran directo.
+const deInvitacion = Astro.url.searchParams.has("__clerk_ticket");
+const destinoNuevo = deInvitacion ? destino : urlTrasRegistro(destino);
 
 let conSesion = false;
 try {
   conSesion = Boolean(idClerk(Astro.locals));
 } catch {}
-if (conSesion) return Astro.redirect(destino);
+if (conSesion) {
+  // La vuelta de Google puede llegar aquí ya con sesión: si la cuenta acaba de crearse, también pasa por las preguntas.
+  let nueva = false;
+  if (destinoNuevo !== destino) {
+    try {
+      nueva = esCuentaNueva((await (Astro.locals as any).currentUser?.())?.createdAt);
+    } catch (e) {
+      console.warn("No se pudo leer la fecha de la cuenta", e);
+    }
+  }
+  return Astro.redirect(nueva ? destinoNuevo : destino);
+}
 
 const q = Astro.url.searchParams;
 const crear = q.get("__clerk_status") !== "sign_in" && (q.has("crear") || q.has("__clerk_ticket"));
@@ -65,8 +81,8 @@ const apariencia = {
         Cargando el ingreso
       </p>
       {crear
-        ? <SignUpV2 appearance={apariencia} forceRedirectUrl={destino} signInForceRedirectUrl={destino} signInUrl={urlEntrar} />
-        : <SignInV2 appearance={apariencia} forceRedirectUrl={destino} signUpForceRedirectUrl={destino} signUpUrl={urlCrear} />}
+        ? <SignUpV2 appearance={apariencia} forceRedirectUrl={destinoNuevo} signInForceRedirectUrl={destino} signInUrl={urlEntrar} />
+        : <SignInV2 appearance={apariencia} forceRedirectUrl={destino} signUpForceRedirectUrl={destinoNuevo} signUpUrl={urlCrear} />}
       <noscript><p class="text-center text-base text-v2-cuerpo">Para entrar necesitas activar JavaScript en tu navegador.</p></noscript>
     </div>
     <p class="max-w-[480px] text-center text-sm leading-6 text-v2-cuerpo">Si vienes por tu equipo, usa el correo que agregó el administrador de tu equipo.</p>

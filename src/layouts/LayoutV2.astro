@@ -17,7 +17,9 @@ import { CAMINOS, pasosGratis, urlCamino } from "../data/caminos.ts";
 // foco: pantalla sin cabecera, chat ni pie, para el paso en pantallas cortas.
 // sinChat: apaga el chat de contenido, para páginas que traen su propio asistente (/empresas trae Lucki para empresas).
 // sinCabecera: apaga solo la cabecera de la web, para páginas con la suya (la portada de Metas). El pie se queda.
-const { sesion: sesionProp, sinAvance = false, foco = false, sinChat = false, sinCabecera = false, ...props } = Astro.props;
+// sinPasoPendiente: deja el paso aplicado sin cuenta para la página siguiente, para que no saque a la persona de esta
+// (las preguntas al registrarse).
+const { sesion: sesionProp, sinAvance = false, foco = false, sinChat = false, sinCabecera = false, sinPasoPendiente = false, ...props } = Astro.props;
 const sesion = sesionProp ?? (await leerSesion(Astro));
 // Si la página es la de un recurso, su slug sirve para guardar el progreso de quien tiene sesión.
 const recursoPagina = RECURSOS.find((r) => r.url === Astro.url.pathname);
@@ -80,6 +82,12 @@ const enCamino = slugPagina
           if (document.cookie.indexOf("lucirme_utm=") === -1 && document.cookie.indexOf("lucirme_registro=") === -1) return;
           try { fetch("/api/cuenta/origen", { method: "POST", keepalive: true }).catch(function () {}); } catch (e) {}
         })();
+      </script>
+    )
+  }
+  {
+    sesion.conSesion && !sinPasoPendiente && (
+      <script is:inline>
         // Paso aplicado antes de tener cuenta (paso en pantallas cortas): pasa a la cuenta con la fecha de hoy.
         (function () {
           var clave = "lucirme-paso-sin-cuenta", slug;
