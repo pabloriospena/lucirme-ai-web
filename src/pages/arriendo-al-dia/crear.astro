@@ -296,7 +296,10 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
       e.preventDefault();
       const error = document.getElementById("arr-error")!;
       const boton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-      const mostrar = (t: string) => { error.textContent = t; error.classList.toggle("hidden", !t); };
+      const mostrar = (t: string) => {
+        error.textContent = t; error.classList.toggle("hidden", !t);
+        if (t) (window as any).posthog?.capture("herramienta_falta", { herramienta: "Arriendo al Día", mensaje: t });
+      };
       const elegidos = [...entrada!.files!];
       mostrar("");
       if (!elegidos.length || elegidos.length > 10) return mostrar("Sube de 1 a 10 archivos.");
@@ -313,6 +316,7 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
       boton.textContent = "Leyendo";
       document.getElementById("arr-espera")!.classList.remove("hidden");
       listo = true;
+      (window as any).posthog?.capture("herramienta_enviada", { herramienta: "Arriendo al Día", archivos: archivos.length }, { send_instantly: true, transport: "sendBeacon" });
       form.submit();
     });
     document.querySelector("[data-borrar]")?.addEventListener("submit", (e) => {
