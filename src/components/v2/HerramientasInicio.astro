@@ -1,0 +1,28 @@
+---
+// Accesos en el inicio a las herramientas que funcionan solas (30 dic 2026). Se ve con y sin cuenta.
+// Los textos salen del catálogo de /recursos, así que no se escribe nada dos veces. El menú llega aquí con /#herramientas.
+import FilaRecurso from "./FilaRecurso.astro";
+import { catalogo, HERRAMIENTAS_EN_INICIO } from "../../lib/recursos-catalogo.ts";
+
+const todo = catalogo();
+const herramientas = HERRAMIENTAS_EN_INICIO.map((id) => todo.find((i) => i.id === id)).filter((i) => i !== undefined);
+---
+
+<section id="herramientas" aria-labelledby="t-herramientas" class="flex scroll-mt-6 flex-col gap-3" data-herramientas-inicio>
+  <h2 id="t-herramientas" class="text-2xl font-bold text-v2-texto">Herramientas</h2>
+  <ul class="grid gap-x-8 rounded-3xl border-[0.8px] border-v2-borde bg-v2-fondo px-5 py-1 sm:grid-cols-2 [&>li:first-child]:border-t-0 sm:[&>li:nth-child(2)]:border-t-0">
+    {herramientas.map((i) => <FilaRecurso item={i} lugar="inicio" />)}
+  </ul>
+  <a href="/recursos#laboratorios" class="inline-flex min-h-11 items-center self-start text-sm font-bold text-v2-accion" data-abrir="todas">Ver todas las herramientas ›</a>
+</section>
+
+<script is:inline>
+  (function () {
+    var bloque = document.querySelector("[data-herramientas-inicio]");
+    if (!bloque) return;
+    bloque.addEventListener("click", function (e) {
+      var a = e.target.closest("a[data-abrir]");
+      if (a && window.posthog) window.posthog.capture("herramienta_acceso_click", { destino: a.getAttribute("data-abrir"), lugar: "inicio" });
+    });
+  })();
+</script>

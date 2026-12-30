@@ -165,5 +165,8 @@ export const PARA_TI: Record<string, string[]> = {
   buscando: ["carrera-profesional", "/laboratorios/encaje-vacante", "certificados-gratis"],
 };
 
+/** Las herramientas con acceso en el inicio, en este orden (30 dic 2026). */
+export const HERRAMIENTAS_EN_INICIO = ["/metas", "/al-peso", "/nomina-2027", "/propuesta-express", "/arriendo-al-dia", "/comparador-proveedores"];
+
 /** Las herramientas que se ven antes de pedir todas. */
 export const HERRAMIENTAS_A_LA_VISTA = ["/comparador-proveedores", "/propuesta-express", "/arriendo-al-dia", "/metas", "/al-peso", ...LISTADO_TEMPORADA.map((p) => p.url), "/recursos/cv-con-ia"];
