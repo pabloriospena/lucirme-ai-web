@@ -10,6 +10,8 @@ export interface DatosItem { tipo: ClaveTipo; titulo: string; meta: number; porS
 export interface Item extends DatosItem { id: string; compartida: boolean; mia: boolean; ideas: string[]; avances: Avance[] }
 export interface PlanActivo {
   id: ClavePlan;
+  /** El acceso viene de Premium Plus y dura mientras esté activo. */
+  plus?: boolean;
   titular: boolean;
   /** Solo lo ve quien lo pagó o activó primero. */
   codigo: string | null;

@@ -970,6 +970,7 @@ function pantallaPagar(): Hijo[] {
     pedidoAMedias() ? tarjeta("tint", "--c:#0F766E;margin-bottom:14px", h("div", { "data-gratis": "" }, bloqueGratis())) : null,
     h("h1", null, "Guarda tu plan"),
     h("p", null, `Un solo pago con acceso hasta ${HASTA_TEXTO}. No se renueva.`),
+    h("p", { class: "muted" }, "Metas también viene en ", enlace("Premium Plus", "/premium#plus", "link"), "."),
     faltaPara2027(hoy()) ? h("p", { class: "cuenta-atras" }, faltaPara2027(hoy())) : null,
     h("div", { class: "planes-cortos" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
       h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: false }); U.plan = k; pintar(); } },
@@ -1998,8 +1999,8 @@ function pantallaPlan() {
     pintar();
   };
   return [
-    h("h1", null, `Tu plan ${p.nombre} está activo`),
-    h("p", null, `Acceso hasta ${HASTA_TEXTO}. Crea las metas y propósitos que quieras y descarga todos tus diplomas.`),
+    h("h1", null, plan.plus ? "Metas viene en tu Premium Plus" : `Tu plan ${p.nombre} está activo`),
+    h("p", null, `${plan.plus ? "Acceso mientras Premium Plus siga activo." : `Acceso hasta ${HASTA_TEXTO}.`} Crea las metas y propósitos que quieras y descarga todos tus diplomas.`),
     p.asientos > 1 ? tarjeta("tint", "--c:#0F766E",
       h("h3", null, plan.id === "pareja" ? "Tu pareja" : "Tu familia"),
       h("div", { class: "row", style: "margin:10px 0" }, plan.miembros.map((m) => h("span", { class: "chip" }, m.yo ? "Tú" : m.nombre))),

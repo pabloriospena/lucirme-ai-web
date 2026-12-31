@@ -7,12 +7,13 @@ import ResultadoArriendo from "../../components/v2/ResultadoArriendo.astro";
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { verificarPagoServicio, hayCobroServicio, GRATIS_ARRIENDO, PRECIOS_SERVICIO } from "../../lib/autoservicio/cobro.ts";
 import {
-  abrirConPuntos, abrirConSaldo, abrirGratis, BORRADORES_POR_DIA, estadoCuenta, generadosHoy, gratisUsados, guardarResultado,
+  abrirConPlan, abrirConPuntos, abrirConSaldo, abrirGratis, BORRADORES_POR_DIA, estadoCuenta, generadosHoy, gratisUsados, guardarResultado,
   hayAutoservicio, leerResultado, listarResultados,
 } from "../../lib/autoservicio/resultados.ts";
 import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
 import { CANJE_ARRIENDO, PUNTOS_ARRIENDO } from "../../lib/arriendo-canje.ts";
 import { corregir, type Contrato } from "../../lib/arriendo/contrato.ts";
+import { tienePlus } from "../../lib/plus-acceso.ts";
 import { hayLector, leerContrato, MAX_ARCHIVOS } from "../../lib/arriendo/lector.ts";
 import { ErrorLectura, MAX_BYTES } from "../../lib/comparador/archivos.ts";
 import { personaDe } from "../../lib/cuenta-peticion.ts";
@@ -38,13 +39,16 @@ const hayBase = hayBaseDeDatos() && (await hayAutoservicio(sql()).catch(() => fa
 const yo = persona && hayBase
   ? { id: await usuarioId({ clerkUserId: persona.clerkUserId, email: persona.email }), clerkUserId: persona.clerkUserId }
   : undefined;
+// Premium Plus abre los contratos sin gastar los gratis.
+const conPlus = yo ? await tienePlus(sql(), yo.id) : false;
 const volverAqui = (c: string) => Astro.redirect(`${RUTA}?c=${encodeURIComponent(c)}`, 303);
-// Con las fechas completas, el contrato se abre solo mientras queden gratis. Si falla, queda el botón en la página.
+// Con las fechas completas, el contrato se abre solo con Premium Plus o mientras queden gratis. Si falla, queda el botón en la página.
 const abrirSiQuedanGratis = async (id: string, contrato: Contrato) => {
   if (!yo || !contrato.inicio || !contrato.meses) return;
   try {
-    if ((await abrirGratis(sql(), yo.id, SERVICIO, id, GRATIS_ARRIENDO)) === "abierto") {
-      await capturar("arriendo_abierto", yo.id, { con: "gratis" }, persona!.email);
+    const r = conPlus ? await abrirConPlan(sql(), yo.id, SERVICIO, id) : await abrirGratis(sql(), yo.id, SERVICIO, id, GRATIS_ARRIENDO);
+    if (r === "abierto") {
+      await capturar("arriendo_abierto", yo.id, { con: conPlus ? "premium-plus" : "gratis" }, persona!.email);
     }
   } catch (e) {
     console.error("[arriendo] No se pudo abrir gratis", e);
@@ -64,12 +68,14 @@ if (Astro.request.method === "POST") {
   } else if (accion === "abrir" && yo) {
     const medio = String(datos?.get("con") ?? "");
     const conPuntos = medio === "puntos";
-    const r = medio === "gratis"
+    const r = medio === "plus" && conPlus
+      ? await abrirConPlan(sql(), yo.id, SERVICIO, c)
+      : medio === "gratis"
       ? await abrirGratis(sql(), yo.id, SERVICIO, c, GRATIS_ARRIENDO)
       : conPuntos
         ? await abrirConPuntos(sql(), yo, SERVICIO, c, CANJE_ARRIENDO)
         : await abrirConSaldo(sql(), yo.id, SERVICIO, c);
-    if (r === "abierto") await capturar("arriendo_abierto", yo.id, { con: medio === "gratis" ? "gratis" : conPuntos ? "puntos" : "saldo" }, persona!.email);
+    if (r === "abierto") await capturar("arriendo_abierto", yo.id, { con: medio === "plus" ? "premium-plus" : medio === "gratis" ? "gratis" : conPuntos ? "puntos" : "saldo" }, persona!.email);
     if (r === "abierto" || r === "ya-abierto") return volverAqui(c);
     error = r === "sin-saldo" ? (conPuntos ? "No te alcanzan los puntos." : medio === "gratis" ? "Ya usaste tus contratos gratis." : "No tienes un pago disponible.")
       : r === "reintentar" ? "No pudimos canjear tus puntos. Intenta de nuevo."
@@ -158,7 +164,7 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
       <a href="/arriendo-al-dia" class={enlace}>Arriendo al Día</a>
       <h1 class="text-[28px] font-extrabold leading-tight text-v2-texto sm:text-[36px]">Sube tu contrato de arriendo</h1>
       <p class="text-base leading-6 text-v2-cuerpo">
-        {!yo ? `Tus primeros ${GRATIS_ARRIENDO} contratos son gratis. Después, cada uno se abre por ${PRECIO} o ${PUNTOS} puntos.`
+        {conPlus ? "Tus contratos vienen en tu Premium Plus." : !yo ? `Tus primeros ${GRATIS_ARRIENDO} contratos son gratis. Después, cada uno se abre por ${PRECIO} o ${PUNTOS} puntos.`
           : quedanGratis > 0 ? `Te ${quedanGratis === 1 ? "queda 1 contrato gratis" : `quedan ${quedanGratis} contratos gratis`} de ${GRATIS_ARRIENDO}. Después, cada uno se abre por ${PRECIO} o ${PUNTOS} puntos.`
           : `Ya usaste tus ${GRATIS_ARRIENDO} contratos gratis. De cada contrato nuevo ves una parte, y completo se abre por ${PRECIO} o ${PUNTOS} puntos.`}
       </p>
@@ -195,14 +201,21 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
           </form>
         </details>
 
-        {!fila.desbloqueado_por && completo && quedanGratis > 0 && (
+        {!fila.desbloqueado_por && completo && conPlus && (
+          <form method="post">
+            <input type="hidden" name="accion" value="abrir" />
+            <input type="hidden" name="c" value={fila.id} />
+            <button type="submit" name="con" value="plus" class={primario}>Abrir con Premium Plus</button>
+          </form>
+        )}
+        {!fila.desbloqueado_por && completo && !conPlus && quedanGratis > 0 && (
           <form method="post">
             <input type="hidden" name="accion" value="abrir" />
             <input type="hidden" name="c" value={fila.id} />
             <button type="submit" name="con" value="gratis" class={primario}>Abrir gratis</button>
           </form>
         )}
-        {!fila.desbloqueado_por && completo && quedanGratis === 0 && (
+        {!fila.desbloqueado_por && completo && !conPlus && quedanGratis === 0 && (
           <div class="flex flex-wrap items-center gap-3">
             {cuenta && cuenta.creditos > 0 ? (
               <form method="post">

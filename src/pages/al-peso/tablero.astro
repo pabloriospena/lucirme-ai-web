@@ -4,6 +4,7 @@
 // En producción sin sesión se ve el ejemplo con datos inventados.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { hayAlPeso } from "../../lib/alpeso/datos.ts";
+import { tienePlus } from "../../lib/plus-acceso.ts";
 import { hayCobroServicio, PRECIOS_SERVICIO, verificarPagoServicio } from "../../lib/autoservicio/cobro.ts";
 import { estadoCuenta, hayAutoservicio } from "../../lib/autoservicio/resultados.ts";
 import { personaDe } from "../../lib/cuenta-peticion.ts";
@@ -36,7 +37,8 @@ if (yo && transaccion) {
 const planHasta = yo && (await hayAutoservicio(sql()).catch(() => false))
   ? (await estadoCuenta(sql(), yo, "alpeso")).planHasta
   : null;
-const plan = previa || Boolean(planHasta);
+const conPlus = yo ? await tienePlus(sql(), yo) : false;
+const plan = previa || conPlus || Boolean(planHasta);
 const dominio = (process.env.AL_PESO_CORREO || "").trim();
 // El reenvío solo se muestra cuando hay dónde recibirlo. En vista previa se muestra con una dirección de ejemplo.
 const reenvio = previa || Boolean(dominio);
@@ -146,7 +148,7 @@ const PASOS = [["obl", "Obligaciones"], ["gas", "Gastos"], ["todo", "Ver todo"]]
           <button type="button" data-leer-gastos class={voz ? `${secundario} self-start` : `${primario} ${suave}`}>Revisar</button>
           <p data-leido-gastos role="status" class="text-sm font-semibold text-v2-texto"></p>
           <div data-tabla-vista="gas"></div>
-          <p class={nota}>También reconozco una tabla copiada de Excel, de tu extracto o de Gemini.{!planHasta && " La primera tabla es gratis con tu cuenta."} No pegues números de cuenta ni de tarjeta.{voz && " Lo que grabas se pasa a texto con inteligencia artificial y el audio no se guarda."}</p>
+          <p class={nota}>También reconozco una tabla copiada de Excel, de tu extracto o de Gemini.{!planHasta && !conPlus && " La primera tabla es gratis con tu cuenta."} No pegues números de cuenta ni de tarjeta.{voz && " Lo que grabas se pasa a texto con inteligencia artificial y el audio no se guarda."}</p>
           {modo === "cuenta" && (
             <p class={nota}>Al guardar o grabar autorizas a LuciRMe AI a guardar tus movimientos y a procesar el audio para armar tu tablero. <a href="/privacidad" class="underline">Política de privacidad</a>.</p>
           )}
@@ -242,11 +244,12 @@ const PASOS = [["obl", "Obligaciones"], ["gas", "Gastos"], ["todo", "Ver todo"]]
                 </div>
               </details>
             )}
-            {planHasta && <p class="text-sm text-v2-suave">Tu mes está activo hasta el {planHasta.toLocaleDateString("es-CO", { day: "numeric", month: "long", timeZone: "America/Bogota" })}.</p>}
+            {conPlus && <p class="text-sm text-v2-suave">Al Peso viene en tu Premium Plus.</p>}
+            {planHasta && !conPlus && <p class="text-sm text-v2-suave">Tu mes está activo hasta el {planHasta.toLocaleDateString("es-CO", { day: "numeric", month: "long", timeZone: "America/Bogota" })}.</p>}
           </>
         ) : (
           <div class="flex flex-col items-start gap-2">
-            <p class="text-base leading-6 text-v2-cuerpo">Con el mes de Al Peso {reenvio ? "pegas o reenvías" : "pegas"} las alertas de tu banco y sus movimientos quedan en tu tablero. Vale {PRECIO} y no se renueva solo.</p>
+            <p class="text-base leading-6 text-v2-cuerpo">Con el mes de Al Peso {reenvio ? "pegas o reenvías" : "pegas"} las alertas de tu banco y sus movimientos quedan en tu tablero. Vale {PRECIO} y no se renueva solo. También viene en <a href="/premium#plus" class="font-bold text-v2-accion underline">Premium Plus</a>.</p>
             {modo !== "cuenta"
               ? <a href={entrar} class={secundario}>Entrar para activarlo</a>
               : hayCobroServicio()

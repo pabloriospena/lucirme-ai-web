@@ -2,6 +2,7 @@
 // Con plan de pareja o familia, lo marcado como compartido lo ven y lo llenan todos los del mismo pase.
 import type { Db } from "../cuenta-datos.ts";
 import { PLANES, tipoDe, type ClavePlan } from "./catalogo.ts";
+import { tienePlus } from "../plus-acceso.ts";
 import {
   diasEntre, esDia, limpiar, planVigente, validarCantidad, validarDatos,
   type Avance, type Estado, type Item, type PlanActivo,
@@ -18,12 +19,22 @@ const TOPE_IMPORTADOS = 1000;
 /** Metas y propósitos que se pueden dejar armados antes de pagar. */
 const TOPE_BORRADORES = 30;
 
-/** El pase de la cuenta, si está pagado y vigente. */
-export const paseDe = async (db: Db, usuarioId: string, hoy: string) => {
+/** El pase que la cuenta pagó o activó con un código, si está vigente. */
+export const paseReal = async (db: Db, usuarioId: string, hoy: string) => {
   if (!planVigente(hoy)) return undefined;
   const [f] = await db`select p.id, p.plan, p.codigo, p.nombres, m.titular from metas_miembros m join metas_pases p on p.id = m.pase_id
     where m.usuario_id = ${usuarioId} and p.estado = 'aprobada'`;
   return f as { id: string; plan: ClavePlan; codigo: string; nombres: string[]; titular: boolean } | undefined;
+};
+
+/**
+ * El pase que vale hoy. Sin uno propio, Premium Plus da el plan Personal mientras esté activo. No es una fila de
+ * metas_pases, así que no se puede compartir ni queda nada que borrar cuando termina.
+ */
+export const paseDe = async (db: Db, usuarioId: string, hoy: string) => {
+  const propio = await paseReal(db, usuarioId, hoy);
+  if (propio || !planVigente(hoy) || !(await tienePlus(db, usuarioId))) return propio;
+  return { id: SIN_PASE, plan: "personal" as ClavePlan, codigo: "", nombres: [] as string[], titular: true };
 };
 
 const nombreDe = async (db: Db, usuarioId: string): Promise<string> =>
@@ -63,6 +74,7 @@ export const leerEstado = async (db: Db, usuarioId: string, hoy: string): Promis
       left join metas_perfil p on p.usuario_id = m.usuario_id where m.pase_id = ${pase.id} order by m.creado_at`;
     plan = {
       id: pase.plan,
+      ...(pase.id === SIN_PASE && { plus: true }),
       titular: pase.titular,
       codigo: pase.titular && PLANES[pase.plan].asientos > 1 ? pase.codigo : null,
       miembros: miembros.map((m) => ({ nombre: m.nombre || "Alguien", yo: m.usuario_id === usuarioId })),
@@ -109,7 +121,7 @@ export const reclamar = async (db: Db, usuarioId: string, correos: string[], hoy
     where comprador_id is null and estado = 'aprobada' and lower(comprador_email) = any(${lista}) returning id, plan, regalo`;
   for (const p of pases) {
     if (p.regalo) continue;
-    const actual = await paseDe(db, usuarioId, hoy);
+    const actual = await paseReal(db, usuarioId, hoy);
     if (actual && PLANES[actual.plan].asientos >= PLANES[p.plan as ClavePlan].asientos) continue;
     const [{ n }] = await db`select count(*)::int as n from metas_miembros where pase_id = ${p.id}`;
     if (n) continue;
@@ -321,7 +333,7 @@ export const canjear = async (db: Db, usuarioId: string, codigo: unknown, hoy: s
   if (!limpio || !planVigente(hoy)) return mal("codigo");
   const [pase] = await db`select id, plan, nombres from metas_pases where codigo = ${limpio} and estado = 'aprobada'`;
   if (!pase) return mal("codigo");
-  const actual = await paseDe(db, usuarioId, hoy);
+  const actual = await paseReal(db, usuarioId, hoy);
   if (actual?.id === pase.id) return bien();
   const cupos = PLANES[pase.plan as ClavePlan].asientos;
   if (actual && PLANES[actual.plan].asientos >= cupos) return mal("ya-tienes");
