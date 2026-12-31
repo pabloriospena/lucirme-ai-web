@@ -201,8 +201,8 @@ const datosPaso = datosDePaso(Astro.url.pathname);
         // En las grabaciones no se ve el texto del menú de la cuenta, que muestra nombre y correo.
         session_recording: { maskTextSelector: ".cl-userPreview, .cl-userButtonPopoverCard, .ph-no-capture" },
       });
-      // Navegadores del equipo (se marcan con ?interno=1): todos sus eventos llevan interno para poder excluirlos.
-      if (document.cookie.indexOf("lucirme_interno=1") !== -1) window.posthog.register({ interno: true });
+      // Navegadores del equipo (se marcan con ?interno=1) y vistas previas: sus eventos llevan interno para poder excluirlos.
+      if (document.cookie.indexOf("lucirme_interno=1") !== -1 || !/(^|\.)lucirme\.com$/.test(location.hostname)) window.posthog.register({ interno: true });
       else window.posthog.unregister("interno");
     </script>
     <script is:inline define:vars={{ idMedicion, conSesion: Boolean(userId) }}>

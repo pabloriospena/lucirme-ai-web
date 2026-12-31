@@ -61,4 +61,7 @@
         person_profiles: "identified_only",
         capture_exceptions: true,
       });
+      // Navegadores del equipo (se marcan con ?interno=1) y vistas previas: sus eventos llevan interno para poder excluirlos.
+      if (document.cookie.indexOf("lucirme_interno=1") !== -1 || !/(^|\.)lucirme\.com$/.test(location.hostname)) window.posthog.register({ interno: true });
+      else window.posthog.unregister("interno");
     </script>
