@@ -1,0 +1,39 @@
+---
+// El diagnóstico tiene su propio encabezado y su propio pie, como las demás microSaaS. `privado` es para las pantallas
+// con datos de un equipo o de una persona: sin grabación de pantalla y sin mandar la dirección completa a terceros.
+import "../styles/diagnostico-ia.css";
+import PostHog from "../components/PostHog.astro";
+
+interface Props { title: string; description: string; lang: "es" | "en"; privado?: boolean }
+const { title, description, lang, privado = false } = Astro.props;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="strict-origin" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://lucirme.com/og/lucirme.jpg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" />
+    <PostHog />
+    <script is:inline define:vars={{ privado }}>
+      // Se marca como interno el navegador del equipo. En pantallas privadas no se graba nada.
+      if (document.cookie.indexOf("lucirme_interno=1") !== -1) window.posthog.register({ interno: true });
+      if (privado) window.posthog.set_config({ disable_session_recording: true });
+      try {
+        if (localStorage.getItem("lucirme-tema") === "oscuro") document.documentElement.setAttribute("data-tema", "oscuro");
+      } catch (e) {}
+    </script>
+  </head>
+  <body style="margin: 0">
+    <div class:list={["diag", privado && "ph-no-capture"]}><slot /></div>
+  </body>
+</html>

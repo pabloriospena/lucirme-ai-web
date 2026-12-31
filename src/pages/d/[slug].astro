@@ -1,0 +1,23 @@
+---
+// Responder sin cuenta. No se pide nombre ni correo.
+import Pantalla from "../../components/diagnostico-ia/Pantalla.astro";
+import { contarRespuestas, porSlug } from "../../lib/diagnostico-ia/datos.ts";
+import { TOPE } from "../../lib/diagnostico-ia/calculo.ts";
+import { base, estadoBase } from "../../lib/diagnostico-ia/pagina.ts";
+
+export const prerender = false;
+const db = await base();
+const e = db ? await porSlug(db, Astro.params.slug ?? "") : undefined;
+if (!db || !e) return new Response(null, { status: 404 });
+const galleta = Astro.cookies.get("diag_lang")?.value;
+const estado = estadoBase("responder", Astro.url, galleta);
+// El idioma que pidió quien creó el diagnóstico. Con "cada persona elige" manda la persona.
+if (e.idioma !== 2) estado.lang = e.idioma === 1 ? "en" : "es";
+Object.assign(estado, {
+  slug: e.slug, nombre: e.nombre, idioma: e.idioma, areas: e.areas, practica: e.practica, pregunta: e.pregunta,
+  abierto: e.abierto, lleno: (await contarRespuestas(db, e)) >= TOPE[e.plan], ola: e.ola,
+  flujo: { paso: -1, a: {}, texto: "", propia: "", resultado: null },
+});
+---
+
+<Pantalla estado={estado} />

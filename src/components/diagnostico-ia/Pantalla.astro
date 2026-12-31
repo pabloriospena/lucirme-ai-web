@@ -1,0 +1,23 @@
+---
+// Una pantalla del diagnóstico: se arma en el servidor y el navegador la sigue desde el mismo estado.
+import LayoutDiagnostico from "../../layouts/LayoutDiagnostico.astro";
+import { cabecera, pie, vista, t, type Estado } from "../../lib/diagnostico-ia/vistas.ts";
+
+interface Props { estado: Estado; titulo?: string }
+const { estado, titulo } = Astro.props;
+const T = t(estado);
+const privado = ["compartir", "responder", "informe", "sinpermiso"].includes(estado.pantalla);
+const datos = JSON.stringify(estado).replace(/</g, "\\u003c");
+---
+
+<LayoutDiagnostico title={titulo ?? `${T.flow.title} | LuciRMe AI`} description={T.hero.sub} lang={estado.lang} privado={privado}>
+  <header class="top" id="diag-top" set:html={cabecera(estado)} />
+  <main id="diag-vista" set:html={vista(estado)} />
+  <footer class="pie" id="diag-pie" set:html={pie(estado)} />
+  <div id="capa"></div>
+  <div class="aviso-flotante" id="toast" role="status" aria-live="polite"></div>
+  <script type="application/json" id="diag-estado" is:inline set:html={datos}></script>
+  <script>
+    import "../../scripts/diagnostico-ia.ts";
+  </script>
+</LayoutDiagnostico>

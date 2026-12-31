@@ -17,7 +17,7 @@ export interface Visita {
   producto?: string;
 }
 
-const PRODUCTOS_WEB = ["metas", "al-peso", "comparador-proveedores", "arriendo-al-dia", "propuesta-express", ...PRODUCTOS_TEMPORADA];
+const PRODUCTOS_WEB = ["metas", "al-peso", "comparador-proveedores", "arriendo-al-dia", "propuesta-express", "diagnostico-ia", ...PRODUCTOS_TEMPORADA];
 export const productoDeRuta = (ruta: string): string | undefined => {
   const partes = ruta.split("/").filter(Boolean);
   const primera = partes[0] === "api" ? partes[1] : partes[0];
