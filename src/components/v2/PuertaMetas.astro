@@ -1,0 +1,379 @@
+---
+// La puerta por metas, el marco único del inicio (31 dic 2026, aprobado para vista previa. Notion, Marco único).
+// Cinco vistas en la misma página y en la misma dirección, con ancla. La puerta, el plan paso a paso, todo lo que hay,
+// una ficha sola y los puntos. Lo demás del inicio queda debajo de la puerta y se esconde en las otras vistas.
+// La meta que la persona escribe se queda en su navegador. No va a la dirección, al servidor ni a la medición.
+import FichaMarco from "./FichaMarco.astro";
+import { fichasMarco, textoPuntos } from "../../data/marco-fichas.ts";
+import { METAS, type Meta } from "../../lib/marco.ts";
+import { PUNTOS } from "../../lib/avance.ts";
+import { PUNTOS_POR_INVITADO, PUNTOS_POR_USD } from "../../lib/puntos.ts";
+import { PUNTOS_INVITADO_PAGA } from "../../lib/metas/catalogo.ts";
+import { PUNTOS_POR_PRUEBA } from "../../data/pruebas.ts";
+import { hayEntradas } from "../../lib/pruebas.ts";
+import { codigoDe } from "../../lib/invitaciones.ts";
+import { hayBaseDeDatos } from "../../lib/db.ts";
+import { RUTA_ENTRAR, type SesionV2 } from "../../lib/cuenta-v2.ts";
+import { claseAbierta } from "../../data/clase-abierta.ts";
+
+interface Props { sesion: SesionV2 }
+const { sesion } = Astro.props;
+const conCuenta = sesion.conSesion;
+const { fichas, caminos, completos } = fichasMarco();
+const claves = Object.keys(METAS) as Meta[];
+const enLista = fichas.filter((f) => f.enLista !== false);
+const canjeables = enLista.filter((f) => f.puntos);
+const clase = claseAbierta();
+const conDescubre = await hayEntradas();
+const miles = (n: number) => n.toLocaleString("es-CO", { useGrouping: "always" });
+const saldo = sesion.conSesion ? sesion.saldo.total : 0;
+
+let enlace = "";
+if (conCuenta && hayBaseDeDatos()) {
+  try {
+    const u = await (Astro.locals as any).currentUser?.();
+    const email = u?.primaryEmailAddress?.emailAddress ?? u?.emailAddresses?.[0]?.emailAddress;
+    const auth = typeof (Astro.locals as any).auth === "function" ? (Astro.locals as any).auth() : (Astro.locals as any).auth;
+    if (auth?.userId && email) enlace = `${Astro.url.origin}/?ref=${await codigoDe({ clerkUserId: auth.userId, email })}`;
+  } catch {}
+}
+
+const gana: [string, number][] = [
+  ["Alguien crea su cuenta con tu enlace y hace su primer paso", PUNTOS_POR_INVITADO],
+  ...(conDescubre ? ([["Pruebas un proyecto y cuentas cómo te fue", PUNTOS_POR_PRUEBA]] as [string, number][]) : []),
+  ["Alguien que entra con tu enlace de Metas paga un plan", PUNTOS_INVITADO_PAGA],
+  ["Completas un camino", PUNTOS.camino],
+  ["Completas un paso", PUNTOS.paso],
+  ["Usas un prompt, una vez al día", PUNTOS.prompt],
+];
+
+const contenedor = "mx-auto flex w-full max-w-[560px] flex-col px-4 sm:px-6";
+const h1 = "text-[32px] font-extrabold leading-[38px] tracking-[-0.9px] text-v2-texto sm:text-[40px] sm:leading-[46px]";
+const h2 = "text-[22px] font-bold leading-7 text-v2-texto";
+const volver = "inline-flex min-h-11 cursor-pointer items-center self-start text-sm font-semibold text-v2-accion";
+const principal = "inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full bg-v2-accion px-5 text-center text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const secundario = "inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-4 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
+const fila = "flex min-h-16 w-full items-center gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta px-4 py-3 text-left hover:border-v2-accion";
+const chico = "text-sm leading-5 text-v2-suave";
+---
+
+<section class="border-b-[0.8px] border-v2-borde bg-v2-superficie pb-10 pt-4" data-puerta data-con-cuenta={conCuenta ? "1" : "0"} data-caminos={JSON.stringify(caminos)} data-completos={JSON.stringify(completos)}>
+  <div class={contenedor}>
+    <div class="flex justify-end">
+      <a href="#puntos" class="inline-flex min-h-11 items-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-sm font-semibold text-v2-texto hover:border-v2-accion">
+        {conCuenta ? `${miles(saldo)} ${saldo === 1 ? "punto" : "puntos"}` : "Puntos"}
+      </a>
+    </div>
+
+    <!-- La puerta -->
+    <div class="flex flex-col pt-3" data-vista="inicio">
+      <h1 class={h1}>¿Qué quieres lograr?</h1>
+      <p class="pt-3 text-base leading-6 text-v2-cuerpo">Escríbelo y te armamos el camino paso a paso.</p>
+      <form class="flex flex-col gap-3 pt-5" data-meta-form novalidate>
+        <div class="flex flex-col gap-1.5">
+          <label for="meta-texto" class="text-sm font-semibold text-v2-texto">Tu meta</label>
+          <input id="meta-texto" type="text" maxlength="200" autocomplete="off" placeholder="Quiero ahorrar para un viaje" class="ph-no-capture h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-base text-v2-texto" data-meta-campo />
+        </div>
+        <button type="submit" class={principal} data-accion-principal>Armar mi plan</button>
+      </form>
+      <p class="pt-3 text-sm font-semibold leading-5 text-v2-error" role="status" hidden data-sin-meta>Todavía no sé dónde poner esa meta. Elige la que más se parezca.</p>
+      <p class={`pt-3 ${chico}`}>El primer paso es gratis. Lo demás es de pago y lo pagas con plata o con puntos que ganas al traer gente. Cada producto dice cuál acepta.</p>
+
+      <h2 class={`${h2} pt-6`}>O elige una</h2>
+      <ul class="flex flex-col gap-2 pt-4">
+        {claves.map((k) => (
+          <li>
+            <a href={`#meta-${k}`} class={fila}>
+              <span class="flex min-w-0 flex-col">
+                <span class="text-base font-bold leading-6 text-v2-texto">{METAS[k].nombre}</span>
+                <span class={chico}>{METAS[k].linea}</span>
+              </span>
+              <span class="ml-auto flex-none text-v2-suave" aria-hidden="true">›</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <ol class="flex flex-col gap-2 pt-5">
+        {["Escribes tu meta", "Sigues un paso a la vez", "Pagas con plata o con puntos cuando lo necesites"].map((t, i) => (
+          <li class="flex items-start gap-2.5 text-sm leading-5 text-v2-cuerpo">
+            <span class="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte text-xs font-bold text-v2-accion" aria-hidden="true">{i + 1}</span>
+            {t}
+          </li>
+        ))}
+      </ol>
+      <a href="#todo" class={`${volver} mt-4`}>Ver todo lo que hay ›</a>
+      {clase && (
+        <a href={conCuenta ? "/clases" : "#t-proxima-sesion"} class={`${volver} leading-5`} data-clase-gratis>Sesión gratis en vivo. {clase.cuando} Anotarme ›</a>
+      )}
+    </div>
+
+    <!-- El plan, un paso por pantalla -->
+    <div class="flex flex-col pt-1" data-vista="plan" hidden>
+      <a href="#puerta" class={volver}>‹ Cambiar mi meta</a>
+      <h2 class={h2} data-plan-meta></h2>
+      <p class="ph-no-capture mt-3 break-words rounded-[14px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3.5 py-3 text-base leading-6 text-v2-texto" hidden data-plan-texto></p>
+      <p class={`pt-4 ${chico}`} role="status" data-plan-paso></p>
+      <div class="flex gap-1.5 pb-4 pt-2" role="progressbar" aria-label="Avance del plan" aria-valuemin="1" data-plan-barra></div>
+      <div data-plan-ficha></div>
+      <div class="grid grid-cols-2 gap-2 pt-4">
+        <span><button type="button" class={secundario} data-mover="-1">Paso anterior</button></span>
+        <span>
+          <button type="button" class={secundario} data-mover="1">Siguiente paso</button>
+          <a href="#todo" class={secundario} data-plan-todo>Ver todo</a>
+        </span>
+      </div>
+      <p class={`pt-4 ${chico}`} data-plan-sigue></p>
+      <div class="flex flex-col pt-2" hidden data-plan-empresa>
+        <p class={chico}>Si prefieres que Pablo trabaje en vivo con tu equipo, ese precio se conversa aparte.</p>
+        <a href="/whatsapp?text=Hola%20Pablo,%20quiero%20acompa%C3%B1amiento%20en%20vivo%20para%20mi%20equipo" class={volver} data-ficha-suelta="en-vivo">Hablar con Pablo ›</a>
+      </div>
+    </div>
+
+    <!-- Todo lo que hay -->
+    <div class="flex flex-col pt-1" data-vista="todo" hidden>
+      <a href="#puerta" class={volver}>‹ Inicio</a>
+      <h2 class={h1}>Todo lo que hay</h2>
+      {claves.map((m) => (
+        <div class="flex flex-col gap-3 pt-6">
+          <h3 class={h2}>{METAS[m].nombre}</h3>
+          <ul class="flex flex-col gap-2">
+            {enLista.filter((f) => f.meta === m).map((f) => (
+              <li>
+                <a href={`#ficha-${f.clave}`} class={fila}>
+                  <span class="flex min-w-0 flex-col">
+                    <span class="text-base font-bold leading-6 text-v2-texto">{f.titulo}</span>
+                    <span class={chico}>{!f.plata ? "Gratis" : `${f.plata}${f.puntos ? ` o ${textoPuntos(f.puntos)}` : ""}`}</span>
+                  </span>
+                  <span class="ml-auto flex-none text-v2-suave" aria-hidden="true">›</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+
+    <!-- Una ficha sola -->
+    <div class="flex flex-col pt-1" data-vista="ficha" hidden>
+      <a href="#todo" class={volver}>‹ Todo lo que hay</a>
+      <div data-una-ficha></div>
+    </div>
+
+    <!-- Puntos -->
+    <div class="flex flex-col pt-1" data-vista="puntos" hidden>
+      <a href="#puerta" class={volver} data-puntos-volver>‹ Volver</a>
+      <h2 class={h1}>Tus puntos</h2>
+      <p class="pt-3 text-base leading-6 text-v2-cuerpo">{conCuenta ? `Tienes ${miles(saldo)} ${saldo === 1 ? "punto" : "puntos"}. ` : "Con puntos pagas algunos productos. "}{PUNTOS_POR_USD} puntos valen 1 USD.</p>
+      <div class="flex flex-col gap-2 pt-4">
+        {enlace ? (
+          <button type="button" class={principal} data-copiar-enlace data-enlace={enlace}>Copiar mi enlace</button>
+        ) : conCuenta ? (
+          <a href="/v2/mi-cuenta" class={principal}>Ver mi enlace en Mi cuenta</a>
+        ) : (
+          <a href={`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent("/?vista=puntos")}`} class={principal}>Entrar para tener mi enlace</a>
+        )}
+        <p class="ph-no-capture break-all text-sm font-semibold leading-5 text-v2-texto" role="status" hidden data-copiado></p>
+      </div>
+      <h3 class={`${h2} pt-6`}>Cómo se ganan</h3>
+      <ul class="pt-2">
+        {gana.map(([que, cuanto]) => (
+          <li class="flex justify-between gap-3 border-b-[0.8px] border-v2-borde py-2.5 text-sm leading-5 text-v2-texto"><span>{que}</span><b class="whitespace-nowrap">{miles(cuanto)}</b></li>
+        ))}
+      </ul>
+      <h3 class={`${h2} pt-6`}>En qué los gastas</h3>
+      <ul class="pt-2">
+        {canjeables.map((f) => (
+          <li class="border-b-[0.8px] border-v2-borde">
+            <a href={`#ficha-${f.clave}`} class="flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm leading-5 text-v2-texto"><span>{f.titulo}</span><b class="whitespace-nowrap">{miles(f.puntos!)}</b></a>
+          </li>
+        ))}
+      </ul>
+      <p class={`pt-4 ${chico}`}>Cada canje pide un mínimo de personas invitadas. Los puntos no vencen y no se compran.</p>
+    </div>
+  </div>
+
+  {fichas.map((f) => (
+    <template data-molde-ficha={f.clave}><FichaMarco ficha={f} /></template>
+  ))}
+</section>
+
+<script>
+  import { ANCLAS_ANTERIORES, armarPlan, esMeta, METAS, type Meta, type Plan } from "../../lib/marco.ts";
+
+  const puerta = document.querySelector<HTMLElement>("[data-puerta]");
+  if (puerta) {
+    const GUARDADO = "lucirme-puerta";
+    const caminos: { slug: string; titulo: string; href: string }[] = JSON.parse(puerta.dataset.caminos!);
+    const completos: string[] = JSON.parse(puerta.dataset.completos!);
+    const uno = <T extends HTMLElement = HTMLElement>(s: string) => puerta.querySelector<T>(s)!;
+    const vistas = [...puerta.querySelectorAll<HTMLElement>("[data-vista]")];
+    const campo = uno<HTMLInputElement>("[data-meta-campo]");
+    const aviso = uno("[data-sin-meta]");
+    const medir = (evento: string, datos: Record<string, unknown> = {}) =>
+      (window as any).posthog?.capture(evento, { pagina: "inicio", con_cuenta: puerta.dataset.conCuenta === "1", ...datos });
+
+    // El plan se queda en esta pestaña, para que atrás y recargar no lo pierdan.
+    type Estado = Plan & { texto: string; paso: number };
+    let estado: Estado | undefined;
+    try {
+      const g = JSON.parse(sessionStorage.getItem(GUARDADO) || "null");
+      if (g && esMeta(g.meta) && Array.isArray(g.ruta) && g.ruta.length) estado = g;
+    } catch {}
+    const guardar = () => { try { sessionStorage.setItem(GUARDADO, JSON.stringify(estado)); } catch {} };
+
+    const empezar = (texto: string, elegida: Meta | undefined, como: "escrita" | "elegida" | "enlace") => {
+      const plan = armarPlan(texto, elegida, caminos, completos);
+      if (!plan) {
+        aviso.hidden = false;
+        medir("meta_no_reconocida");
+        return false;
+      }
+      aviso.hidden = true;
+      estado = { ...plan, texto, paso: 0 };
+      guardar();
+      medir("meta_elegida", { meta: plan.meta, como });
+      return true;
+    };
+
+    /** Copia la ficha de su molde. La del camino toma el nombre y el primer paso del que se eligió. */
+    const ficha = (clave: string, camino = "") => {
+      const especifica = clave === "completo" && camino ? `completo-${camino}` : clave;
+      const molde = puerta.querySelector<HTMLTemplateElement>(`template[data-molde-ficha="${especifica}"]`);
+      if (!molde) return undefined;
+      const nodo = molde.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const c = clave === "camino" && camino ? caminos.find((x) => x.slug === camino) : undefined;
+      if (c) {
+        nodo.querySelector("[data-ficha-nombre]")!.textContent = `Camino ${c.titulo}`;
+        nodo.querySelector<HTMLAnchorElement>("[data-ficha-boton]")!.href = c.href;
+      }
+      return nodo;
+    };
+
+    let ultimoVisto = "";
+    const pintarPlan = () => {
+      if (!estado) return;
+      const { meta, ruta, camino, paso, texto } = estado;
+      const clave = ruta[paso];
+      uno("[data-plan-meta]").textContent = METAS[meta].nombre;
+      const t = uno("[data-plan-texto]");
+      t.hidden = !texto;
+      t.textContent = texto ? `Tu meta. ${texto}` : "";
+      uno("[data-plan-paso]").textContent = `Paso ${paso + 1} de ${ruta.length}`;
+      const barra = uno("[data-plan-barra]");
+      barra.setAttribute("aria-valuemax", String(ruta.length));
+      barra.setAttribute("aria-valuenow", String(paso + 1));
+      barra.replaceChildren(...ruta.map((_, i) => {
+        const tramo = document.createElement("span");
+        tramo.className = `h-2.5 flex-1 rounded-full ${i <= paso ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"}`;
+        return tramo;
+      }));
+      const nodo = ficha(clave, camino);
+      if (nodo) uno("[data-plan-ficha]").replaceChildren(nodo);
+      uno('[data-mover="-1"]').hidden = paso === 0;
+      uno('[data-mover="1"]').hidden = paso === ruta.length - 1;
+      uno("[data-plan-todo]").hidden = paso !== ruta.length - 1;
+      const sigue = ruta[paso + 1] ? ficha(ruta[paso + 1], camino)?.querySelector("[data-ficha-nombre]")?.textContent : "";
+      uno("[data-plan-sigue]").textContent = sigue ? `Después viene ${sigue}.` : "";
+      uno("[data-plan-empresa]").hidden = meta !== "empresa";
+      const visto = `${meta}:${paso}:${clave}`;
+      if (visto !== ultimoVisto) medir("paso_visto", { meta, paso: paso + 1, total: ruta.length, ficha: clave });
+      ultimoVisto = visto;
+    };
+
+    const mostrar = (vista: string) => {
+      vistas.forEach((v) => (v.hidden = v.dataset.vista !== vista));
+      document.querySelectorAll<HTMLElement>("[data-bajo-puerta]").forEach((x) => (x.hidden = vista !== "inicio"));
+    };
+
+    let actual = "";
+    const ir = (enfocar: boolean) => {
+      let ancla = decodeURIComponent(location.hash.slice(1));
+      if (ANCLAS_ANTERIORES[ancla]) {
+        ancla = ANCLAS_ANTERIORES[ancla];
+        history.replaceState(null, "", `#${ancla}`);
+      }
+      let vista = "inicio";
+      const meta = ancla.startsWith("meta-") ? ancla.slice(5) : "";
+      if (esMeta(meta)) {
+        // La meta tocada o enlazada. Lo escrito solo afina los pasos si es de esa misma meta.
+        empezar(campo.value.trim(), meta, actual ? "elegida" : "enlace");
+        history.replaceState(null, "", "#plan");
+        ancla = "plan";
+      }
+      if (ancla === "plan" && estado) {
+        vista = "plan";
+        pintarPlan();
+      } else if (ancla === "todo" || ancla === "puntos") {
+        vista = ancla;
+        if (ancla === "puntos") {
+          medir("puntos_abiertos");
+          uno<HTMLAnchorElement>("[data-puntos-volver]").href = actual === "plan" ? "#plan" : "#puerta";
+        }
+      } else if (ancla.startsWith("ficha-")) {
+        const nodo = ficha(ancla.slice(6));
+        if (nodo) {
+          uno("[data-una-ficha]").replaceChildren(nodo);
+          vista = "ficha";
+          medir("ficha_vista", { ficha: ancla.slice(6) });
+        }
+      }
+      const cambia = actual !== "" && actual !== vista;
+      actual = vista;
+      mostrar(vista);
+      // Las demás anclas del inicio, como Cómo funciona, las resuelve el navegador.
+      if (enfocar && (cambia || vista !== "inicio") && (vista !== "inicio" || ancla === "puerta" || !ancla)) {
+        window.scrollTo(0, 0);
+        const titulo = puerta.querySelector<HTMLElement>(`[data-vista="${vista}"] h1, [data-vista="${vista}"] h2, [data-vista="${vista}"] h3`);
+        titulo?.setAttribute("tabindex", "-1");
+        titulo?.focus({ preventScroll: true });
+      } else if (cambia && vista === "inicio" && ancla) {
+        document.getElementById(ancla)?.scrollIntoView();
+      }
+    };
+
+    uno("[data-meta-form]").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const texto = campo.value.trim();
+      if (!texto) return campo.focus();
+      if (!empezar(texto, undefined, "escrita")) return;
+      if (location.hash === "#plan") ir(true);
+      else location.hash = "plan";
+    });
+
+    puerta.addEventListener("click", (e) => {
+      const t = e.target as HTMLElement;
+      const mover = t.closest<HTMLElement>("button[data-mover]");
+      if (mover && estado) {
+        estado.paso = Math.max(0, Math.min(estado.ruta.length - 1, estado.paso + Number(mover.dataset.mover)));
+        guardar();
+        pintarPlan();
+        window.scrollTo(0, 0);
+        return;
+      }
+      const boton = t.closest("[data-ficha-boton]");
+      if (boton) {
+        const clave = boton.closest<HTMLElement>("[data-ficha-clave]")!.dataset.fichaClave;
+        medir("ficha_clic", { ficha: clave, meta: actual === "plan" ? estado?.meta : undefined });
+      }
+      const suelta = t.closest<HTMLElement>("[data-ficha-suelta]");
+      if (suelta) medir("ficha_clic", { ficha: suelta.dataset.fichaSuelta, meta: estado?.meta });
+      if (t.closest("[data-clase-gratis]")) medir("cta_click", { boton: "sesion-gratis-desde-la-puerta" });
+      const copiar = t.closest<HTMLElement>("[data-copiar-enlace]");
+      if (copiar) {
+        const url = copiar.dataset.enlace!;
+        const donde = uno("[data-copiado]");
+        const decir = (texto: string) => { donde.textContent = texto; donde.hidden = false; };
+        medir("enlace_copiado");
+        if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => decir("Enlace copiado. Ganas puntos cuando alguien crea su cuenta con él y hace su primer paso."), () => decir(url));
+        else decir(url);
+      }
+    });
+
+    window.addEventListener("hashchange", () => ir(true));
+    // Al volver de Entrar.
+    if (new URLSearchParams(location.search).get("vista") === "puntos" && !location.hash) history.replaceState(null, "", "#puntos");
+    ir(Boolean(location.hash));
+    if (actual === "inicio") medir("puerta_vista");
+  }
+</script>
