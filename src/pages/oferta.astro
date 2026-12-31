@@ -1,0 +1,269 @@
+---
+// Las tres puertas (31 dic 2026, prototipo aprobado para vista previa). Una sola página con todo lo que se ofrece,
+// ordenado por lo que la persona quiere resolver, y cada producto termina sugiriendo el siguiente.
+// Los precios se leen de donde ya se cobran. Sin indexar y fuera del menú y del sitemap.
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import { primeraSesionPremium } from "../data/sesion-premium.ts";
+import { leerSesion } from "../lib/cuenta-v2.ts";
+import { formato, PRECIO_PLAN } from "../lib/pagos-teams.ts";
+import { PRECIO_PREMIUM } from "../lib/premium.ts";
+import { INCLUYE_PLUS, precioPlus, PRECIO_PLUS, valorPlus } from "../lib/premium-plus.ts";
+import { GRATIS_ARRIENDO, PRECIOS_SERVICIO } from "../lib/autoservicio/cobro.ts";
+import { HASTA_TEXTO, precio as precioMetas } from "../lib/metas/catalogo.ts";
+
+export const prerender = false;
+
+const sesion = await leerSesion(Astro);
+const cop = (centavos: number) => formato(centavos / 100, "COP");
+const alPeso = cop(PRECIOS_SERVICIO.alpeso.mes!);
+const arriendo = cop(PRECIOS_SERVICIO.arriendo.uno!);
+const comparativo = cop(PRECIOS_SERVICIO.comparativo.uno!);
+const propuesta = cop(PRECIOS_SERVICIO.propuesta.uno!);
+const propuestaMes = cop(PRECIOS_SERVICIO.propuesta.mes!);
+const primera = primeraSesionPremium();
+
+const puertas = [
+  { id: "aprender", nombre: "Aprender IA", linea: "Úsala en el trabajo que ya haces." },
+  { id: "ordenar", nombre: "Ordenar lo tuyo", linea: "Tu plata, tu arriendo y tus metas." },
+  { id: "negocio", nombre: "Tu negocio o equipo", linea: "Que tu gente use la IA en su trabajo." },
+] as const;
+
+const marco = "group scroll-mt-4 overflow-hidden rounded-[20px] border-[1.5px] border-v2-borde bg-v2-tarjeta open:border-v2-accion";
+const cabeza = "flex min-h-[84px] cursor-pointer list-none items-center gap-3.5 px-4 py-4 [&::-webkit-details-marker]:hidden";
+const icono = "flex h-[46px] w-[46px] flex-none items-center justify-center rounded-[14px] bg-v2-marca-tinte text-v2-accion";
+const cuerpo = "flex flex-col gap-3 border-t-[0.8px] border-v2-borde bg-v2-lienzo p-3";
+const tarjeta = "flex scroll-mt-4 flex-col gap-3 rounded-2xl border-[1.5px] border-v2-borde bg-v2-tarjeta p-[18px] target:border-v2-accion";
+const destacada = "flex scroll-mt-4 flex-col gap-3 rounded-2xl border-2 border-v2-pago-texto bg-v2-pago-fondo p-[18px]";
+const antetitulo = "text-xs font-bold uppercase tracking-[0.6px] text-v2-accion";
+const titulo = "text-[19px] font-extrabold text-v2-texto";
+const cifra = "text-2xl font-extrabold leading-tight text-v2-texto";
+const apoyo = "text-[15px] leading-[22px] text-v2-cuerpo";
+const lista = "flex list-disc flex-col gap-1 pl-[18px] text-[15px] leading-[23px] text-v2-texto";
+const boton = "inline-flex min-h-12 items-center justify-center rounded-xl px-4 text-center text-base font-bold";
+const gratis = `${boton} bg-v2-accion text-v2-accion-texto hover:bg-v2-accion-hover`;
+const pago = `${boton} bg-v2-pago-boton text-v2-pago-boton-texto`;
+const suave = `${boton} border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto hover:bg-v2-chip`;
+const sigue = "flex min-h-12 items-center justify-between gap-2.5 border-t-[0.8px] border-v2-borde pt-2.5 text-sm font-semibold leading-5 text-v2-accion";
+---
+
+<LayoutV2
+  sesion={sesion}
+  title="¿Qué quieres resolver? | LuciRMe AI"
+  description="Aprende IA, ordena lo tuyo o lleva la IA a tu equipo. En las tres empiezas gratis."
+  noindex
+  sinAvance
+  sinChat
+>
+  <div class="bg-v2-lienzo px-4 pb-16 pt-7 sm:px-6">
+    <main class="mx-auto flex w-full max-w-[560px] flex-col gap-3.5">
+      <div class="flex flex-col gap-2 pb-2">
+        <h1 class="text-[34px] font-extrabold leading-[1.18] tracking-[-0.9px] text-v2-texto">¿Qué quieres resolver?</h1>
+        <p class="text-base leading-6 text-v2-cuerpo">Elige tu puerta. En las tres empiezas gratis.</p>
+      </div>
+
+      {puertas.map((p) => (
+        <details id={p.id} name="puerta" class={marco} data-puerta={p.id}>
+          <summary class={cabeza}>
+            <span class={icono} aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                {p.id === "aprender" && <><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c3 2.5 9 2.5 12 0v-5" /></>}
+                {p.id === "ordenar" && <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2" /></>}
+                {p.id === "negocio" && <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6" /><circle cx="17" cy="9" r="2.5" /><path d="M17.5 14c2.5.3 4 2.3 4 5" /></>}
+              </svg>
+            </span>
+            <span class="flex flex-1 flex-col gap-0.5">
+              <span class={titulo}>{p.nombre}</span>
+              <span class={apoyo}>{p.linea}</span>
+            </span>
+            <span class="w-[18px] flex-none text-center text-[22px] font-bold text-v2-suave" aria-hidden="true">
+              <span class="group-open:hidden">+</span><span class="hidden group-open:inline">−</span>
+            </span>
+          </summary>
+
+          {p.id === "aprender" && (
+            <div class={cuerpo}>
+              <div id="gratis" class={tarjeta}>
+                <span class={antetitulo}>Empieza aquí</span>
+                <h2 class={cifra}>Gratis</h2>
+                <ul class={lista}>
+                  <li>Los pasos gratis de todos los caminos.</li>
+                  <li>Las sesiones gratis en vivo.</li>
+                </ul>
+                <a href="/empezar" class={gratis} data-oferta="gratis">Empieza gratis</a>
+              </div>
+              <div id="premium" class={destacada}>
+                <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-pago-texto">Premium</span>
+                <div>
+                  <h2 class={cifra}>{formato(PRECIO_PREMIUM.COP, "COP")} al mes</h2>
+                  <p class={apoyo}>{formato(PRECIO_PREMIUM.USD, "USD")} al mes desde fuera de Colombia</p>
+                </div>
+                <ul class={lista}>
+                  <li>Todo el contenido de pago y los laboratorios.</li>
+                  <li>Sesión en vivo con Pablo los miércoles a las 7 p. m. hora de Colombia. {primera}</li>
+                  <li>Las grabaciones de todas las sesiones.</li>
+                  <li>Los caminos y cursos que vengan.</li>
+                </ul>
+                <a href="/premium?desde=oferta#plan-premium" class={pago} data-oferta="premium">Quiero Premium</a>
+                <a href="#plus" class={sigue} data-sigue="plus"><span>¿También quieres ordenar lo tuyo? Sigue con Premium Plus</span><span aria-hidden="true">›</span></a>
+              </div>
+            </div>
+          )}
+
+          {p.id === "ordenar" && (
+            <div class={cuerpo}>
+              <div id="plus" class={destacada}>
+                <span class="text-xs font-bold uppercase tracking-[0.6px] text-v2-pago-texto">Todo en un plan</span>
+                <h2 class={titulo}>Premium Plus</h2>
+                <div>
+                  <p class={cifra}>{precioPlus(PRECIO_PLUS.COP)} al mes</p>
+                  <p class={apoyo}>12 meses por {precioPlus(valorPlus(12))}</p>
+                </div>
+                <ul class={lista}>
+                  {INCLUYE_PLUS.map((i) => <li>{i}</li>)}
+                </ul>
+                <a href="/premium?desde=oferta#plus" class={pago} data-oferta="premium-plus">Quiero Premium Plus</a>
+                <a href="#diagnostico" class={sigue} data-sigue="diagnostico"><span>¿Tienes un negocio o un equipo? Sigue con el diagnóstico gratis</span><span aria-hidden="true">›</span></a>
+              </div>
+
+              <h2 class="px-1 pt-2 text-[17px] font-extrabold text-v2-texto">O usa solo la que necesitas</h2>
+
+              <div id="al-peso" class={tarjeta}>
+                <h3 class={titulo}>Al Peso</h3>
+                <p class={apoyo}>Mira en qué se va tu plata sin llenar hojas de cálculo.</p>
+                <ul class={lista}>
+                  <li>Gratis, anota tus gastos y mira tu tablero.</li>
+                  <li>Traer las alertas de Bancolombia cuesta {alPeso} al mes.</li>
+                </ul>
+                <a href="/al-peso" class={gratis} data-oferta="al-peso">Abrir mi tablero</a>
+                <a href="#metas" class={sigue} data-sigue="metas"><span>¿Te quedó plata libre? Ponle una meta en Metas</span><span aria-hidden="true">›</span></a>
+              </div>
+
+              <div id="arriendo" class={tarjeta}>
+                <h3 class={titulo}>Arriendo al Día</h3>
+                <p class={apoyo}>Sube tu contrato de vivienda y conoce las fechas que no se te pueden pasar.</p>
+                <ul class={lista}>
+                  <li>Tus primeros {GRATIS_ARRIENDO} contratos son gratis.</li>
+                  <li>Desde el cuarto, {arriendo} por contrato.</li>
+                </ul>
+                <a href="/arriendo-al-dia" class={gratis} data-oferta="arriendo">Subir mi contrato</a>
+                <a href="#al-peso" class={sigue} data-sigue="al-peso"><span>Anota el arriendo entre tus pagos del mes en Al Peso</span><span aria-hidden="true">›</span></a>
+              </div>
+
+              <div id="metas" class={tarjeta}>
+                <h3 class={titulo}>Metas</h3>
+                <p class={apoyo}>Anota tus metas del 2027 y mira cuánto llevas.</p>
+                <ul class={lista}>
+                  <li>Gratis, arma tu plan sin cuenta y haz los rituales de fin de año.</li>
+                  <li>Para guardarlo, desde {precioMetas("personal")} en un solo pago, con acceso hasta {HASTA_TEXTO}.</li>
+                </ul>
+                <a href="/metas" class={gratis} data-oferta="metas">Armar mi plan</a>
+                <a href="#gratis" class={sigue} data-sigue="gratis"><span>¿Una de tus metas es aprender IA? Empieza gratis</span><span aria-hidden="true">›</span></a>
+              </div>
+            </div>
+          )}
+
+          {p.id === "negocio" && (
+            <div class={cuerpo}>
+              <div id="diagnostico" class="flex scroll-mt-4 flex-col gap-3 rounded-2xl border-2 border-v2-accion bg-v2-tarjeta p-[18px]">
+                <span class={antetitulo}>Empieza aquí</span>
+                <h2 class={cifra}>Diagnóstico gratis</h2>
+                <p class={apoyo}>Mira cómo usa IA tu equipo y qué hacer con eso. Toma unos 3 minutos.</p>
+                <ul class={lista}>
+                  <li>Hasta 30 respuestas, sin que tu equipo cree cuenta.</li>
+                  <li>Un resultado para cada persona.</li>
+                  <li>El nivel del equipo y la primera acción.</li>
+                </ul>
+                <a href="/diagnostico-ia" class={gratis} data-oferta="diagnostico">Crear diagnóstico gratis</a>
+                <a href="#plataforma" class={sigue} data-sigue="plataforma"><span>Con tu resultado, sigue con un plan para tu equipo</span><span aria-hidden="true">›</span></a>
+              </div>
+
+              <div id="plataforma" class={tarjeta}>
+                <h3 class={titulo}>Plataforma para tu equipo</h3>
+                <p class={apoyo}>Un plan por área con las cuentas de IA que ya tienen. Hasta 10 personas.</p>
+                <div>
+                  <p class="text-[17px] font-extrabold text-v2-texto">Autónomo, {formato(PRECIO_PLAN.autonomo.COP, "COP")} al mes</p>
+                  <p class={apoyo}>{formato(PRECIO_PLAN.autonomo.USD, "USD")} al mes desde fuera de Colombia. Tu equipo avanza solo.</p>
+                </div>
+                <div>
+                  <p class="text-[17px] font-extrabold text-v2-texto">Asíncrono, {formato(PRECIO_PLAN.asincrono.COP, "COP")} al mes</p>
+                  <p class={apoyo}>{formato(PRECIO_PLAN.asincrono.USD, "USD")} al mes desde fuera de Colombia. Con revisiones de Pablo, mínimo 3 meses.</p>
+                </div>
+                <a href="/empresas#planes" class={gratis} data-oferta="planes-equipo">Ver planes</a>
+                <a href="#en-vivo" class={sigue} data-sigue="en-vivo"><span>¿Quieren hacerlo acompañados? Sigue con las sesiones en vivo</span><span aria-hidden="true">›</span></a>
+              </div>
+
+              <div id="en-vivo" class={tarjeta}>
+                <h3 class={titulo}>Acompañamiento en vivo</h3>
+                <p class={apoyo}>Pablo trabaja con tu equipo en sesiones, con la plataforma incluida. Lo definimos conversando.</p>
+                <a href="/whatsapp?text=Hola%20Pablo,%20quiero%20acompa%C3%B1amiento%20en%20vivo%20para%20mi%20equipo" class={suave} data-oferta="en-vivo">Conversemos</a>
+                <a href="#comparador" class={sigue} data-sigue="comparador"><span>¿Comparas proveedores? Mira las herramientas sueltas</span><span aria-hidden="true">›</span></a>
+              </div>
+
+              <h2 class="px-1 pt-2 text-[17px] font-extrabold text-v2-texto">¿Solo necesitas resolver una tarea?</h2>
+
+              <div id="comparador" class={tarjeta}>
+                <h3 class={titulo}>Comparador de cotizaciones</h3>
+                <p class={apoyo}>Sube de 2 a 4 cotizaciones de proveedores y compáralas. Ves una parte gratis.</p>
+                <p class="text-[17px] font-extrabold text-v2-texto">{comparativo} por comparativo</p>
+                <a href="/comparador-proveedores" class={gratis} data-oferta="comparador">Comparar cotizaciones</a>
+                <a href="#propuesta" class={sigue} data-sigue="propuesta"><span>¿También envías propuestas? Sigue con Propuesta Express</span><span aria-hidden="true">›</span></a>
+              </div>
+
+              <div id="propuesta" class={tarjeta}>
+                <h3 class={titulo}>Propuesta Express</h3>
+                <p class={apoyo}>Arma una propuesta comercial desde tus notas o un audio. Ves una parte gratis.</p>
+                <div>
+                  <p class="text-[17px] font-extrabold text-v2-texto">{propuesta} por propuesta</p>
+                  <p class={apoyo}>{propuestaMes} el plan del mes, hasta 30 propuestas</p>
+                </div>
+                <a href="/propuesta-express" class={gratis} data-oferta="propuesta">Armar mi propuesta</a>
+                <a href="#diagnostico" class={sigue} data-sigue="diagnostico"><span>¿Qué más puede hacer tu equipo con IA? Haz el diagnóstico</span><span aria-hidden="true">›</span></a>
+              </div>
+            </div>
+          )}
+        </details>
+      ))}
+
+      <div class="flex flex-col gap-2.5 pt-3.5">
+        <p class="text-[17px] font-extrabold text-v2-texto">¿No sabes cuál es la tuya?</p>
+        <a href="/empezar" class={suave} data-oferta="no-se">Responde unas preguntas y te muestro por dónde empezar</a>
+      </div>
+    </main>
+  </div>
+
+  <script is:inline>
+    // Abre la puerta que contiene lo que se pide (al tocar "sigue con" o al llegar con #) y mide qué se toca.
+    (function () {
+      var medir = function (nombre, datos) { if (window.posthog) window.posthog.capture(nombre, Object.assign({ pagina: "oferta" }, datos)); };
+      function ir(id) {
+        var el = id && document.getElementById(id);
+        if (!el) return;
+        var puerta = el.closest("details[data-puerta]");
+        if (puerta) puerta.open = true;
+        requestAnimationFrame(function () { el.scrollIntoView({ block: "start" }); });
+      }
+      document.addEventListener("click", function (e) {
+        var t = e.target && e.target.closest ? e.target : null;
+        if (!t) return;
+        var sigue = t.closest("[data-sigue]");
+        if (sigue) {
+          e.preventDefault();
+          var id = sigue.getAttribute("data-sigue");
+          medir("sigue_clic", { destino: id });
+          history.replaceState(null, "", "#" + id);
+          document.querySelectorAll("[data-resaltado]").forEach(function (x) { x.style.borderColor = ""; x.removeAttribute("data-resaltado"); });
+          var el = document.getElementById(id);
+          if (el) { el.setAttribute("data-resaltado", ""); el.style.borderColor = "var(--color-v2-accion)"; }
+          ir(id);
+          return;
+        }
+        var oferta = t.closest("[data-oferta]");
+        if (oferta) medir("oferta_clic", { destino: oferta.getAttribute("data-oferta") });
+        var cabeza = t.closest("summary");
+        var puerta = cabeza && cabeza.parentElement;
+        if (puerta && puerta.matches("details[data-puerta]") && !puerta.open) medir("puerta_abierta", { puerta: puerta.getAttribute("data-puerta") });
+      });
+      ir(location.hash.slice(1));
+    })();
+  </script>
+</LayoutV2>
