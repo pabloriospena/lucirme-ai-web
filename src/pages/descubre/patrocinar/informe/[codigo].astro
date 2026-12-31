@@ -4,7 +4,7 @@
 import LayoutV2 from "../../../../layouts/LayoutV2.astro";
 import { enVistaPrevia } from "../../../../data/en-venta.ts";
 import { caminoNuevoPorSlug } from "../../../../data/caminos-nuevos.ts";
-import { PATROCINIO_CAMINO, textoSemana } from "../../../../data/patrocinio-camino.ts";
+import { diaLargo, PATROCINIO_CAMINO, textoSemana } from "../../../../data/patrocinio-camino.ts";
 import { hayBaseDeDatos, sql } from "../../../../lib/db.ts";
 import { leerInforme } from "../../../../lib/patrocinio-camino.ts";
 
@@ -37,7 +37,7 @@ const cifras = [
     <header class="flex flex-col gap-2">
       {muestra && <span class="w-fit rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto">Ejemplo con cifras inventadas</span>}
       <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto">Informe de tu semana</h1>
-      <p class="text-lg leading-7 text-v2-cuerpo">{camino?.titulo}. {textoSemana(p.semana)}. {p.marca}.</p>
+      <p class="text-lg leading-7 text-v2-cuerpo">{camino?.titulo}. {"propia" in p && p.propia ? `Desde el ${diaLargo(p.semana)}` : textoSemana(p.semana)}. {p.marca}.</p>
     </header>
     <div class="grid grid-cols-2 gap-3">
       {cifras.map((c) => (

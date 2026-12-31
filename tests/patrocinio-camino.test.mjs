@@ -179,3 +179,22 @@ test("en vista previa no se abre un checkout con la llave de producción", () =>
     process.env = antes;
   }
 });
+
+test("una propia sigue hasta que una marca paga ese camino, y no le quita semanas a la venta", async () => {
+  const { db } = await base();
+  const propia = (camino) => campos({ camino, semana: "2026-12-28", marca: "Propuesta Express", frase: "Arma propuestas.", enlace: "https://lucirme.com/propuesta-express" });
+  for (const c of ["tus-cifras", "reuniones"]) assert.equal(await C.crearPropia(db, propia(c), ["tus-cifras", "reuniones"]), "");
+  const marca = async (camino, dia) => (await C.patrocinioVigente(db, camino, dia))?.marca ?? "";
+  assert.equal(await marca("tus-cifras", "2026-12-27"), "");
+  assert.equal(await marca("tus-cifras", "2027-03-15"), "Propuesta Express", "no tiene fecha de cierre");
+  assert.equal((await C.semanasOcupadas(db)).has("tus-cifras 2027-01-04"), false);
+  const a = await C.guardarSolicitudCamino(db, leer({ semana: "2027-01-11" }).datos);
+  assert.equal(await aplicar(db, pago(a)), "pagado");
+  assert.equal(await marca("tus-cifras", "2027-01-10"), "Propuesta Express", "hasta el día antes de la marca");
+  assert.equal(await marca("tus-cifras", "2027-01-11"), "Café Ruiz");
+  assert.equal(await marca("tus-cifras", "2027-01-18"), "", "la propia ya no vuelve");
+  assert.equal(await marca("tus-cifras", "2027-03-15"), "");
+  assert.equal(await marca("reuniones", "2027-03-15"), "Propuesta Express", "los otros caminos siguen");
+  assert.equal(await C.bajarCamino(db, a), true);
+  assert.equal(await marca("tus-cifras", "2027-01-12"), "Propuesta Express", "si la marca se baja, vuelve la propia");
+});
