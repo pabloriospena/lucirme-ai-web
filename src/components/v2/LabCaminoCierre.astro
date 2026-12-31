@@ -1,14 +1,14 @@
 ---
 // Tarjeta al final de un camino que lleva a su laboratorio de Premium. No cuenta como paso.
 import { labCaminoVisible, urlDelLab } from "../../data/labs-camino.ts";
-// gratis: el camino está patrocinado esta semana. consulta conserva la vista de muestra.
-interface Props { camino: string; gratis?: boolean; consulta?: string }
-const { camino, gratis = false, consulta = "" } = Astro.props;
+// gratis: el camino está patrocinado. porAhora: por una propia, sin fecha de cierre. consulta conserva la vista de muestra.
+interface Props { camino: string; gratis?: boolean; porAhora?: boolean; consulta?: string }
+const { camino, gratis = false, porAhora = false, consulta = "" } = Astro.props;
 ---
 {labCaminoVisible(camino) && (
   <section class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-fondo p-5" aria-labelledby="t-lab-camino" data-recorrido="laboratorio">
     {gratis ? (
-      <span class="w-fit rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Gratis esta semana</span>
+      <span class="w-fit rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">{porAhora ? "Gratis por ahora" : "Gratis esta semana"}</span>
     ) : (
       <span class="w-fit rounded-full border-[0.8px] border-v2-pago-borde bg-v2-pago-fondo px-3 py-1 text-xs font-bold text-v2-pago-texto">Solo en Premium</span>
     )}

@@ -1,6 +1,6 @@
 // Caminos patrocinados (db/039 y db/040). La marca llena el formulario y paga; Wompi confirma y la semana queda suya sin
-// revisión previa. Quien administra puede bajarlo y devolver el pago. Las microSaaS propias no se cobran. Mientras dure
-// su semana, el camino se abre gratis. Cobro solo con Wompi: Polar no permite vender patrocinios. Recibe la conexión
+// revisión previa. Quien administra puede bajarlo y devolver el pago. Las microSaaS propias no se cobran y, desde su lunes,
+// siguen hasta que una marca pague ese mismo camino. Mientras haya patrocinio, el camino se abre gratis. Cobro solo con Wompi: Polar no permite vender patrocinios. Recibe la conexión
 // para poder probarse con una base local.
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "./cuenta-datos.ts";
@@ -43,9 +43,12 @@ const todos = async (db: Db): Promise<Patrocinio[]> => {
 
 /** Aceptado, sin anular y pagado o propio. */
 const confirmado = (p: Patrocinio) => p.estado === "aceptada" && !p.anulado && (p.propia || p.pagado);
-export const vigente = (p: Patrocinio, hoy: string) => confirmado(p) && hoy >= p.semana && hoy <= finDeSemana(p.semana);
+export const vigente = (p: Patrocinio, hoy: string) => confirmado(p) && hoy >= p.semana && (p.propia || hoy <= finDeSemana(p.semana));
+/** Una propia se retira desde el lunes de la primera marca que paga ese camino, y ya no vuelve. */
+export const reemplazada = (p: Patrocinio, lista: Patrocinio[], hoy: string) => p.propia &&
+  lista.some((q) => q.camino === p.camino && !q.propia && confirmado(q) && q.semana >= p.semana && q.semana <= hoy);
 
-/** Los de esta semana y los que terminaron en los últimos 7 días. */
+/** Las propias en pie, y de las marcas las de esta semana y las que terminaron en los últimos 7 días. */
 export const recientes = async (db: Db, hoy = hoyColombia()): Promise<Patrocinio[]> => {
   if (!(await hayPatrociniosCamino(db))) return [];
   const filas = await db`
@@ -53,9 +56,11 @@ export const recientes = async (db: Db, hoy = hoyColombia()): Promise<Patrocinio
       monto_cop, pagado_at, anulado_at, bajado_at, devuelto_at, pago_id, informe
     from patrocinios_camino
     where estado = 'aceptada' and anulado_at is null and (propia or pagado_at is not null)
-      and semana between ${sumarDias(hoy, -13)}::date and ${hoy}::date
+      and semana <= ${hoy}::date
     order by semana desc`;
-  return filas.map(aPatrocinio);
+  const lista = filas.map(aPatrocinio);
+  const desde = sumarDias(hoy, -13);
+  return lista.filter((p) => (p.propia ? !reemplazada(p, lista, hoy) : p.semana >= desde));
 };
 
 export const patrocinioVigente = async (db: Db, camino: string, hoy = hoyColombia()) =>
