@@ -94,7 +94,19 @@ const preguntas = [
         <div>
           <p class="invita" data-invita hidden>Ya tienes tus rituales. Ahora anota tu primera meta.</p>
           <h1>Anota tus metas del 2027 <em>y mira cuánto llevas.</em></h1>
-          {gratis && <p class="invita">¡Gratis! Sígueme en Instagram, comparte tu tarjeta y etiqueta a @lucirmeai. Primeras {REGALO.cupos} personas, hasta {REGALO.hastaTexto}.</p>}
+          {gratis && <p class="invita">¡Gratis! Sígueme en Instagram, comparte y etiqueta a @lucirmeai. Primeras {REGALO.cupos} personas, hasta {REGALO.hastaTexto}.</p>}
+          {!conCuenta && (
+            // Desde que llega se le dice por dónde empezar (31 dic 2026).
+            <div class="guia">
+              <ol class="pasos-guia" aria-label="Tus pasos">
+                {["Crea", "Guarda", ...(gratis ? ["Tu código", "Entra"] : ["Tu cuenta", "Paga"])].map((t, i) => (
+                  <li aria-current={i === 0 ? "step" : undefined}><b>{i + 1}</b><span>{t}</span></li>
+                ))}
+              </ol>
+              <p class="guia-dice">Primero crea tus metas, propósitos y rituales.</p>
+              <p class="guia-donde">Metas aquí abajo. También puedes crear <a href={`${APP}?v=nueva&tipo=proposito`} data-empezar="proposito" data-guia="proposito">un propósito</a> o <a href="#rituales" data-guia="ritual">un ritual</a>.</p>
+            </div>
+          )}
           {conCuenta ? (
             <div class="cta">
               <a class="btn main" href={`${APP}?v=inicio`}>Ir a mis metas</a>
@@ -103,7 +115,7 @@ const preguntas = [
             // Lo escrito pasa a la app por el navegador, no por la dirección, para que no quede en la medición.
             <form class="escribir ph-no-capture" action={APP} data-escribir>
               <span class="campo" id="toques">Toca una y mira tu plan</span>
-              <div class="toques" role="group" aria-labelledby="toques">
+              <div class="toques aqui" role="group" aria-labelledby="toques">
                 {toques.map(([tipo, nombre, dato]) => <button type="button" class="chip" data-toque={tipo}><b>{nombre}</b><small>{dato}</small></button>)}
               </div>
               <label class="campo otra" for="meta-escrita">O escríbela tú</label>
@@ -272,6 +284,11 @@ const preguntas = [
       } catch {}
     };
     document.querySelectorAll<HTMLAnchorElement>("[data-empezar]").forEach((a) => a.addEventListener("click", () => empezar(a.dataset.empezar!)));
+
+    // Lo que se toca en la guía de la portada.
+    document.querySelectorAll<HTMLAnchorElement>("[data-guia]").forEach((a) => a.addEventListener("click", () => {
+      try { (window as any).posthog?.capture("metas_guia_toque", { que: a.dataset.guia }, { send_instantly: true, transport: "sendBeacon" }); } catch {}
+    }));
 
     // El plan elegido desde los precios de la portada.
     document.querySelectorAll<HTMLAnchorElement>("[data-plan]").forEach((a) => a.addEventListener("click", () => {
