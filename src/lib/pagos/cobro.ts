@@ -22,6 +22,8 @@ const centavos = (slug: string) => {
   const v = Object.hasOwn(m, slug) ? m[slug] : 0;
   return Number.isInteger(v) && (v as number) > 0 ? (v as number) : 0;
 };
+/** El precio en pesos con el que se firma el cobro de ese contenido, o 0 si no está cargado. Para mostrarlo tal cual se cobra. */
+export const pesosDeCobro = (slug: string) => centavos(slug) / 100;
 const enlacePolar = (slug: string) => {
   const m = mapa("POLAR_ENLACES");
   const v = Object.hasOwn(m, slug) ? String(m[slug]) : "";

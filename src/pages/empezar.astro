@@ -22,6 +22,9 @@ import { guardarRuta, leerRuta } from "../lib/ruta-db.ts";
 
 const q = Astro.url.searchParams;
 const registro = q.get("registro") === "1";
+// Desde el marco único (31 dic 2026) quien llega a empezar va a la puerta por metas del inicio. Las preguntas quedan para
+// guardar la ruta: al crear la cuenta, al cambiarla, desde el chat y Recursos (?s=) y desde Mi cuenta (?preguntas=1).
+if (!registro && !["cambiar", "preguntas", "s"].some((k) => q.has(k))) return Astro.redirect(`/${Astro.url.search}`, 302);
 const muestra = registro && q.has("muestra") && (process.env.VERCEL_ENV === "preview" || import.meta.env.DEV);
 const vuelta = registro ? vueltaSegura(q.get("vuelta")) : "";
 const camino = registro ? caminoDeDestino(vuelta) : undefined;

@@ -71,9 +71,9 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
 
 <section id="caminos" aria-labelledby="t-inicio" class="scroll-mt-6 border-b-[0.8px] border-v2-borde bg-v2-superficie">
   <div class="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-4 pb-10 pt-10 sm:px-6 sm:pt-12">
-    <h1 id="t-inicio" class="text-center text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px] sm:tracking-[-1px]" data-chat-titulo>
+    <h2 id="t-inicio" class="text-center text-2xl font-extrabold leading-[1.2] tracking-[-0.6px] text-v2-texto sm:text-[28px]" data-chat-titulo>
       Aprende a usar la IA en el trabajo que ya haces.
-    </h1>
+    </h2>
 
     <div
       class="flex flex-col gap-3.5"
@@ -480,6 +480,14 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
         .then(function (d) {
           var yaHablo = log.querySelector(":scope > :not([data-saludo])");
           var t = (d.paso && d.paso.actual) || { titulo: g.t, url: g.u, boton: "Seguir", etiqueta: "Sigue donde ibas" };
+          // La misma parada se ve fuera del chat, debajo de la puerta.
+          var fuera = document.querySelector("[data-sigue-fuera]");
+          if (fuera) {
+            var enlace = fuera.querySelector("[data-sigue-enlace]");
+            enlace.href = t.url;
+            fuera.querySelector("[data-sigue-titulo]").textContent = t.titulo;
+            fuera.hidden = false;
+          }
           burbujaLucki(guia(t));
           var fila = log.lastElementChild;
           fila.setAttribute("data-saludo", "");

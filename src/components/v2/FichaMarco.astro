@@ -1,0 +1,49 @@
+---
+// La ficha única del marco (31 dic 2026). Todo producto se ve así y en este orden: qué te llevas, precio en plata,
+// precio en puntos y un botón. Si el marco cambia de forma, cambia aquí y en ningún otro lado.
+import { textoPuntos, type FichaDatos } from "../../data/marco-fichas.ts";
+
+interface Props { ficha: FichaDatos }
+const { ficha } = Astro.props;
+const pago = Boolean(ficha.plata);
+const caja = "flex min-w-0 flex-col rounded-[14px] border-[0.8px] border-v2-borde bg-v2-superficie px-3 py-2.5";
+const rotulo = "text-xs font-bold text-v2-suave";
+const valor = "text-[17px] font-extrabold leading-[22px] text-v2-texto";
+const nota = "text-xs leading-4 text-v2-suave";
+---
+
+<article
+  class:list={["flex flex-col gap-3 rounded-[20px] border-[0.8px] bg-v2-tarjeta p-5", pago ? "border-v2-pago-borde" : "border-v2-borde"]}
+  data-ficha-clave={ficha.clave}
+  data-ficha-titulo={ficha.titulo}
+>
+  <span class:list={["self-start rounded-full border-[0.8px] px-2.5 py-1 text-xs font-bold leading-4", pago ? "border-v2-pago-borde bg-v2-pago-fondo text-v2-pago-texto" : "border-v2-marca-borde bg-v2-marca-tinte text-v2-accion"]}>
+    {pago ? "De pago" : "Gratis"}
+  </span>
+  <div class="flex flex-col gap-1">
+    <h3 class="text-lg font-bold leading-[26px] text-v2-texto" data-ficha-nombre>{ficha.titulo}</h3>
+    <p class="text-sm leading-5 text-v2-cuerpo">{ficha.linea}</p>
+  </div>
+  <div class:list={["grid gap-2", pago ? "grid-cols-2" : "grid-cols-1"]}>
+    {!pago ? (
+      <div class={caja}><span class={rotulo}>Precio</span><span class={valor}>Gratis</span></div>
+    ) : (
+      <>
+        <div class={caja}>
+          <span class={rotulo}>Con plata</span>
+          <span class={valor}>{ficha.plata}</span>
+          {ficha.nota && <span class={nota}>{ficha.nota}</span>}
+        </div>
+        <div class={caja}>
+          <span class={rotulo}>Con puntos</span>
+          <span class={valor}>{ficha.puntos ? textoPuntos(ficha.puntos) : "No aplica"}</span>
+          <span class={nota}>{ficha.puntos ? `Con al menos ${ficha.invitados} personas que invites` : "Solo con plata"}</span>
+        </div>
+      </>
+    )}
+  </div>
+  <a href={ficha.href} class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-5 text-center text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover" data-ficha-boton>
+    {ficha.boton}
+  </a>
+  {ficha.puntos && <a href="#puntos" class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-v2-accion">Cómo ganar estos puntos ›</a>}
+</article>
