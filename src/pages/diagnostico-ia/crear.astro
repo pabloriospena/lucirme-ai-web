@@ -1,9 +1,14 @@
 ---
 import Pantalla from "../../components/diagnostico-ia/Pantalla.astro";
-import { estadoBase } from "../../lib/diagnostico-ia/pagina.ts";
+import { cuentaDe, estadoBase, haySesion } from "../../lib/diagnostico-ia/pagina.ts";
+import { URL_CUENTA } from "../../lib/diagnostico-ia/servidor.ts";
 
 export const prerender = false;
-const estado = estadoBase("crear", Astro.url, Astro.cookies.get("diag_lang")?.value);
+// Crear pide cuenta. Al entrar por primera vez queda guardado el contacto, aunque no termine el formulario.
+if (!haySesion(Astro.locals)) return Astro.redirect(URL_CUENTA, 302);
+await cuentaDe(Astro.locals).catch((e) => console.warn("[diagnostico-ia] No se pudo leer la cuenta", e));
+Astro.response.headers.set("Cache-Control", "private, no-store");
+const estado = estadoBase("crear", Astro.url, Astro.cookies.get("diag_lang")?.value, Astro.locals);
 estado.paso = 0;
 estado.form = { nombre: "", invitados: 10, idioma: 2, areas: ["ven", "mkt", "ope", "fin", "ser", "tal"], practica: true, pregunta: "" };
 ---

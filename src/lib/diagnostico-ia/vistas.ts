@@ -17,6 +17,10 @@ export interface Estado {
   group: "level" | "area";
   base: string;
   whatsapp: string;
+  /** Hay sesión de cuenta en este navegador. */
+  sesion?: boolean;
+  /** A dónde entrar con la cuenta desde la pantalla sin permiso. */
+  entrar?: string;
   // portada y ejemplo
   ejemplo?: { informe: Informe; antes: Informe };
   // datos del diagnóstico
@@ -77,6 +81,7 @@ export function cabecera(S: Estado): string {
     ${soloResponder ? "" : `<nav class="nav" aria-label="${T.brand}">${link(RUTA, T.nav.product, S.pantalla === "portada")}${link(`${RUTA}/ejemplo`, T.nav.report, S.pantalla === "ejemplo")}${link(`${RUTA}#planes`, T.nav.pricing, false)}</nav>`}
     <div class="top-actions">
       ${conIdioma ? seg("lang", [["es", "ES"], ["en", "EN"]], S.lang) : ""}
+      ${!soloResponder && S.sesion && S.pantalla !== "informe" ? `<a class="btn ghost" id="mio" href="${RUTA}/informe">${m(S).miDiagnostico}</a>` : ""}
       ${soloResponder || S.pantalla === "crear" ? "" : `<a class="btn ghost hide-s" href="${RUTA}/crear">${T.nav.create}</a>`}
     </div>
   </div>`;
@@ -239,8 +244,8 @@ export function compartir(S: Estado): string {
         <div class="card center"><div id="qr" class="qr"></div><p class="small">${T.qr}</p></div>
         <div class="card"><h3>${fill(T.live, { n, t: total })}</h3><div class="track"><b style="width:${total ? (n / total) * 100 : 0}%"></b></div>
           <div class="row"><button type="button" class="btn ghost" data-copy="remind">${T.remind}</button></div></div>
-        <div class="card warnbox"><h3>${M.miEnlace}</h3><p>${M.miEnlaceAyuda}</p>
-          <button type="button" class="btn ghost" data-copy="privado">${T.copy}</button></div>
+        ${S.enlacePrivado ? `<div class="card warnbox"><h3>${M.miEnlace}</h3><p>${M.miEnlaceAyuda}</p>
+          <button type="button" class="btn ghost" data-copy="privado">${T.copy}</button></div>` : ""}
         <div class="row"><a class="btn main" href="${RUTA}/informe?d=${esc(S.slug)}">${T.seeReport}</a><a class="btn ghost" href="/d/${esc(S.slug)}" target="_blank" rel="noopener">${T.try}</a></div>
       </div>
     </div>
@@ -261,7 +266,7 @@ const opciones = (S: Estado, key: string): [string | number, string][] => {
   return ((T.o as any)[key] as string[]).map((x, k) => [k, x]);
 };
 
-const aviso = (titulo: string, texto = "") => `<section class="wrap flow"><div class="card intro"><h1>${titulo}</h1>${texto ? `<p class="lead">${texto}</p>` : ""}</div></section>`;
+const aviso = (titulo: string, texto = "", accion = "") => `<section class="wrap flow"><div class="card intro"><h1>${titulo}</h1>${texto ? `<p class="lead">${texto}</p>` : ""}${accion ? `<p>${accion}</p>` : ""}</div></section>`;
 
 export function responder(S: Estado): string {
   const T = t(S).flow, M = m(S), f = S.flujo!;
@@ -524,6 +529,8 @@ export function vista(S: Estado): string {
   if (S.pantalla === "crear") return crear(S);
   if (S.pantalla === "compartir") return compartir(S);
   if (S.pantalla === "responder") return responder(S);
-  if (S.pantalla === "sinpermiso") return aviso(m(S).sinPermiso, m(S).sinPermisoTexto);
+  if (S.pantalla === "sinpermiso") return S.sesion
+    ? aviso(m(S).sinAcceso, m(S).sinAccesoTexto, `<a class="btn main" href="${RUTA}/crear">${t(S).nav.create}</a>`)
+    : aviso(m(S).sinPermiso, m(S).sinPermisoTexto, S.entrar ? `<a class="btn main" id="entrar-cuenta" href="${esc(S.entrar)}">${m(S).entrarCuenta}</a>` : "");
   return informe(S);
 }

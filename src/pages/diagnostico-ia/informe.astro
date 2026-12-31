@@ -1,16 +1,25 @@
 ---
-// El informe en vivo. Solo con la llave de quien lo creó, y solo con sumas del equipo.
+// El informe en vivo. Solo para quien lo creó (su cuenta o la llave), y solo con sumas del equipo.
 import Pantalla from "../../components/diagnostico-ia/Pantalla.astro";
-import { conLlave, COOKIE_LLAVES, leerLlaves } from "../../lib/diagnostico-ia/datos.ts";
-import { base, cobroAbierto, estadoBase } from "../../lib/diagnostico-ia/pagina.ts";
+import { conAcceso, COOKIE_LLAVES, leerLlaves, ultimoDeLaCuenta } from "../../lib/diagnostico-ia/datos.ts";
+import { base, cobroAbierto, cuentaDe, estadoBase } from "../../lib/diagnostico-ia/pagina.ts";
 import { estadoInforme } from "../../lib/diagnostico-ia/servidor.ts";
 
 export const prerender = false;
 const cookie = Astro.cookies.get(COOKIE_LLAVES)?.value;
-const slug = Astro.url.searchParams.get("d") ?? leerLlaves(cookie)[0]?.[0] ?? "";
 const db = await base();
-const d = db ? await conLlave(db, slug, cookie) : undefined;
-const estado = estadoBase(d ? "informe" : "sinpermiso", Astro.url, Astro.cookies.get("diag_lang")?.value);
+const cuenta = () => cuentaDe(Astro.locals);
+const pedido = Astro.url.searchParams.get("d") ?? "";
+let slug = pedido || leerLlaves(cookie)[0]?.[0] || "";
+let d = db && slug ? await conAcceso(db, slug, cookie, cuenta) : undefined;
+if (db && !d && !pedido) {
+  // Desde otro equipo: el último diagnóstico de la cuenta.
+  const id = await cuenta();
+  slug = (id && (await ultimoDeLaCuenta(db, id))) || "";
+  d = slug ? await conAcceso(db, slug, cookie, cuenta) : undefined;
+}
+const estado = estadoBase(d ? "informe" : "sinpermiso", Astro.url, Astro.cookies.get("diag_lang")?.value, Astro.locals);
+if (!d) estado.entrar = `/v2/entrar?redirect_url=${encodeURIComponent(`/diagnostico-ia/informe${pedido ? `?d=${encodeURIComponent(pedido)}` : ""}`)}`;
 if (db && d) Object.assign(estado, await estadoInforme(db, d.equipo, 2, { cobroAbierto: cobroAbierto() }), { chat: [] });
 else Astro.response.status = 403;
 ---
