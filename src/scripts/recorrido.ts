@@ -1,5 +1,7 @@
 // La tarjeta del recorrido guiado. No oscurece ni bloquea la página, y en celular abre el menú solo cuando el paso está ahí.
+// La misma tarjeta lleva los pasos 2 y 3 de la entrada de Premium Plus (lib/recorrido-plus.ts).
 import { CLAVE_GUARDADO, CLAVE_VISITA, ESPERA_MS, PREGUNTA, conVista, leerGuardado, pasosDe, seOfrece, type Guardado, type Opcion, type Zona } from "../lib/recorrido.ts";
+import { CLAVE_PLUS, HERRAMIENTAS, TOTAL_PASOS, guiaEn, leerGuia, type GuiaPlus, type Herramienta } from "../lib/recorrido-plus.ts";
 
 const raiz = document.getElementById("recorrido");
 if (raiz) iniciar(raiz);
@@ -22,6 +24,8 @@ function iniciar(raiz: HTMLElement) {
   /** true mientras el menú del celular lo abrió el recorrido, y mientras el recorrido toca el botón. */
   let menuMio = false;
   let tocando = false;
+  /** La entrada de Premium Plus, mientras esté en la tarjeta. */
+  let plus: GuiaPlus | null = null;
 
   const abierta = () => !tarjeta.hidden;
   const medir = (evento: string, extra: Record<string, unknown> = {}) => (window as any).posthog?.capture(evento, { zona, ...extra });
@@ -106,6 +110,57 @@ function iniciar(raiz: HTMLElement) {
     if (enfocar) seguir.focus({ preventScroll: true });
   }
 
+  // ---------- entrada de Premium Plus ----------
+  const medirPlus = (evento: string) => (window as any).posthog?.capture(evento, { herramienta: plus?.herramienta, paso: plus?.paso });
+  const guardarPlus = (g: GuiaPlus | null) => {
+    try { g ? localStorage.setItem(CLAVE_PLUS, JSON.stringify(g)) : localStorage.removeItem(CLAVE_PLUS); } catch {}
+  };
+  const pasoPlus = () => (HERRAMIENTAS[plus!.herramienta] as Herramienta).pasos![plus!.paso];
+  const marcaPlus = () => pasoPlus().marca.map((s) => document.querySelector<HTMLElement>(s)).find((el) => el && seVe(el)) ?? undefined;
+
+  function pintarPlus(llevar: boolean) {
+    if (!plus) return;
+    desmarcar();
+    tarjeta.hidden = false;
+    texto.textContent = pasoPlus().texto;
+    cuenta.textContent = `Paso ${plus.paso} de ${TOTAL_PASOS}`;
+    seguir.textContent = plus.paso === TOTAL_PASOS ? "Listo" : "Mostrarme";
+    saltar.hidden = plus.paso === TOTAL_PASOS;
+    colocar();
+    const el = marcaPlus();
+    if (el) {
+      marcado = el;
+      el.classList.add("rec-marca");
+      if (llevar) mostrar(el);
+    }
+  }
+
+  function avanzarPlus() {
+    if (!plus || plus.paso !== 2) return;
+    plus = { ...plus, paso: 3 };
+    guardarPlus(plus);
+    medirPlus("plus_recorrido_paso");
+    // La herramienta vuelve a pintar la pantalla al guardar.
+    window.setTimeout(() => pintarPlus(true), 150);
+  }
+
+  function empezarPlus() {
+    let g: GuiaPlus | null = null;
+    try { g = guiaEn(leerGuia(localStorage.getItem(CLAVE_PLUS)), location.pathname); } catch {}
+    if (!g) return false;
+    plus = g;
+    medirPlus("plus_recorrido_paso");
+    const hecho = (HERRAMIENTAS[g.herramienta] as Herramienta).pasos!.hecho;
+    if ("evento" in hecho) document.addEventListener(hecho.evento, avanzarPlus);
+    // El tablero se pinta después de cargar: se espera un momento antes de marcar.
+    window.setTimeout(() => {
+      if (!plus) return;
+      if ("selector" in hecho && document.querySelector(hecho.selector)) return avanzarPlus();
+      pintarPlus(false);
+    }, 600);
+    return true;
+  }
+
   function cerrar(cerrarMenu = true) {
     if (menuMio && cerrarMenu) ponerMenu(false);
     menuMio = false;
@@ -130,18 +185,30 @@ function iniciar(raiz: HTMLElement) {
   }
 
   seguir.addEventListener("click", () => {
+    if (plus) {
+      if (plus.paso === TOTAL_PASOS) { medirPlus("plus_recorrido_terminado"); guardarPlus(null); plus = null; return cerrar(); }
+      return pintarPlus(true);
+    }
     if (i < 0) return empezar();
     if (i >= pasos.length - 1) { medir("recorrido_terminado"); return cerrar(); }
     i++;
     pintar(true);
   });
-  saltar.addEventListener("click", saltarTodo);
+  function saltarPlus() {
+    medirPlus("plus_recorrido_saltado");
+    guardarPlus({ ...plus!, saltado: true });
+    plus = null;
+    cerrar();
+  }
+  saltar.addEventListener("click", () => (plus ? saltarPlus() : saltarTodo()));
 
   // Ver recorrido, en el pie y al final del menú. Repite el de la zona, o el general.
   document.addEventListener("click", (e) => {
     const t = e.target as Element;
     if (tocando) return;
     if (t.closest("[data-ver-recorrido]")) {
+      // Ver recorrido manda. La entrada de Plus sigue guardada y vuelve al recargar.
+      plus = null;
       if (abierta()) cerrar();
       ponerMenu(false);
       zona = zonaPedida;
@@ -159,7 +226,7 @@ function iniciar(raiz: HTMLElement) {
 
   const lucki = () => document.querySelector("#chat-c-panel:not([hidden])");
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && abierta() && !lucki() && !document.querySelector("dialog[open]")) saltarTodo();
+    if (e.key === "Escape" && abierta() && !lucki() && !document.querySelector("dialog[open]")) plus ? saltarPlus() : saltarTodo();
   });
 
   let pendiente = 0;
@@ -199,5 +266,5 @@ function iniciar(raiz: HTMLElement) {
     pintar(false);
     medir("recorrido_ofrecido");
   }
-  if (zonaSola) window.setTimeout(() => ofrecer(30), ESPERA_MS);
+  if (!empezarPlus() && zonaSola) window.setTimeout(() => ofrecer(30), ESPERA_MS);
 }
