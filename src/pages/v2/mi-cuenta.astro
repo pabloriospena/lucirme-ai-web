@@ -30,6 +30,7 @@ import { muestraPersona, paraSeguirPersona, usuarioDe, type ParaSeguir as DatosP
 import { capturar } from "../../lib/medicion.ts";
 import { armarRuta, parametros, siguienteDeRuta, siguientesDeRuta, type Respuestas } from "../../data/ruta-personas.ts";
 import { leerRuta } from "../../lib/ruta-db.ts";
+import { leerPlus } from "../../lib/premium-plus.ts";
 import { estadoPremium, leerPremium, monedaDe, textoPremium, tienePremium, type MiPremium } from "../../lib/premium.ts";
 import { hoyBogota, sumarDias } from "../../lib/pagos-teams.ts";
 import { CAMINOS, pasosGratis, urlCamino } from "../../data/caminos.ts";
@@ -178,6 +179,7 @@ else if (idRuta && hayBaseDeDatos()) {
 // Premium (Personas, corte B, 17 dic 2026): una tarjeta con el estado y un enlace a Mi suscripción, o a Premium si no lo tiene.
 // En la vista de muestra, camino a la mitad tiene Premium en pesos por renovar, para ver el aviso.
 let miPremium: MiPremium | undefined;
+let conPlus = false;
 if (pedidaMuestra && estado === "mitad") {
   const hasta = sumarDias(hoyBogota(), 4);
   miPremium = { proveedor: "wompi", pagadoHasta: hasta, cancelada: false, estado: estadoPremium("wompi", hasta, false), pagos: [] };
@@ -185,6 +187,7 @@ if (pedidaMuestra && estado === "mitad") {
   try {
     const [u] = await sql()`select id from usuarios where clerk_user_id = ${clerkId}`;
     miPremium = u ? await leerPremium(sql(), u.id as string) : undefined;
+    conPlus = Boolean(u && (await leerPlus(sql(), u.id as string)));
   } catch {}
 }
 const conPremium = tienePremium(miPremium?.estado);
@@ -478,7 +481,7 @@ const yaInscrito = proximoGratis && baseEventos && !pedidaMuestra
     <div class="flex min-w-0 max-w-[420px] flex-[1_1_340px] flex-col gap-6">
       <section aria-labelledby="t-premium" class={tarjeta} data-premium-cuenta>
         <div class="flex items-center justify-between gap-2">
-          <h2 id="t-premium" class={h2}>Premium</h2>
+          <h2 id="t-premium" class={h2}>{conPlus ? "Premium Plus" : "Premium"}</h2>
           {conPremium && <span class={`${chip} border-v2-marca-borde bg-v2-marca-tinte text-v2-accion`}>Activo</span>}
         </div>
         <p role={miPremium?.estado === "gracia" ? "alert" : undefined} class:list={["text-sm leading-5", miPremium?.estado === "gracia" ? "text-v2-error" : "text-v2-cuerpo"]}>{lineaPremium}</p>

@@ -50,10 +50,9 @@ export const leerReferenciaPremium = (r: string) => {
 };
 export const esReferenciaPremium = (r: string) => r.startsWith("lp_");
 
-export const urlWompiPremium = (referencia: string, email: string, volver: string): string | null => {
-  const x = leerReferenciaPremium(referencia);
-  if (!x || !wompiPremiumListo()) return null;
-  const monto = String(valorPremium(x.meses, "COP") * 100);
+/** Checkout web de Wompi por un monto en pesos. La firma de integridad impide cambiar el monto. */
+export const urlWompi = (referencia: string, valor: number, email: string, volver: string): string => {
+  const monto = String(valor * 100);
   // Firma de integridad: referencia + monto + moneda + secreto (docs.wompi.co, widget y checkout web).
   const firma = createHash("sha256").update(`${referencia}${monto}COP${env("WOMPI_SECRETO_INTEGRIDAD")}`).digest("hex");
   const u = new URL("https://checkout.wompi.co/p/");
@@ -65,6 +64,11 @@ export const urlWompiPremium = (referencia: string, email: string, volver: strin
   u.searchParams.set("redirect-url", volver);
   u.searchParams.set("customer-data:email", email);
   return u.href;
+};
+
+export const urlWompiPremium = (referencia: string, email: string, volver: string): string | null => {
+  const x = leerReferenciaPremium(referencia);
+  return x && wompiPremiumListo() ? urlWompi(referencia, valorPremium(x.meses, "COP"), email, volver) : null;
 };
 
 export const urlPolarPremium = (email: string) => {

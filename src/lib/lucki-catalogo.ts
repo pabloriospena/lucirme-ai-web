@@ -15,6 +15,7 @@ import { entregable } from "../data/en-venta.ts";
 import { claseAbierta } from "../data/clase-abierta.ts";
 import { HORARIO_PREMIUM, primeraSesionPremium } from "../data/sesion-premium.ts";
 import { PRECIO_PREMIUM } from "./premium.ts";
+import { textoPlus } from "./premium-plus.ts";
 import { formato, PRECIO_PLAN } from "./pagos-teams.ts";
 import { GRATIS_ARRIENDO, PRECIOS_SERVICIO } from "./autoservicio/cobro.ts";
 import { POR_MES_PLAN } from "./autoservicio/resultados.ts";
@@ -241,8 +242,8 @@ export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
       id: "pagina:premium",
       titulo: "Premium",
       url: "/premium",
-      resumen: `Abre todo el contenido de pago de los caminos, los laboratorios de Premium, una sesión en vivo con Pablo cada semana y las grabaciones. ${HORARIO_PREMIUM}${estreno ? ` ${estreno}` : ""}`,
-      claves: "premium suscripción precio cuánto cuesta vale pagar sesiones",
+      resumen: `Abre todo el contenido de pago de los caminos, los laboratorios de Premium, una sesión en vivo con Pablo cada semana y las grabaciones. Premium Plus suma Al Peso, Arriendo al Día y Metas por ${textoPlus("COP")}. ${HORARIO_PREMIUM}${estreno ? ` ${estreno}` : ""}`,
+      claves: "premium premium plus suscripción precio cuánto cuesta vale pagar sesiones al peso arriendo metas",
       acceso: "premium",
       precio: `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")} al mes`,
     },

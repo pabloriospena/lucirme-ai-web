@@ -3,7 +3,8 @@
 // pagar el siguiente periodo en pesos, pago fallido con 7 días de gracia y cancelar con el motivo en una línea.
 // Vuelta de Wompi: ?id=<transacción>. La página espera el aviso y se actualiza sola, como Plan y pago de Teams.
 // Con tus puntos: un mes por 1.200 puntos, al menos el 60 % de invitar (Reglas sección 3). Sin mes por 16 invitados desde el 20 dic 2026.
-// Para revisar el diseño sin cuenta: ?muestra=activa, polar, por-renovar, gracia, cancelada, vencida, sin, confirmando,
+// Premium Plus (31 dic 2026): qué incluye, hasta cuándo, pagar otro periodo y recomendar una herramienta.
+// Para revisar el diseño sin cuenta: ?muestra=plus, activa, polar, por-renovar, gracia, cancelada, vencida, sin, confirmando,
 // con-puntos o sin-puntos.
 import LayoutV2 from "../../../layouts/LayoutV2.astro";
 import { idClerk, leerSesion, RUTA_ENTRAR } from "../../../lib/cuenta-v2.ts";
@@ -13,6 +14,8 @@ import {
   enlacePolarPremium, estadoPremium, GRACIA_PREMIUM, leerPremium, MESES_PREMIUM, pagoPremiumConfirmado, portalPolarPremium,
   textoPremium, tienePremium, valorPremium, wompiPremiumListo, type MiPremium,
 } from "../../../lib/premium.ts";
+import { INCLUYE_PLUS, leerPlus, MESES_PLUS, precioPlus, textoPlus, valorPlus } from "../../../lib/premium-plus.ts";
+import { enVistaPrevia } from "../../../data/en-venta.ts";
 import { PUNTOS_MES_PREMIUM, leerPuntosPremium, type PuntosPremium } from "../../../lib/premium-puntos.ts";
 import { faltan, minimoInvitacion, PUNTOS_POR_INVITADO, repartir } from "../../../lib/puntos.ts";
 
@@ -31,6 +34,7 @@ const ejemplo = (m: string): MiPremium | undefined => {
     accesoHasta: proveedor === "wompi" ? sumarDias(hasta, GRACIA_PREMIUM) : undefined, pagos: pagos(hasta, proveedor),
   });
   if (m === "activa") return con("wompi", sumarMeses(hoy, 2));
+  if (m === "plus") return con("wompi", sumarDias(sumarMeses(hoy, 1), -1));
   if (m === "polar") return con("polar", sumarDias(hoy, 20));
   if (m === "por-renovar") return con("wompi", sumarDias(hoy, 4));
   if (m === "gracia") return con("wompi", sumarDias(hoy, -3));
@@ -60,14 +64,17 @@ let mio: MiPremium | undefined;
 let puntos: PuntosPremium | undefined;
 let usuario: string | undefined;
 let falla = false;
+let plus: Awaited<ReturnType<typeof leerPlus>>;
 if (muestra) {
   mio = ejemplo(muestra);
+  if (muestra === "plus") plus = { pagadoHasta: mio!.pagadoHasta!, accesoHasta: mio!.accesoHasta! };
   puntos = ejemploPuntos(muestra);
 } else if (hayBaseDeDatos()) {
   try {
     const [u] = await sql()`select id from usuarios where clerk_user_id = ${idClerk(Astro.locals)}`;
     usuario = u?.id as string | undefined;
     mio = usuario ? await leerPremium(sql(), usuario, hoy) : undefined;
+    plus = usuario ? await leerPlus(sql(), usuario, hoy).catch(() => undefined) : undefined;
     puntos = usuario ? await leerPuntosPremium(sql(), { id: usuario, clerkUserId: idClerk(Astro.locals)! }, hoy).catch((e) => {
       console.warn("[premium] No se pudieron leer los puntos", e);
       return undefined;
@@ -110,7 +117,7 @@ const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-bor
 const secundario = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
 const primario = "inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
 const nombreMeses = (m: number) => (m === 1 ? "1 mes" : `${m} meses`);
-const muestras = ["activa", "polar", "por-renovar", "gracia", "cancelada", "vencida", "sin", "confirmando", "con-puntos", "sin-puntos"];
+const muestras = ["plus", "activa", "polar", "por-renovar", "gracia", "cancelada", "vencida", "sin", "confirmando", "con-puntos", "sin-puntos"];
 const avisoCanje = q.get("canje");
 const miles = (n: number) => new Intl.NumberFormat("es-CO").format(n);
 const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
@@ -156,7 +163,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
       {falla && <p role="alert" class="text-sm text-v2-error">No pudimos leer tu suscripción. Recarga la página en un momento.</p>}
 
       <section class:list={[tarjeta, conPremium && "v2-hero border-v2-marca-borde"]} aria-labelledby="t-plan">
-        <span class="text-[13px] font-bold text-v2-accion">Premium</span>
+        <span class="text-[13px] font-bold text-v2-accion">{plus ? "Premium Plus" : "Premium"}</span>
         {!mio ? (
           <>
             <h2 id="t-plan" class="text-[22px] font-bold">Todavía no tienes Premium</h2>
@@ -166,7 +173,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
         ) : (
           <>
             <h2 id="t-plan" class="text-[22px] font-bold">
-              {conPremium ? "Tienes Premium" : "Tu Premium terminó"}
+              {plus ? "Tienes Premium Plus" : conPremium ? "Tienes Premium" : "Tu Premium terminó"}
             </h2>
             {mio.estado === "activa" && mio.proveedor === "polar" && (
               <p class="text-v2-cuerpo">Se renueva sola cada mes con Polar{mio.pagadoHasta && mio.pagadoHasta >= hoy ? `. El próximo cobro es el ${dia(mio.pagadoHasta)}` : ""}.</p>
@@ -191,9 +198,48 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
         )}
       </section>
 
+      {plus ? (
+        <section id="plus" class={tarjeta} aria-labelledby="t-plus">
+          <h2 id="t-plus" class="text-[22px] font-bold">Tus herramientas</h2>
+          <p class="text-v2-cuerpo">{plus.pagadoHasta >= hoy ? `Activas hasta el ${dia(plus.pagadoHasta)}.` : `Lo pagado terminó el ${dia(plus.pagadoHasta)}. Siguen activas hasta el ${dia(plus.accesoHasta)}.`}</p>
+          <ul class="flex flex-col">
+            {[["Al Peso", "/al-peso/tablero"], ["Arriendo al Día", "/arriendo-al-dia/crear"], ["Metas y propósitos", "/metas"]].map(([nombre, href]) => (
+              <li class="border-t-[0.8px] border-v2-borde"><a href={href} class="flex min-h-11 items-center text-base font-bold text-v2-accion">{nombre}</a></li>
+            ))}
+          </ul>
+          {(muestra || pesosListo || enVistaPrevia()) && (
+            <form method="get" action="/api/premium/pagar" class="flex flex-col gap-3" data-pagar data-plan="plus">
+              <input type="hidden" name="plan" value="plus" />
+              <input type="hidden" name="con" value="wompi" />
+              <fieldset class="flex flex-col gap-2">
+                <legend class="mb-1 text-sm font-semibold">Se suma al final de lo que ya pagaste</legend>
+                {MESES_PLUS.map((m, i) => (
+                  <label class="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] border-[1.5px] border-v2-borde px-3 py-2 has-[:checked]:border-v2-accion has-[:checked]:bg-v2-marca-tinte">
+                    <input type="radio" name="meses" value={m} checked={i === 0} class="h-5 w-5 accent-[var(--color-v2-accion)]" />
+                    <span class="text-[15px] font-bold">{nombreMeses(m)}, {precioPlus(valorPlus(m))}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <button type="submit" class={`${secundario} cursor-pointer`} disabled={Boolean(muestra)}>Pagar Premium Plus con Wompi</button>
+            </form>
+          )}
+          <div class="flex flex-col items-start gap-2 border-t-[0.8px] border-v2-borde pt-4">
+            <p class="text-base font-bold">¿Qué herramienta te serviría?</p>
+            <p class="text-v2-cuerpo">Con Premium Plus puedes recomendar la próxima.</p>
+            <a href={`mailto:pablo@lucirme.com?subject=${encodeURIComponent("Recomiendo una herramienta")}&body=${encodeURIComponent("Me serviría una herramienta para ")}`} class={secundario} data-recomendar>Recomendar una herramienta</a>
+          </div>
+        </section>
+      ) : mio && (
+        <section class={tarjeta} aria-labelledby="t-pasar">
+          <h2 id="t-pasar" class="text-[22px] font-bold">Premium Plus</h2>
+          <p class="text-v2-cuerpo">{INCLUYE_PLUS.slice(0, 5).join(" ")} Cuesta {textoPlus("COP")} o {textoPlus("USD")}.</p>
+          <div><a href="/premium?desde=mi-suscripcion#plus" class={secundario}>Ver Premium Plus</a></div>
+        </section>
+      )}
+
       {mio && renovar && (
         <section class={tarjeta} aria-labelledby="t-renovar">
-          <h2 id="t-renovar" class="text-[22px] font-bold">{conPremium ? "Pagar el siguiente periodo" : "Volver a Premium"}</h2>
+          <h2 id="t-renovar" class="text-[22px] font-bold">{plus ? "Seguir solo con Premium" : conPremium ? "Pagar el siguiente periodo" : "Volver a Premium"}</h2>
           {pesosListo ? (
             <form method="get" action="/api/premium/pagar" class="flex flex-col gap-3" data-pagar>
               <input type="hidden" name="con" value="wompi" />
@@ -206,7 +252,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
                   </label>
                 ))}
               </fieldset>
-              <button type="submit" class:list={[tranquila ? secundario : primario, "cursor-pointer"]} data-accion-principal={tranquila ? undefined : ""}>Pagar con Wompi</button>
+              <button type="submit" class:list={[tranquila || plus ? secundario : primario, "cursor-pointer"]} data-accion-principal={tranquila || plus ? undefined : ""}>Pagar con Wompi</button>
             </form>
           ) : (
             <p class="text-sm font-semibold text-v2-suave">El pago en pesos abre pronto.</p>
@@ -263,7 +309,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
 
       {mio && conPremium && !mio.cancelada && (
         <section id="cancelar" class={tarjeta} aria-labelledby="t-cancelar">
-          <h2 id="t-cancelar" class="text-[22px] font-bold">Cancelar Premium</h2>
+          <h2 id="t-cancelar" class="text-[22px] font-bold">{plus ? "Cancelar Premium Plus" : "Cancelar Premium"}</h2>
           <p class="text-v2-cuerpo">
             {mio.proveedor === "polar"
               ? "Sigues con Premium hasta el final del mes pagado. Después de contarnos por qué, te llevamos a Polar para detener la renovación."
@@ -286,8 +332,9 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
   const r = document.querySelector<HTMLElement>("[data-recargar]");
   if (r) setTimeout(() => location.replace(r.dataset.recargar!), 5000);
   const raiz = document.querySelector<HTMLElement>("[data-mi-premium]");
-  raiz?.querySelector("form[data-pagar]")?.addEventListener("submit", (ev) => {
-    const meses = new FormData(ev.target as HTMLFormElement).get("meses");
-    (window as any).posthog?.capture("suscripcion_iniciada", { producto: "personas", proveedor: "wompi", meses: Number(meses) || undefined, origen: "mi-suscripcion" });
-  });
+  raiz?.querySelectorAll<HTMLFormElement>("form[data-pagar]").forEach((f) => f.addEventListener("submit", () => {
+    const meses = new FormData(f).get("meses");
+    (window as any).posthog?.capture("suscripcion_iniciada", { producto: "personas", plan: f.dataset.plan ?? "premium", proveedor: "wompi", meses: Number(meses) || undefined, origen: "mi-suscripcion" });
+  }));
+  raiz?.querySelector("[data-recomendar]")?.addEventListener("click", () => (window as any).posthog?.capture("herramienta_recomendar_clic", { producto: "personas" }));
 </script>

@@ -7,6 +7,7 @@ import { borrarTodo, codigoDe, guardarAccion, hayAlPeso, leerEstado } from "../.
 import { hoyColombia, validar, type Accion, type DatosObligacion } from "../../../lib/alpeso/movimientos.ts";
 import { registrarAutorizacion } from "../../../lib/autorizaciones.ts";
 import { estadoCuenta, hayAutoservicio } from "../../../lib/autoservicio/resultados.ts";
+import { tienePlus } from "../../../lib/plus-acceso.ts";
 import { json, personaDe } from "../../../lib/cuenta-peticion.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { contar } from "../../../lib/limite.ts";
@@ -26,7 +27,7 @@ const abrir = async (locals: unknown) => {
 
 /** Traer del banco es lo que se paga. En vista previa está abierto para probarlo. */
 const planDe = async (db: ReturnType<typeof sql>, id: string) =>
-  enVistaPrevia() || Boolean((await hayAutoservicio(db)) && (await estadoCuenta(db, id, "alpeso")).planHasta);
+  enVistaPrevia() || (await tienePlus(db, id)) || Boolean((await hayAutoservicio(db)) && (await estadoCuenta(db, id, "alpeso")).planHasta);
 
 const dominio = () => (process.env.AL_PESO_CORREO || "").trim();
 

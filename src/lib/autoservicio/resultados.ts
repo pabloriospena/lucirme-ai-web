@@ -74,6 +74,14 @@ export const abrirConSaldo = async (db: Db, usuarioId: string, servicio: string,
   return "ya-abierto";
 };
 
+/** Abre porque la herramienta viene en el plan de la persona (Premium Plus). No gasta pagos, gratis ni puntos. */
+export const abrirConPlan = async (db: Db, usuarioId: string, servicio: string, id: string): Promise<ResultadoApertura> => {
+  const f = await leerResultado(db, usuarioId, servicio, id);
+  if (!f) return "no-existe";
+  if (f.desbloqueado_por) return "ya-abierto";
+  return (await abrir(db, usuarioId, servicio, id, "plan")) ? "abierto" : "ya-abierto";
+};
+
 /** Cuántos resultados gratis ya usó la persona en un servicio. Queda contado aunque borre el resultado. */
 export const gratisUsados = async (db: Db, usuarioId: string, servicio: string): Promise<number> =>
   (await db`select count(*)::int as n from servicio_pagos where usuario_id = ${usuarioId} and servicio = ${servicio}

@@ -5,6 +5,7 @@ import { timingSafeEqual } from "node:crypto";
 import { enVistaPrevia } from "../../../data/en-venta.ts";
 import { hayAlPeso, recibirCorreo } from "../../../lib/alpeso/datos.ts";
 import { estadoCuenta, hayAutoservicio } from "../../../lib/autoservicio/resultados.ts";
+import { tienePlus } from "../../../lib/plus-acceso.ts";
 import { json } from "../../../lib/cuenta-peticion.ts";
 import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { contar } from "../../../lib/limite.ts";
@@ -26,6 +27,6 @@ export const POST: APIRoute = async ({ request }) => {
   const db = sql();
   if (!(await hayAlPeso(db))) return json({ error: "apagado" }, 503);
   const r = await recibirCorreo(db, c, async (id) =>
-    enVistaPrevia() || Boolean((await hayAutoservicio(db)) && (await estadoCuenta(db, id, "alpeso")).planHasta));
+    enVistaPrevia() || (await tienePlus(db, id)) || Boolean((await hayAutoservicio(db)) && (await estadoCuenta(db, id, "alpeso")).planHasta));
   return json(r);
 };

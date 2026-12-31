@@ -20,6 +20,7 @@ import { medirPagoMetas, medirPagoRechazado } from "../metas/medir.ts";
 import { aplicarPagoTemporada, esReferenciaTemporada } from "../temporada/cobro.ts";
 import { medirPagoTemporada } from "../temporada/medir.ts";
 import { anotarPolarPremium, aplicarWompiPremium, esAvisoPolarPremium, esReferenciaPremium } from "../premium.ts";
+import { aplicarWompiPlus, esReferenciaPlus } from "../premium-plus.ts";
 
 // Eventos de Teams según lo que hizo el aviso. Repetidos o ignorados no se miden.
 const EVENTO_TEAMS: Record<string, EventoTeams> = {
@@ -102,6 +103,14 @@ export const recibirAviso = async (id: string, request: Request): Promise<Respon
   }
   if (proveedor.id === "polar" && esAvisoPolarTeams(cuerpo)) {
     return json({ ok: true, teams: await aplicarPolarTeams(sql(), cuerpo, medirTeams) });
+  }
+  // Premium Plus en pesos: referencia lpp_. Ver premium-plus.ts.
+  if (proveedor.id === "wompi" && esReferenciaPlus(String(tx?.reference ?? ""))) {
+    const r = await aplicarWompiPlus(sql(), tx);
+    if (r.usuarioId && (r.estado === "activado" || r.estado === "renovado")) {
+      await capturar("suscripcion_confirmada", r.usuarioId, { producto: "personas", plan: "plus", proveedor: "wompi", meses: r.meses, resultado: r.estado });
+    }
+    return json({ ok: true, premiumPlus: r.estado });
   }
   // Premium de personas en pesos: referencia lp_. Ver premium.ts.
   if (proveedor.id === "wompi" && esReferenciaPremium(String(tx?.reference ?? ""))) {
