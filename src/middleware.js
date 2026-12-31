@@ -36,6 +36,8 @@ const PRIVATE_PREFIXES = [
   "/al-peso/",
   "/equipo/",
   "/metas/",
+  "/diagnostico-ia/",
+  "/d/",
   ...PRODUCTOS_TEMPORADA.map((p) => `/${p}/`),
   // Planes y páginas comerciales anteriores. Se conservan, pero sin indexar (decisión de Pablo, 27 nov 2026).
   "/empresas/",
@@ -50,6 +52,7 @@ const PRIVATE_EXACT = [
   "/comparador-proveedores",
   "/proyectos/reto",
   "/metas",
+  "/diagnostico-ia",
   ...PRODUCTOS_TEMPORADA.map((p) => `/${p}`),
   "/al-peso",
   "/propuesta-express",
@@ -153,7 +156,7 @@ const withRobotsHeader = async (pathname, run) => {
   if (response && isPrivate(pathname)) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
-  if (response && esRutaSecreta(pathname)) cabecerasPrivadas(response.headers);
+  if (response && (esRutaSecreta(pathname) || pathname.startsWith("/diagnostico-ia/mio/"))) cabecerasPrivadas(response.headers);
   return response;
 };
 

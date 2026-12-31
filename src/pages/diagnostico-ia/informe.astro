@@ -1,0 +1,18 @@
+---
+// El informe en vivo. Solo con la llave de quien lo creó, y solo con sumas del equipo.
+import Pantalla from "../../components/diagnostico-ia/Pantalla.astro";
+import { conLlave, COOKIE_LLAVES, leerLlaves } from "../../lib/diagnostico-ia/datos.ts";
+import { base, cobroAbierto, estadoBase } from "../../lib/diagnostico-ia/pagina.ts";
+import { estadoInforme } from "../../lib/diagnostico-ia/servidor.ts";
+
+export const prerender = false;
+const cookie = Astro.cookies.get(COOKIE_LLAVES)?.value;
+const slug = Astro.url.searchParams.get("d") ?? leerLlaves(cookie)[0]?.[0] ?? "";
+const db = await base();
+const d = db ? await conLlave(db, slug, cookie) : undefined;
+const estado = estadoBase(d ? "informe" : "sinpermiso", Astro.url, Astro.cookies.get("diag_lang")?.value);
+if (db && d) Object.assign(estado, await estadoInforme(db, d.equipo, 2, { cobroAbierto: cobroAbierto() }), { chat: [] });
+else Astro.response.status = 403;
+---
+
+<Pantalla estado={estado} />

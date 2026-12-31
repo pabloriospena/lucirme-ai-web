@@ -1,0 +1,20 @@
+---
+// Enlace, WhatsApp, correo, QR y conteo. Solo con la llave de quien lo creó.
+import Pantalla from "../../components/diagnostico-ia/Pantalla.astro";
+import { conLlave, contarRespuestas, COOKIE_LLAVES } from "../../lib/diagnostico-ia/datos.ts";
+import { base, estadoBase } from "../../lib/diagnostico-ia/pagina.ts";
+
+export const prerender = false;
+const db = await base();
+const d = db ? await conLlave(db, Astro.url.searchParams.get("d") ?? "", Astro.cookies.get(COOKIE_LLAVES)?.value) : undefined;
+const estado = estadoBase(d ? "compartir" : "sinpermiso", Astro.url, Astro.cookies.get("diag_lang")?.value);
+if (db && d) {
+  const e = d.equipo;
+  Object.assign(estado, {
+    slug: e.slug, nombre: e.nombre, invitados: e.invitados, n: await contarRespuestas(db, e),
+    enlacePrivado: `${Astro.url.origin}/diagnostico-ia/mio/${e.slug}.${d.llave}`,
+  });
+} else Astro.response.status = 403;
+---
+
+<Pantalla estado={estado} />
