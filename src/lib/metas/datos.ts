@@ -287,12 +287,15 @@ export const quedanRegalos = async (db: Db, cupos: number) => {
 /** Un código nuevo del plan Personal. null si ya se acabaron los cupos. */
 export const entregarRegalo = async (db: Db, cupos: number, nuevoCodigo: () => string): Promise<string | null> => {
   for (let intento = 0; intento < 8; intento++) {
+    const codigo = nuevoCodigo();
     const [f] = await db`insert into metas_pases (transaccion, plan, centavos, codigo, regalo)
-      select 'compartir-' || x.n, 'personal', 0, ${nuevoCodigo()}::text, true
+      select 'compartir-' || x.n, 'personal', 0, ${codigo}::text, true
       from (select count(*)::int + 1 as n from metas_pases where transaccion like 'compartir-%') x
       where x.n <= ${cupos}::int
       on conflict do nothing returning codigo`;
     if (f) return f.codigo as string;
+    // Un pedido repetido ya tiene su código.
+    if (await esCodigoCompartido(db, codigo)) return codigo;
     if (!(await quedanRegalos(db, cupos))) return null;
   }
   throw new Error("No se pudo apartar el código");

@@ -45,10 +45,13 @@ export const urlCobroMetas = (p: { plan: string; regalo: boolean; usuarioId: str
 };
 
 const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-export const nuevoCodigo = () => {
-  const parte = () => Array.from(randomBytes(4), (b) => ABC[b % ABC.length]).join("");
-  return `M27 ${parte()} ${parte()}`;
+const codigoCon = (bytes: Uint8Array) => {
+  const parte = (desde: number) => Array.from(bytes.slice(desde, desde + 4), (b) => ABC[b % ABC.length]).join("");
+  return `M27 ${parte(0)} ${parte(4)}`;
 };
+export const nuevoCodigo = () => codigoCon(randomBytes(8));
+/** El mismo pedido da siempre el mismo código, así repetirlo no gasta otro cupo. */
+export const codigoDeIntento = (intento: string) => codigoCon(createHash("sha256").update(`metas:${intento}`).digest());
 
 export interface PagoMetas {
   estado: "aplicado" | "repetido" | "sin-aprobar" | "monto-distinto" | "ajena" | "sin-usuario" | "revertido";

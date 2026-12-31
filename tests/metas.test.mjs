@@ -695,3 +695,19 @@ test("códigos al compartir: cupo exacto, Personal gratis y Pareja a mitad de pr
   }
   assert.ok(b);
 });
+
+test("un pedido repetido del código gratis recibe el mismo y no gasta otro cupo", async () => {
+  const { entregarRegalo, quedanRegalos } = await import("../src/lib/metas/datos.ts");
+  const { codigoDeIntento } = await import("../src/lib/metas/cobro.ts");
+  const { db } = await base();
+  const mio = codigoDeIntento("a".repeat(32));
+  assert.match(mio, /^M27 [A-Z0-9]{4} [A-Z0-9]{4}$/);
+  assert.notEqual(mio, codigoDeIntento("b".repeat(32)));
+  assert.equal(await entregarRegalo(db, 2, () => mio), mio);
+  assert.equal(await entregarRegalo(db, 2, () => mio), mio);
+  assert.equal(await quedanRegalos(db, 2), 1);
+  const otro = codigoDeIntento("b".repeat(32));
+  assert.equal(await entregarRegalo(db, 2, () => otro), otro);
+  assert.equal(await entregarRegalo(db, 2, () => mio), mio, "con los cupos llenos, el que ya lo tenía lo recupera");
+  assert.equal(await entregarRegalo(db, 2, () => codigoDeIntento("c".repeat(32))), null);
+});

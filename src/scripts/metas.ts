@@ -1,6 +1,6 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
-import { dentroDeApp } from "../lib/en-app.ts";
+import { dentroDeApp, esIOS } from "../lib/en-app.ts";
 import { ATAJOS_DIAS, CON_PUNTOS, DESCUENTO, DIAS, HASTA, HASTA_TEXTO, HORAS, INSTAGRAM, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, REGALO, SEMANAS, TIPOS, VECES, centavosConCodigo, esCodigoDescuento, esPlan, esTipo, faltaPara2027, hayDescuento, hayRegalo, precio, precioDescuento, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
@@ -23,6 +23,7 @@ const CLAVE_PENDIENTE = "lucirme-metas-pendiente";
 const CLAVE_CODIGO = "lucirme-metas-codigo";
 /** El código que ya salió al compartir, hasta que se active. */
 const CLAVE_GRATIS = "lucirme-metas-gratis";
+const CLAVE_PEDIDO = "lucirme-metas-gratis-pedido";
 /** Marca de esta visita, para saber si lo armado viene de una anterior. */
 const CLAVE_AQUI = "lucirme-metas-aqui";
 const APP = "/metas/mi-ano";
@@ -229,7 +230,7 @@ async function hacer(a: Accion | Record<string, unknown>): Promise<false | { id?
     guardarLocal(S);
     return {};
   } catch (e) {
-    const mensaje = e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos guardar. Revisa tu conexión.";
+    const mensaje = e instanceof Error && !(e instanceof TypeError) ? e.message : "No pudimos guardar. Revisa tu conexión.";
     falla(`guardar-${(a as any).accion}`, mensaje);
     toast(mensaje);
     return false;
@@ -589,23 +590,37 @@ function panelHistoria(dibujar: () => HTMLCanvasElement) {
   const nota = h("p", { class: "muted", role: "status", style: "margin:10px 0 0" });
   const premio = h("div", { "data-gratis": "" }, bloqueGratis());
   const enApp = dentroDeApp(navigator.userAgent);
+  // En iPhone la descarga corta lo que la página esté pidiendo, y además deja la imagen en Archivos y no en Fotos.
+  const enIPhone = esIOS(navigator.userAgent, navigator.maxTouchPoints);
   let conMenu = false;
   try { conMenu = Boolean(navigator.canShare?.({ files: [new File([], nombre, { type: "image/png" })] })); } catch {}
   const guardar = () => {
-    const f = enApp ? null : imagen.archivo();
-    if (f) descargar(nombre, f);
+    const f = enApp || enIPhone ? null : imagen.archivo();
     nota.textContent = f ? "Imagen descargada. Súbela a tu historia y etiqueta a @lucirmeai."
       : "Mantén presionada la imagen para guardarla. Luego súbela a tu historia y etiqueta a @lucirmeai.";
     medir("metas_compartida", { que: "plan-armado", red: "descarga", ...(ofreceGratis() && { oferta: "gratis" }) });
-    pedirGratis("descarga", premio, nota);
+    void pedirGratis("descarga");
+    if (f) descargar(nombre, f);
   };
   const compartir = async () => {
     const f = imagen.archivo();
     if (!f) return;
     // Se copia la etiqueta antes de abrir el menú, para pegarla en la historia.
     navigator.clipboard?.writeText("@lucirmeai").then(() => { nota.textContent = "Copiamos @lucirmeai para que lo pegues en tu historia."; }, () => {});
-    try { await navigator.share({ files: [f] }); medir("metas_compartida", { que: "plan-armado", red: "menu", ...(ofreceGratis() && { oferta: "gratis" }) }); await pedirGratis("menu", premio, nota); }
-    catch (e) { if ((e as Error).name !== "AbortError") nota.textContent = "No se pudo abrir. Guarda la imagen y súbela."; }
+    const oferta = ofreceGratis() ? { oferta: "gratis" } : {};
+    try {
+      const abierto = navigator.share({ files: [f] });
+      // El código se pide de una vez. Algunas apps avisan que se canceló aunque la historia sí se haya subido.
+      void pedirGratis("menu");
+      await abierto;
+      medir("metas_compartida", { que: "plan-armado", red: "menu", ...oferta });
+    } catch (e) {
+      const causa = (e as Error).name;
+      medir("metas_compartir_fallo", { causa });
+      if (causa === "AbortError") return;
+      nota.textContent = "No se pudo abrir. Mantén presionada la imagen para guardarla y súbela a tu historia.";
+      void pedirGratis("menu");
+    }
   };
   return [
     premio,
@@ -638,35 +653,69 @@ const ofreceGratis = () => hayRegalo() && !U.sinCupos && !S.plan && !leerGratis(
 const seguirEnInstagram = (desde: string) =>
   alTocar(enlace("Seguir a @lucirmeai en Instagram", INSTAGRAM, "btn small", true), () => medir("metas_gratis_seguir_tocado", { desde }));
 
+/** Identifica el pedido mientras el código no llegue. Repetirlo devuelve el mismo, sin gastar otro cupo. */
+let pedidoEnMemoria = "";
+const leerPedido = () => { try { return localStorage.getItem(CLAVE_PEDIDO) ?? pedidoEnMemoria; } catch { return pedidoEnMemoria; } };
+const guardarPedido = (x: string) => { pedidoEnMemoria = x; try { if (x) localStorage.setItem(CLAVE_PEDIDO, x); else localStorage.removeItem(CLAVE_PEDIDO); } catch {} };
+const nuevoPedido = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+const pedidoAMedias = () => Boolean(leerPedido()) && !leerGratis() && !S.plan && hayRegalo();
+
 let pidiendoGratis = false;
-/** Se llama al compartir o guardar la tarjeta. Cada navegador pide un solo código. */
-async function pedirGratis(red: "menu" | "descarga", premio: HTMLElement, nota: HTMLElement) {
-  if (!ofreceGratis() || pidiendoGratis) return;
+let avisoGratis = "";
+const SIN_CODIGO = "No pudimos traer tu código. Toca Ver mi código.";
+
+/** Muestra el código, o su espera, donde esté a la vista. */
+function refrescarGratis() {
+  pintar();
+  document.querySelectorAll("[data-gratis]").forEach((el) => el.replaceChildren(...bloqueGratis()));
+}
+
+/** Se llama al compartir o guardar la tarjeta, y al reintentar. Cada navegador recibe un solo código. */
+async function pedirGratis(red: "menu" | "descarga" | "reintento") {
+  if (pidiendoGratis || !(ofreceGratis() || pedidoAMedias())) return;
   pidiendoGratis = true;
+  avisoGratis = "";
+  const intento = leerPedido() || nuevoPedido();
+  guardarPedido(intento);
+  refrescarGratis();
   try {
-    const r = await fetch("/api/metas/regalo", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    let r: Response | null = null;
+    // En el celular el pedido se puede cortar al compartir o al pasar a otra app. Repetirlo es seguro.
+    for (let n = 0; !r; n++) {
+      try { r = await fetch("/api/metas/regalo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ intento }) }); }
+      catch (e) { if (n >= 2) throw e; await new Promise((ok) => setTimeout(ok, 700 * (n + 1))); }
+    }
     const d = await r.json().catch(() => ({}));
     if (typeof d.codigo === "string") {
       guardarGratis(d.codigo);
+      guardarPedido("");
       medir("metas_gratis_entregado", { red });
       confeti(36);
-      premio.replaceChildren(...bloqueGratis());
-      // El panel puede quedar arriba de lo que se estaba viendo.
-      premio.scrollIntoView?.({ block: "nearest" });
     } else if (d.cerrado) {
+      guardarPedido("");
       U.sinCupos = true;
+      avisoGratis = d.cerrado === "cupos" ? `Ya salieron los ${REGALO.cupos} códigos.` : "Los códigos ya cerraron.";
       medir("metas_gratis_cerrado", { motivo: d.cerrado });
-      premio.replaceChildren(h("p", { class: "aviso", role: "status" }, d.cerrado === "cupos" ? `Ya salieron los ${REGALO.cupos} códigos.` : "Los códigos ya cerraron."));
-    } else throw new Error(typeof d.error === "string" ? d.error : "");
-    pintar();
+    } else {
+      avisoGratis = typeof d.error === "string" && d.error.includes(" ") ? d.error : SIN_CODIGO;
+      falla("regalo", avisoGratis);
+    }
   } catch (e) {
-    const mensaje = e instanceof Error && e.message.includes(" ") && e.message !== "Failed to fetch" ? e.message : "No pudimos darte el código. Intenta de nuevo.";
-    falla("regalo", mensaje);
-    nota.textContent = mensaje;
+    avisoGratis = SIN_CODIGO;
+    falla("regalo", `red ${(e as Error).message}`);
   } finally {
     pidiendoGratis = false;
+    refrescarGratis();
+    // El panel puede quedar arriba de lo que se estaba viendo.
+    capa.querySelector("[data-gratis]")?.scrollIntoView?.({ block: "nearest" });
   }
 }
+
+/** Si un pedido quedó a medias, se intenta de nuevo al volver a la página. */
+const retomarGratis = () => { if (document.visibilityState !== "hidden" && pedidoAMedias()) void pedirGratis("reintento"); };
+document.addEventListener("visibilitychange", retomarGratis);
+window.addEventListener("online", retomarGratis);
+window.addEventListener("pageshow", (e) => { if ((e as PageTransitionEvent).persisted) retomarGratis(); });
 
 /** Activa el código gratis. Sin cuenta, primero la crea y al volver se activa solo. */
 async function activarGratis() {
@@ -699,10 +748,17 @@ async function usarGratis() {
   return true;
 }
 
-/** El código que ya salió, con el botón para activarlo. */
+/** El código que ya salió, con el botón para activarlo. Si no ha llegado, el botón para pedirlo de nuevo. */
 function bloqueGratis(): HTMLElement[] {
   const codigo = leerGratis();
-  if (!codigo || S.plan) return [];
+  if (S.plan) return [];
+  if (!codigo) {
+    if (pedidoAMedias()) return [
+      h("p", { class: "aviso", role: "status" }, pidiendoGratis ? "Estamos sacando tu código." : avisoGratis || "Tu código está pendiente. Toca Ver mi código."),
+      h("div", { class: "stack", style: "margin-bottom:14px" }, btn("Ver mi código", () => pedirGratis("reintento"), "main")),
+    ];
+    return avisoGratis && U.sinCupos ? [h("p", { class: "aviso", role: "status" }, avisoGratis)] : [];
+  }
   return [
     h("p", { class: "aviso", role: "status" }, "¡Listo! Con este código el plan Personal te sale gratis. Pareja y Familia quedan a mitad de precio."),
     h("div", { class: "code", style: "margin-bottom:8px" }, codigo),
@@ -782,6 +838,8 @@ function pantallaPagar(): Hijo[] {
     link("Volver", () => ir("resumen")), puntos(3),
     U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
     avisoSinGuardar(),
+    // Un código pedido que no llegó se puede volver a pedir desde arriba.
+    pedidoAMedias() ? tarjeta("tint", "--c:#0F766E;margin-bottom:14px", h("div", { "data-gratis": "" }, bloqueGratis())) : null,
     h("h1", null, "Guarda tu plan"),
     h("p", null, `Un solo pago con acceso hasta ${HASTA_TEXTO}. No se renueva.`),
     faltaPara2027(hoy()) ? h("p", { class: "cuenta-atras" }, faltaPara2027(hoy())) : null,
@@ -988,7 +1046,7 @@ async function cargarFoto(archivo: File) {
     guardarBorradorFoto();
     medir("metas_foto_leida", { cuantos: F.length });
   } catch (e) {
-    problema = e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos leer la foto. Revisa tu conexión.";
+    problema = e instanceof Error && !(e instanceof TypeError) ? e.message : "No pudimos leer la foto. Revisa tu conexión.";
   }
   leyendo = false;
   problemaFoto = problema;
@@ -1660,7 +1718,7 @@ function conPuntos(acepto: () => boolean, pedirCasilla: () => void, medirMitad: 
       if (d.destino) { medirMitad(); location.assign(d.destino); }
       else { confeti(36); if (!estrenar()) ir("plan"); }
     } catch (e) {
-      const mensaje = e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No pudimos usar tus puntos. Revisa tu conexión.";
+      const mensaje = e instanceof Error && !(e instanceof TypeError) ? e.message : "No pudimos usar tus puntos. Revisa tu conexión.";
       falla("puntos", mensaje);
       toast(mensaje);
     } finally {
@@ -2144,6 +2202,7 @@ async function arrancar() {
   if (hayRegalo() && !S.plan && !leerGratis()) {
     void fetch("/api/metas/regalo").then((r) => r.json()).then((d) => { if (d?.abierto === false) { U.sinCupos = true; pintar(); } }).catch(() => {});
   }
+  retomarGratis();
   if (estrenar()) return;
   if (!seguir || !pendiente) return;
   if (S.plan) return pasarPendiente(pendiente);
