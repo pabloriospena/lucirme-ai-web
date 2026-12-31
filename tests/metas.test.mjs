@@ -637,3 +637,26 @@ test("el código METAS50 cobra 14.950, vence el 31 y activa el plan", async () =
     Date.now = real;
   }
 });
+
+test("lo escrito en la portada: la plata queda en pesos y sin cifra se pregunta", async () => {
+  const { leerEscrita } = await import("../src/lib/metas/escrita.ts");
+  assert.deepEqual(leerEscrita("Ahorrar 10 millones"), { tipo: "ahorro", meta: 10_000_000 });
+  assert.deepEqual(leerEscrita("Ahorrar para un viaje"), { tipo: "ahorro", meta: 0 });
+  assert.deepEqual(leerEscrita("Juntar 500 mil"), { tipo: "ahorro", meta: 500_000 });
+  assert.deepEqual(leerEscrita("Ahorrar 3.600.000"), { tipo: "ahorro", meta: 3_600_000 });
+  assert.deepEqual(leerEscrita("Leer 12 libros"), { tipo: "leer", meta: 12 });
+  assert.deepEqual(leerEscrita("Ir al gimnasio 3 veces por semana"), { tipo: "ejercicio", meta: 156 });
+  assert.deepEqual(leerEscrita("Visitar 3 pueblos"), { tipo: "propia", meta: 3 });
+  assert.deepEqual(leerEscrita("Viajar en 2027"), { tipo: "propia", meta: 52 });
+  assert.deepEqual(leerEscrita("Bajar 10 kilos"), { tipo: "propia", meta: 52 });
+});
+
+test("a medianoche se van Mañana empieza 2027, el 50% y METAS50", async () => {
+  const { faltaPara2027, hayDescuento } = await import("../src/lib/metas/catalogo.ts");
+  const { el31 } = await import("../src/lib/metas/rituales.ts");
+  assert.equal(faltaPara2027("2026-12-31"), "Mañana empieza 2027.");
+  assert.equal(faltaPara2027("2027-01-01"), "");
+  assert.equal(hayDescuento(Date.parse("2026-12-31T23:59:00-05:00")), true);
+  assert.equal(hayDescuento(Date.parse("2027-01-01T00:00:00-05:00")), false);
+  assert.equal("2027-01-01" > el31("2027-01-01"), true);
+});

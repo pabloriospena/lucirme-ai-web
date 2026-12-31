@@ -7,6 +7,7 @@ import {
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
   textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
+import { leerEscrita } from "../lib/metas/escrita.ts";
 import { MAX_RITUALES, RECETAS, RITUALES, archivoAvisoRituales, comoVanRituales, conPara, el31, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
 import { diploma, historia, historiaPlan, historiaRituales, listas, regalo as tarjetaRegalo } from "./metas-imagenes.ts";
 
@@ -356,7 +357,7 @@ function ajustes(d: Borrador, n: number, alCambiar: () => void, conTitulo = true
   }
   // En las metas semanales se escribe lo de una semana y se guarda lo del año.
   const factor = t.semanal ? SEMANAS : 1;
-  const textoRitmo = () => (d.meta > 0 ? ritmo(d) : "Escribe un número mayor que cero.");
+  const textoRitmo = () => (d.meta > 0 ? ritmo(d) : t.dinero ? "Elige o escribe cuánto." : "Escribe un número mayor que cero.");
   const paso = h("p", { class: "muted", style: "margin:10px 0 0" }, textoRitmo());
   const chips = t.opciones!.map(([etiqueta, v]) => chip(`${etiqueta} ${numero(v / factor)}`, d.meta === v, () => { d.meta = v; pintar(); }));
   const cifra = t.dinero ? "O escribe la cifra en pesos" : t.semanal ? `O escribe el número de ${t.unidad![1]} a la semana` : "O escribe el número";
@@ -380,7 +381,7 @@ function ajustes(d: Borrador, n: number, alCambiar: () => void, conTitulo = true
 /** Cuánto es, en una línea. */
 function enCorto(d: Borrador) {
   if (tipoDe(d.tipo).clase === "proposito") return veces(d.porSemana);
-  if (!(d.meta > 0)) return "Escribe un número mayor que cero.";
+  if (!(d.meta > 0)) return tipoDe(d.tipo).dinero ? "¿Cuánto quieres ahorrar?" : "Escribe un número mayor que cero.";
   if (esSemanal(d)) return `${cantidad(d, metaSemanal(d))} a la semana.`;
   return `${cantidad(d, d.meta)} en el año. ${ritmo(d)}`;
 }
@@ -406,6 +407,14 @@ function resumen() {
         PROPIOS.includes(d.tipo) ? campoTexto(`titulo-${n}`, tipoDe(d.tipo).clase === "proposito" ? "¿Cuál es tu propósito?" : "¿Cuál es tu meta?", {
           maxlength: "40", placeholder: tipoDe(d.tipo).clase === "proposito" ? "Regar mis plantas" : "Visitar pueblos", value: d.titulo,
           oninput: (e: Event) => { d.titulo = (e.target as HTMLInputElement).value; recordarArmado(); },
+          // Si lo que escribió es plata, pasa a ahorro en pesos.
+          onchange: () => {
+            if (d.tipo !== "propia" || leerEscrita(d.titulo).tipo !== "ahorro") return;
+            Object.assign(d, comoEscrita(d.titulo));
+            E = tiposDe(U.borradores);
+            recordarArmado();
+            pintar();
+          },
         }) : h("h3", null, d.titulo),
         linea,
         abierto ? ajustes(d, n, cambiar, false) : null,
@@ -495,9 +504,11 @@ const leerPendiente = (): Pendiente | null => {
     const items = Array.isArray(x?.items) ? (x.items.map((i: any) => {
       const v = validarDatos(i);
       if (v) return v;
-      // Lo propio sin nombre todavía se conserva mientras se escribe.
-      const conNombre = x.guardar === false && PROPIOS.includes(i?.tipo) && !String(i?.titulo ?? "").trim() ? validarDatos({ ...i, titulo: "-" }) : null;
-      return conNombre ? { ...conNombre, titulo: "" } : null;
+      // Lo propio sin nombre y la plata sin cifra se conservan mientras se completan.
+      const sinNombre = PROPIOS.includes(i?.tipo) && !String(i?.titulo ?? "").trim();
+      const sinCifra = i?.meta === 0 && i?.tipo === "ahorro";
+      const aMedias = x.guardar === false && (sinNombre || sinCifra) ? validarDatos({ ...i, ...(sinNombre && { titulo: "-" }), ...(sinCifra && { meta: 1 }) }) : null;
+      return aMedias ? { ...aMedias, ...(sinNombre && { titulo: "" }), ...(sinCifra && { meta: 0 }) } : null;
     }).filter(Boolean) as DatosItem[]) : [];
     return items.length ? { items, nombre: String(x.nombre ?? "").slice(0, 30), autorizo: x.autorizo === true, ms: Number(x.ms) || 0, guardar: x.guardar !== false,
       pagar: esPlan(x.pagar?.plan) ? { plan: x.pagar.plan, usd: x.pagar.usd === true, ...(x.pagar.codigo === true && { codigo: true }) } : undefined } : null;
@@ -645,7 +656,13 @@ function pantallaPagar(): Hijo[] {
     location.assign(`${raiz.dataset.entrar}?${crearCuenta ? "crear=1&" : ""}redirect_url=${encodeURIComponent(`${APP}?v=guardar`)}`);
   };
   const pagar = async (usd: boolean) => {
-    if (!aceptaPago) { medir("metas_falta", { que: "casilla", pantalla: U.vista }); return toast("Marca la casilla para pagar."); }
+    if (!aceptaPago) {
+      medir("metas_falta", { que: "casilla", pantalla: U.vista });
+      // El aviso sale junto a la casilla.
+      falta.hidden = false;
+      falta.scrollIntoView?.({ block: "center" });
+      return;
+    }
     if (!U.borradores.every(listo)) return ir("resumen");
     const codigo = !usd && rebaja;
     medir("metas_pago_iniciado", { plan: p, regalo: false, moneda: usd ? "USD" : "COP", valor: usd ? PLANES[p].usd : pesosDe(p), con_cuenta: !local, ...(codigo && { con_codigo: true }) },
@@ -657,35 +674,38 @@ function pantallaPagar(): Hijo[] {
   const conMisPuntos = async () => {
     if (await hacer({ accion: "borrador", items: armado(), autorizo: true })) { guardarPendiente(null); ir("planes", { plan: "personal", esRegalo: false }); }
   };
+  const falta = h("p", { class: "falta", role: "alert" }, "Marca la casilla para pagar.");
+  falta.hidden = true;
   return [
     link("Volver", () => ir("resumen")), puntos(3),
     U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
     avisoSinGuardar(),
     h("h1", null, "Guarda tu plan"),
-    h("p", null, `Es un solo pago con acceso hasta ${HASTA_TEXTO}. No se renueva.`),
-    tarjeta("tint", "--c:#0F766E;margin-bottom:12px", h("h3", null, "Así vas a ver tu avance"), U.borradores.map(filaPlan)),
+    h("p", null, `Un solo pago con acceso hasta ${HASTA_TEXTO}. No se renueva.`),
     faltaPara2027(hoy()) ? h("p", { class: "cuenta-atras" }, faltaPara2027(hoy())) : null,
-    h("div", { class: "stack" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
+    h("div", { class: "planes-cortos" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
       h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: false }); U.plan = k; pintar(); } },
-        h("span", null, h("b", null, `${PLANES[k].nombre}, ${precioDe(k)} o ${precioUsd(k)}`), h("small", null, conDescuento(k) ? `Antes ${precio(k)}. ${PLANES[k].linea}` : PLANES[k].linea))))),
+        h("span", null, h("b", null, PLANES[k].nombre), h("small", null, precioDe(k)), h("small", null, precioUsd(k)))))),
+    h("p", { class: "muted", style: "margin:10px 0 0" }, `${PLANES[p].linea}${rebaja ? ` Antes ${precio(p)}.` : ""}`),
+    hoy() > HASTA ? h("p", { class: "aviso" }, "Los planes del año ya cerraron.") : [
+      h("label", { class: "consent" },
+        h("input", { type: "checkbox", id: "acepta", checked: aceptaPago, onchange: (e: Event) => { aceptaPago = (e.target as HTMLInputElement).checked; if (aceptaPago) falta.hidden = true; } }),
+        h("span", null, raiz.dataset.acepta!, " ", enlace("Términos", "/terminos", "", true), ".")),
+      falta,
+      autorizado ? null : aviso(),
+      h("div", { class: "stack", style: "margin-top:10px" },
+        btn(local ? `Crear mi cuenta y pagar ${precioDe(p)}` : `Pagar ${precioDe(p)}`, () => pagar(false), "main"),
+        btn(`Pagar ${precioUsd(p)} desde otro país`, () => pagar(true))),
+    ],
+    h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar.", local ? (dentroDeApp(navigator.userAgent) ? " Primero creas tu cuenta, con un código que llega a tu correo." : " Primero creas tu cuenta, con Google o con un código al correo.") : ""),
     !hayDescuento() ? null : U.descuento
       ? h("p", { class: "aviso", role: "status" }, `Con ${DESCUENTO.codigo} el plan Personal queda en ${precioDescuento}, pagando en pesos hasta el jueves 31 de diciembre.`)
       : [
         campoTexto("descuento", "¿Tienes un código de descuento?", { maxlength: "20", autocapitalize: "characters", autocomplete: "off", oninput: (e: Event) => { escrito = (e.target as HTMLInputElement).value; } }),
         h("div", { style: "margin:8px 0 4px" }, btn("Aplicar", usarCodigo, "small")),
       ],
-    hoy() > HASTA ? h("p", { class: "aviso" }, "Los planes del año ya cerraron.") : [
-      h("label", { class: "consent" },
-        h("input", { type: "checkbox", id: "acepta", checked: aceptaPago, onchange: (e: Event) => { aceptaPago = (e.target as HTMLInputElement).checked; } }),
-        h("span", null, raiz.dataset.acepta!, " ", enlace("Términos", "/terminos", "", true), ".")),
-      autorizado ? null : aviso(),
-      h("div", { class: "stack", style: "margin-top:10px" },
-        btn(local ? `Crear mi cuenta y pagar ${precioDe(p)}` : `Pagar ${precioDe(p)}`, () => pagar(false), "main"),
-        btn(`Pagar ${precioUsd(p)} desde otro país`, () => pagar(true))),
-    ],
-    h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar."),
-    local ? h("p", { class: "muted" }, dentroDeApp(navigator.userAgent) ? "Primero creas tu cuenta, con un código que llega a tu correo." : "Primero creas tu cuenta, con Google o con un código al correo.") : null,
     hayDescuento() && !U.descuento ? tarjetaReto() : null,
+    tarjeta("tint", "--c:#0F766E;margin:16px 0 12px", h("h3", null, "Así vas a ver tu avance"), U.borradores.map(filaPlan)),
     h("div", { class: "stack" },
       local && !PREVIA ? link("Ya tengo cuenta", () => aEntrar(false)) : null,
       !local && P?.total ? link("Tengo puntos", conMisPuntos) : null,
@@ -1080,7 +1100,7 @@ function rituales(): Hijo[] {
       pintar();
     } }, textoDeRitual(r, enCatalogo(r.id), r.hecho), h("span", { class: "mark" }, chulo())), enCatalogo(r.id)))),
     h("div", { class: "stack", style: "margin-top:20px" },
-      btn("Compartir mis rituales", compartirRituales, "main"),
+      btn("Anota tu meta del 2027", () => { medir("metas_empezar_tocado", { boton: "rituales-meta" }); ir("nueva", { clase: "meta" }); }, "main"),
       link("Ver otras formas de compartir", hojaRituales),
       hoy() <= el31(hoy()) ? btn("Recordármelo el 31", avisoRituales) : null,
       btn("Cambiar mi lista", () => { eligiendo = R.map((r) => ({ ...r })); pintar(); })),
@@ -1843,21 +1863,37 @@ function volverDeDolares() {
   history.replaceState(history.state, "", direccion("regalo"));
 }
 
-/** La meta escrita en la portada llega ya armada, con el número a la vista para cambiarlo. */
+/** Lo escrito como una meta, ya entendido. Sin cifra de plata queda abierto para preguntar cuánto. */
+function comoEscrita(titulo: string): Borrador {
+  const { tipo, meta } = leerEscrita(titulo);
+  if (tipo === "propia" || !meta) abiertos.add(tipo);
+  return { tipo, titulo, meta, porSemana: 0 };
+}
+
+/** Lo tocado o escrito en la portada llega ya armado, con el número a la vista para cambiarlo. */
 function recibirEscrita(yaPidioGuardar: boolean) {
   let titulo = "";
+  let tocadas: ClaveTipo[] = [];
   try {
     titulo = (sessionStorage.getItem("lucirme-metas-escrita") ?? "").trim().slice(0, 40);
     sessionStorage.removeItem("lucirme-metas-escrita");
+    tocadas = String(sessionStorage.getItem("lucirme-metas-tocadas") ?? "").split(",").filter(esTipo).filter((k) => tipoDe(k).clase === "meta" && !PROPIOS.includes(k));
+    sessionStorage.removeItem("lucirme-metas-tocadas");
   } catch {}
-  if (!titulo) return;
-  empezoPrimera("propia", "propia");
-  // Si ya tenía cosas armadas sin guardar, la nueva se suma.
-  if (!U.borradores.some((b) => b.tipo === "propia" && b.titulo === titulo)) {
-    U.borradores = [{ tipo: "propia", titulo, meta: TIPOS.propia.opciones![1][1], porSemana: 0 }, ...U.borradores];
+  if (!titulo && !tocadas.length) return;
+  // Si ya tenía cosas armadas sin guardar, lo nuevo se suma.
+  const nuevas = tocadas.filter((k) => !U.borradores.some((b) => b.tipo === k))
+    .map((k): Borrador => ({ tipo: k, titulo: tipoDe(k).nombre, meta: tipoDe(k).opciones![1][1], porSemana: 0 }));
+  if (titulo && !U.borradores.some((b) => b.titulo === titulo)) {
+    const escrita = comoEscrita(titulo);
+    // Si tocó Ahorrar y además escribió cuánto, queda una sola.
+    const i = nuevas.findIndex((b) => b.tipo === escrita.tipo);
+    if (i >= 0) nuevas.splice(i, 1);
+    nuevas.unshift(escrita);
   }
+  if (nuevas.length) empezoPrimera(titulo ? "propia" : "lista", nuevas[0].tipo);
+  U.borradores = [...nuevas, ...U.borradores];
   E = tiposDe(U.borradores);
-  abiertos.add("propia");
   U.vista = "resumen";
   if (yaPidioGuardar) recordarArmado(true);
   history.replaceState(history.state, "", direccion("resumen"));

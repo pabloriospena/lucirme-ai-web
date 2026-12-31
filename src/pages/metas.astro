@@ -23,6 +23,7 @@ const grupos = [
   { id: "espiritual", nombre: "Espirituales", lista: RITUALES.filter((r) => r.espiritual) },
 ];
 const faltan = faltaPara2027(hoyColombia());
+const toques = [["ahorro", "Ahorrar"], ["ejercicio", "Moverme más"], ["leer", "Leer más"], ["idioma", "Un idioma"]];
 
 // Anillo del año, doce tramos como los meses.
 const tramos = Array.from({ length: 12 }, (_, i) => {
@@ -80,9 +81,50 @@ const preguntas = [
       <a class="franja sin-guardar" href={`${APP}?v=resumen`} data-sin-guardar hidden><span>Tu plan sigue sin guardar.</span> <u>Verlo</u></a>
     )}
 
+    <section class="hero" id="meta">
+      <div class="wrap two">
+        <div>
+          <p class="invita" data-invita hidden>Ya tienes tus rituales. Ahora anota tu primera meta.</p>
+          <h1>Anota tus metas del 2027 <em>y mira cuánto llevas.</em></h1>
+          {conCuenta ? (
+            <div class="cta">
+              <a class="btn main" href={`${APP}?v=inicio`}>Ir a mis metas</a>
+            </div>
+          ) : (
+            // Lo escrito pasa a la app por el navegador, no por la dirección, para que no quede en la medición.
+            <form class="escribir ph-no-capture" action={APP} data-escribir>
+              <span class="campo" id="toques">Toca lo que quieres lograr</span>
+              <div class="toques" role="group" aria-labelledby="toques">
+                {toques.map(([tipo, nombre]) => <button type="button" class="chip" data-toque={tipo} aria-pressed="false">{nombre}</button>)}
+              </div>
+              <div class="cta"><button class="btn main" type="submit">Armar mi plan</button></div>
+              <label class="campo otra" for="meta-escrita">O escríbela tú</label>
+              <input type="text" id="meta-escrita" maxlength="40" placeholder="Ahorrar 2 millones" autocomplete="off" enterkeyhint="go" />
+            </form>
+          )}
+          <p class="nota">{!conCuenta && `Lo armas sin cuenta. Guardarlo es un solo pago desde ${precio("personal")}. ${faltan ? `${faltan} ` : ""}`}<a href={regalar}>Regalar un plan</a></p>
+        </div>
+        <div class="demo" data-demo>
+          <div class="head">
+            <div class="anillo" style="width:92px;height:92px;font-size:18px">
+              <svg viewBox="0 0 100 100" aria-hidden="true">{tramos.map((d) => <path class="tramo" d={d} fill="none" stroke-width="10" stroke-linecap="round" />)}</svg>
+              <b data-cuenta>0 de 3</b>
+            </div>
+            <div><h3>Tu día</h3><div class="muted" role="status" data-dice>Marca lo que ya hiciste</div></div>
+          </div>
+          {demo.map(([texto, color]) => (
+            <button type="button" class="opt" style={`--c:${color}`} aria-pressed="false">
+              <b>{texto}</b>
+              <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d={chulo} /></svg></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+
     <section class="hero rito" id="rituales">
       <div class="wrap">
-        <h1>Rituales de fin de año <em>{pasoEl31 ? "Marca los que hiciste." : "Marca los que vas a hacer."}</em></h1>
+        <h2>Rituales de fin de año <em>{pasoEl31 ? "Marca los que hiciste." : "Marca los que vas a hacer."}</em></h2>
         <p>Gratis siempre y sin cuenta.</p>
         {/* ph-no-capture: lo que cada quien marca no queda en las grabaciones. */}
         <div class="ph-no-capture" data-rituales>
@@ -109,43 +151,6 @@ const preguntas = [
               <button type="button" class="btn main small" data-a-la-meta>Anotar mi primera meta</button>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="hero" id="meta">
-      <div class="wrap two">
-        <div>
-          <p class="invita" data-invita hidden>Ya tienes tus rituales. Ahora anota tu primera meta.</p>
-          <h2>Anota tus metas del 2027 <em>y mira cuánto llevas.</em></h2>
-          {conCuenta ? (
-            <div class="cta">
-              <a class="btn main" href={`${APP}?v=inicio`}>Ir a mis metas</a>
-            </div>
-          ) : (
-            // Lo escrito pasa a la app por el navegador, no por la dirección, para que no quede en la medición.
-            <form class="escribir ph-no-capture" action={APP} data-escribir>
-              <label class="campo" for="meta-escrita">¿Cuál es tu meta?</label>
-              <input type="text" id="meta-escrita" maxlength="40" placeholder="Ahorrar para un viaje" autocomplete="off" enterkeyhint="go" />
-              <div class="cta"><button class="btn main" type="submit">Armar mi plan</button></div>
-            </form>
-          )}
-          <p class="nota">{!conCuenta && `Lo armas sin cuenta. Guardarlo es un solo pago desde ${precio("personal")}. ${faltan ? `${faltan} ` : ""}`}<a href={regalar}>Regalar un plan</a></p>
-        </div>
-        <div class="demo" data-demo>
-          <div class="head">
-            <div class="anillo" style="width:92px;height:92px;font-size:18px">
-              <svg viewBox="0 0 100 100" aria-hidden="true">{tramos.map((d) => <path class="tramo" d={d} fill="none" stroke-width="10" stroke-linecap="round" />)}</svg>
-              <b data-cuenta>0 de 3</b>
-            </div>
-            <div><h3>Tu día</h3><div class="muted" role="status" data-dice>Marca lo que ya hiciste</div></div>
-          </div>
-          {demo.map(([texto, color]) => (
-            <button type="button" class="opt" style={`--c:${color}`} aria-pressed="false">
-              <b>{texto}</b>
-              <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d={chulo} /></svg></span>
-            </button>
-          ))}
         </div>
       </div>
     </section>
@@ -272,13 +277,21 @@ const preguntas = [
 
     // La meta escrita en la portada sigue en la app, ya armada. Sin escribir nada, abre la lista como antes.
     const escribir = document.querySelector<HTMLFormElement>("[data-escribir]");
+    const toques = [...(escribir?.querySelectorAll<HTMLButtonElement>("[data-toque]") ?? [])];
+    toques.forEach((b) => b.addEventListener("click", () => {
+      const si = b.getAttribute("aria-pressed") !== "true";
+      b.setAttribute("aria-pressed", String(si));
+      if (si) try { (window as any).posthog?.capture("metas_portada_opcion", { tipo: b.dataset.toque }); } catch {}
+    }));
     escribir?.addEventListener("submit", (e) => {
       e.preventDefault();
       const escrita = escribir.querySelector("input")!.value.trim();
-      empezar(escrita ? "campo" : "portada");
+      const tocadas = toques.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.toque);
+      empezar(escrita ? "campo" : tocadas.length ? "toque" : "portada");
       let paso = "inicio";
       try {
         if (escrita) { sessionStorage.setItem("lucirme-metas-escrita", escrita); paso = "resumen"; }
+        if (tocadas.length) { sessionStorage.setItem("lucirme-metas-tocadas", tocadas.join(",")); paso = "resumen"; }
       } catch {}
       location.assign(`${escribir.getAttribute("action")}?v=${paso}`);
     });
@@ -320,10 +333,9 @@ const preguntas = [
         caja.querySelectorAll<HTMLElement>("[data-lista]").forEach((l) => { l.hidden = l.dataset.lista !== g.dataset.grupo; });
       }));
       caja.querySelector("[data-a-la-meta]")!.addEventListener("click", () => {
-        const campo = document.querySelector<HTMLInputElement>("#meta-escrita");
         empezar("rituales");
+        // Sin abrir el teclado: arriba se puede armar con un toque.
         document.querySelector("#meta")!.scrollIntoView({ behavior: "smooth", block: "start" });
-        campo?.focus({ preventScroll: true });
       });
       // Al volver atrás desde la app, la lista puede haber cambiado.
       window.addEventListener("pageshow", () => { lista = leer(); pintar(); });
