@@ -4,7 +4,9 @@ import "../styles/metas.css";
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import { enVistaPrevia } from "../data/en-venta.ts";
 import { leerSesion, RUTA_MI_CUENTA } from "../lib/cuenta-v2.ts";
-import { faltaPara2027, HASTA_TEXTO, PLANES, precio, precioUsd, type ClavePlan } from "../lib/metas/catalogo.ts";
+import { faltaPara2027, HASTA_TEXTO, hayRegalo, PLANES, precio, precioUsd, REGALO, type ClavePlan } from "../lib/metas/catalogo.ts";
+import { hayBaseDeDatos, sql } from "../lib/db.ts";
+import { hayMetas, quedanRegalos } from "../lib/metas/datos.ts";
 import { hoyColombia } from "../lib/metas/hoy.ts";
 import { el31, RITUALES } from "../lib/metas/rituales.ts";
 
@@ -23,6 +25,11 @@ const grupos = [
   { id: "espiritual", nombre: "Espirituales", lista: RITUALES.filter((r) => r.espiritual) },
 ];
 const faltan = faltaPara2027(hoyColombia());
+// Si la base no responde, la invitación no se muestra y la portada sigue igual.
+let gratis = false;
+if (!conCuenta && hayRegalo() && hayBaseDeDatos()) {
+  try { gratis = (await hayMetas(sql())) && (await quedanRegalos(sql(), REGALO.cupos)) > 0; } catch {}
+}
 const toques = [["ahorro", "Ahorrar"], ["ejercicio", "Moverme más"], ["leer", "Leer más"], ["idioma", "Un idioma"]];
 
 // Anillo del año, doce tramos como los meses.
@@ -86,6 +93,7 @@ const preguntas = [
         <div>
           <p class="invita" data-invita hidden>Ya tienes tus rituales. Ahora anota tu primera meta.</p>
           <h1>Anota tus metas del 2027 <em>y mira cuánto llevas.</em></h1>
+          {gratis && <p class="invita">¡Gratis! Sígueme en Instagram, comparte tu tarjeta y etiqueta a @lucirmeai. Primeras {REGALO.cupos} personas, hasta {REGALO.hastaTexto}.</p>}
           {conCuenta ? (
             <div class="cta">
               <a class="btn main" href={`${APP}?v=inicio`}>Ir a mis metas</a>
@@ -102,7 +110,7 @@ const preguntas = [
               <input type="text" id="meta-escrita" maxlength="40" placeholder="Ahorrar 2 millones" autocomplete="off" enterkeyhint="go" />
             </form>
           )}
-          <p class="nota">{!conCuenta && `Lo armas sin cuenta. Guardarlo es un solo pago desde ${precio("personal")}. ${faltan ? `${faltan} ` : ""}`}<a href={regalar}>Regalar un plan</a></p>
+          <p class="nota">{!conCuenta && `Lo armas sin cuenta. ${gratis ? "Sin el código gratis, guardarlo" : "Guardarlo"} es un solo pago desde ${precio("personal")}. ${faltan ? `${faltan} ` : ""}`}<a href={regalar}>Regalar un plan</a></p>
         </div>
         <div class="demo" data-demo>
           <div class="head">

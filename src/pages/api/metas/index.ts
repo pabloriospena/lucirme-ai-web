@@ -10,7 +10,7 @@ import { HASTA, tipoDe } from "../../../lib/metas/catalogo.ts";
 import { nuevoSello, urlCobroMetas } from "../../../lib/metas/cobro.ts";
 import { apartarMitad, canjearPersonal, leerPuntosMetas } from "../../../lib/metas/puntos.ts";
 import {
-  activarBorradores, anotarAvance, borrarItem, cambiarNombres, canjear, compartirItem, crearItem, desmarcar, editarItem, guardarIdeas,
+  activarBorradores, anotarAvance, borrarItem, cambiarNombres, canjear, compartirItem, crearItem, desmarcar, editarItem, esPaseCompartido, guardarIdeas,
   guardarBorradores, guardarNombre, hayMetas, importar, itemPropio, leerEstado, paseDe, quitarAvance, reclamar, type Fallo, type Hecho,
 } from "../../../lib/metas/datos.ts";
 import { pedirIdeas } from "../../../lib/metas/ideas.ts";
@@ -160,7 +160,10 @@ export const POST: APIRoute = async ({ locals, request }) => {
     const antes = (await paseDe(s.db, s.id, hoy))?.id;
     h = await canjear(s.db, s.id, c.codigo, hoy);
     const pase = h.ok ? await paseDe(s.db, s.id, hoy) : undefined;
-    if (pase && pase.id !== antes) await capturar("metas_codigo_activado", s.id, { plan: pase.plan }, s.p.email);
+    if (pase && pase.id !== antes) {
+      const porCompartir = await esPaseCompartido(s.db, pase.id).catch(() => false);
+      await capturar("metas_codigo_activado", s.id, { plan: pase.plan, ...(porCompartir && { por_compartir: true }) }, s.p.email);
+    }
   } else return json({ error: "Revisa los datos." }, 400);
 
   if (!h.ok) return json({ error: MENSAJES[h.error] }, h.error === "no-existe" ? 404 : h.error === "sin-plan" ? 402 : 400);

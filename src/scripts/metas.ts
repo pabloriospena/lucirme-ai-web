@@ -1,7 +1,7 @@
 // La app de Metas y propósitos en el navegador. Con cuenta, lo guardado vive en /api/metas; sin cuenta, en este
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
 import { dentroDeApp } from "../lib/en-app.ts";
-import { ATAJOS_DIAS, CON_PUNTOS, DESCUENTO, DIAS, HASTA, HASTA_TEXTO, HORAS, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, SEMANAS, TIPOS, VECES, esCodigoDescuento, esPlan, esTipo, faltaPara2027, hayDescuento, precio, precioDescuento, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import { ATAJOS_DIAS, CON_PUNTOS, DESCUENTO, DIAS, HASTA, HASTA_TEXTO, HORAS, INSTAGRAM, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, REGALO, SEMANAS, TIPOS, VECES, centavosConCodigo, esCodigoDescuento, esPlan, esTipo, faltaPara2027, hayDescuento, hayRegalo, precio, precioDescuento, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
@@ -21,6 +21,8 @@ const CLAVE_RECORRIDO = "lucirme-metas-recorrido";
 const CLAVE_PENDIENTE = "lucirme-metas-pendiente";
 /** El código de descuento que la persona ya puso en este navegador. */
 const CLAVE_CODIGO = "lucirme-metas-codigo";
+/** El código que ya salió al compartir, hasta que se active. */
+const CLAVE_GRATIS = "lucirme-metas-gratis";
 /** Marca de esta visita, para saber si lo armado viene de una anterior. */
 const CLAVE_AQUI = "lucirme-metas-aqui";
 const APP = "/metas/mi-ano";
@@ -66,6 +68,8 @@ const U = {
   esRegalo: false,
   porque: "" as "" | "diploma",
   descuento: false,
+  /** Ya no quedan códigos gratis. */
+  sinCupos: false,
   /** Lo armado viene de una visita anterior y sigue sin guardarse. */
   sinGuardar: false,
   codigo: "",
@@ -497,7 +501,7 @@ const pedirIdeasDe = (ids: string[]) => void (async () => { for (const id of ids
 
 // ---------- crear la cuenta para guardar ----------
 /** guardar: ya se tocó Guardar. Si no, apenas se está mirando cómo quedó. */
-interface Pendiente { items: DatosItem[]; nombre: string; autorizo: boolean; ms: number; guardar: boolean; pagar?: { plan: ClavePlan; usd: boolean; codigo?: boolean } }
+interface Pendiente { items: DatosItem[]; nombre: string; autorizo: boolean; ms: number; guardar: boolean; gratis?: boolean; pagar?: { plan: ClavePlan; usd: boolean; codigo?: boolean } }
 const leerPendiente = (): Pendiente | null => {
   try {
     const x = JSON.parse(localStorage.getItem(CLAVE_PENDIENTE) ?? "null");
@@ -510,7 +514,7 @@ const leerPendiente = (): Pendiente | null => {
       const aMedias = x.guardar === false && (sinNombre || sinCifra) ? validarDatos({ ...i, ...(sinNombre && { titulo: "-" }), ...(sinCifra && { meta: 1 }) }) : null;
       return aMedias ? { ...aMedias, ...(sinNombre && { titulo: "" }), ...(sinCifra && { meta: 0 }) } : null;
     }).filter(Boolean) as DatosItem[]) : [];
-    return items.length ? { items, nombre: String(x.nombre ?? "").slice(0, 30), autorizo: x.autorizo === true, ms: Number(x.ms) || 0, guardar: x.guardar !== false,
+    return items.length ? { items, nombre: String(x.nombre ?? "").slice(0, 30), autorizo: x.autorizo === true, ms: Number(x.ms) || 0, guardar: x.guardar !== false, ...(x.gratis === true && { gratis: true }),
       pagar: esPlan(x.pagar?.plan) ? { plan: x.pagar.plan, usd: x.pagar.usd === true, ...(x.pagar.codigo === true && { codigo: true }) } : undefined } : null;
   } catch { return null; }
 };
@@ -527,14 +531,19 @@ const descartarPendiente = () => {
 const tarjetasPendientes = (p: Pendiente) => p.items.map((d) => tarjeta("tint", tinte(d), h("h3", null, d.titulo),
   h("p", { style: "margin:0" }, tipoDe(d.tipo).clase === "proposito" ? veces(d.porSemana) : ritmo(d))));
 // ---------- guardar es de pago ----------
-const urlPago = (plan: ClavePlan, usd: boolean, codigo = false) =>
-  `/api/metas/pagar?plan=${plan}&acepta=1${usd ? "&moneda=usd" : ""}${codigo ? `&codigo=${DESCUENTO.codigo}` : ""}`;
+const urlPago = (plan: ClavePlan, usd: boolean, codigo = "") =>
+  `/api/metas/pagar?plan=${plan}&acepta=1${usd ? "&moneda=usd" : ""}${codigo ? `&codigo=${encodeURIComponent(codigo)}` : ""}`;
 
 // ---------- el código del 50% ----------
 /** El descuento es solo del plan Personal para uno, en pesos. */
 const conDescuento = (plan: ClavePlan, regalo = false) => U.descuento && hayDescuento() && plan === "personal" && !regalo;
-const precioDe = (plan: ClavePlan, regalo = false) => (conDescuento(plan, regalo) ? precioDescuento : precio(plan));
-const pesosDe = (plan: ClavePlan, regalo = false) => (conDescuento(plan, regalo) ? DESCUENTO.centavos : PLANES[plan].centavos) / 100;
+/** Con el código de compartir, Pareja y Familia quedan a mitad de precio. */
+const conMitad = (plan: ClavePlan, regalo = false) => plan !== "personal" && !regalo && !S.plan && hayRegalo() && Boolean(leerGratis());
+const pesosDe = (plan: ClavePlan, regalo = false) => (conDescuento(plan, regalo) || conMitad(plan, regalo) ? centavosConCodigo(plan) : PLANES[plan].centavos) / 100;
+const precioDe = (plan: ClavePlan, regalo = false) =>
+  (conDescuento(plan, regalo) || conMitad(plan, regalo) ? `${pesosDe(plan, regalo).toLocaleString("es-CO")} COP` : precio(plan));
+/** El código que acompaña el pago en pesos, si lo hay. */
+const codigoDePago = (plan: ClavePlan, regalo = false) => (conDescuento(plan, regalo) ? DESCUENTO.codigo : conMitad(plan, regalo) ? leerGratis() : "");
 function ponerDescuento(si: boolean) {
   U.descuento = si;
   try { if (si) localStorage.setItem(CLAVE_CODIGO, DESCUENTO.codigo); else localStorage.removeItem(CLAVE_CODIGO); } catch {}
@@ -558,9 +567,13 @@ const filaPlan = (d: Borrador) => h("div", { class: "fila-plan", style: `--c:${T
 const ocultas = new Set<number>();
 function compartirPlan() {
   const visibles = U.borradores.filter((_, n) => !ocultas.has(n));
+  const gratis = ofreceGratis();
   hoja(
-    h("h2", { style: "margin-top:0" }, "Comparte tus retos"),
-    h("p", null, "Súbela a tu historia y etiqueta a @lucirmeai. Las cifras no salen."),
+    h("h2", { style: "margin-top:0" }, gratis ? "Comparte tu tarjeta" : "Comparte tus retos"),
+    h("p", null, gratis
+      ? "Sígueme en Instagram, sube tu tarjeta a tu historia y etiqueta a @lucirmeai. Aquí sale tu código. Las cifras no salen."
+      : "Súbela a tu historia y etiqueta a @lucirmeai. Las cifras no salen."),
+    gratis ? h("p", null, seguirEnInstagram("hoja")) : null,
     U.borradores.length > 1 ? h("div", { class: "row", style: "margin-bottom:12px" }, U.borradores.map((d, n) =>
       chip(d.titulo, !ocultas.has(n), () => { if (ocultas.has(n)) ocultas.delete(n); else ocultas.add(n); compartirPlan(); }))) : null,
     visibles.length ? panelHistoria(() => historiaPlan(visibles))
@@ -574,6 +587,7 @@ function panelHistoria(dibujar: () => HTMLCanvasElement) {
   const imagen = bloqueImagen(dibujar, nombre, "Imagen de mis retos para 2027");
   imagen.img.classList.add("historia");
   const nota = h("p", { class: "muted", role: "status", style: "margin:10px 0 0" });
+  const premio = h("div", { "data-gratis": "" }, bloqueGratis());
   const enApp = dentroDeApp(navigator.userAgent);
   let conMenu = false;
   try { conMenu = Boolean(navigator.canShare?.({ files: [new File([], nombre, { type: "image/png" })] })); } catch {}
@@ -582,17 +596,19 @@ function panelHistoria(dibujar: () => HTMLCanvasElement) {
     if (f) descargar(nombre, f);
     nota.textContent = f ? "Imagen descargada. Súbela a tu historia y etiqueta a @lucirmeai."
       : "Mantén presionada la imagen para guardarla. Luego súbela a tu historia y etiqueta a @lucirmeai.";
-    medir("metas_compartida", { que: "plan-armado", red: "descarga" });
+    medir("metas_compartida", { que: "plan-armado", red: "descarga", ...(ofreceGratis() && { oferta: "gratis" }) });
+    pedirGratis("descarga", premio, nota);
   };
   const compartir = async () => {
     const f = imagen.archivo();
     if (!f) return;
     // Se copia la etiqueta antes de abrir el menú, para pegarla en la historia.
     navigator.clipboard?.writeText("@lucirmeai").then(() => { nota.textContent = "Copiamos @lucirmeai para que lo pegues en tu historia."; }, () => {});
-    try { await navigator.share({ files: [f] }); medir("metas_compartida", { que: "plan-armado", red: "menu" }); }
+    try { await navigator.share({ files: [f] }); medir("metas_compartida", { que: "plan-armado", red: "menu", ...(ofreceGratis() && { oferta: "gratis" }) }); await pedirGratis("menu", premio, nota); }
     catch (e) { if ((e as Error).name !== "AbortError") nota.textContent = "No se pudo abrir. Guarda la imagen y súbela."; }
   };
   return [
+    premio,
     imagen.img,
     h("div", { class: "stack" },
       conMenu ? btn("Compartir en mi historia", compartir, "main") : null,
@@ -614,16 +630,100 @@ function miniHistoria() {
   return h("button", { type: "button", class: "reto-historia", "aria-label": "Ver mi historia", onclick: () => { medir("metas_reto_abierto", { desde: "miniatura" }); compartirPlan(); } }, img);
 }
 
-/** La invitación a compartir por el 50%, debajo del pago. */
+// ---------- gratis por compartir ----------
+const leerGratis = () => { try { return localStorage.getItem(CLAVE_GRATIS) ?? ""; } catch { return ""; } };
+const guardarGratis = (codigo: string) => { try { if (codigo) localStorage.setItem(CLAVE_GRATIS, codigo); else localStorage.removeItem(CLAVE_GRATIS); } catch {} };
+const ofreceGratis = () => hayRegalo() && !U.sinCupos && !S.plan && !leerGratis();
+
+const seguirEnInstagram = (desde: string) =>
+  alTocar(enlace("Seguir a @lucirmeai en Instagram", INSTAGRAM, "btn small", true), () => medir("metas_gratis_seguir_tocado", { desde }));
+
+let pidiendoGratis = false;
+/** Se llama al compartir o guardar la tarjeta. Cada navegador pide un solo código. */
+async function pedirGratis(red: "menu" | "descarga", premio: HTMLElement, nota: HTMLElement) {
+  if (!ofreceGratis() || pidiendoGratis) return;
+  pidiendoGratis = true;
+  try {
+    const r = await fetch("/api/metas/regalo", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const d = await r.json().catch(() => ({}));
+    if (typeof d.codigo === "string") {
+      guardarGratis(d.codigo);
+      medir("metas_gratis_entregado", { red });
+      confeti(36);
+      premio.replaceChildren(...bloqueGratis());
+      // El panel puede quedar arriba de lo que se estaba viendo.
+      premio.scrollIntoView?.({ block: "nearest" });
+    } else if (d.cerrado) {
+      U.sinCupos = true;
+      medir("metas_gratis_cerrado", { motivo: d.cerrado });
+      premio.replaceChildren(h("p", { class: "aviso", role: "status" }, d.cerrado === "cupos" ? `Ya salieron los ${REGALO.cupos} códigos.` : "Los códigos ya cerraron."));
+    } else throw new Error(typeof d.error === "string" ? d.error : "");
+    pintar();
+  } catch (e) {
+    const mensaje = e instanceof Error && e.message.includes(" ") && e.message !== "Failed to fetch" ? e.message : "No pudimos darte el código. Intenta de nuevo.";
+    falla("regalo", mensaje);
+    nota.textContent = mensaje;
+  } finally {
+    pidiendoGratis = false;
+  }
+}
+
+/** Activa el código gratis. Sin cuenta, primero la crea y al volver se activa solo. */
+async function activarGratis() {
+  const codigo = leerGratis();
+  if (!codigo) return;
+  const items = U.borradores.map(conAviso);
+  if (MODO === "local") {
+    const pendiente: Pendiente = { items, nombre: U.nombre.trim(), autorizo: true, ms: Date.now(), guardar: true, gratis: true };
+    guardarPendiente(pendiente);
+    cerrarHoja();
+    // En la vista previa no se puede iniciar sesión, así que se salta.
+    if (PREVIA) { guardarGratis(""); darPlanEnPrevia("personal"); return simularCuenta(pendiente); }
+    medir("metas_cuenta_pedida", { cuantos: items.length, gratis: true }, AL_SALIR);
+    location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=guardar`)}`);
+    return;
+  }
+  cerrarHoja();
+  if (items.length && !(await hacer({ accion: "borrador", items, autorizo: true }))) return;
+  if (!(await usarGratis())) return;
+  guardarPendiente(null);
+  if (!estrenar()) ir("plan");
+}
+
+/** Canjea el código en la cuenta. */
+async function usarGratis() {
+  const codigo = leerGratis();
+  if (!codigo || !(await hacer({ accion: "canjear", codigo, autorizo: true }))) return false;
+  guardarGratis("");
+  confeti(36);
+  return true;
+}
+
+/** El código que ya salió, con el botón para activarlo. */
+function bloqueGratis(): HTMLElement[] {
+  const codigo = leerGratis();
+  if (!codigo || S.plan) return [];
+  return [
+    h("p", { class: "aviso", role: "status" }, "¡Listo! Con este código el plan Personal te sale gratis. Pareja y Familia quedan a mitad de precio."),
+    h("div", { class: "code", style: "margin-bottom:8px" }, codigo),
+    h("p", { class: "muted", style: "margin:0 0 10px" }, "Si no lo activas ahora, escríbelo después en Tengo un código."),
+    autorizado ? null : aviso(),
+    h("div", { class: "stack", style: "margin-bottom:14px" }, btn("Activar mi plan gratis", activarGratis, "main")),
+  ].filter(Boolean) as HTMLElement[];
+}
+
+/** La invitación a seguir, compartir y etiquetar, debajo del pago. */
 const tarjetaReto = () => tarjeta("deep reto", null,
-  h("h2", null, "¿Quieres un ", h("em", null, "50%"), " de descuento?"),
+  h("h2", null, "¿Quieres tus metas 2027 ", h("em", null, "gratis"), "?"),
+  h("p", { class: "reto-frase" }, "1. Sígueme en Instagram."),
+  h("p", null, seguirEnInstagram("tarjeta")),
   h("div", { class: "reto-fila" },
     h("div", null,
-      h("p", { class: "reto-frase" }, "Comparte tus retos en tu historia y etiquétame."),
+      h("p", { class: "reto-frase" }, "2. Comparte tu tarjeta en tu historia y etiquétame."),
       h("p", { class: "reto-usuario" }, "@lucirmeai")),
     miniHistoria()),
-  btn("Compartir mi historia", () => { medir("metas_reto_abierto", { desde: "boton" }); compartirPlan(); }, "main"),
-  h("p", { class: "reto-nota" }, "Te mando el código para el plan Personal. Vale hasta el jueves 31."));
+  btn("Compartir mi tarjeta", () => { medir("metas_reto_abierto", { desde: "boton", oferta: "gratis" }); compartirPlan(); }, "main"),
+  h("p", { class: "reto-nota" }, `El código sale aquí mismo. Personal gratis, Pareja y Familia a mitad de precio. Primeras ${REGALO.cupos} personas, hasta ${REGALO.hastaTexto}. Instagram no patrocina esta promoción.`));
 
 /** Para llevarse el plan sin guardarlo. Lo manda la persona desde su propio correo. */
 const correoDelPlan = () => {
@@ -635,7 +735,9 @@ const correoDelPlan = () => {
 function pantallaPagar(): Hijo[] {
   const local = MODO === "local";
   const p = U.plan;
-  const rebaja = conDescuento(p);
+  const rebaja = conDescuento(p) || conMitad(p);
+  /** Con el código en la mano, el Personal no se paga. */
+  const sinPago = p === "personal" && Boolean(leerGratis()) && !S.plan;
   let escrito = "";
   const usarCodigo = () => {
     if (!escrito.trim()) return toast("Escribe el código.");
@@ -664,10 +766,10 @@ function pantallaPagar(): Hijo[] {
       return;
     }
     if (!U.borradores.every(listo)) return ir("resumen");
-    const codigo = !usd && rebaja;
+    const codigo = usd ? "" : codigoDePago(p);
     medir("metas_pago_iniciado", { plan: p, regalo: false, moneda: usd ? "USD" : "COP", valor: usd ? PLANES[p].usd : pesosDe(p), con_cuenta: !local, ...(codigo && { con_codigo: true }) },
       { send_instantly: true, transport: "sendBeacon" });
-    if (local) return aEntrar(true, { plan: p, usd, ...(codigo && { codigo }) });
+    if (local) return aEntrar(true, { plan: p, usd, ...(codigo && { codigo: true }) });
     // Primero queda en la cuenta, así no se pierde si el pago se demora o se cierra la página.
     if (await hacer({ accion: "borrador", items: armado(), autorizo: true })) { guardarPendiente(null); location.assign(urlPago(p, usd, codigo)); }
   };
@@ -685,9 +787,10 @@ function pantallaPagar(): Hijo[] {
     faltaPara2027(hoy()) ? h("p", { class: "cuenta-atras" }, faltaPara2027(hoy())) : null,
     h("div", { class: "planes-cortos" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
       h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: false }); U.plan = k; pintar(); } },
-        h("span", null, h("b", null, PLANES[k].nombre), h("small", null, precioDe(k)), h("small", null, precioUsd(k)))))),
+        h("span", null, h("b", null, PLANES[k].nombre), h("small", null, k === "personal" && leerGratis() ? "Gratis" : precioDe(k)), h("small", null, precioUsd(k)))))),
     h("p", { class: "muted", style: "margin:10px 0 0" }, `${PLANES[p].linea}${rebaja ? ` Antes ${precio(p)}.` : ""}`),
-    hoy() > HASTA ? h("p", { class: "aviso" }, "Los planes del año ya cerraron.") : [
+    sinPago ? tarjeta("tint", "--c:#0F766E;margin-top:14px", bloqueGratis())
+    : hoy() > HASTA ? h("p", { class: "aviso" }, "Los planes del año ya cerraron.") : [
       h("label", { class: "consent" },
         h("input", { type: "checkbox", id: "acepta", checked: aceptaPago, onchange: (e: Event) => { aceptaPago = (e.target as HTMLInputElement).checked; if (aceptaPago) falta.hidden = true; } }),
         h("span", null, raiz.dataset.acepta!, " ", enlace("Términos", "/terminos", "", true), ".")),
@@ -698,6 +801,7 @@ function pantallaPagar(): Hijo[] {
         btn(`Pagar ${precioUsd(p)} desde otro país`, () => pagar(true))),
     ],
     h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar.", local ? (dentroDeApp(navigator.userAgent) ? " Primero creas tu cuenta, con un código que llega a tu correo." : " Primero creas tu cuenta, con Google o con un código al correo.") : ""),
+    ofreceGratis() ? tarjetaReto() : null,
     conSoloCorreo(() => U.borradores.length),
     !hayDescuento() ? null : U.descuento
       ? h("p", { class: "aviso", role: "status" }, `Con ${DESCUENTO.codigo} el plan Personal queda en ${precioDescuento}, pagando en pesos hasta el jueves 31 de diciembre.`)
@@ -705,7 +809,6 @@ function pantallaPagar(): Hijo[] {
         campoTexto("descuento", "¿Tienes un código de descuento?", { maxlength: "20", autocapitalize: "characters", autocomplete: "off", oninput: (e: Event) => { escrito = (e.target as HTMLInputElement).value; } }),
         h("div", { style: "margin:8px 0 4px" }, btn("Aplicar", usarCodigo, "small")),
       ],
-    hayDescuento() && !U.descuento ? tarjetaReto() : null,
     tarjeta("tint", "--c:#0F766E;margin:16px 0 12px", h("h3", null, "Así vas a ver tu avance"), U.borradores.map(filaPlan)),
     h("div", { class: "stack" },
       local && !PREVIA ? link("Ya tengo cuenta", () => aEntrar(false)) : null,
@@ -1600,12 +1703,12 @@ function planes() {
           : `Pagas una vez y tienes acceso hasta ${HASTA_TEXTO}.`;
   const p = U.plan;
   const yaLoTiene = !U.esRegalo && S.plan && asientos(S.plan) >= PLANES[p].asientos;
-  const rebaja = conDescuento(p, U.esRegalo);
+  const rebaja = Boolean(codigoDePago(p, U.esRegalo));
   const etiqueta = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precioDe(p, U.esRegalo)}`;
   // En un regalo en dólares quedan anotados los códigos que ya había, para reconocer el nuevo al volver de Polar.
   const guardarRegalo = (dolares = false) => { try { localStorage.setItem(CLAVE_REGALO, JSON.stringify({ para: U.para, mensaje: U.mensaje, antes: dolares && U.esRegalo ? S.regalos.map((r) => r.codigo) : undefined })); } catch {} };
   const destino = `/api/metas/pagar?plan=${p}${U.esRegalo ? "&regalo=1" : ""}&acepta=1`;
-  const destinoPesos = rebaja ? `${destino}&codigo=${DESCUENTO.codigo}` : destino;
+  const destinoPesos = rebaja ? `${destino}&codigo=${encodeURIComponent(codigoDePago(p, U.esRegalo))}` : destino;
   const enDolares = () => {
     if (hoy() > HASTA) return null;
     const texto = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precioUsd(p)} desde otro país`;
@@ -2038,6 +2141,9 @@ async function arrancar() {
     hojaReporte("Portada");
   }
   if (S.items.length) regreso();
+  if (hayRegalo() && !S.plan && !leerGratis()) {
+    void fetch("/api/metas/regalo").then((r) => r.json()).then((d) => { if (d?.abierto === false) { U.sinCupos = true; pintar(); } }).catch(() => {});
+  }
   if (estrenar()) return;
   if (!seguir || !pendiente) return;
   if (S.plan) return pasarPendiente(pendiente);
@@ -2045,9 +2151,11 @@ async function arrancar() {
   if (!(await traerLocal())) return;
   if (pendiente.nombre && pendiente.nombre !== S.nombre) await hacer({ accion: "nombre", nombre: pendiente.nombre });
   if (!(await hacer({ accion: "borrador", items: pendiente.items, autorizo: true }))) return;
+  // Creó la cuenta para activar su código gratis. Se activa solo y lo armado queda guardado.
+  if (pendiente.gratis) await usarGratis();
   if (estrenar()) return;
   guardarPendiente(null);
-  if (pendiente.pagar && Date.now() - pendiente.ms < 3_600_000 && hoy() <= HASTA) location.assign(urlPago(pendiente.pagar.plan, pendiente.pagar.usd, pendiente.pagar.codigo === true && hayDescuento()));
+  if (pendiente.pagar && Date.now() - pendiente.ms < 3_600_000 && hoy() <= HASTA) location.assign(urlPago(pendiente.pagar.plan, pendiente.pagar.usd, pendiente.pagar.codigo === true ? codigoDePago(pendiente.pagar.plan) : ""));
   else pintar();
 }
 arrancar();

@@ -660,3 +660,38 @@ test("a medianoche se van Mañana empieza 2027, el 50% y METAS50", async () => {
   assert.equal(hayDescuento(Date.parse("2027-01-01T00:00:00-05:00")), false);
   assert.equal("2027-01-01" > el31("2027-01-01"), true);
 });
+
+test("códigos al compartir: cupo exacto, Personal gratis y Pareja a mitad de precio", async () => {
+  const { entregarRegalo, quedanRegalos, esCodigoCompartido } = await import("../src/lib/metas/datos.ts");
+  const { nuevoCodigo } = await import("../src/lib/metas/cobro.ts");
+  const { db, usuario } = await base();
+  const a = await entregarRegalo(db, 2, nuevoCodigo);
+  const b = await entregarRegalo(db, 2, nuevoCodigo);
+  assert.equal(await entregarRegalo(db, 2, nuevoCodigo), null, "ni uno más que los cupos");
+  assert.equal(await quedanRegalos(db, 2), 0);
+  assert.equal(await esCodigoCompartido(db, a.toLowerCase()), true);
+  assert.equal(await esCodigoCompartido(db, "M27 ZZZZ ZZZZ"), false);
+
+  const ana = await usuario("ana");
+  assert.equal((await canjear(db, ana, a, "2026-12-31")).ok, true);
+  assert.equal((await leerEstado(db, ana, "2026-12-31")).plan.id, "personal");
+  const beto = await usuario("beto");
+  assert.equal((await canjear(db, beto, a, "2026-12-31")).ok, false, "un código es para una persona");
+
+  const real = Date.now;
+  Date.now = () => Date.parse("2026-12-31T12:00:00-05:00");
+  try {
+    const url = new URL(urlCobroMetas({ plan: "pareja", regalo: false, usuarioId: beto, email: "b@x.co", volver: "https://x.test/", compartido: true }));
+    assert.equal(url.searchParams.get("amount-in-cents"), String(PLANES.pareja.centavos / 2));
+    const referencia = url.searchParams.get("reference");
+    const t = { id: "9-9", reference: referencia, status: "APPROVED", currency: "COP", amount_in_cents: PLANES.pareja.centavos / 2 };
+    assert.equal((await aplicarPagoMetas(db, { ...t, amount_in_cents: 100 })).estado, "monto-distinto");
+    assert.equal((await aplicarPagoMetas(db, t)).estado, "aplicado");
+    assert.equal(urlCobroMetas({ plan: "pareja", regalo: true, usuarioId: beto, email: "b@x.co", volver: "https://x.test/", compartido: true }), null);
+    Date.now = () => Date.parse("2027-01-06T00:00:00-05:00");
+    assert.equal(urlCobroMetas({ plan: "familia", regalo: false, usuarioId: beto, email: "b@x.co", volver: "https://x.test/", compartido: true }), null);
+  } finally {
+    Date.now = real;
+  }
+  assert.ok(b);
+});

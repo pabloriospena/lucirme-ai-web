@@ -99,6 +99,14 @@ export const esCodigoDescuento = (c: unknown) => String(c ?? "").toUpperCase().r
 export const hayDescuento = (ahora = Date.now()) => ahora <= Date.parse(DESCUENTO.hasta);
 export const precioDescuento = `${(DESCUENTO.centavos / 100).toLocaleString("es-CO")} COP`;
 
+/** Para las primeras personas que siguen, comparten su tarjeta y etiquetan: Personal gratis, Pareja y Familia a mitad de
+ *  precio en pesos. Reemplaza la invitación del 50%. */
+export const REGALO = { cupos: 100, hasta: "2027-01-05T23:59:59-05:00", hastaTexto: "el martes 5 de enero" } as const;
+export const hayRegalo = (ahora = Date.now()) => ahora <= Date.parse(REGALO.hasta);
+export const INSTAGRAM = "https://www.instagram.com/lucirmeai/";
+/** Lo que se cobra con un código: METAS50 en Personal, y la mitad en Pareja y Familia con el código de compartir. */
+export const centavosConCodigo = (plan: ClavePlan) => (plan === "personal" ? DESCUENTO.centavos : PLANES[plan].centavos / 2);
+
 /** Cuántos días faltan para el 1 de enero de 2027, en una frase. `hoy` es la fecha como AAAA-MM-DD. */
 export const faltaPara2027 = (hoy: string) => {
   const n = Math.round((Date.parse("2027-01-01") - Date.parse(hoy)) / 86_400_000);
