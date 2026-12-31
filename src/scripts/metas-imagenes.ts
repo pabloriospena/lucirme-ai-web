@@ -1,6 +1,6 @@
 // Las imágenes que se comparten en Metas y propósitos: diploma, historia con las metas y tarjeta de regalo.
 import { HASTA_TEXTO, PLANES, TIPOS, type ClavePlan, type ClaveTipo } from "../lib/metas/catalogo.ts";
-import { esProposito, etapa, diasDeSemana, razon, textoAvance, veces, total, type Hito, type Item } from "../lib/metas/estado.ts";
+import { cantidad, esProposito, etapa, diasDeSemana, lunes, razon, textoAvance, veces, total, type Hito, type Item } from "../lib/metas/estado.ts";
 
 const F = (peso: number, px: number) => `${peso} ${px}px "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif`;
 const logo = new Image();
@@ -92,11 +92,20 @@ export function diploma(item: Item, hito: Hito, nombre: string, hoy: string) {
 const estadoCorto = (i: Item, hoy: string, cifras: boolean) =>
   cifras ? textoAvance(i, hoy) : esProposito(i) ? veces(i.porSemana) : razon(i, hoy) >= 1 ? "Cumplida" : total(i) > 0 ? "En camino" : "Recién empieza";
 
-export function historia(items: Item[], uno: Item | undefined, nombre: string, cifras: boolean, hoy: string) {
+/** Lo anotado de lunes a hoy, para el resumen de la semana. */
+function enLaSemana(i: Item, hoy: string, cifras: boolean) {
+  if (esProposito(i)) return `${diasDeSemana(i, hoy)} de ${i.porSemana} esta semana`;
+  const desde = lunes(hoy);
+  const n = Math.round(i.avances.filter((a) => a.dia >= desde && a.dia <= hoy).reduce((t, a) => t + a.cantidad, 0) * 100) / 100;
+  if (!n) return "Esta semana arranco";
+  return cifras ? `${cantidad(i, n)} esta semana` : "Avancé esta semana";
+}
+
+export function historia(items: Item[], uno: Item | undefined, nombre: string, cifras: boolean, hoy: string, semana = false) {
   const [c, x] = lienzo(1080, 1920, "#0F3D3A");
   x.fillStyle = "#FFFFFF";
   x.font = F(800, 84);
-  lineas(x, uno ? (esProposito(uno) ? "Mi propósito" : "Mi meta") : "Mis metas y propósitos", 540, 180, 900, 96);
+  lineas(x, semana ? "Mi semana" : uno ? (esProposito(uno) ? "Mi propósito" : "Mi meta") : "Mis metas y propósitos", 540, 180, 900, 96);
   x.fillStyle = "#99F6E4";
   x.font = F(600, 40);
   x.fillText(nombre || "Voy paso a paso", 540, 340);
@@ -121,7 +130,7 @@ export function historia(items: Item[], uno: Item | undefined, nombre: string, c
       x.fillText(i.titulo, 300, y + 96, 660);
       x.fillStyle = "#5B677A";
       x.font = F(600, 36);
-      x.fillText(estadoCorto(i, hoy, cifras), 300, y + 150, 660);
+      x.fillText(semana ? enLaSemana(i, hoy, cifras) : estadoCorto(i, hoy, cifras), 300, y + 150, 660);
       x.textAlign = "center";
       y += 232;
     }

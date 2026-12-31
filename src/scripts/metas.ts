@@ -5,7 +5,7 @@ import { ATAJOS_DIAS, CON_PUNTOS, DESCUENTO, DIAS, HASTA, HASTA_TEXTO, HORAS, PL
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
-  textoDias, textoNivel, total, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
+  textoDias, textoNivel, total, unidad, urlGoogleCalendar, validarDatos, validarDias, validarHora, veces, type Accion, type DatosItem, type Estado, type Hito, type Item,
 } from "../lib/metas/estado.ts";
 import { leerEscrita } from "../lib/metas/escrita.ts";
 import { MAX_RITUALES, RECETAS, RITUALES, archivoAvisoRituales, comoVanRituales, conPara, el31, hechos, misRituales, textoRituales, tituloRituales, urlAvisoRituales, type MiRitual, type Ritual } from "../lib/metas/rituales.ts";
@@ -698,6 +698,7 @@ function pantallaPagar(): Hijo[] {
         btn(`Pagar ${precioUsd(p)} desde otro país`, () => pagar(true))),
     ],
     h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar.", local ? (dentroDeApp(navigator.userAgent) ? " Primero creas tu cuenta, con un código que llega a tu correo." : " Primero creas tu cuenta, con Google o con un código al correo.") : ""),
+    conSoloCorreo(() => U.borradores.length),
     !hayDescuento() ? null : U.descuento
       ? h("p", { class: "aviso", role: "status" }, `Con ${DESCUENTO.codigo} el plan Personal queda en ${precioDescuento}, pagando en pesos hasta el jueves 31 de diciembre.`)
       : [
@@ -713,6 +714,46 @@ function pantallaPagar(): Hijo[] {
       alTocar(enlace("Envíame el plan por correo", correoDelPlan(), "link"), () => medir("metas_compartida", { que: "plan-armado", red: "correo" })),
       link("Empezar de nuevo", descartarPendiente)),
   ];
+}
+
+/** Para quien todavía no paga: deja solo su correo y el plan sigue en este navegador. */
+function conSoloCorreo(items: () => number) {
+  if (MODO !== "local") return null;
+  let ya = false;
+  try { ya = Boolean(localStorage.getItem("lucirme-metas-correo")); } catch {}
+  if (ya) return h("p", { class: "aviso", role: "status" }, "Tu correo ya quedó guardado. Tu plan te espera en este navegador.");
+  const campo = h("input", { type: "email", id: "correo-plan", autocomplete: "email", placeholder: "tucorreo@ejemplo.com", maxlength: "120" }) as HTMLInputElement;
+  const nota = h("p", { class: "muted", role: "alert", style: "margin:8px 0 0" });
+  let enviando = false;
+  const enviar = async () => {
+    if (enviando) return;
+    const email = campo.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { nota.textContent = "Revisa tu correo."; return; }
+    enviando = true;
+    try {
+      const r = await fetch("/api/metas/correo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(typeof d.error === "string" ? d.error : "");
+      try { localStorage.setItem("lucirme-metas-correo", "1"); } catch {}
+      // El correo no va a la medición.
+      medir("metas_correo_guardado", { cuantos: items() });
+      recordarArmado(true);
+      pintar();
+    } catch (e) {
+      const mensaje = e instanceof Error && e.message.includes(" ") ? e.message : "No pudimos guardar tu correo. Intenta de nuevo.";
+      falla("correo", mensaje);
+      nota.textContent = mensaje;
+    } finally {
+      enviando = false;
+    }
+  };
+  return tarjeta("", "margin:16px 0",
+    h("h3", null, "¿Todavía no?"),
+    h("label", { class: "campo", for: "correo-plan" }, "Deja tu correo y vuelves a tu plan después"),
+    campo,
+    h("p", { class: "legal" }, raiz.dataset.correo ?? "", " ", enlace("Política de privacidad", "/privacidad", "", true), "."),
+    h("div", { style: "margin-top:8px" }, btn("Guardar mi correo", enviar, "small")),
+    nota);
 }
 
 /** Solo en vista previa sin cuenta: guarda aquí como si ya hubiera entrado. */
@@ -1133,6 +1174,36 @@ function pedirNombre() {
     btn("Guardar mi nombre", async () => { if (escrito.trim() && (await hacer({ accion: "nombre", nombre: escrito.trim() }))) pintar(); }, "small"));
 }
 
+/** Recién guardado: el primer avance se anota el mismo día. */
+function primerAvance(nuevos: Item[]) {
+  const sinAvance = nuevos.filter((i) => i.mia && !i.avances.length).slice(0, 3);
+  if (!sinAvance.length) return nuevos.some((i) => i.avances.length) ? h("p", { class: "aviso", role: "status" }, "¡Primer avance anotado!") : null;
+  const anotar = async (i: Item, n: number) => {
+    medir("metas_primer_avance_tocado", { clase: tipoDe(i.tipo).clase, tipo: i.tipo });
+    if (!(await hacer({ accion: "avance", id: i.id, cantidad: n, quien: i.compartida ? miNombre() : "", dia: hoy() }))) return;
+    confeti(36);
+    pintar();
+  };
+  return tarjeta("deep", "margin-bottom:12px",
+    h("h3", null, "Anota tu primer avance hoy"),
+    sinAvance.map((i) => h("div", { style: "margin-top:12px" },
+      h("p", { style: "margin:0 0 6px;font-weight:700" }, i.titulo),
+      h("div", { class: "row" }, esProposito(i)
+        ? btn("Hoy ya lo hice", () => anotar(i, 1), "small main")
+        : (tipoDe(i.tipo).rapidos ?? [1]).map((n) => btn(`+${numero(n)} ${unidad(i, n)}`, () => anotar(i, n), "small"))))));
+}
+
+/** Con plan de pareja o familia y cupos libres, se invita apenas queda pagado. */
+function invitaAlGrupo() {
+  const plan = S.plan;
+  if (!plan?.titular || !plan.codigo || PLANES[plan.id].asientos - plan.miembros.length - plan.nombres.length < 1) return null;
+  return tarjeta("tint", "--c:#0F766E;margin-bottom:12px",
+    h("h3", null, plan.id === "pareja" ? "Invita a tu pareja" : "Invita a tu familia"),
+    h("p", null, "Entra con este código y llenan juntos lo que compartas."),
+    h("div", { class: "code", style: "margin-bottom:10px" }, plan.codigo),
+    alTocar(enlace("Invitar por WhatsApp", `https://wa.me/?text=${encodeURIComponent(`Hagamos juntos las metas y propósitos del año. Entra aquí ${urlCanje(plan.codigo)}`)}`, "btn main", true), () => medir("metas_compartida", { que: "grupo", red: "WhatsApp" })));
+}
+
 function calendario() {
   const nota = h("p", { class: "muted", role: "status" });
   const varios = U.nuevos.length > 1 ? S.items.filter((i) => U.nuevos.includes(i.id)) : [];
@@ -1146,6 +1217,8 @@ function calendario() {
     return [
       h("h1", null, "Ponlos en tu calendario"),
       h("p", null, "Tu celular te avisa solo, sin correos."),
+      invitaAlGrupo(),
+      primerAvance(varios),
       tarjetaContar(varios),
       varios.map((i) => tarjeta("tint", tinte(i), h("h3", null, i.titulo),
         h("p", null, `${textoDias(i.dias)}, ${i.hora.slice(0, 2)}:${i.hora.slice(2, 4)}`),
@@ -1160,6 +1233,7 @@ function calendario() {
   return [
     h("h1", null, "Ponlo en tu calendario"),
     h("p", null, "Tu celular te avisa solo, sin correos."),
+    U.nuevos.includes(i.id) ? [invitaAlGrupo(), primerAvance([i])] : null,
     tarjeta("tint", tinte(i), h("h3", null, i.titulo), h("p", { style: "margin:0" }, esProposito(i) ? veces(i.porSemana) : textoAvance(i, hoy()))),
     U.nuevos.includes(i.id) ? tarjetaContar([i]) : null,
     i.mia ? elegirRecordatorio(i.dias, i.hora, async (dias, hora) => { if (await hacer({ accion: "editar", id: i.id, dias, hora })) pintar(); }) : null,
@@ -1221,6 +1295,7 @@ function inicio() {
       h("div", { class: "muted" }, `Idea de hoy para ${i0.titulo.toLowerCase()}`),
       h("p", { style: "font-weight:700;font-size:18px;color:var(--ink);margin:6px 0 0" }, ideaDe(i0, hoy(), U.salto)),
       link("Otra idea", () => { U.salto++; pintar(); })),
+    btn("Compartir mi semana", () => ir("compartir", { compartirId: "semana" })),
     senalar(entradaRituales(), "rituales"),
     senalar(h("h2", null, "Mis propósitos"), "hoy"),
     props.map((i) => tarjeta("", tinte(i),
@@ -1436,18 +1511,20 @@ function pantallaDiplomas() {
 }
 
 function pantallaCompartir() {
+  const semana = U.compartirId === "semana";
   const uno = S.items.find((i) => i.id === U.compartirId);
-  const texto = uno ? `${esProposito(uno) ? "Este es mi propósito." : "Esta es mi meta."} ${uno.titulo}. La sigo en lucirme.com.`
+  const texto = semana ? "Así voy esta semana con mis metas. Las sigo en lucirme.com." : uno ? `${esProposito(uno) ? "Este es mi propósito." : "Esta es mi meta."} ${uno.titulo}. La sigo en lucirme.com.`
     : `Estas son mis metas y propósitos. ${S.items.map((i) => i.titulo).join(", ")}. Los sigo en lucirme.com.`;
   return [
     h("h1", null, "Compartir"),
     h("div", { class: "row", style: "margin-bottom:10px" },
-      chip("Todo mi plan", !uno, () => { U.compartirId = ""; pintar(); }),
+      chip("Todo mi plan", !uno && !semana, () => { U.compartirId = ""; pintar(); }),
+      chip("Mi semana", semana, () => { U.compartirId = "semana"; pintar(); }),
       S.items.map((i) => chip(i.titulo, U.compartirId === i.id, () => { U.compartirId = i.id; pintar(); }))),
     h("div", { class: "row", style: "margin-bottom:16px" },
       chip("Sin mis cifras", !U.cifras, () => { U.cifras = false; pintar(); }),
       chip("Con mis cifras", U.cifras, () => { U.cifras = true; pintar(); })),
-    panelCompartir(() => historia(S.items, uno, S.nombre.trim(), U.cifras, hoy()), "mis-metas.png", "Imagen de mis metas y propósitos", texto, uno ? "una" : "todas", P?.enlace),
+    panelCompartir(() => historia(S.items, uno, S.nombre.trim(), U.cifras, hoy(), semana), semana ? "mi-semana.png" : "mis-metas.png", "Imagen de mis metas y propósitos", texto, semana ? "semana" : uno ? "una" : "todas", P?.enlace),
   ];
 }
 
