@@ -310,6 +310,12 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
               var lugar = form.getAttribute("data-lugar");
               ph("avisarme_clase", { temas: "sin_tema", clase: clase || "ninguna", lugar: lugar });
               if (clase) ph("evento_inscripcion", { producto: "personas", evento: clase, con_tema: false, lugar: lugar });
+              var despues = form.getAttribute("data-despues");
+              if (despues) {
+                try { sessionStorage.setItem(form.getAttribute("data-clave"), clase); } catch (e) {}
+                setTimeout(function () { window.location.assign(despues); }, 300);
+                return;
+              }
               form.hidden = true;
               listo.hidden = false;
               listo.setAttribute("tabindex", "-1");

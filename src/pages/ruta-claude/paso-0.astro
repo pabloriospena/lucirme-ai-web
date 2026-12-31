@@ -2,6 +2,8 @@
 import RutaClaudeLayout from "../../layouts/RutaClaudeLayout.astro";
 import EmailCTA from "../../components/ruta-claude/EmailCTA.astro";
 import Compartir from "../../components/ruta-claude/Compartir.astro";
+import { claseAbierta } from "../../data/clase-abierta.ts";
+import { rutaListo } from "../../lib/clase-listo.ts";
 
 const promptTarea = `Te voy a pasar un texto mío. Quiero que lo reescribas para que sea más claro y más corto, sin cambiar ningún dato.
 
@@ -16,6 +18,9 @@ Reglas.
 
 Texto.
 [pega aquí tu texto, sin datos personales de nadie]`;
+
+// Quien llega desde la clase puede marcar el paso y volver a la pantalla de los tres pasos.
+const clase = Astro.url.searchParams.get("desde") === "clase" ? claseAbierta() : null;
 ---
 
 <RutaClaudeLayout
@@ -94,6 +99,21 @@ Texto.
       </div>
     </section>
 
+    {clase && (
+      <section class="space-y-3 rounded-[20px] border border-v2-marca-borde bg-v2-marca-tinte p-5">
+        <h2 class="text-base font-bold text-v2-texto">¿Ya reescribiste tu texto?</h2>
+        <p class="text-sm text-v2-cuerpo leading-relaxed">Márcalo y sigue con lo que falta para la clase.</p>
+        <button
+          type="button"
+          data-paso-hecho={clase.slug}
+          data-volver={`${rutaListo(clase.slug)}#invitar`}
+          class="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover cursor-pointer sm:w-auto"
+        >
+          Ya lo hice
+        </button>
+      </section>
+    )}
+
     <section class="space-y-3 px-2">
       <h2 class="text-xl font-bold text-v2-texto tracking-tight">El ejemplo avanza</h2>
       <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">
@@ -131,6 +151,19 @@ Texto.
     <EmailCTA ubicacion="paso-0" siguienteHref="/ruta-claude/paso-0" />
   </div>
 </RutaClaudeLayout>
+
+<script is:inline>
+  (function () {
+    var hecho = document.querySelector('[data-paso-hecho]');
+    if (!hecho) return;
+    hecho.addEventListener('click', function () {
+      var evento = hecho.getAttribute('data-paso-hecho');
+      try { localStorage.setItem('lucirme-clase-' + evento + '-paso', '1'); } catch (e) {}
+      if (window.posthog) window.posthog.capture('clase_listo_paso_hecho', { evento: evento, paso: '0' });
+      setTimeout(function () { window.location.assign(hecho.getAttribute('data-volver')); }, 300);
+    });
+  })();
+</script>
 
 <script is:inline>
   (function () {
