@@ -12,6 +12,8 @@ export interface Contexto {
   quien: string;
   /** Sin cobro: el informe completo se abre solo fuera de producción. */
   cobroAbierto: boolean;
+  /** La cuenta de quien pide. Solo se consulta para crear y manejar un diagnóstico, nunca al responder. */
+  cuenta?: datos.Cuenta;
   pedir?: typeof fetch;
 }
 export interface Salida { status: number; cuerpo: Record<string, unknown>; llaves?: string }
@@ -22,12 +24,17 @@ const limpio = (s: unknown, tope: number) => String(s ?? "").replace(/[\u0000-\u
 const entero = (v: unknown, min: number, max: number) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : undefined);
 const idiomaDe = (v: unknown): Idioma => (v === "en" ? "en" : "es");
 const M = {
-  es: { datos: "Revisa los datos e intenta de nuevo.", muchos: "Hiciste muchos intentos. Prueba en un rato.", nombre: TXT.es.create.needName, area: TXT.es.create.needArea, abierto: "Ya tienes un diagnóstico abierto. Ciérralo desde su informe para crear otro.", cerrado: "Este diagnóstico ya no recibe respuestas.", permiso: "Abre tu enlace privado para hacer cambios." },
-  en: { datos: "Check the details and try again.", muchos: "Too many attempts. Try again in a while.", nombre: TXT.en.create.needName, area: TXT.en.create.needArea, abierto: "You already have an open assessment. Close it from its report to create another one.", cerrado: "This assessment is no longer taking answers.", permiso: "Open your private link to make changes." },
+  es: { datos: "Revisa los datos e intenta de nuevo.", muchos: "Hiciste muchos intentos. Prueba en un rato.", nombre: TXT.es.create.needName, area: TXT.es.create.needArea, abierto: "Ya tienes un diagnóstico abierto. Ciérralo desde su informe para crear otro.", cerrado: "Este diagnóstico ya no recibe respuestas.", permiso: "Entra con tu cuenta o abre tu enlace privado para hacer cambios.", cuenta: "Entra con tu cuenta para crear el diagnóstico." },
+  en: { datos: "Check the details and try again.", muchos: "Too many attempts. Try again in a while.", nombre: TXT.en.create.needName, area: TXT.en.create.needArea, abierto: "You already have an open assessment. Close it from its report to create another one.", cerrado: "This assessment is no longer taking answers.", permiso: "Sign in or open your private link to make changes.", cuenta: "Sign in to create the assessment." },
 };
+
+/** A dónde va quien quiere crear sin sesión. Vuelve a crear al entrar. */
+export const URL_CUENTA = `/v2/entrar?crear=1&redirect_url=${encodeURIComponent("/diagnostico-ia/crear")}`;
 
 export async function crear(db: Db, body: any, cookie: string | undefined, ctx: Contexto): Promise<Salida> {
   const L = M[idiomaDe(body?.lang)];
+  const cuenta = await ctx.cuenta?.();
+  if (!cuenta) return no(401, L.cuenta, { ir: URL_CUENTA });
   const nombre = limpio(body?.nombre, 40);
   if (!nombre) return no(400, L.nombre);
   const areas = AREA_IDS.slice(0, 6).filter((a) => Array.isArray(body?.areas) && body.areas.includes(a));
@@ -39,10 +46,10 @@ export async function crear(db: Db, body: any, cookie: string | undefined, ctx: 
     practica: body?.practica !== false,
     pregunta: limpio(body?.pregunta, 90),
   };
-  const ya = await datos.abiertoEnEsteNavegador(db, cookie);
+  const ya = await datos.abiertoDeLaCuenta(db, cuenta);
   if (ya) return no(409, L.abierto, { ir: `/diagnostico-ia/informe?d=${ya.slug}` });
   if ((await ctx.contar(`diag:crear:${ctx.quien}`, 3600)) > 10) return no(429, L.muchos);
-  const { slug, llave } = await datos.crearEquipo(db, nuevo);
+  const { slug, llave } = await datos.crearEquipo(db, nuevo, cuenta);
   return ok({ slug, ir: `/diagnostico-ia/compartir?d=${slug}` }, datos.sumarLlave(cookie, slug, llave));
 }
 
@@ -91,7 +98,7 @@ export async function estadoInforme(db: Db, e: datos.Equipo, ola: number, ctx: P
 
 export async function gestionar(db: Db, body: any, cookie: string | undefined, ctx: Contexto): Promise<Salida> {
   const L = M[idiomaDe(body?.lang)];
-  const d = await datos.conLlave(db, String(body?.slug ?? ""), cookie);
+  const d = await datos.conAcceso(db, String(body?.slug ?? ""), cookie, ctx.cuenta);
   if (!d) return no(403, L.permiso);
   const e = d.equipo;
   const ola = body?.ola === 1 ? 1 : 2;
@@ -129,7 +136,7 @@ export async function gestionar(db: Db, body: any, cookie: string | undefined, c
 
 export async function preguntar(db: Db, body: any, cookie: string | undefined, ctx: Contexto): Promise<Salida> {
   const lang = idiomaDe(body?.lang);
-  const d = await datos.conLlave(db, String(body?.slug ?? ""), cookie);
+  const d = await datos.conAcceso(db, String(body?.slug ?? ""), cookie, ctx.cuenta);
   if (!d) return no(403, M[lang].permiso);
   const e = d.equipo;
   const pregunta = limpio(body?.pregunta, 200);

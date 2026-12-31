@@ -5,7 +5,7 @@ import { TOPE, type Plan, type Respuesta } from "./calculo.ts";
 
 export interface Equipo {
   id: string; slug: string; llave: string; nombre: string; invitados: number; idioma: number; areas: string[];
-  practica: boolean; pregunta: string; plan: Plan; ola: 1 | 2; abierto: boolean; acciones: Record<string, unknown>; creado_at: string | Date;
+  practica: boolean; pregunta: string; plan: Plan; ola: 1 | 2; abierto: boolean; acciones: Record<string, unknown>; creado_at: string | Date; usuario_id?: string | null;
 }
 
 export const COOKIE_LLAVES = "lucirme_diag";
@@ -34,24 +34,34 @@ export const conLlave = async (db: Db, slug: string, cookie?: string): Promise<{
   return equipo && equipo.llave === huella(par[1]) ? { equipo, llave: par[1] } : undefined;
 };
 
-/** El plan gratis permite un diagnóstico abierto por navegador. */
-export const abiertoEnEsteNavegador = async (db: Db, cookie?: string) => {
-  for (const [slug] of leerLlaves(cookie)) {
-    const d = await conLlave(db, slug, cookie);
-    if (d && d.equipo.abierto && d.equipo.plan === "gratis") return d.equipo;
-  }
-  return undefined;
+export type Cuenta = () => Promise<string | undefined>;
+
+/** Entra quien tiene la llave o la cuenta con la que se creó. La cuenta solo se consulta si no hay llave. */
+export const conAcceso = async (db: Db, slug: string, cookie?: string, cuenta?: Cuenta): Promise<{ equipo: Equipo; llave?: string } | undefined> => {
+  const porLlave = await conLlave(db, slug, cookie);
+  if (porLlave) return porLlave;
+  const id = await cuenta?.();
+  if (!id) return undefined;
+  const equipo = await porSlug(db, slug);
+  return equipo && equipo.usuario_id === id ? { equipo } : undefined;
 };
+
+/** El plan gratis permite un diagnóstico abierto por cuenta. */
+export const abiertoDeLaCuenta = async (db: Db, usuario: string): Promise<Equipo | undefined> =>
+  (await db`select * from diag_ia_equipos where usuario_id = ${usuario} and abierto and plan = 'gratis' order by creado_at desc limit 1`)[0] as Equipo | undefined;
+
+export const ultimoDeLaCuenta = async (db: Db, usuario: string): Promise<string | undefined> =>
+  (await db`select slug from diag_ia_equipos where usuario_id = ${usuario} order by creado_at desc limit 1`)[0]?.slug as string | undefined;
 
 export interface Nuevo { nombre: string; invitados: number; idioma: number; areas: string[]; practica: boolean; pregunta: string }
 
-export const crearEquipo = async (db: Db, n: Nuevo) => {
+export const crearEquipo = async (db: Db, n: Nuevo, usuario: string) => {
   const llave = randomBytes(16).toString("hex");
   for (let intento = 0; intento < 4; intento++) {
     const slug = `${slugDe(n.nombre)}-${randomBytes(3).toString("hex").slice(0, 4 + intento)}`;
     const [fila] = await db`
-      insert into diag_ia_equipos (slug, llave, nombre, invitados, idioma, areas, practica, pregunta)
-      values (${slug}, ${huella(llave)}, ${n.nombre}, ${n.invitados}, ${n.idioma}, ${JSON.stringify(n.areas)}::jsonb, ${n.practica}, ${n.pregunta})
+      insert into diag_ia_equipos (slug, llave, nombre, invitados, idioma, areas, practica, pregunta, usuario_id)
+      values (${slug}, ${huella(llave)}, ${n.nombre}, ${n.invitados}, ${n.idioma}, ${JSON.stringify(n.areas)}::jsonb, ${n.practica}, ${n.pregunta}, ${usuario})
       on conflict (slug) do nothing
       returning slug`;
     if (fila) return { slug, llave };

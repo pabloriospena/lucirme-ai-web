@@ -140,6 +140,8 @@ async function crearDiagnostico() {
     location.assign(r.ir);
     return;
   }
+  // La sesión venció: entra de nuevo y vuelve a crear.
+  if (r.status === 401 && r.ir) return location.assign(r.ir);
   S.enviando = false;
   S.error = r.error || m(S).errorEnvio;
   S.errorEnlace = r.ir || "";

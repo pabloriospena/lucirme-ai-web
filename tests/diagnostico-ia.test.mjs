@@ -76,3 +76,13 @@ test("la IA revisa el pedido y, si falla o responde raro, no devuelve nada", asy
   assert.equal(await responderPregunta({ n: 5 }, "¿qué?", "es", con("Van bien.")), null);
   process.env.GROQ_API_KEY = antes ?? "";
 });
+
+test("crear pide cuenta y responder no la consulta", async () => {
+  const { crear, responder } = await import("../src/lib/diagnostico-ia/servidor.ts");
+  const db = async () => [];
+  const sin = await crear(db, { nombre: "Equipo", areas: ["ven"] }, undefined, { contar: async () => 1, quien: "x", cobroAbierto: false, cuenta: async () => undefined });
+  assert.equal(sin.status, 401);
+  assert.match(sin.cuerpo.ir, /^\/v2\/entrar\?crear=1&redirect_url=/);
+  const r = await responder(db, { slug: "no-existe" }, { contar: async () => 1, quien: "x", cobroAbierto: false, cuenta: async () => assert.fail("quien responde no usa cuenta") });
+  assert.equal(r.status, 409);
+});

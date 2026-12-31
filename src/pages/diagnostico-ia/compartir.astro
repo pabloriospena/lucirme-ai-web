@@ -1,18 +1,19 @@
 ---
-// Enlace, WhatsApp, correo, QR y conteo. Solo con la llave de quien lo creó.
+// Enlace, WhatsApp, correo, QR y conteo. Solo para quien lo creó: con su cuenta o con la llave.
 import Pantalla from "../../components/diagnostico-ia/Pantalla.astro";
-import { conLlave, contarRespuestas, COOKIE_LLAVES } from "../../lib/diagnostico-ia/datos.ts";
-import { base, estadoBase } from "../../lib/diagnostico-ia/pagina.ts";
+import { conAcceso, contarRespuestas, COOKIE_LLAVES } from "../../lib/diagnostico-ia/datos.ts";
+import { base, cuentaDe, estadoBase } from "../../lib/diagnostico-ia/pagina.ts";
 
 export const prerender = false;
 const db = await base();
-const d = db ? await conLlave(db, Astro.url.searchParams.get("d") ?? "", Astro.cookies.get(COOKIE_LLAVES)?.value) : undefined;
-const estado = estadoBase(d ? "compartir" : "sinpermiso", Astro.url, Astro.cookies.get("diag_lang")?.value);
+const d = db ? await conAcceso(db, Astro.url.searchParams.get("d") ?? "", Astro.cookies.get(COOKIE_LLAVES)?.value, () => cuentaDe(Astro.locals)) : undefined;
+const estado = estadoBase(d ? "compartir" : "sinpermiso", Astro.url, Astro.cookies.get("diag_lang")?.value, Astro.locals);
 if (db && d) {
   const e = d.equipo;
   Object.assign(estado, {
     slug: e.slug, nombre: e.nombre, invitados: e.invitados, n: await contarRespuestas(db, e),
-    enlacePrivado: `${Astro.url.origin}/diagnostico-ia/mio/${e.slug}_${d.llave}`,
+    // La llave solo está en el navegador que creó el diagnóstico o abrió el enlace privado.
+    enlacePrivado: d.llave ? `${Astro.url.origin}/diagnostico-ia/mio/${e.slug}_${d.llave}` : undefined,
   });
 } else Astro.response.status = 403;
 ---

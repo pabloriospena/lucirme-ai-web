@@ -43,6 +43,8 @@ const q = Astro.url.searchParams;
 const crear = q.get("__clerk_status") !== "sign_in" && (q.has("crear") || q.has("__clerk_ticket"));
 // Llega desde un paso de un camino que pide cuenta.
 const seguir = crear && q.has("seguir");
+// Llega a crear o a ver un diagnóstico de IA del equipo (31 dic 2026).
+const deDiagnostico = destino.startsWith("/diagnostico-ia");
 const titulo = seguir ? "Regístrate gratis para continuar" : crear ? "Crea tu cuenta gratis" : "Entra a LuciRMe AI";
 const vuelta = pedido ? `redirect_url=${encodeURIComponent(destino)}` : "";
 const urlEntrar = `/v2/entrar${vuelta ? `?${vuelta}` : ""}`;
@@ -67,6 +69,7 @@ const apariencia = {
     <div class="flex max-w-[480px] flex-col gap-2 text-center">
       <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">{titulo}</h1>
       {seguir && <p class="text-base leading-6 text-v2-cuerpo">Guardas tu avance y armas la ruta que va con tu perfil.</p>}
+      {deDiagnostico && <p class="text-base leading-6 text-v2-cuerpo">Con ella vuelves a tu informe desde cualquier equipo. Tu equipo responde sin cuenta.</p>}
       <p class="text-base leading-6 text-v2-cuerpo">{enApp ? "Con un código que llega a tu correo." : "Con Google o con un código que llega a tu correo."}</p>
     </div>
     {crear && (
@@ -75,7 +78,7 @@ const apariencia = {
         <p class="text-sm leading-5 text-v2-cuerpo">Es opcional. Puedes crear tu cuenta sin marcarla.</p>
       </div>
     )}
-    <div class="flex w-full flex-col items-center" data-ingreso data-registro={crear ? "si" : undefined} data-camino={desdePaso?.camino} data-paso={desdePaso?.paso}>
+    <div class="flex w-full flex-col items-center" data-ingreso data-registro={crear ? "si" : undefined} data-camino={desdePaso?.camino} data-paso={desdePaso?.paso} data-producto={deDiagnostico ? "diagnostico-ia" : undefined}>
       <p data-cargando role="status" class="flex min-h-[320px] items-center gap-3 text-base text-v2-cuerpo">
         <svg class="h-6 w-6 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
         Cargando el ingreso
@@ -87,6 +90,11 @@ const apariencia = {
     </div>
     <p class="max-w-[480px] text-center text-sm leading-6 text-v2-cuerpo">Si vienes por tu equipo, usa el correo que agregó el administrador de tu equipo.</p>
   </main>
+  {crear && deDiagnostico && (
+    <script is:inline>
+      if (window.posthog) window.posthog.capture("muro_registro_visto", { destino: "/diagnostico-ia/crear", producto: "diagnostico-ia" });
+    </script>
+  )}
   {seguir && (
     <script is:inline define:vars={{ destino, desdePaso }}>
       if (window.posthog) window.posthog.capture("muro_registro_visto", { destino: destino.split("?")[0], camino: desdePaso && desdePaso.camino, paso: desdePaso && desdePaso.paso });
@@ -113,8 +121,8 @@ const apariencia = {
     const caja = document.querySelector<HTMLElement>("[data-ingreso][data-registro]");
     if (caja) {
       escucharRegistro(caja, (metodo: string) => {
-        const { camino, paso } = caja.dataset;
-        (window as any).posthog?.capture("registro_iniciado", { metodo, camino, paso: paso ? Number(paso) : undefined }, { transport: "sendBeacon" });
+        const { camino, paso, producto } = caja.dataset;
+        (window as any).posthog?.capture("registro_iniciado", { metodo, camino, paso: paso ? Number(paso) : undefined, producto }, { transport: "sendBeacon" });
       });
     }
   </script>
