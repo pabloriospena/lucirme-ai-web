@@ -1,0 +1,136 @@
+---
+// Lo que sale al apuntarse a la clase gratis (31 dic 2026): tres pasos, una acción por paso, todo medido.
+// Sin indexar. Si la clase ya pasó o el enlace es de otro evento, vuelve a /clases.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { claseAbierta } from "../../data/clase-abierta.ts";
+import { calendarioArchivo, calendarioGoogle, CLAVE_APUNTADO, RUTA_LISTO } from "../../lib/clase-listo.ts";
+import { leerSesion, RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
+import { personaDe } from "../../lib/cuenta-peticion.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import type { Db } from "../../lib/cuenta-datos.ts";
+import { misEventos } from "../../lib/inscripciones.ts";
+import { codigoDe } from "../../lib/invitaciones.ts";
+import { PUNTOS_POR_INVITADO } from "../../lib/puntos.ts";
+
+const clase = claseAbierta();
+if (!clase || Astro.url.searchParams.get("evento") !== clase.slug) return Astro.redirect("/clases");
+
+const sesion = await leerSesion(Astro);
+let enlace = "";
+let inscrito = false;
+if (sesion.conSesion && hayBaseDeDatos()) {
+  try {
+    const persona = await personaDe(Astro.locals);
+    if (persona) {
+      inscrito = (await misEventos(sql() as unknown as Db, [persona.email])).has(clase.slug);
+      enlace = `${Astro.url.origin}/clases?ref=${await codigoDe(persona)}`;
+    }
+  } catch (e) {
+    console.warn("[clase] No se pudo leer la cuenta", e);
+  }
+}
+const crearCuenta = `${RUTA_ENTRAR}?crear=1&redirect_url=${encodeURIComponent(`${RUTA_LISTO}?evento=${clase.slug}#invitar`)}`;
+const ics = `data:text/calendar;charset=utf-8,${encodeURIComponent(calendarioArchivo(clase))}`;
+const primario = "inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover sm:w-auto";
+const tarjeta = "flex flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const numero = "flex h-8 w-8 flex-none items-center justify-center rounded-full bg-v2-marca-tinte text-base font-extrabold text-v2-accion";
+---
+
+<LayoutV2 sesion={sesion} title={`Antes de la clase. ${clase.titulo} | LuciRMe AI`} description="Agenda la clase, haz tu primer paso e invita a alguien.">
+  <div class="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 pb-10 pt-4 sm:px-6" data-clase-listo={clase.slug} data-inscrito={inscrito ? "si" : "no"} data-con-cuenta={sesion.conSesion ? "1" : "0"} data-clave={CLAVE_APUNTADO}>
+    <header class="flex flex-col gap-2 py-2">
+      <h1 class="text-[30px] font-extrabold leading-[1.15] tracking-[-0.8px] text-v2-texto sm:text-[38px]" data-titulo>{inscrito ? "¡Listo, quedaste en la lista!" : "Antes de la clase"}</h1>
+      <p class="text-base leading-6 text-v2-cuerpo">{clase.titulo}. {clase.cuando} Antes de la clase te escribimos con el enlace.</p>
+      {!inscrito && (
+        <p class="text-sm text-v2-cuerpo" data-sin-apuntar>¿Aún no te anotas? <a href="/clases#inscripcion" class="inline-flex min-h-11 items-center font-semibold text-v2-accion underline">Anótate gratis</a></p>
+      )}
+    </header>
+
+    <ol class="flex list-none flex-col gap-4">
+      <li class={tarjeta} data-paso="agendar">
+        <div class="flex items-center gap-3">
+          <span class={numero} aria-hidden="true">1</span>
+          <h2 class="text-xl font-bold text-v2-texto">Agéndala</h2>
+          <span class="hidden text-sm font-bold text-v2-exito" data-hecho>Hecho</span>
+        </div>
+        <p class="text-sm leading-6 text-v2-cuerpo">Para que no se te pase.</p>
+        <a href={calendarioGoogle(clase)} target="_blank" rel="noopener noreferrer" class={primario} data-medir="clase_listo_agendada" data-como="google" data-completa="agendar">Ponerla en Google Calendar</a>
+        <a href={ics} download="clase-lucirme.ics" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline" data-medir="clase_listo_agendada" data-como="archivo" data-completa="agendar">Usar otro calendario</a>
+      </li>
+
+      <li class={tarjeta} data-paso="paso">
+        <div class="flex items-center gap-3">
+          <span class={numero} aria-hidden="true">2</span>
+          <h2 class="text-xl font-bold text-v2-texto">Haz tu primer paso hoy</h2>
+          <span class="hidden text-sm font-bold text-v2-exito" data-hecho>Hecho</span>
+        </div>
+        <p class="text-sm leading-6 text-v2-cuerpo">Pídele a Claude que te deje más claro un texto tuyo. Es gratis y necesitas una cuenta de Claude.</p>
+        <a href="/ruta-claude/paso-0?desde=clase" class={primario} data-medir="clase_listo_paso_abierto">Hacer mi primer paso</a>
+      </li>
+
+      <li class={tarjeta} data-paso="invitar" id="invitar">
+        <div class="flex items-center gap-3">
+          <span class={numero} aria-hidden="true">3</span>
+          <h2 class="text-xl font-bold text-v2-texto">Invita a alguien</h2>
+          <span class="hidden text-sm font-bold text-v2-exito" data-hecho>Hecho</span>
+        </div>
+        <p class="text-sm leading-6 text-v2-cuerpo">Ganas {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace y hace su primer paso.</p>
+        {enlace ? (
+          <>
+            <button type="button" class={primario} data-copiar-enlace data-enlace={enlace} data-completa="invitar">Copiar mi enlace</button>
+            <p class="hidden break-all text-sm font-semibold text-v2-texto" role="status" data-copiado></p>
+          </>
+        ) : sesion.conSesion ? (
+          <a href="/v2/mi-cuenta" class={primario} data-medir="clase_listo_enlace_en_cuenta">Ver mi enlace</a>
+        ) : (
+          <a href={crearCuenta} class={primario} data-medir="clase_listo_cuenta_pedida">Crear mi cuenta para invitar</a>
+        )}
+      </li>
+    </ol>
+  </div>
+
+  <script>
+    const pagina = document.querySelector<HTMLElement>("[data-clase-listo]");
+    if (pagina) {
+      const evento = pagina.dataset.claseListo!;
+      const medir = (nombre: string, datos: Record<string, unknown> = {}) =>
+        (window as any).posthog?.capture(nombre, { evento, con_cuenta: pagina.dataset.conCuenta === "1", ...datos });
+      const leer = (almacen: () => Storage, clave: string) => { try { return almacen().getItem(clave); } catch { return null; } };
+
+      const vieneDeApuntarse = leer(() => sessionStorage, pagina.dataset.clave!) === evento;
+      const apuntado = vieneDeApuntarse || pagina.dataset.inscrito === "si";
+      if (apuntado) {
+        pagina.querySelector("[data-titulo]")!.textContent = "¡Listo, quedaste en la lista!";
+        pagina.querySelector("[data-sin-apuntar]")?.remove();
+      }
+      medir("clase_listo_vista", { apuntado });
+
+      // Lo que ya hizo en este navegador se ve como Hecho al volver.
+      const claveHecho = (paso: string) => `lucirme-clase-${evento}-${paso}`;
+      const marcar = (paso: string) => pagina.querySelector(`[data-paso="${paso}"] [data-hecho]`)?.classList.remove("hidden");
+      ["agendar", "paso", "invitar"].forEach((p) => { if (leer(() => localStorage, claveHecho(p))) marcar(p); });
+      const completar = (paso: string) => {
+        try { localStorage.setItem(claveHecho(paso), "1"); } catch {}
+        marcar(paso);
+      };
+
+      pagina.querySelectorAll<HTMLElement>("[data-medir], [data-completa]").forEach((el) => {
+        el.addEventListener("click", () => {
+          if (el.dataset.medir) medir(el.dataset.medir, el.dataset.como ? { como: el.dataset.como } : {});
+          if (el.dataset.completa && !el.dataset.enlace) completar(el.dataset.completa);
+        });
+      });
+
+      // Copiar mi enlace. La medición (invitacion_enviada) la hace la plantilla.
+      const boton = pagina.querySelector<HTMLButtonElement>("button[data-copiar-enlace]");
+      boton?.addEventListener("click", () => {
+        const enlace = boton.dataset.enlace!;
+        const aviso = pagina.querySelector<HTMLElement>("[data-copiado]")!;
+        const decir = (texto: string) => { aviso.textContent = texto; aviso.classList.remove("hidden"); };
+        const copiado = () => { decir("Enlace copiado. Pégalo en un chat o correo."); completar("invitar"); };
+        if (navigator.clipboard) navigator.clipboard.writeText(enlace).then(copiado, () => decir(enlace));
+        else decir(enlace);
+      });
+    }
+  </script>
+</LayoutV2>

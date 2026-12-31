@@ -54,6 +54,7 @@ const PRIVATE_EXACT = [
   "/metas",
   "/diagnostico-ia",
   "/oferta",
+  "/clases/listo",
   ...PRODUCTOS_TEMPORADA.map((p) => `/${p}`),
   "/al-peso",
   "/propuesta-express",

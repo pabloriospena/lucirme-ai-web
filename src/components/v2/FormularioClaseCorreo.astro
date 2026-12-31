@@ -4,6 +4,7 @@
 import { claseAbierta } from "../../data/clase-abierta.ts";
 import CasillaAutorizacion from "./CasillaAutorizacion.astro";
 import CampoTrampa from "./CampoTrampa.astro";
+import { CLAVE_APUNTADO, rutaListo } from "../../lib/clase-listo.ts";
 
 interface Props { id: string; lugar: string; estatico?: boolean }
 const { id, lugar, estatico = false } = Astro.props;
@@ -13,7 +14,7 @@ const boton = "inline-flex min-h-11 cursor-pointer items-center justify-center s
 ---
 
 <div class="flex flex-col gap-3" data-sesion-estatico={estatico ? "" : undefined}>
-  <form novalidate class="flex flex-col gap-3" data-sesion-form data-clase={clase?.slug ?? ""} data-lugar={lugar}>
+  <form novalidate class="flex flex-col gap-3" data-sesion-form data-clase={clase?.slug ?? ""} data-lugar={lugar} data-despues={rutaListo(clase?.slug)} data-clave={CLAVE_APUNTADO}>
     <div class="flex flex-col gap-1.5">
       <label for={`${id}-correo`} data-para="correo" class="text-sm font-semibold text-v2-texto">Tu correo</label>
       <input id={`${id}-correo`} data-id="correo" type="email" name="email" autocomplete="email" placeholder="tu@correo.com" aria-describedby={`${id}-correo-error`} class={campo} />

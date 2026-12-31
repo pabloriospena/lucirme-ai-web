@@ -20,6 +20,7 @@ import { hayBaseDeDatos, sql } from "../lib/db.ts";
 import type { Db } from "../lib/cuenta-datos.ts";
 import { eventosGratis, MAX_PROPUESTA, misEventos } from "../lib/inscripciones.ts";
 import { CANAL_WHATSAPP } from "../data/canal-whatsapp.ts";
+import { CLAVE_APUNTADO, rutaListo } from "../lib/clase-listo.ts";
 
 const db = hayBaseDeDatos() ? (sql() as unknown as Db) : undefined;
 const eventos = await eventosGratis(db);
@@ -95,6 +96,8 @@ const campo =
         ) : (
         <form
           id="form-clases"
+          data-despues={rutaListo(clase?.slug)}
+          data-clave={CLAVE_APUNTADO}
           novalidate
           aria-label={clase ? "Inscripción al evento" : "Lista de espera"}
           data-clase={clase?.slug ?? ""}
@@ -232,6 +235,12 @@ const campo =
               if (window.posthog) {
                 window.posthog.capture("avisarme_clase", { temas: temas.length ? temas.join(" | ") : "sin_tema", clase: form.getAttribute("data-clase") || "ninguna" });
                 if (form.getAttribute("data-clase")) window.posthog.capture("evento_inscripcion", { producto: "personas", evento: form.getAttribute("data-clase"), con_tema: temas.length > 0 || propuesta.value.trim().length > 0 });
+              }
+              var despues = form.getAttribute("data-despues");
+              if (despues) {
+                try { sessionStorage.setItem(form.getAttribute("data-clave"), form.getAttribute("data-clase")); } catch (e) {}
+                setTimeout(function () { window.location.assign(despues); }, 300);
+                return;
               }
               form.classList.add("hidden");
               listo.classList.remove("hidden");
