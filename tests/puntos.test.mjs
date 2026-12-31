@@ -68,7 +68,8 @@ test("en producción el canje solo está encendido para lo que está a la venta"
     assert.equal(canjeDisponible("atajos-ia"), true, "a la venta desde el 23 dic 2026");
     assert.equal(canjeDisponible("atajos-visuales"), true);
     assert.equal(canjeDisponible("plan-carrera-8-semanas"), true, "a la venta desde el 23 dic 2026");
-    assert.equal(canjeDisponible("proyectos-listos"), false, "sin poner a la venta no se ofrece");
+    assert.equal(canjeDisponible("proyectos-listos"), false, "solo en Premium, no se canjea");
+    assert.equal(canjeDisponible("cifras-con-ia"), false);
     assert.equal(canjeDisponible("curso-presentaciones"), false);
   } finally {
     if (antes === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = antes;

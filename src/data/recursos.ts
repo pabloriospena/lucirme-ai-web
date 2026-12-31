@@ -408,6 +408,29 @@ export const RECURSOS: Recurso[] = [
     precio: "curso-presentaciones",
   },
 
+  {
+    slug: "proyectos-listos",
+    url: "/recursos/proyectos-listos",
+    titulo: "Proyectos listos para tu trabajo",
+    descripcion: "Cinco proyectos de IA ya armados para tareas que repites en tu trabajo.",
+    banda: "guias-herramientas",
+    formato: "Guía",
+    tema: "Prompts para el día a día",
+    acceso: "de-pago",
+    precio: "proyectos-listos",
+  },
+  {
+    slug: "cifras-con-ia",
+    url: "/recursos/cifras-con-ia",
+    titulo: "Tus cifras con IA, comprobadas",
+    descripcion: "Analiza las cifras de tu negocio con IA y comprueba de dónde sale cada total.",
+    banda: "guias-herramientas",
+    formato: "Guía",
+    tema: "Producto y decisiones con evidencia",
+    acceso: "de-pago",
+    precio: "cifras-con-ia",
+  },
+
   // Herramientas
   {
     slug: "prompteador",
