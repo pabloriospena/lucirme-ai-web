@@ -10,7 +10,7 @@ export interface Contexto {
   /** Cuenta las veces que se repite una clave en una ventana de segundos. */
   contar: (clave: string, segundos: number) => Promise<number>;
   quien: string;
-  /** Mientras el precio no esté aprobado, el informe completo se abre sin cobro solo fuera de producción. */
+  /** Sin cobro: el informe completo se abre solo fuera de producción. */
   cobroAbierto: boolean;
   pedir?: typeof fetch;
 }

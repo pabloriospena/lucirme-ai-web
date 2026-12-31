@@ -8,7 +8,7 @@ import { COOKIE_LLAVES, hayDiagnostico } from "./datos.ts";
 import type { Contexto, Salida } from "./servidor.ts";
 import type { Estado, Idioma, Pantalla } from "./vistas.ts";
 
-/** El precio del informe completo sigue sin aprobar: fuera de producción se abre sin cobrar y en producción no se cobra. */
+/** Sin precio ni cobro. En producción el informe completo se pide por WhatsApp; fuera de producción se abre solo, para probarlo. */
 export const cobroAbierto = () => process.env.VERCEL_ENV !== "production";
 
 export const idiomaDeVisita = (url: URL, cookie?: string): Idioma => ((url.searchParams.get("lang") ?? cookie) === "en" ? "en" : "es");

@@ -74,7 +74,7 @@ export function cabecera(S: Estado): string {
   return `<div class="wrap top-in">
     <span class="logo marca">${soloResponder ? "" : `<a href="/" aria-label="LuciRMe AI"><img src="/isotipo-lucirme.svg" alt="" width="29" height="30"></a>`}
       <a class="logo" href="${soloResponder ? "#" : RUTA}">LuciRMe <span>AI</span><em>${T.brand}</em></a></span>
-    ${soloResponder ? "" : `<nav class="nav" aria-label="${T.brand}">${link(RUTA, T.nav.product, S.pantalla === "portada")}${link(`${RUTA}/ejemplo`, T.nav.report, S.pantalla === "ejemplo")}${link(`${RUTA}#precios`, T.nav.pricing, false)}</nav>`}
+    ${soloResponder ? "" : `<nav class="nav" aria-label="${T.brand}">${link(RUTA, T.nav.product, S.pantalla === "portada")}${link(`${RUTA}/ejemplo`, T.nav.report, S.pantalla === "ejemplo")}${link(`${RUTA}#planes`, T.nav.pricing, false)}</nav>`}
     <div class="top-actions">
       ${conIdioma ? seg("lang", [["es", "ES"], ["en", "EN"]], S.lang) : ""}
       ${soloResponder || S.pantalla === "crear" ? "" : `<a class="btn ghost hide-s" href="${RUTA}/crear">${T.nav.create}</a>`}
@@ -155,7 +155,7 @@ export function portada(S: Estado): string {
     <div class="grid four">${T.privacy.items.map((x) => `<article class="card"><h3>${x[0]}</h3><p>${x[1]}</p></article>`).join("")}</div>
   </section>
 
-  ${precios(S)}
+  ${planes(S)}
 
   <section class="wrap sec narrow">
     <h2>${T.faqTitle}</h2>
@@ -164,16 +164,16 @@ export function portada(S: Estado): string {
   </section>`;
 }
 
-export function precios(S: Estado): string {
+/** Los planes, sin cifras: decisión de Pablo del 31 dic 2026, "Publícalo sin precio". */
+export function planes(S: Estado): string {
   const T = t(S).price;
-  return `<section class="band" id="precios"><div class="wrap">
+  return `<section class="band" id="planes"><div class="wrap">
     <h2 class="center">${T.title}</h2><p class="lead center">${T.sub}</p>
     <div class="grid four plans">${T.plans.map((p, k) => `<article class="card plan ${k === 1 ? "feature" : ""}">
-      <h2>${p[0]}</h2><p class="price">${p[1]}</p><p class="small">${p[2]}</p>
-      <ul class="checks">${(p[3] as string[]).map((x) => `<li class="ok">${x}</li>`).join("")}</ul>
-      ${k < 2 ? `<a class="btn ${k ? "main" : "ghost"}" href="${RUTA}/crear">${p[4]}</a>` : enlaceRec(k === 2 ? "/empresas" : S.whatsapp, p[4] as string, "btn ghost")}
+      <h2>${p[0]}</h2><p class="small">${p[1]}</p>
+      <ul class="checks">${(p[2] as string[]).map((x) => `<li class="ok">${x}</li>`).join("")}</ul>
+      ${k < 2 ? `<a class="btn ${k ? "main" : "ghost"}" href="${RUTA}/crear">${p[3]}</a>` : enlaceRec(k === 2 ? "/empresas" : S.whatsapp, p[3] as string, "btn ghost")}
     </article>`).join("")}</div>
-    <p class="small center">${T.col}</p>
   </div></section>`;
 }
 
@@ -505,13 +505,17 @@ export function informe(S: Estado): string {
     ${gestion}</section>`;
 }
 
+/** El enlace para pedir el informe completo. En la medición solo queda que se tocó, sin el nombre del equipo. */
+export const enlacePedirInforme = (S: Estado) =>
+  `${S.whatsapp}?text=${encodeURIComponent(S.slug ? fill(m(S).pedirInformeDe, { team: nombreEquipo(S), slug: S.slug }) : m(S).pedirInforme)}`;
+
 export function ventanaPago(S: Estado): string {
   const P = t(S).pay;
   return `<div class="overlay"><div class="dialog card" role="dialog" aria-modal="true" aria-labelledby="pay-title">
-    <h2 id="pay-title">${P.title}</h2><p class="price">${P.price}</p><p class="small">${P.col}</p>
+    <h2 id="pay-title">${P.title}</h2>
     <ul class="checks">${P.includes.map((x) => `<li class="ok">${x}</li>`).join("")}</ul>
     <div class="row between"><button type="button" class="btn ghost" data-act="payclose">${P.close}</button>
-    ${S.cobroAbierto ? `<button type="button" class="btn main" id="pay-ok" data-act="payok">${P.confirm}</button>` : enlaceRec(S.whatsapp, m(S).escribenos, "btn main")}</div>
+    ${S.cobroAbierto ? `<button type="button" class="btn main" id="pay-ok" data-act="payok">${P.confirm}</button>` : `<a class="btn main" id="pay-wa" href="${esc(enlacePedirInforme(S))}" target="_blank" rel="noopener" data-rec="whatsapp-informe">${m(S).escribenos}</a>`}</div>
   </div></div>`;
 }
 

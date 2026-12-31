@@ -77,7 +77,7 @@ export const TXT = {
       otr: "Resume este correo en 3 puntos y escribe una respuesta corta y cordial. Si falta un dato para responder, pregúntamelo antes."
     },
 
-    nav: { product: "Producto", report: "Informe", pricing: "Precios", create: "Crear diagnóstico", exit: "Salir" },
+    nav: { product: "Producto", report: "Informe", pricing: "Planes", create: "Crear diagnóstico", exit: "Salir" },
     brand: "Diagnósticos",
     hero: {
       title: "Mira cómo usa IA tu equipo y qué hacer con eso",
@@ -289,23 +289,20 @@ export const TXT = {
     },
     pay: {
       title: "Informe completo",
-      price: "49 USD por diagnóstico, un solo pago",
-      col: "En Colombia, 160.000 COP",
       includes: ["Hasta 200 respuestas", "Mapa por área y práctica real", "Plan de acción con responsables", "Preguntas a los datos", "Segunda medición a los 60 días"],
       confirm: "Abrir informe",
       close: "Ahora no",
       ok: "Informe completo abierto"
     },
     price: {
-      title: "Empieza gratis. Paga cuando vayas a decidir.",
-      sub: "El informe se paga por diagnóstico, no por persona.",
+      title: "Empieza gratis",
+      sub: "El informe completo se pide por WhatsApp.",
       plans: [
-        ["Gratis", "0 USD", "", ["1 diagnóstico abierto", "Hasta 30 respuestas", "Resultado para cada persona", "Nivel del equipo y la primera acción"], "Crear gratis"],
-        ["Informe completo", "49 USD", "Un solo pago por diagnóstico", ["Hasta 200 respuestas", "Mapa por área y práctica real", "Plan de acción y preguntas a los datos", "Segunda medición a los 60 días"], "Elegir"],
-        ["Plan Autónomo", "129 USD", "Al mes por empresa, desde", ["Diagnósticos cuando quieras", "Caminos para cada persona", "Mapa de IA del equipo"], "Ver planes"],
-        ["Con acompañamiento", "A la medida", "", ["Todo lo anterior", "Revisiones y sesiones con Pablo", "Instalación por área"], "Conversemos"]
-      ],
-      col: "En Colombia, 160.000 COP el informe completo y desde 350.000 COP al mes el plan Autónomo."
+        ["Gratis", "Para empezar", ["1 diagnóstico abierto", "Hasta 30 respuestas", "Resultado para cada persona", "Nivel del equipo y la primera acción"], "Crear gratis"],
+        ["Informe completo", "Para decidir con el mapa completo", ["Hasta 200 respuestas", "Mapa por área y práctica real", "Plan de acción y preguntas a los datos", "Segunda medición a los 60 días"], "Crear diagnóstico"],
+        ["Plan Autónomo", "Para equipos que avanzan a su ritmo", ["Caminos para cada persona", "Mapa de IA del equipo"], "Ver planes"],
+        ["Con acompañamiento", "A la medida", ["Todo lo anterior", "Revisiones y sesiones con Pablo", "Instalación por área"], "Conversemos"]
+      ]
     }
   },
 
@@ -383,7 +380,7 @@ export const TXT = {
       otr: "Summarize this email in 3 points and write a short friendly reply. If a fact is missing, ask me first."
     },
 
-    nav: { product: "Product", report: "Report", pricing: "Pricing", create: "Create assessment", exit: "Exit" },
+    nav: { product: "Product", report: "Report", pricing: "Plans", create: "Create assessment", exit: "Exit" },
     brand: "Assessments",
     hero: {
       title: "See how your team uses AI and what to do about it",
@@ -595,23 +592,20 @@ export const TXT = {
     },
     pay: {
       title: "Full report",
-      price: "49 USD per assessment, one payment",
-      col: "In Colombia, 160,000 COP",
       includes: ["Up to 200 answers", "Map by area and real practice", "Action plan with owners", "Ask the data", "Second round after 60 days"],
       confirm: "Open report",
       close: "Not now",
       ok: "Full report open"
     },
     price: {
-      title: "Start free. Pay when you are about to decide.",
-      sub: "The report is priced per assessment, not per person.",
+      title: "Start free",
+      sub: "The full report is requested on WhatsApp.",
       plans: [
-        ["Free", "0 USD", "", ["1 open assessment", "Up to 30 answers", "A result for each person", "Team level and first action"], "Create free"],
-        ["Full report", "49 USD", "One payment per assessment", ["Up to 200 answers", "Map by area and real practice", "Action plan and ask the data", "Second round after 60 days"], "Choose"],
-        ["Self paced plan", "129 USD", "Per company a month, from", ["Assessments any time", "Paths for each person", "Team AI map"], "See plans"],
-        ["With support", "Custom", "", ["Everything above", "Reviews and sessions with Pablo", "Set up by area"], "Let us talk"]
-      ],
-      col: "In Colombia, 160,000 COP for the full report and from 350,000 COP a month for the self paced plan."
+        ["Free", "To get started", ["1 open assessment", "Up to 30 answers", "A result for each person", "Team level and first action"], "Create free"],
+        ["Full report", "To decide with the full map", ["Up to 200 answers", "Map by area and real practice", "Action plan and ask the data", "Second round after 60 days"], "Create assessment"],
+        ["Self paced plan", "For teams moving at their own pace", ["Paths for each person", "Team AI map"], "See plans"],
+        ["With support", "Tailored", ["Everything above", "Reviews and sessions with Pablo", "Setup area by area"], "Let us talk"]
+      ]
     }
   }
 };
@@ -654,7 +648,9 @@ export const MAS = {
     cambio: "¿Qué cambió?",
     cambioTexto: "El nivel pasó de {s0} a {s1}. El uso semanal de {w0}% a {w1}% y el cuidado de datos de {d0}% a {d1}%.",
     sinCambio: "Aún no hay una segunda medición para comparar.",
-    escribenos: "Escríbenos para abrirlo",
+    escribenos: "Pedirlo por WhatsApp",
+    pedirInforme: "Hola Pablo, quiero el informe completo del diagnóstico de IA.",
+    pedirInformeDe: "Hola Pablo, quiero el informe completo del diagnóstico de IA de {team}. Código {slug}.",
     sinPractica: "Aparece cuando 5 personas hagan la práctica.",
     topeGratis: "El plan gratis llega a {t} respuestas.",
     guardado: "Guardado",
@@ -697,7 +693,9 @@ export const MAS = {
     cambio: "What changed?",
     cambioTexto: "The score went from {s0} to {s1}. Weekly use from {w0}% to {w1}% and data care from {d0}% to {d1}%.",
     sinCambio: "There is no second round to compare yet.",
-    escribenos: "Write to us to open it",
+    escribenos: "Ask on WhatsApp",
+    pedirInforme: "Hi Pablo, I want the full report of the AI assessment.",
+    pedirInformeDe: "Hi Pablo, I want the full report of the AI assessment for {team}. Code {slug}.",
     sinPractica: "It appears once 5 people do the practice.",
     topeGratis: "The free plan goes up to {t} answers.",
     guardado: "Saved",
