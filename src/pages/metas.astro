@@ -30,7 +30,8 @@ let gratis = false;
 if (!conCuenta && hayRegalo() && hayBaseDeDatos()) {
   try { gratis = (await hayMetas(sql())) && (await quedanRegalos(sql(), REGALO.cupos)) > 0; } catch {}
 }
-const toques = [["ahorro", "Ahorrar"], ["ejercicio", "Moverme más"], ["leer", "Leer más"], ["idioma", "Un idioma"]];
+// Cada botón dice con qué número queda el plan, que es el de partida de la app.
+const toques = [["ahorro", "Ahorrar", "300.000 al mes"], ["ejercicio", "Moverme más", "3 veces por semana"], ["leer", "Leer más", "1 libro al mes"], ["idioma", "Un idioma", "2 horas por semana"]];
 
 // Anillo del año, doce tramos como los meses.
 const tramos = Array.from({ length: 12 }, (_, i) => {
@@ -66,7 +67,7 @@ const preguntas = [
 >
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" />
   <div class="metas">
-    <header class:list={["top", "portada", conCuenta && "con-cuenta"]}>
+    <header class:list={["top", "portada", conCuenta ? "con-cuenta" : "visita"]}>
       <div>
         <a class="volver" href="/" aria-label="Volver a LuciRMe AI">
           <span aria-hidden="true">‹</span>
@@ -101,13 +102,13 @@ const preguntas = [
           ) : (
             // Lo escrito pasa a la app por el navegador, no por la dirección, para que no quede en la medición.
             <form class="escribir ph-no-capture" action={APP} data-escribir>
-              <span class="campo" id="toques">Toca lo que quieres lograr</span>
+              <span class="campo" id="toques">Toca una y mira tu plan</span>
               <div class="toques" role="group" aria-labelledby="toques">
-                {toques.map(([tipo, nombre]) => <button type="button" class="chip" data-toque={tipo} aria-pressed="false">{nombre}</button>)}
+                {toques.map(([tipo, nombre, dato]) => <button type="button" class="chip" data-toque={tipo}><b>{nombre}</b><small>{dato}</small></button>)}
               </div>
-              <div class="cta"><button class="btn main" type="submit">Armar mi plan</button></div>
               <label class="campo otra" for="meta-escrita">O escríbela tú</label>
               <input type="text" id="meta-escrita" maxlength="40" placeholder="Ahorrar 2 millones" autocomplete="off" enterkeyhint="go" />
+              <div class="cta"><button class="btn main" type="submit">Armar mi plan</button></div>
             </form>
           )}
           <p class="nota">{!conCuenta && `Lo armas sin cuenta. ${gratis ? "Sin el código gratis, guardarlo" : "Guardarlo"} es un solo pago desde ${precio("personal")}. ${faltan ? `${faltan} ` : ""}`}<a href={regalar}>Regalar un plan</a></p>
@@ -286,23 +287,45 @@ const preguntas = [
     // La meta escrita en la portada sigue en la app, ya armada. Sin escribir nada, abre la lista como antes.
     const escribir = document.querySelector<HTMLFormElement>("[data-escribir]");
     const toques = [...(escribir?.querySelectorAll<HTMLButtonElement>("[data-toque]") ?? [])];
-    toques.forEach((b) => b.addEventListener("click", () => {
-      const si = b.getAttribute("aria-pressed") !== "true";
-      b.setAttribute("aria-pressed", String(si));
-      if (si) try { (window as any).posthog?.capture("metas_portada_opcion", { tipo: b.dataset.toque }); } catch {}
-    }));
-    escribir?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const escrita = escribir.querySelector("input")!.value.trim();
-      const tocadas = toques.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.toque);
-      empezar(escrita ? "campo" : tocadas.length ? "toque" : "portada");
+    // Lo tocado o lo escrito sigue en la app con el plan ya armado.
+    const armar = (tocada?: string) => {
+      const escrita = escribir!.querySelector("input")!.value.trim();
+      empezar(tocada ? "toque" : escrita ? "campo" : "portada");
       let paso = "inicio";
       try {
         if (escrita) { sessionStorage.setItem("lucirme-metas-escrita", escrita); paso = "resumen"; }
-        if (tocadas.length) { sessionStorage.setItem("lucirme-metas-tocadas", tocadas.join(",")); paso = "resumen"; }
+        if (tocada) { sessionStorage.setItem("lucirme-metas-tocadas", tocada); paso = "resumen"; }
       } catch {}
-      location.assign(`${escribir.getAttribute("action")}?v=${paso}`);
-    });
+      location.assign(`${escribir!.getAttribute("action")}?v=${paso}`);
+    };
+    // Un solo toque arma el plan. Allí se suman las demás.
+    toques.forEach((b) => b.addEventListener("click", () => {
+      try { (window as any).posthog?.capture("metas_portada_opcion", { tipo: b.dataset.toque }, { send_instantly: true, transport: "sendBeacon" }); } catch {}
+      armar(b.dataset.toque);
+    }));
+    escribir?.addEventListener("submit", (e) => { e.preventDefault(); armar(); });
+
+    // En iPhone dentro de TikTok casi nunca llega la salida de la página, así que la portada avisa cada paso apenas pasa.
+    const avisar = (paso: string) => {
+      try { (window as any).posthog?.capture("metas_portada_paso", { paso, visible: document.visibilityState === "visible" }, { send_instantly: true, transport: "sendBeacon" }); } catch {}
+    };
+    avisar("cargada");
+    let vista = false;
+    const ver = () => {
+      if (vista || document.visibilityState !== "visible") return;
+      vista = true;
+      avisar("vista");
+      for (const s of [3, 10, 30]) setTimeout(() => { if (document.visibilityState === "visible") avisar(`${s}s`); }, s * 1000);
+    };
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ver(); else if (vista) avisar("oculta"); });
+    ver();
+    window.addEventListener("pointerdown", () => avisar("toque"), { once: true, passive: true });
+    const bajar = () => {
+      if (window.scrollY < 300) return;
+      window.removeEventListener("scroll", bajar);
+      avisar("bajo");
+    };
+    window.addEventListener("scroll", bajar, { passive: true });
 
     // Los rituales marcados aquí quedan en la misma lista de la app, en este navegador.
     const caja = document.querySelector<HTMLElement>("[data-rituales]");
