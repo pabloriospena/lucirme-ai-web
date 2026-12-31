@@ -48,7 +48,9 @@ const deDiagnostico = destino.startsWith("/diagnostico-ia");
 // Llega desde Metas. Con el código gratis en la mano (31 dic 2026), la página dice que está activando su plan.
 const deMetas = crear && desdeMetas(destino);
 const activaGratis = deMetas && q.has("gratis");
-const titulo = seguir ? "Regístrate gratis para continuar" : activaGratis ? "Activa tu plan gratis" : crear ? "Crea tu cuenta gratis" : "Entra a LuciRMe AI";
+const vaAPagar = deMetas && !activaGratis && q.has("pago");
+const pasosMetas = activaGratis ? { lista: ["Crea", "Guarda", "Tu código", "Entra"], ahora: 3 } : vaAPagar ? { lista: ["Crea", "Guarda", "Tu cuenta", "Paga"], ahora: 2 } : null;
+const titulo = seguir ? "Regístrate gratis para continuar" : activaGratis ? "Activa tu plan gratis" : vaAPagar ? "Crea tu cuenta para pagar" : crear ? "Crea tu cuenta gratis" : "Entra a LuciRMe AI";
 const vuelta = pedido ? `redirect_url=${encodeURIComponent(destino)}` : "";
 const urlEntrar = `/v2/entrar${vuelta ? `?${vuelta}` : ""}`;
 // Desde qué página se pidió la cuenta, para registro_cuenta y para que la cuenta se anote al volver.
@@ -75,21 +77,25 @@ const apariencia = {
       {deDiagnostico && <p class="text-base leading-6 text-v2-cuerpo">Con ella vuelves a tu informe desde cualquier equipo. Tu equipo responde sin cuenta.</p>}
       <p class="text-base leading-6 text-v2-cuerpo">{activaGratis
         ? (enApp ? "Escribe tu correo. Te llega un número, lo escribes aquí y listo. Si no lo ves, revisa spam." : "Entra con Google o con tu correo. Tu plan queda activo solo.")
+        : vaAPagar
+        ? (enApp ? "Escribe tu correo. Te llega un número, lo escribes aquí y pasas a pagar. Si no lo ves, revisa spam." : "Entra con Google o con tu correo. Enseguida pasas a pagar.")
         : enApp ? "Con un código que llega a tu correo." : "Con Google o con un código que llega a tu correo."}</p>
     </div>
-    {activaGratis && (
+    {pasosMetas && (
       <div class="flex w-full max-w-[400px] flex-col gap-3">
-        <ol class="grid grid-cols-3 gap-1.5 text-center text-[13px] font-bold leading-tight text-v2-cuerpo" aria-label="Tus pasos">
-          {["Comparte", "Tu código", "Activa tu cuenta"].map((t, i) => (
-            <li aria-current={i === 2 ? "step" : undefined} class:list={["flex flex-col items-center gap-1 border-t-4 pt-2", i === 2 ? "border-[#EA580C] text-v2-texto" : "border-v2-borde"]}><b>{i + 1}</b><span>{t}</span></li>
+        <ol class="grid grid-cols-4 gap-1.5 text-center text-[13px] font-bold leading-tight text-v2-cuerpo" aria-label="Tus pasos">
+          {pasosMetas.lista.map((t, i) => (
+            <li aria-current={i === pasosMetas.ahora ? "step" : undefined} class:list={["flex flex-col items-center gap-1 border-t-4 pt-2", i === pasosMetas.ahora ? "border-[#EA580C] text-v2-texto" : "border-v2-borde"]}><b>{i + 1}</b><span>{t}</span></li>
           ))}
         </ol>
-        <div class="flex flex-col items-center gap-2 rounded-2xl border border-v2-borde p-3" data-codigo-gratis hidden>
-          <p class="text-sm font-bold text-v2-cuerpo">Tu código ya está guardado</p>
-          <p class="ph-no-capture text-xl font-extrabold tracking-wide text-v2-texto" data-codigo></p>
-          <button type="button" class="min-h-11 rounded-full border border-v2-borde px-4 text-sm font-bold text-v2-texto" data-copiar>Copiar mi código</button>
-          <p role="status" class="text-sm text-v2-cuerpo" data-copiado></p>
-        </div>
+        {activaGratis && (
+          <div class="flex flex-col items-center gap-2 rounded-2xl border border-v2-borde p-3" data-codigo-gratis hidden>
+            <p class="text-sm font-bold text-v2-cuerpo">Tu código ya está guardado</p>
+            <p class="ph-no-capture text-xl font-extrabold tracking-wide text-v2-texto" data-codigo></p>
+            <button type="button" class="min-h-11 rounded-full border border-v2-borde px-4 text-sm font-bold text-v2-texto" data-copiar>Copiar mi código</button>
+            <p role="status" class="text-sm text-v2-cuerpo" data-copiado></p>
+          </div>
+        )}
       </div>
     )}
     {crear && !deMetas && (
