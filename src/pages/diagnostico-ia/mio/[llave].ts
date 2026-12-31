@@ -7,7 +7,7 @@ import { base } from "../../../lib/diagnostico-ia/pagina.ts";
 export const prerender = false;
 
 export const GET: APIRoute = async ({ params, cookies, url, redirect }) => {
-  const [slug, llave] = String(params.llave ?? "").split(".");
+  const [slug, llave] = String(params.llave ?? "").split("_");
   const db = await base();
   const antes = cookies.get(COOKIE_LLAVES)?.value;
   const valida = db && slug && llave && (await conLlave(db, slug, `${slug}.${llave}`));
