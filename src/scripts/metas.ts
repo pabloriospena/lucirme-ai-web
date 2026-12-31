@@ -79,6 +79,8 @@ const U = {
   salto: 0,
   nombre: "",
   aviso: "",
+  /** El plan gratis se acaba de activar. */
+  activado: false,
 };
 
 const hoy = () => new Intl.DateTimeFormat("en-CA").format(new Date());
@@ -572,7 +574,7 @@ function compartirPlan() {
   hoja(
     h("h2", { style: "margin-top:0" }, gratis ? "Comparte tu tarjeta" : "Comparte tus retos"),
     h("p", null, gratis
-      ? "Sígueme en Instagram, sube tu tarjeta a tu historia y etiqueta a @lucirmeai. Aquí sale tu código. Las cifras no salen."
+      ? "Primero sígueme. Luego comparte tu tarjeta en tu historia y etiqueta a @lucirmeai. Al volver aquí sale tu código. Las cifras no salen."
       : "Súbela a tu historia y etiqueta a @lucirmeai. Las cifras no salen."),
     gratis ? h("p", null, seguirEnInstagram("hoja")) : null,
     U.borradores.length > 1 ? h("div", { class: "row", style: "margin-bottom:12px" }, U.borradores.map((d, n) =>
@@ -588,7 +590,7 @@ function panelHistoria(dibujar: () => HTMLCanvasElement) {
   const imagen = bloqueImagen(dibujar, nombre, "Imagen de mis retos para 2027");
   imagen.img.classList.add("historia");
   const nota = h("p", { class: "muted", role: "status", style: "margin:10px 0 0" });
-  const premio = h("div", { "data-gratis": "" }, bloqueGratis());
+  const premio = h("div", { "data-gratis": "panel" }, bloquePanel());
   const enApp = dentroDeApp(navigator.userAgent);
   // En iPhone la descarga corta lo que la página esté pidiendo, y además deja la imagen en Archivos y no en Fotos.
   const enIPhone = esIOS(navigator.userAgent, navigator.maxTouchPoints);
@@ -646,12 +648,66 @@ function miniHistoria() {
 }
 
 // ---------- gratis por compartir ----------
+/** Cada paso del recorrido gratis se mide una sola vez por visita. */
+const pasosMedidos = new Set<string>();
+function pasoGratis(paso: string, opciones?: Record<string, unknown>) {
+  if (pasosMedidos.has(paso)) return;
+  pasosMedidos.add(paso);
+  medir("metas_gratis_paso", { paso, en_app: dentroDeApp(navigator.userAgent) }, opciones);
+}
+/** Los tres pasos, con el de ahora marcado. */
+const barraPasos = (actual: 1 | 2 | 3) => h("ol", { class: "pasos-gratis", "aria-label": "Tus pasos" },
+  ["Comparte", "Tu código", "Activa tu cuenta"].map((t, i) =>
+    h("li", { class: i + 1 < actual ? "hecho" : null, "aria-current": i + 1 === actual ? "step" : null }, h("b", null, String(i + 1)), h("span", null, t))));
+
+/** El código, con botón para copiarlo por si la persona vuelve desde otro navegador. */
+function codigoCopiable(codigo: string) {
+  const nota = h("p", { class: "muted", role: "status", style: "margin:6px 0 0" });
+  return h("div", { style: "margin-bottom:12px" },
+    h("div", { class: "code" }, codigo),
+    btn("Copiar mi código", async () => {
+      pasoGratis("2_copiar");
+      try { await navigator.clipboard.writeText(codigo); nota.textContent = "Código copiado."; }
+      catch { nota.textContent = "Mantén presionado el código para copiarlo."; }
+    }, "small"),
+    nota);
+}
+
+/** Antes de salir a crear la cuenta se dice qué va a pasar. */
+function queVaAPasar() {
+  if (MODO !== "local") return null;
+  const pasos = dentroDeApp(navigator.userAgent)
+    ? ["Escribes tu correo.", "Te llega un número. Si no lo ves, revisa spam.", "Vuelves aquí, lo escribes y tu plan queda activo."]
+    : ["Entras con Google o con tu correo.", "Con el correo te llega un número. Si no lo ves, revisa spam.", "Tu plan queda activo solo."];
+  return h("div", { class: "que-pasa" }, h("h3", null, "Qué pasa al tocar el botón"), h("ol", null, pasos.map((t) => h("li", null, t))));
+}
+
+const botonActivar = () => h("div", { class: "stack", style: "margin-bottom:14px" },
+  btn(MODO === "local" ? "Crear mi cuenta y activar" : "Activar mi plan gratis", activarGratis, "main"));
+
+/** Con el código en la mano, la pantalla de guardar es solo este paso. */
+function pantallaActivar(): Hijo[] {
+  pasoGratis("2_codigo");
+  return [
+    link("Volver", () => ir("resumen")),
+    barraPasos(2),
+    U.aviso ? h("div", { class: "aviso", role: "status" }, U.aviso) : null,
+    h("h1", null, "Tu código está listo"),
+    h("p", null, "Con él tu plan Personal te sale gratis."),
+    codigoCopiable(leerGratis()),
+    queVaAPasar(),
+    autorizado ? null : aviso(),
+    botonActivar(),
+    h("div", { class: "stack" }, link("Ver Pareja y Familia a mitad de precio", () => { U.plan = "pareja"; pintar(); })),
+  ];
+}
+
 const leerGratis = () => { try { return localStorage.getItem(CLAVE_GRATIS) ?? ""; } catch { return ""; } };
 const guardarGratis = (codigo: string) => { try { if (codigo) localStorage.setItem(CLAVE_GRATIS, codigo); else localStorage.removeItem(CLAVE_GRATIS); } catch {} };
 const ofreceGratis = () => hayRegalo() && !U.sinCupos && !S.plan && !leerGratis();
 
 const seguirEnInstagram = (desde: string) =>
-  alTocar(enlace("Seguir a @lucirmeai en Instagram", INSTAGRAM, "btn small", true), () => medir("metas_gratis_seguir_tocado", { desde }));
+  alTocar(enlace("Seguir a @lucirmeai en Instagram", INSTAGRAM, "btn small", true), () => { medir("metas_gratis_seguir_tocado", { desde }); pasoGratis("1_seguir"); });
 
 /** Identifica el pedido mientras el código no llegue. Repetirlo devuelve el mismo, sin gastar otro cupo. */
 let pedidoEnMemoria = "";
@@ -667,13 +723,14 @@ const SIN_CODIGO = "No pudimos traer tu código. Toca Ver mi código.";
 /** Muestra el código, o su espera, donde esté a la vista. */
 function refrescarGratis() {
   pintar();
-  document.querySelectorAll("[data-gratis]").forEach((el) => el.replaceChildren(...bloqueGratis()));
+  document.querySelectorAll<HTMLElement>("[data-gratis]").forEach((el) => el.replaceChildren(...(el.dataset.gratis === "panel" ? bloquePanel() : bloqueGratis())));
 }
 
 /** Se llama al compartir o guardar la tarjeta, y al reintentar. Cada navegador recibe un solo código. */
 async function pedirGratis(red: "menu" | "descarga" | "reintento") {
   if (pidiendoGratis || !(ofreceGratis() || pedidoAMedias())) return;
   pidiendoGratis = true;
+  pasoGratis("1_compartir");
   avisoGratis = "";
   const intento = leerPedido() || nuevoPedido();
   guardarPedido(intento);
@@ -727,16 +784,17 @@ async function activarGratis() {
     guardarPendiente(pendiente);
     cerrarHoja();
     // En la vista previa no se puede iniciar sesión, así que se salta.
-    if (PREVIA) { guardarGratis(""); darPlanEnPrevia("personal"); return simularCuenta(pendiente); }
+    if (PREVIA) { guardarGratis(""); U.activado = true; darPlanEnPrevia("personal"); return simularCuenta(pendiente); }
     medir("metas_cuenta_pedida", { cuantos: items.length, gratis: true }, AL_SALIR);
-    location.assign(`${raiz.dataset.entrar}?crear=1&redirect_url=${encodeURIComponent(`${APP}?v=guardar`)}`);
+    pasoGratis("3_crear_tocado", AL_SALIR);
+    location.assign(`${raiz.dataset.entrar}?crear=1&gratis=1&redirect_url=${encodeURIComponent(`${APP}?v=guardar`)}`);
     return;
   }
   cerrarHoja();
   if (items.length && !(await hacer({ accion: "borrador", items, autorizo: true }))) return;
   if (!(await usarGratis())) return;
   guardarPendiente(null);
-  if (!estrenar()) ir("plan");
+  if (!estrenar()) { toast("Tu plan está activo."); ir("plan"); }
 }
 
 /** Canjea el código en la cuenta. */
@@ -744,6 +802,8 @@ async function usarGratis() {
   const codigo = leerGratis();
   if (!codigo || !(await hacer({ accion: "canjear", codigo, autorizo: true }))) return false;
   guardarGratis("");
+  U.activado = true;
+  pasoGratis("4_activo");
   confeti(36);
   return true;
 }
@@ -759,27 +819,33 @@ function bloqueGratis(): HTMLElement[] {
     ];
     return avisoGratis && U.sinCupos ? [h("p", { class: "aviso", role: "status" }, avisoGratis)] : [];
   }
+  pasoGratis("2_codigo");
   return [
-    h("p", { class: "aviso", role: "status" }, "¡Listo! Con este código el plan Personal te sale gratis. Pareja y Familia quedan a mitad de precio."),
-    h("div", { class: "code", style: "margin-bottom:8px" }, codigo),
-    h("p", { class: "muted", style: "margin:0 0 10px" }, "Si no lo activas ahora, escríbelo después en Tengo un código."),
+    barraPasos(2),
+    h("p", { class: "aviso", role: "status" }, "¡Listo! Tu código ya quedó guardado aquí. Con él el plan Personal te sale gratis."),
+    codigoCopiable(codigo),
+    queVaAPasar(),
     autorizado ? null : aviso(),
-    h("div", { class: "stack", style: "margin-bottom:14px" }, btn("Activar mi plan gratis", activarGratis, "main")),
+    botonActivar(),
   ].filter(Boolean) as HTMLElement[];
 }
 
+/** Lo que va arriba del panel de compartir: el paso uno, y apenas llega el código, el dos. */
+const bloquePanel = () => (!leerGratis() && !pedidoAMedias() && ofreceGratis() ? [barraPasos(1)] : bloqueGratis());
+
 /** La invitación a seguir, compartir y etiquetar, debajo del pago. */
-const tarjetaReto = () => tarjeta("deep reto", null,
+const tarjetaReto = () => (pasoGratis("1_ofrecido"), tarjeta("deep reto", null,
   h("h2", null, "¿Quieres tus metas 2027 ", h("em", null, "gratis"), "?"),
-  h("p", { class: "reto-frase" }, "1. Sígueme en Instagram."),
+  barraPasos(1),
+  h("p", { class: "reto-frase" }, "Primero sígueme en Instagram."),
   h("p", null, seguirEnInstagram("tarjeta")),
   h("div", { class: "reto-fila" },
     h("div", null,
-      h("p", { class: "reto-frase" }, "2. Comparte tu tarjeta en tu historia y etiquétame."),
+      h("p", { class: "reto-frase" }, "Luego comparte tu tarjeta en tu historia y etiquétame."),
       h("p", { class: "reto-usuario" }, "@lucirmeai")),
     miniHistoria()),
   btn("Compartir mi tarjeta", () => { medir("metas_reto_abierto", { desde: "boton", oferta: "gratis" }); compartirPlan(); }, "main"),
-  h("p", { class: "reto-nota" }, `El código sale aquí mismo. Personal gratis, Pareja y Familia a mitad de precio. Primeras ${REGALO.cupos} personas, hasta ${REGALO.hastaTexto}. Instagram no patrocina esta promoción.`));
+  h("p", { class: "reto-nota" }, `Al volver aquí sale tu código. Personal gratis, Pareja y Familia a mitad de precio. Primeras ${REGALO.cupos} personas, hasta ${REGALO.hastaTexto}. Instagram no patrocina esta promoción.`)));
 
 /** Para llevarse el plan sin guardarlo. Lo manda la persona desde su propio correo. */
 const correoDelPlan = () => {
@@ -792,8 +858,8 @@ function pantallaPagar(): Hijo[] {
   const local = MODO === "local";
   const p = U.plan;
   const rebaja = conDescuento(p) || conMitad(p);
-  /** Con el código en la mano, el Personal no se paga. */
-  const sinPago = p === "personal" && Boolean(leerGratis()) && !S.plan;
+  // Con el código en la mano, el Personal no se paga: queda solo el paso de activarlo.
+  if (p === "personal" && leerGratis() && !S.plan) return pantallaActivar();
   let escrito = "";
   const usarCodigo = () => {
     if (!escrito.trim()) return toast("Escribe el código.");
@@ -847,8 +913,7 @@ function pantallaPagar(): Hijo[] {
       h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: false }); U.plan = k; pintar(); } },
         h("span", null, h("b", null, PLANES[k].nombre), h("small", null, k === "personal" && leerGratis() ? "Gratis" : precioDe(k)), h("small", null, precioUsd(k)))))),
     h("p", { class: "muted", style: "margin:10px 0 0" }, `${PLANES[p].linea}${rebaja ? ` Antes ${precio(p)}.` : ""}`),
-    sinPago ? tarjeta("tint", "--c:#0F766E;margin-top:14px", bloqueGratis())
-    : hoy() > HASTA ? h("p", { class: "aviso" }, "Los planes del año ya cerraron.") : [
+    hoy() > HASTA ? h("p", { class: "aviso" }, "Los planes del año ya cerraron.") : [
       h("label", { class: "consent" },
         h("input", { type: "checkbox", id: "acepta", checked: aceptaPago, onchange: (e: Event) => { aceptaPago = (e.target as HTMLInputElement).checked; if (aceptaPago) falta.hidden = true; } }),
         h("span", null, raiz.dataset.acepta!, " ", enlace("Términos", "/terminos", "", true), ".")),
@@ -1366,6 +1431,7 @@ function invitaAlGrupo() {
 }
 
 function calendario() {
+  const recien = U.activado && U.nuevos.length > 0;
   const nota = h("p", { class: "muted", role: "status" });
   const varios = U.nuevos.length > 1 ? S.items.filter((i) => U.nuevos.includes(i.id)) : [];
   const recordado = (como: "google" | "archivo") => medir("metas_recordatorio_agregado", { como, que: "metas" });
@@ -1376,8 +1442,8 @@ function calendario() {
   });
   if (varios.length) {
     return [
-      h("h1", null, "Ponlos en tu calendario"),
-      h("p", null, "Tu celular te avisa solo, sin correos."),
+      h("h1", null, recien ? "¡Tu plan está activo!" : "Ponlos en tu calendario"),
+      h("p", null, recien ? "Lo primero, anota tu primer avance. Luego pon tus metas en tu calendario." : "Tu celular te avisa solo, sin correos."),
       invitaAlGrupo(),
       primerAvance(varios),
       tarjetaContar(varios),
@@ -1392,8 +1458,8 @@ function calendario() {
   }
   const i = actual();
   return [
-    h("h1", null, "Ponlo en tu calendario"),
-    h("p", null, "Tu celular te avisa solo, sin correos."),
+    h("h1", null, recien ? "¡Tu plan está activo!" : "Ponlo en tu calendario"),
+    h("p", null, recien ? "Lo primero, anota tu primer avance. Luego ponlo en tu calendario." : "Tu celular te avisa solo, sin correos."),
     U.nuevos.includes(i.id) ? [invitaAlGrupo(), primerAvance([i])] : null,
     tarjeta("tint", tinte(i), h("h3", null, i.titulo), h("p", { style: "margin:0" }, esProposito(i) ? veces(i.porSemana) : textoAvance(i, hoy()))),
     U.nuevos.includes(i.id) ? tarjetaContar([i]) : null,

@@ -45,7 +45,10 @@ const crear = q.get("__clerk_status") !== "sign_in" && (q.has("crear") || q.has(
 const seguir = crear && q.has("seguir");
 // Llega a crear o a ver un diagnóstico de IA del equipo (31 dic 2026).
 const deDiagnostico = destino.startsWith("/diagnostico-ia");
-const titulo = seguir ? "Regístrate gratis para continuar" : crear ? "Crea tu cuenta gratis" : "Entra a LuciRMe AI";
+// Llega desde Metas. Con el código gratis en la mano (31 dic 2026), la página dice que está activando su plan.
+const deMetas = crear && desdeMetas(destino);
+const activaGratis = deMetas && q.has("gratis");
+const titulo = seguir ? "Regístrate gratis para continuar" : activaGratis ? "Activa tu plan gratis" : crear ? "Crea tu cuenta gratis" : "Entra a LuciRMe AI";
 const vuelta = pedido ? `redirect_url=${encodeURIComponent(destino)}` : "";
 const urlEntrar = `/v2/entrar${vuelta ? `?${vuelta}` : ""}`;
 // Desde qué página se pidió la cuenta, para registro_cuenta y para que la cuenta se anote al volver.
@@ -70,9 +73,26 @@ const apariencia = {
       <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">{titulo}</h1>
       {seguir && <p class="text-base leading-6 text-v2-cuerpo">Guardas tu avance y armas la ruta que va con tu perfil.</p>}
       {deDiagnostico && <p class="text-base leading-6 text-v2-cuerpo">Con ella vuelves a tu informe desde cualquier equipo. Tu equipo responde sin cuenta.</p>}
-      <p class="text-base leading-6 text-v2-cuerpo">{enApp ? "Con un código que llega a tu correo." : "Con Google o con un código que llega a tu correo."}</p>
+      <p class="text-base leading-6 text-v2-cuerpo">{activaGratis
+        ? (enApp ? "Escribe tu correo. Te llega un número, lo escribes aquí y listo. Si no lo ves, revisa spam." : "Entra con Google o con tu correo. Tu plan queda activo solo.")
+        : enApp ? "Con un código que llega a tu correo." : "Con Google o con un código que llega a tu correo."}</p>
     </div>
-    {crear && (
+    {activaGratis && (
+      <div class="flex w-full max-w-[400px] flex-col gap-3">
+        <ol class="grid grid-cols-3 gap-1.5 text-center text-[13px] font-bold leading-tight text-v2-cuerpo" aria-label="Tus pasos">
+          {["Comparte", "Tu código", "Activa tu cuenta"].map((t, i) => (
+            <li aria-current={i === 2 ? "step" : undefined} class:list={["flex flex-col items-center gap-1 border-t-4 pt-2", i === 2 ? "border-[#EA580C] text-v2-texto" : "border-v2-borde"]}><b>{i + 1}</b><span>{t}</span></li>
+          ))}
+        </ol>
+        <div class="flex flex-col items-center gap-2 rounded-2xl border border-v2-borde p-3" data-codigo-gratis hidden>
+          <p class="text-sm font-bold text-v2-cuerpo">Tu código ya está guardado</p>
+          <p class="ph-no-capture text-xl font-extrabold tracking-wide text-v2-texto" data-codigo></p>
+          <button type="button" class="min-h-11 rounded-full border border-v2-borde px-4 text-sm font-bold text-v2-texto" data-copiar>Copiar mi código</button>
+          <p role="status" class="text-sm text-v2-cuerpo" data-copiado></p>
+        </div>
+      </div>
+    )}
+    {crear && !deMetas && (
       <div class="flex w-full max-w-[400px] flex-col gap-1.5">
         <CasillaAutorizacion id="correos-registro" clave={desdeMetas(destino) ? "correosMetas" : "correos"} opcional />
         <p class="text-sm leading-5 text-v2-cuerpo">Es opcional. Puedes crear tu cuenta sin marcarla.</p>
@@ -88,6 +108,12 @@ const apariencia = {
         : <SignInV2 appearance={apariencia} forceRedirectUrl={destino} signUpForceRedirectUrl={destinoNuevo} signUpUrl={urlCrear} />}
       <noscript><p class="text-center text-base text-v2-cuerpo">Para entrar necesitas activar JavaScript en tu navegador.</p></noscript>
     </div>
+    {deMetas && (
+      <div class="flex w-full max-w-[400px] flex-col gap-1.5">
+        <CasillaAutorizacion id="correos-registro" clave={desdeMetas(destino) ? "correosMetas" : "correos"} opcional />
+        <p class="text-sm leading-5 text-v2-cuerpo">Es opcional. Puedes crear tu cuenta sin marcarla.</p>
+      </div>
+    )}
     <p class="max-w-[480px] text-center text-sm leading-6 text-v2-cuerpo">Si vienes por tu equipo, usa el correo que agregó el administrador de tu equipo.</p>
   </main>
   {crear && deDiagnostico && (
@@ -114,6 +140,41 @@ const apariencia = {
       casilla.addEventListener("change", () => marcar(casilla.checked));
     } else if (!location.hash && !location.search.includes("__clerk")) {
       marcar(false);
+    }
+  </script>
+  <script>
+    // El código gratis que la persona ya tiene, para que no lo pierda de vista mientras crea la cuenta.
+    const cajaCodigo = document.querySelector<HTMLElement>("[data-codigo-gratis]");
+    if (cajaCodigo) {
+      let codigo = "";
+      try { codigo = localStorage.getItem("lucirme-metas-gratis") ?? ""; } catch {}
+      if (codigo) {
+        cajaCodigo.querySelector("[data-codigo]")!.textContent = codigo;
+        cajaCodigo.hidden = false;
+        const dicho = cajaCodigo.querySelector("[data-copiado]")!;
+        cajaCodigo.querySelector("[data-copiar]")!.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(codigo); dicho.textContent = "Código copiado."; }
+          catch { dicho.textContent = "Mantén presionado el código para copiarlo."; }
+        });
+      }
+    }
+
+    // Al crear cuenta se mide si el formulario llegó a verse, que la salida de la página no siempre llega.
+    const ingreso = document.querySelector<HTMLElement>("[data-ingreso][data-registro]");
+    if (ingreso) {
+      const desde = performance.now();
+      const avisar = (evento: string) => {
+        const gratis = new URLSearchParams(location.search).has("gratis");
+        (window as any).posthog?.capture(evento, { gratis, ms: Math.round(performance.now() - desde) }, { send_instantly: true, transport: "sendBeacon" });
+      };
+      const tarde = window.setTimeout(() => avisar("registro_formulario_sin_cargar"), 8000);
+      const mirar = new MutationObserver(() => ver());
+      const ver = () => {
+        if (!ingreso.querySelector(".cl-card")) return false;
+        mirar.disconnect(); window.clearTimeout(tarde); avisar("registro_formulario_visto");
+        return true;
+      };
+      if (!ver()) mirar.observe(ingreso, { childList: true, subtree: true });
     }
   </script>
   <script>
