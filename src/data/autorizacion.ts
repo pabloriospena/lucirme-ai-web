@@ -23,7 +23,8 @@
 // El retracto solo se menciona en el plan propio, porque su acceso empieza al pagar (Ley 1480, artículo 47). Sin revisión del asesor legal todavía.
 // alpeso (26 dic 2026): Al Peso guarda los movimientos que la persona anota o trae del banco, sin revisión del asesor legal todavía.
 // reto (29 dic 2026): ideas del reto de co-creadores en /proyectos/reto, sin revisión del asesor legal todavía.
-export const AUTORIZACION_VERSION = "2026-12-30.1";
+// metasCorreo (31 dic 2026): guardar el plan de Metas dejando solo el correo, sin revisión del asesor legal todavía.
+export const AUTORIZACION_VERSION = "2026-12-31.1";
 // temporadaRegalo (30 dic 2026): regalos y tarjetas de temporada, sin revisión del asesor legal todavía.
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
@@ -55,6 +56,7 @@ export const AUTORIZACION = {
   cotizacion: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de mi empresa para preparar la cotización y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
   briefAliado: "Autorizo a LuciRMe AI a guardar mi nombre, mi correo y los datos de esta empresa para preparar la cotización y escribirme sobre ella. Confirmo que la empresa sabe que comparto sus datos. Puedo pedir que borren mis datos cuando quiera.",
   metas: "Al crear o usar tu cuenta autorizas a LuciRMe AI a guardar tu nombre, correo, metas, propósitos y avances, y a usar inteligencia artificial para darte ideas. En pareja o familia ven tu nombre y lo que compartas. Puedes borrarlos cuando quieras.",
+  metasCorreo: "Al guardar autorizas a LuciRMe AI a guardar tu correo y a escribirte sobre tu plan de metas. Puedes darte de baja cuando quieras.",
   metasPago: "Quiero empezar ya. Acepto que mi acceso empieza apenas pago, que por eso no aplica el derecho de retracto y que no hay devoluciones.",
   metasFoto: "Autorizo que una herramienta de inteligencia artificial de Google lea esta foto para sacar mis metas y propósitos. LuciRMe AI no guarda la foto.",
   metasRegalo: "Acepto que el código de regalo queda listo apenas pago y que no hay devoluciones.",

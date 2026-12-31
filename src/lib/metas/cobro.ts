@@ -3,11 +3,12 @@
 // qué abre el pago, y se aplica con el aviso de Wompi y también al volver del checkout.
 import { createHash, randomBytes } from "node:crypto";
 import type { Db } from "../cuenta-datos.ts";
-import { CON_PUNTOS, DESCUENTO, PLANES, VENCE_MITAD_MS, esPlan, hayDescuento, slugMitad, slugMitadPagada, type ClavePlan } from "./catalogo.ts";
+import { CON_PUNTOS, DESCUENTO, PLANES, REGALO, VENCE_MITAD_MS, centavosConCodigo, esPlan, hayDescuento, hayRegalo, slugMitad, slugMitadPagada, type ClavePlan } from "./catalogo.ts";
 import { entrarAlPase } from "./datos.ts";
 
 const env = (n: string) => (process.env[n] || "").trim();
-// "mitad" es el plan Personal pagado mitad en pesos y mitad con puntos. "codigo" es el Personal con el descuento.
+// "mitad" es el plan Personal pagado mitad en pesos y mitad con puntos. "codigo" es el Personal con el descuento, o Pareja
+// y Familia a mitad de precio con el código de compartir.
 const REFERENCIA = /^mt_(personal|pareja|familia)_(yo|regalo|mitad|codigo)_([0-9a-f]{32})_([0-9a-f]{8})$/;
 const conGuiones = (h: string) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 
@@ -17,16 +18,19 @@ export const hayCobroMetas = () => Boolean(env("WOMPI_LLAVE_PUBLICA") && env("WO
 export const nuevoSello = () => randomBytes(4).toString("hex");
 
 /** `mitad` es el sello con el que ya se apartaron los puntos. */
-export const urlCobroMetas = (p: { plan: string; regalo: boolean; usuarioId: string; email: string; volver: string; mitad?: string; codigo?: boolean }): string | null => {
+export const urlCobroMetas = (p: { plan: string; regalo: boolean; usuarioId: string; email: string; volver: string; mitad?: string; codigo?: boolean; compartido?: boolean }): string | null => {
   if (!esPlan(p.plan) || !hayCobroMetas() || (p.mitad && (p.plan !== "personal" || p.regalo))) return null;
   if (p.codigo && (p.plan !== "personal" || p.regalo || p.mitad || !hayDescuento())) return null;
-  const clase = p.mitad ? "mitad" : p.codigo ? "codigo" : p.regalo ? "regalo" : "yo";
+  // Pareja y Familia a mitad de precio. Quien llama ya comprobó que el código de compartir existe.
+  if (p.compartido && (p.plan === "personal" || p.regalo || p.mitad || p.codigo || !hayRegalo())) return null;
+  const conCodigo = Boolean(p.codigo || p.compartido);
+  const clase = p.mitad ? "mitad" : conCodigo ? "codigo" : p.regalo ? "regalo" : "yo";
   const referencia = `mt_${p.plan}_${clase}_${p.usuarioId.replaceAll("-", "")}_${p.mitad ?? nuevoSello()}`;
   if (!REFERENCIA.test(referencia)) return null;
-  const monto = String(p.mitad ? CON_PUNTOS.centavosMitad : p.codigo ? DESCUENTO.centavos : PLANES[p.plan].centavos);
+  const monto = String(p.mitad ? CON_PUNTOS.centavosMitad : conCodigo ? centavosConCodigo(p.plan) : PLANES[p.plan].centavos);
   // El de la mitad vence, para que no se pague tarde con los puntos ya devueltos, y el del código vence con el código.
   // La fecha entra en la firma.
-  const vence = p.mitad ? new Date(Date.now() + VENCE_MITAD_MS).toISOString() : p.codigo ? new Date(DESCUENTO.hasta).toISOString() : "";
+  const vence = p.mitad ? new Date(Date.now() + VENCE_MITAD_MS).toISOString() : conCodigo ? new Date(p.compartido ? REGALO.hasta : DESCUENTO.hasta).toISOString() : "";
   const firma = createHash("sha256").update(`${referencia}${monto}COP${vence}${env("WOMPI_SECRETO_INTEGRIDAD")}`).digest("hex");
   const u = new URL("https://checkout.wompi.co/p/");
   u.searchParams.set("public-key", env("WOMPI_LLAVE_PUBLICA"));
@@ -66,9 +70,9 @@ export const aplicarPagoMetas = async (db: Db, t: any): Promise<PagoMetas> => {
   const regalo = m[2] === "regalo";
   const mitad = m[2] === "mitad";
   const codigo = m[2] === "codigo";
-  if ((mitad || codigo) && plan !== "personal") return { estado: "ajena" };
+  if (mitad && plan !== "personal") return { estado: "ajena" };
   const usuarioId = conGuiones(m[3]);
-  const centavos = mitad ? CON_PUNTOS.centavosMitad : codigo ? DESCUENTO.centavos : PLANES[plan].centavos;
+  const centavos = mitad ? CON_PUNTOS.centavosMitad : codigo ? centavosConCodigo(plan) : PLANES[plan].centavos;
   const base = { usuarioId, plan, regalo, ...(mitad && { mitad }), ...(codigo && { codigo }) };
 
   if (t?.status === "VOIDED") {

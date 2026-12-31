@@ -277,6 +277,36 @@ export const cambiarNombres = async (db: Db, usuarioId: string, c: any, hoy: str
   return bien();
 };
 
+// Los códigos que salen al compartir quedan como pases sin cobro, numerados. El número es único, así que nunca salen
+// más que los cupos aunque lleguen dos a la vez.
+export const quedanRegalos = async (db: Db, cupos: number) => {
+  const [{ n }] = await db`select count(*)::int as n from metas_pases where transaccion like 'compartir-%'`;
+  return Math.max(0, cupos - n);
+};
+
+/** Un código nuevo del plan Personal. null si ya se acabaron los cupos. */
+export const entregarRegalo = async (db: Db, cupos: number, nuevoCodigo: () => string): Promise<string | null> => {
+  for (let intento = 0; intento < 8; intento++) {
+    const [f] = await db`insert into metas_pases (transaccion, plan, centavos, codigo, regalo)
+      select 'compartir-' || x.n, 'personal', 0, ${nuevoCodigo()}::text, true
+      from (select count(*)::int + 1 as n from metas_pases where transaccion like 'compartir-%') x
+      where x.n <= ${cupos}::int
+      on conflict do nothing returning codigo`;
+    if (f) return f.codigo as string;
+    if (!(await quedanRegalos(db, cupos))) return null;
+  }
+  throw new Error("No se pudo apartar el código");
+};
+
+/** Si es un código que salió al compartir. */
+export const esCodigoCompartido = async (db: Db, codigo: unknown) => {
+  const limpio = normalizarCodigo(codigo);
+  return Boolean(limpio) && (await db`select 1 from metas_pases where codigo = ${limpio} and transaccion like 'compartir-%'`).length > 0;
+};
+
+export const esPaseCompartido = async (db: Db, paseId: string) =>
+  (await db`select 1 from metas_pases where id = ${paseId} and transaccion like 'compartir-%'`).length > 0;
+
 export const normalizarCodigo = (x: unknown) => {
   const t = String(x ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   return /^M27[A-Z0-9]{8}$/.test(t) ? `M27 ${t.slice(3, 7)} ${t.slice(7)}` : "";

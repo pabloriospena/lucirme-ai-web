@@ -2,7 +2,7 @@
 // del checkout de Wompi. Cada transacción se aplica una sola vez, así que se cuenta una sola vez.
 import { createHash } from "node:crypto";
 import { capturar } from "../medicion.ts";
-import { CON_PUNTOS, DESCUENTO, PLANES, type ClavePlan } from "./catalogo.ts";
+import { CON_PUNTOS, PLANES, centavosConCodigo, type ClavePlan } from "./catalogo.ts";
 import type { PagoMetas } from "./cobro.ts";
 
 export type Proveedor = "wompi" | "polar";
@@ -11,7 +11,7 @@ export type Proveedor = "wompi" | "polar";
 export const datosPagoMetas = (plan: ClavePlan, regalo: boolean, proveedor: Proveedor, mitad = false, codigo = false) => ({
   plan, regalo, proveedor,
   moneda: proveedor === "polar" ? "USD" : "COP",
-  valor: proveedor === "polar" ? PLANES[plan].usd : (mitad ? CON_PUNTOS.centavosMitad : codigo ? DESCUENTO.centavos : PLANES[plan].centavos) / 100,
+  valor: proveedor === "polar" ? PLANES[plan].usd : (mitad ? CON_PUNTOS.centavosMitad : codigo ? centavosConCodigo(plan) : PLANES[plan].centavos) / 100,
   ...(mitad && { con_puntos: true }),
   ...(codigo && { con_codigo: true }),
 });
