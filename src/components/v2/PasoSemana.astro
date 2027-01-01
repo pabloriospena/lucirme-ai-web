@@ -1,0 +1,138 @@
+---
+// Tu paso de la semana (1 ene 2027). En el inicio, junto a Sigue donde ibas. Con un camino empezado en la cuenta sale
+// armado desde el servidor; si no, lo llena el navegador con lo que recuerda. Cuando sale, es el botón de color.
+import ProximaCita from "./ProximaCita.astro";
+import { caminosConAvance } from "../../data/caminos-45.ts";
+import { pasosGratis } from "../../data/caminos.ts";
+import { AVISO_HECHO, type CaminoSemana } from "../../lib/paso-semana.ts";
+
+interface Props {
+  conSesion: boolean;
+  /** Con cuenta: el paso que sigue según el avance guardado. */
+  sigue?: { camino: string; numero: number; total: number; titulo: string; apoyo: string; url: string; slug: string };
+  /** Con cuenta: pasos ya aplicados. */
+  aplicados?: string[];
+}
+const { conSesion, sigue, aplicados = [] } = Astro.props;
+const caminos: CaminoSemana[] = caminosConAvance().map((c) => ({
+  s: c.slug,
+  t: c.titulo,
+  p: pasosGratis(c).filter((p) => !p.proximamente).map((p) => ({ s: p.slug, t: p.titulo, u: p.url, c: p.urlCorta })),
+}));
+const deSigue = sigue && caminos.find((c) => c.s === sigue.camino);
+const donde = sigue && deSigue ? `Paso ${sigue.numero} de ${sigue.total} en ${deSigue.t}` : "";
+---
+
+<section
+  aria-labelledby="t-paso-semana"
+  class="flex flex-col gap-3 rounded-[20px] border-[1.5px] border-v2-accion bg-v2-fondo p-5 sm:p-6"
+  data-paso-semana
+  data-continua={sigue ? "" : undefined}
+  data-sesion={conSesion ? "1" : undefined}
+  data-camino={sigue?.camino}
+  data-numero={sigue?.numero}
+  data-actual={sigue?.slug}
+  data-del-camino={sigue && deSigue ? JSON.stringify(deSigue.p.map((p) => p.s)) : undefined}
+  data-aplicados={conSesion ? JSON.stringify(aplicados) : undefined}
+  hidden={!sigue}
+>
+  <span class="inline-flex min-h-7 w-fit items-center rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 text-sm font-bold text-v2-accion" data-donde>{donde}</span>
+  <h2 id="t-paso-semana" class="text-2xl font-bold leading-8 text-v2-texto">Tu paso de la semana</h2>
+  <p class="text-sm font-semibold leading-5 text-v2-cuerpo" data-hecho hidden>{AVISO_HECHO}</p>
+  <p class="text-lg leading-7 text-v2-cuerpo" data-paso-titulo>{sigue?.titulo}</p>
+  {sigue?.apoyo && <p class="text-base leading-6 text-v2-cuerpo">{sigue.apoyo}</p>}
+  <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+    <a href={sigue?.url ?? "/recursos"} data-accion-principal data-hacerlo class="inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover">Hacerlo ahora</a>
+    <button type="button" data-agendar aria-expanded="false" class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-v2-accion underline underline-offset-4">Agendarlo</button>
+  </div>
+  <div data-cita-caja hidden>
+    <ProximaCita numero={sigue?.numero ?? 1} camino={deSigue?.t ?? ""} paso={sigue?.titulo ?? ""} url={sigue?.url ?? "/recursos"} />
+  </div>
+  {!sigue && <script type="application/json" data-caminos set:html={JSON.stringify(caminos).replace(/</g, "\\u003c")} />}
+</section>
+
+<script>
+  import { CLAVE_HECHOS, CLAVE_META, hayReciente, pasoDeLaSemana, type CaminoSemana } from "../../lib/paso-semana.ts";
+
+  const caja = document.querySelector<HTMLElement>("[data-paso-semana]");
+  if (caja) {
+    const uno = <T extends HTMLElement = HTMLElement>(s: string) => caja.querySelector<T>(s)!;
+    const leer = (clave: string) => { try { return localStorage.getItem(clave); } catch { return null; } };
+    const json = (clave: string) => { try { return JSON.parse(leer(clave) ?? "null"); } catch { return null; } };
+    const conCuenta = caja.dataset.sesion === "1";
+    const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+    const hechos: Record<string, string> = { ...(json(CLAVE_HECHOS) ?? {}) };
+    // Lo marcado sin cuenta antes de que se guardara el día también cuenta como hecho, sin fecha.
+    const pendiente = leer("lucirme-paso-sin-cuenta");
+    if (pendiente && !hechos[pendiente]) hechos[pendiente] = "";
+    const datos = caja.querySelector("[data-caminos]");
+    const medir = (evento: string) =>
+      (window as any).posthog?.capture(evento, { camino: caja.dataset.camino, paso: Number(caja.dataset.numero), con_cuenta: conCuenta });
+
+    let hayPaso = !caja.hidden;
+    if (datos) {
+      const caminos: CaminoSemana[] = JSON.parse(datos.textContent!);
+      const r = pasoDeLaSemana(caminos, {
+        hechos,
+        aplicados: JSON.parse(caja.dataset.aplicados ?? "[]"),
+        ultimo: json("lucirme-ultimo-paso")?.u,
+        meta: leer(CLAVE_META) ?? undefined,
+        hoy,
+      });
+      if (r) {
+        hayPaso = true;
+        caja.dataset.camino = r.camino.s;
+        caja.dataset.numero = String(r.numero);
+        uno("[data-donde]").textContent = `Paso ${r.numero} de ${r.total} en ${r.camino.t}`;
+        uno("[data-paso-titulo]").textContent = r.paso.t;
+        uno<HTMLAnchorElement>("[data-hacerlo]").href = r.paso.u;
+        uno("[data-hecho]").hidden = !r.reciente;
+        const cita = uno("[data-cita]");
+        cita.dataset.titulo = `${r.camino.t}: paso ${r.numero}`;
+        cita.dataset.paso = r.paso.t;
+        cita.dataset.url = r.paso.u;
+        cita.querySelector("h2")!.textContent = `¿Cuándo haces el paso ${r.numero}?`;
+        caja.hidden = false;
+      }
+    } else if (hayPaso) {
+      // Con cuenta: el camino ya viene del servidor. Aquí solo se sabe si marcó uno hace poco en este navegador.
+      const delCamino: string[] = JSON.parse(caja.dataset.delCamino ?? "[]");
+      const reciente = hayReciente({ s: "", t: "", p: delCamino.filter((x) => x !== caja.dataset.actual).map((x) => ({ s: x, t: "", u: "" })) }, { hechos, hoy });
+      uno("[data-hecho]").hidden = !reciente;
+      uno("[data-cita]").querySelector("h2")!.textContent = `¿Cuándo haces el paso ${caja.dataset.numero}?`;
+    }
+
+    if (hayPaso) {
+      if ("IntersectionObserver" in window) {
+        const vista = new IntersectionObserver((e) => { if (e[0].isIntersecting) { medir("paso_semana_visto"); vista.disconnect(); } }, { threshold: 0.4 });
+        vista.observe(caja);
+      } else medir("paso_semana_visto");
+
+      // Si Sigue donde ibas lleva al mismo paso, no se muestra dos veces.
+      const fuera = document.querySelector<HTMLElement>("[data-sigue-fuera]");
+      if (fuera) {
+        const camino = (u: string) => new URL(u, location.origin).pathname.replace(/(.)\/+$/, "$1");
+        const revisar = () => {
+          const enlace = fuera.querySelector<HTMLAnchorElement>("[data-sigue-enlace]")!.getAttribute("href");
+          fuera.style.display = enlace && camino(enlace) === camino(uno<HTMLAnchorElement>("[data-hacerlo]").href) ? "none" : "";
+        };
+        new MutationObserver(revisar).observe(fuera, { attributes: true, subtree: true });
+        revisar();
+      }
+
+      uno("[data-hacerlo]").addEventListener("click", () => {
+        medir("paso_semana_tocado");
+        // El mismo evento que mandaba la tarjeta Continúa donde ibas, para no cortar la serie.
+        if (!datos) (window as any).posthog?.capture("camino_continuar", { camino: caja.dataset.camino, paso: Number(caja.dataset.numero) });
+      });
+      uno("[data-agendar]").addEventListener("click", (e) => {
+        const panel = uno("[data-cita-caja]");
+        panel.hidden = !panel.hidden;
+        (e.currentTarget as HTMLElement).setAttribute("aria-expanded", String(!panel.hidden));
+      });
+      uno("[data-cita-caja]").addEventListener("click", (e) => {
+        if ((e.target as Element).closest("[data-google], [data-archivo]")) medir("paso_semana_agendado");
+      });
+    }
+  }
+</script>

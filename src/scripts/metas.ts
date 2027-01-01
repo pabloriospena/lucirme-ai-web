@@ -2,6 +2,8 @@
 // navegador. En vista previa sin cuenta el pago se simula aquí mismo para poder recorrer los planes.
 import { dentroDeApp, esIOS } from "../lib/en-app.ts";
 import { ATAJOS_DIAS, CON_PUNTOS, DESCUENTO, DIAS, HASTA, HASTA_TEXTO, HORAS, INSTAGRAM, PLANES, PROPIOS, PUNTOS_INVITADO_PAGA, REGALO, SEMANAS, TIPOS, VECES, centavosConCodigo, esCodigoDescuento, esPlan, esTipo, faltaPara2027, hayDescuento, hayRegalo, precio, precioDescuento, precioUsd, tipoDe, type ClavePlan, type ClaveTipo, type Tipo } from "../lib/metas/catalogo.ts";
+import { MENSAJE_METAS, TEXTO_METAS, invitaEnMetas } from "../lib/invitacion-resultado.ts";
+import { compartirInvitacion, medirInvitacion } from "./invitar-resultado.ts";
 import {
   archivoCalendario, asientos, cantidad, comoVa, diasDe, diaSemana, diplomas, esProposito, estadoVacio, etapa, hechoHoy,
   diasPropuestos, esSemanal, hitosDe, ideaDe, logrados, lunes, metaSemanal, numero, operar, racha, razon, razonBarra, razonDelAno, ritmo, sumarDias, textoAvance,
@@ -1107,6 +1109,24 @@ function pantallaGuardar() {
 }
 
 /** Recién creada una meta, invita a contarla con el enlace propio. */
+/** Desde el 6 de enero, invitar a Metas con un botón que comparte el enlace propio. */
+let invitacionVista = false;
+function invitacionMetas() {
+  const conCuenta = MODO === "cuenta";
+  if (!invitacionVista) { invitacionVista = true; medirInvitacion("invitacion_vista", "metas", conCuenta); }
+  const nota = h("p", { class: "muted", role: "status", style: "margin:8px 0 0;overflow-wrap:anywhere" });
+  const codigo = P?.enlace ? new URL(P.enlace, location.origin).searchParams.get("ref") ?? undefined : undefined;
+  return h("div", { style: "margin-top:14px" },
+    h("p", null, TEXTO_METAS(PUNTOS_INVITADO_PAGA)),
+    btn("Invitar", async () => {
+      medirInvitacion("invitacion_tocada", "metas", conCuenta);
+      const r = await compartirInvitacion({ ruta: "/metas", lugar: "metas", codigo, mensaje: MENSAJE_METAS });
+      nota.textContent = r === "copiado" ? "Copiado. Pégalo en el chat de esa persona." : r === "compartido" || r === "cancelado" ? "" : r;
+    }, "small teal"),
+    nota,
+    conCuenta ? null : h("p", { class: "muted", style: "margin:8px 0 0" }, enlace("Crea tu cuenta gratis para que te sume puntos.", "/v2/entrar?crear=1&redirect_url=%2Fmetas", "link")));
+}
+
 function tarjetaContar(nuevos: Item[]) {
   if (!nuevos.length) return null;
   const uno = nuevos.length === 1 ? nuevos[0] : undefined;
@@ -1120,7 +1140,8 @@ function tarjetaContar(nuevos: Item[]) {
     h("p", null, "Si alguien lo sabe, es más fácil cumplirlo."),
     h("div", { class: "row" }, whatsapp,
       btn("Compartir en historia", () => ir("compartir", { compartirId: uno?.id ?? "" }), "small teal")),
-    P ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Ganas ${PUNTOS_INVITADO_PAGA} puntos cuando alguien que crea su cuenta con tu enlace paga un plan.`) : null);
+    invitaEnMetas() ? invitacionMetas()
+      : P ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Ganas ${PUNTOS_INVITADO_PAGA} puntos cuando alguien que crea su cuenta con tu enlace paga un plan.`) : null);
 }
 
 // ---------- desde una foto ----------

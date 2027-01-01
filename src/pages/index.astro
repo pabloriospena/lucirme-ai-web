@@ -10,7 +10,7 @@ import SigueEnRedes from "../components/v2/SigueEnRedes.astro";
 import PersonajeFondo from "../components/v2/PersonajeFondo.astro";
 import TarjetaCamino from "../components/v2/TarjetaCamino.astro";
 import CaminosInicio from "../components/v2/CaminosInicio.astro";
-import ContinuaCamino from "../components/v2/ContinuaCamino.astro";
+import PasoSemana from "../components/v2/PasoSemana.astro";
 import RachaPuntos from "../components/v2/RachaPuntos.astro";
 import BarraContinuar from "../components/v2/BarraContinuar.astro";
 import ChatInicio from "../components/v2/ChatInicio.astro";
@@ -28,6 +28,9 @@ const conCuenta = sesion.conSesion;
 const progreso = sesion.conSesion ? sesion.progreso : {};
 const sigue = conCuenta ? siguientePaso(progreso, sesion.conSesion ? sesion.estados : undefined) : undefined;
 const hayContinuar = Boolean(sigue);
+// Tu paso de la semana (1 ene 2027): con un camino empezado es el mismo paso que seguía, así que sale un solo bloque.
+const deLaSemana = sigue && { camino: sigue.camino.slug, numero: sigue.numero, total: pasosGratis(sigue.camino).length, titulo: sigue.paso.titulo, apoyo: sigue.paso.descripcion, url: sigue.paso.url, slug: sigue.paso.slug };
+const aplicados = sesion.conSesion ? Object.entries(sesion.estados ?? {}).filter(([, e]) => e === "aplicada").map(([s]) => s) : [];
 const terminados = conCuenta && todosTerminados(progreso);
 // El visitante ve los caminos de una vez. Con cuenta y sin paso pendiente se mantiene el bloque de arriba.
 const mostrarHero = conCuenta && !hayContinuar && terminados;
@@ -66,6 +69,9 @@ const clase = claseAbierta();
           <span class="ml-auto flex-none text-v2-accion" aria-hidden="true">›</span>
         </a>
       </div>
+      <div class="mx-auto w-full max-w-[560px] px-4 py-3 sm:px-6 [&:has(>[hidden])]:hidden">
+        <PasoSemana conSesion={false} />
+      </div>
       <details class="group border-b-[0.8px] border-v2-borde bg-v2-superficie" data-lucki-inicio>
         <summary class="mx-auto flex min-h-16 w-full max-w-[760px] cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-6 [&::-webkit-details-marker]:hidden" data-recorrido="lucki">
           <span aria-hidden="true" class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-v2-accion text-[15px] font-extrabold text-v2-accion-texto">L</span>
@@ -86,18 +92,9 @@ const clase = claseAbierta();
   {conCuenta && (
   <main class:list={["px-4 pt-6 sm:px-6", hayContinuar ? "pb-28 lg:pb-14" : "pb-14"]} data-bajo-puerta>
     <div class:list={["mx-auto flex w-full max-w-[1200px] flex-col gap-8", avance && "lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:items-start"]}>
-      {hayContinuar && sigue && (
-        <div class="min-w-0 lg:col-start-1">
-          <ContinuaCamino
-            numero={sigue.numero}
-            total={pasosGratis(sigue.camino).length}
-            titulo={sigue.paso.titulo}
-            href={sigue.paso.url}
-            apoyo={sigue.paso.descripcion}
-            camino={sigue.camino.slug}
-          />
-        </div>
-      )}
+      <div class="min-w-0 lg:col-start-1 [&:has(>[hidden])]:hidden">
+        <PasoSemana conSesion={true} sigue={deLaSemana} aplicados={aplicados} />
+      </div>
 
       {/* En el celular van justo debajo de Continúa donde ibas (D4). En escritorio, columna derecha. */}
       {avance && (
