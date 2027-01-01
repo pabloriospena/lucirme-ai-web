@@ -3,7 +3,9 @@
 // Con sesión, lo guardado está en la cuenta. En vista previa sin sesión se guarda en el navegador para probarlo.
 // En producción sin sesión se ve el ejemplo con datos inventados.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { CANJE_ALPESO, PUNTOS_MES_ALPESO } from "../../lib/alpeso/canje.ts";
 import { hayAlPeso } from "../../lib/alpeso/datos.ts";
+import { condicionInvitados } from "../../lib/puntos.ts";
 import { tienePlus } from "../../lib/plus-acceso.ts";
 import { hayCobroServicio, PRECIOS_SERVICIO, verificarPagoServicio } from "../../lib/autoservicio/cobro.ts";
 import { estadoCuenta, hayAutoservicio } from "../../lib/autoservicio/resultados.ts";
@@ -38,7 +40,20 @@ const planHasta = yo && (await hayAutoservicio(sql()).catch(() => false))
   ? (await estadoCuenta(sql(), yo, "alpeso")).planHasta
   : null;
 const conPlus = yo ? await tienePlus(sql(), yo) : false;
-const plan = previa || conPlus || Boolean(planHasta);
+// En vista previa no se puede entrar: ?muestra=puntos enseña cómo se ve el canje, sin gastar nada.
+const muestraCanje = previa && Astro.url.searchParams.get("muestra") === "puntos";
+const plan = !muestraCanje && (previa || conPlus || Boolean(planHasta));
+const canje = muestraCanje
+  ? { total: 640, alcanza: true, faltan: 0, vistos: 0 }
+  : yo && !plan ? await CANJE_ALPESO.leer(sql(), { id: yo, clerkUserId: persona!.clerkUserId }).catch(() => undefined) : undefined;
+const avisos: Record<string, string> = {
+  canjeado: "Listo, canjeaste un mes de Al Peso con tus puntos.",
+  "ya-canjeado": "Ese canje ya quedó hecho. No gastamos tus puntos dos veces.",
+  "puntos-insuficientes": "Todavía no te alcanzan los puntos para un mes.",
+  "ya-lo-tienes": "Ya tienes las alertas activas. No gastamos tus puntos.",
+};
+const pedido = Astro.url.searchParams.get("canje");
+const avisoCanje = pedido ? (avisos[pedido] ?? "No pudimos hacerlo ahora. Intenta otra vez en un momento.") : "";
 const dominio = (process.env.AL_PESO_CORREO || "").trim();
 // El reenvío solo se muestra cuando hay dónde recibirlo. En vista previa se muestra con una dirección de ejemplo.
 const reenvio = previa || Boolean(dominio);
@@ -213,9 +228,10 @@ const PASOS = [["obl", "Obligaciones"], ["gas", "Gastos"], ["todo", "Ver todo"]]
 
       {editable && (
         <div id="banco" data-solo-mio class="scroll-mt-24">
-          <details class={tarjeta} open={Boolean(transaccion) || undefined}>
+          <details class={tarjeta} open={Boolean(transaccion) || Boolean(avisoCanje) || muestraCanje || undefined}>
             <summary class={resumen}>Traer las alertas de tu banco</summary>
             <div class="flex flex-col gap-3 pt-2">
+              {avisoCanje && <p role="status" class={caja}>{avisoCanje}</p>}
         {plan ? (
           <>
             <form data-form="alertas" class="flex flex-col gap-2">
@@ -250,12 +266,28 @@ const PASOS = [["obl", "Obligaciones"], ["gas", "Gastos"], ["todo", "Ver todo"]]
           </>
         ) : (
           <div class="flex flex-col items-start gap-2">
-            <p class="text-base leading-6 text-v2-cuerpo">Con el mes de Al Peso {reenvio ? "pegas o reenvías" : "pegas"} las alertas de tu banco y sus movimientos quedan en tu tablero. Vale {PRECIO} y no se renueva solo. También viene en <a href="/premium#plus" class="font-bold text-v2-accion underline">Premium Plus</a>.</p>
-            {modo !== "cuenta"
+            <p class="text-base leading-6 text-v2-cuerpo">Con el mes de Al Peso {reenvio ? "pegas o reenvías" : "pegas"} las alertas de tu banco y sus movimientos quedan en tu tablero. Vale {PRECIO} y no se renueva solo. También lo canjeas con {PUNTOS_MES_ALPESO} puntos o viene en <a href="/premium#plus" class="font-bold text-v2-accion underline">Premium Plus</a>.</p>
+            {modo !== "cuenta" && !muestraCanje
               ? <a href={entrar} class={secundario}>Entrar para activarlo</a>
-              : hayCobroServicio()
+              : hayCobroServicio() || muestraCanje
                 ? <a href="/api/al-peso/pagar" class={primario}>Pagar un mes, {PRECIO}</a>
                 : <p class="text-sm font-semibold text-v2-suave">En este momento no podemos cobrar. Intenta más tarde.</p>}
+            {canje && (
+              <div class="flex flex-col items-start gap-2">
+                {canje.alcanza ? (
+                  <form method="post" action="/api/al-peso/canjear">
+                    <input type="hidden" name="vistos" value={canje.vistos} />
+                    <button type="submit" class={secundario} disabled={muestraCanje}>Canjear un mes por {PUNTOS_MES_ALPESO} puntos</button>
+                  </form>
+                ) : (
+                  <>
+                    <p class="text-sm font-semibold text-v2-suave">Te faltan {canje.faltan} puntos para canjear un mes.</p>
+                    <a href="/v2/mi-cuenta#t-invitaciones" class={enlace}>Invitar para sumar puntos</a>
+                  </>
+                )}
+                <p class={nota}>{condicionInvitados(PUNTOS_MES_ALPESO)}</p>
+              </div>
+            )}
           </div>
         )}
             </div>

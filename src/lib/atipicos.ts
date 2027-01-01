@@ -159,13 +159,22 @@ export const revocarCanjesSinRespaldo = async (db: Db, usuarioId: string) => {
     if (!ultimo) return revocados;
     await db`update canjes set revocado_at = now() where usuario_id = ${usuarioId} and numero = ${ultimo.numero}`;
     await db`update derechos set hasta = now() where usuario_id = ${usuarioId} and contenido_slug = ${ultimo.contenido_slug} and origen = 'invitacion'`;
+    // Un mes de Al Peso canjeado (alpeso/canje.ts) queda como pago del servicio.
+    if ((ultimo.contenido_slug as string).startsWith("al-peso-mes-")) {
+      await db`update servicio_pagos set estado = 'revertida' where transaccion = ${`puntos:${ultimo.contenido_slug}`}`;
+    }
     revocados.push(ultimo.contenido_slug as string);
   }
 };
 
 /** Revoca un mes de Premium pagado con puntos: el último día pagado retrocede un mes y el acceso se acorta igual, con su gracia. */
 const quitarMesPremium = async (db: Db, usuarioId: string, pagoId: string) => {
-  await db`update premium_pagos set revocado_at = now() where id = ${pagoId}`;
+  const [pago] = await db`update premium_pagos set revocado_at = now() where id = ${pagoId} returning referencia`;
+  // Si el mes era de Premium Plus, las herramientas también retroceden un mes.
+  if (pago?.referencia === "puntos-plus") {
+    await db`update derechos set hasta = hasta - interval '1 month'
+      where usuario_id = ${usuarioId} and contenido_slug = 'premium-plus' and origen = 'suscripcion' and hasta is not null`;
+  }
   const [x] = await db`
     update premium_personas set pagado_hasta = (pagado_hasta - interval '1 month')::date, updated_at = now()
     where usuario_id = ${usuarioId} and proveedor <> 'polar' and pagado_hasta is not null

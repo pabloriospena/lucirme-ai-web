@@ -3,7 +3,7 @@
 // Sin tablas nuevas: el pago queda en premium_pagos, alarga Premium como siempre y las herramientas quedan en una
 // fila de derechos (plus-acceso.ts). Así quien ya pagó Premium no pierde días.
 // En pesos con Wompi: 1 mes o 12 meses al precio de 10. En dólares falta crear el producto en Polar.
-// No hay canje con puntos ni pago de 3 meses, porque no se han definido.
+// Un mes también se canjea con 1.875 puntos (premium-puntos.ts). No hay pago de 3 meses porque no se ha definido.
 import { randomBytes } from "node:crypto";
 import { aplicarPagoPremium, GRACIA_PREMIUM, urlWompi, wompiPremiumListo } from "./premium.ts";
 import { SLUG_PLUS } from "./plus-acceso.ts";

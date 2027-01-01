@@ -17,8 +17,8 @@ import {
 import { INCLUYE_PLUS, leerPlus, MESES_PLUS, precioPlus, textoPlus, valorPlus } from "../../../lib/premium-plus.ts";
 import { enVistaPrevia } from "../../../data/en-venta.ts";
 import { RUTA_EMPEZAR } from "../../../lib/recorrido-plus.ts";
-import { PUNTOS_MES_PREMIUM, leerPuntosPremium, type PuntosPremium } from "../../../lib/premium-puntos.ts";
-import { faltan, minimoInvitacion, PUNTOS_POR_INVITADO, repartir } from "../../../lib/puntos.ts";
+import { PUNTOS_MES_PLUS, PUNTOS_MES_PREMIUM, leerPuntosPremium, type PuntosPremium } from "../../../lib/premium-puntos.ts";
+import { condicionInvitados, faltan, minimoInvitacion, PUNTOS_POR_INVITADO, repartir } from "../../../lib/puntos.ts";
 
 const RUTA = "/v2/mi-cuenta/premium";
 const q = Astro.url.searchParams;
@@ -120,6 +120,7 @@ const primario = "inline-flex min-h-[52px] items-center justify-center rounded-f
 const nombreMeses = (m: number) => (m === 1 ? "1 mes" : `${m} meses`);
 const muestras = ["plus", "activa", "polar", "por-renovar", "gracia", "cancelada", "vencida", "sin", "confirmando", "con-puntos", "sin-puntos"];
 const avisoCanje = q.get("canje");
+const canjeDe = q.get("plan") === "plus" ? "Premium Plus" : "Premium";
 const miles = (n: number) => new Intl.NumberFormat("es-CO").format(n);
 const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
   // Los meses por invitados se tomaron antes del 20 dic 2026 y siguen en el historial.
@@ -269,7 +270,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
       {puntos && (
         <section id="puntos" class={tarjeta} aria-labelledby="t-puntos">
           <h2 id="t-puntos" class="text-[22px] font-bold">Con tus puntos</h2>
-          {avisoCanje === "canjeado" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Listo, canjeaste un mes de Premium con tus puntos.</p>}
+          {avisoCanje === "canjeado" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Listo, canjeaste un mes de {canjeDe} con tus puntos.</p>}
           {avisoCanje === "ya-canjeado" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Ese canje ya quedó hecho. No gastamos tus puntos dos veces.</p>}
           {avisoCanje === "puntos-insuficientes" && <p role="alert" class="text-sm text-v2-error">Todavía no te alcanzan los puntos para un mes.</p>}
           {(avisoCanje === "reintentar" || avisoCanje === "error") && <p role="alert" class="text-sm text-v2-error">No pudimos hacerlo ahora. Intenta otra vez en un momento.</p>}
@@ -290,6 +291,18 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
                     <p class="text-sm font-semibold text-v2-suave">Te faltan {miles(puntos.faltan)} puntos para un mes.</p>
                     <a href="/v2/mi-cuenta#t-invitaciones" class={secundario}>Invitar para sumar {miles(puntos.faltan)} puntos</a>
                   </div>
+                )}
+              </div>
+              <div class="flex flex-col items-start gap-2 border-t-[0.8px] border-v2-borde pt-4">
+                <p class="text-v2-cuerpo">Un mes de Premium Plus cuesta {miles(PUNTOS_MES_PLUS)} puntos. Suma un mes de Premium y abre las herramientas por un mes. {condicionInvitados(PUNTOS_MES_PLUS)}</p>
+                {repartir(PUNTOS_MES_PLUS, puntos.saldo) ? (
+                  <form method="post" action="/api/premium/canjear" data-canjear-plus>
+                    <input type="hidden" name="plan" value="plus" />
+                    <input type="hidden" name="vistos" value={puntos.canjes} />
+                    <button type="submit" class:list={[secundario, "cursor-pointer"]} disabled={Boolean(muestra)}>Canjear un mes de Plus por {miles(PUNTOS_MES_PLUS)} puntos</button>
+                  </form>
+                ) : (
+                  <p class="text-sm font-semibold text-v2-suave">Te faltan {miles(faltan(PUNTOS_MES_PLUS, puntos.saldo))} puntos para un mes de Plus.</p>
                 )}
               </div>
               {puntos.alcanza && <a href="/v2/mi-cuenta#t-invitaciones" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Ver mis puntos y mi enlace para invitar</a>}
