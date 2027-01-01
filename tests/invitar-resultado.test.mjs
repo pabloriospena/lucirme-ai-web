@@ -36,5 +36,5 @@ test("el paso 1 de Crear tiene cinco campos y el paso 2 reutiliza cuatro", () =>
   assert.deepEqual(Object.keys(uno.etiquetas).sort(), [...claves].sort());
   const dos = huecosDe(prompt(1).texto).map((h) => h.clave);
   assert.ok(dos.every((c) => claves.includes(c)), dos.join());
-  assert.match(armarTexto(uno.texto, { "QUIÉN": "mis clientes" }), /La va a usar mis clientes\./);
+  assert.match(armarTexto(uno.texto, { "QUIÉN": "mis clientes" }), /Es para mis clientes\./);
 });
