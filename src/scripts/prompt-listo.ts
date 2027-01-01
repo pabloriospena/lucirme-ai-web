@@ -67,6 +67,7 @@ for (const caja of cajas) {
       aviso.textContent = abre ? `Copiado. Pégalo en ${abre}.` : "Copiado.";
       (window as any).posthog?.capture("prompt_copiado", { recurso: "camino", prompt: caja.dataset.id, ia: abre ?? "solo-copiar" });
       anotar(caja, aviso);
+      caja.dispatchEvent(new CustomEvent("lucirme-paso-terminado", { bubbles: true }));
     };
     const falla = () => { aviso.textContent = "No se pudo copiar. Selecciona el texto del prompt y cópialo."; };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(texto).then(listo, falla);

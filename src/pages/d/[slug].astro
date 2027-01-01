@@ -10,7 +10,7 @@ const db = await base();
 const e = db ? await porSlug(db, Astro.params.slug ?? "") : undefined;
 if (!db || !e) return new Response(null, { status: 404 });
 const galleta = Astro.cookies.get("diag_lang")?.value;
-const estado = estadoBase("responder", Astro.url, galleta);
+const estado = estadoBase("responder", Astro.url, galleta, Astro.locals);
 // El idioma que pidió quien creó el diagnóstico. Con "cada persona elige" manda la persona.
 if (e.idioma !== 2) estado.lang = e.idioma === 1 ? "en" : "es";
 Object.assign(estado, {

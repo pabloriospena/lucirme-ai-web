@@ -12,6 +12,9 @@ import { RECURSOS } from "../data/recursos.ts";
 import CasillaAplique from "../components/v2/CasillaAplique.astro";
 import ChatContenido from "../components/v2/ChatContenido.astro";
 import { CAMINOS, pasosGratis, urlCamino } from "../data/caminos.ts";
+import InvitaResultado from "../components/v2/InvitaResultado.astro";
+import { todosLosCaminos } from "../data/caminos-45.ts";
+import { esPasoInvitable } from "../lib/invitacion-resultado.ts";
 
 // sesion es opcional. Si no llega, se lee una sola vez de leerSesion (Clerk y Neon) y se pasa a la cabecera.
 // foco: pantalla sin cabecera, chat ni pie, para el paso en pantallas cortas.
@@ -33,6 +36,8 @@ const enCamino = slugPagina
       .map((x) => ({ ...x, numero: x.gratis.findIndex((p) => p.slug === slugPagina) + 1 }))
       .find((x) => x.numero > 0)
   : undefined;
+// Al terminar un paso gratis de un camino se ofrece enviárselo a alguien.
+const invitaTrasPaso = esPasoInvitable(Astro.url.pathname, todosLosCaminos());
 ---
 
 <Layout {...props} hideHeader hideFooter>
@@ -69,6 +74,7 @@ const enCamino = slugPagina
       </section>
     )
   }
+  {invitaTrasPaso && <InvitaResultado ruta={Astro.url.pathname} conSesion={sesion.conSesion} />}
   {
     sesion.conSesion && (
       <script is:inline>

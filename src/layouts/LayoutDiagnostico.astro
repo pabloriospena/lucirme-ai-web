@@ -4,8 +4,8 @@
 import "../styles/diagnostico-ia.css";
 import PostHog from "../components/PostHog.astro";
 
-interface Props { title: string; description: string; lang: "es" | "en"; privado?: boolean }
-const { title, description, lang, privado = false } = Astro.props;
+interface Props { title: string; description: string; lang: "es" | "en"; privado?: boolean; conSesion?: boolean }
+const { title, description, lang, privado = false, conSesion = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -35,5 +35,17 @@ const { title, description, lang, privado = false } = Astro.props;
   </head>
   <body style="margin: 0">
     <div class:list={["diag", privado && "ph-no-capture"]}><slot /></div>
+    {conSesion && (
+      <script is:inline>
+        // Quien llegó con una invitación o con etiquetas queda anotado al tener sesión, igual que en LayoutV2.
+        (function () {
+          var c = document.cookie;
+          try {
+            if (c.indexOf("lucirme_ref=") !== -1) fetch("/api/invitacion", { method: "POST", keepalive: true }).catch(function () {});
+            if (c.indexOf("lucirme_utm=") !== -1 || c.indexOf("lucirme_registro=") !== -1) fetch("/api/cuenta/origen", { method: "POST", keepalive: true }).catch(function () {});
+          } catch (e) {}
+        })();
+      </script>
+    )}
   </body>
 </html>

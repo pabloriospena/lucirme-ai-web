@@ -70,6 +70,15 @@ const seg = (nombre: string, opciones: [string | number, string][], actual: stri
   `<div class="seg" role="group">${opciones.map(([v, l]) => `<button type="button" id="${nombre}-${v}" data-act="${nombre}" data-v="${v}" aria-pressed="${String(actual) === String(v)}">${l}</button>`).join("")}</div>`;
 const enlaceRec = (href: string, texto: string, cls: string) => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener" data-rec="${esc(href)}">${texto}</a>`;
 
+/** Invitar justo después de ver el resultado propio. El enlace lleva a la portada: nunca van respuestas. */
+function invitar(S: Estado): string {
+  const M = m(S);
+  return `<div class="card" data-invitacion="diagnostico"><p class="lead">${M.invDiagnostico}</p>
+    <div class="row"><button type="button" class="btn ghost" data-act="invitar">${M.invDiagnosticoBoton}</button></div>
+    <p class="small">${S.sesion ? M.invPuntos : `<a href="/v2/entrar?crear=1&amp;redirect_url=${encodeURIComponent(RUTA)}">${M.invCuenta}</a>`}</p>
+    <p class="small" id="inv-aviso" role="status"></p></div>`;
+}
+
 export function cabecera(S: Estado): string {
   const T = t(S);
   const soloResponder = S.pantalla === "responder";
@@ -332,6 +341,7 @@ export function resultado(S: Estado): string {
     <div class="card pathcard"><p class="eyebrow">${camino ? T.path : T.pathNone}</p>${camino ? `<h2>${camino}</h2>` : ""}<p>${T.pathText} ${L.pathLang}</p>
       ${enlaceRec(camino ? urlCaminoTarea(r.area, r.task) : "/recursos", camino ? T.pathGoOne : T.pathGo, "btn main")}</div>
     <p class="small center">${T.counted}</p>
+    ${invitar(S)}
     <div class="row center"><button type="button" class="btn ghost" data-copy="result">${T.share}</button>
       <button type="button" class="btn ghost" data-act="again">${m(S).otraPersona}</button></div>
   </section>`;
