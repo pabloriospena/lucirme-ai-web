@@ -3,6 +3,7 @@
 import type { APIRoute } from "astro";
 import { AUTORIZACION_VERSION } from "../../data/autorizacion.ts";
 import { registrarAutorizacion } from "../../lib/autorizaciones.ts";
+import { avisarSolicitud } from "../../lib/aviso-solicitud.ts";
 import { hayConvocatoria, guardarPostulacion, leerPostulacion } from "../../lib/convocatoria.ts";
 import { json, personaDe } from "../../lib/cuenta-peticion.ts";
 import type { Db } from "../../lib/cuenta-datos.ts";
@@ -31,6 +32,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const propia = p && (p.email.toLowerCase() === d.email || p.verificados.map((c) => c.toLowerCase()).includes(d.email));
     await guardarPostulacion(db, d, AUTORIZACION_VERSION, propia ? await usuarioId(p) : null);
     await registrarAutorizacion(d.email, "convocatoria");
+    // Aviso a Pablo, con un tope diario para que un abuso del formulario no gaste el plan de Make.
+    if ((await contar("aviso-convocatoria", 86400)) <= 30) {
+      await avisarSolicitud({
+        clase: "convocatoria", marca: d.negocio, asunto: "Convocatoria abierta. Llegó una postulación",
+        titular: "Un negocio se postuló a la Convocatoria abierta.", detalle: "Sus datos y el problema están en el panel.",
+      });
+    }
     return json({ ok: true });
   } catch (error: unknown) {
     console.error("[convocatoria]", error);
