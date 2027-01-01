@@ -3,7 +3,7 @@
 // la sesión de cada semana, preguntas frecuentes y Suscribirme. Estilo del lienzo Equipos rediseño (17 dic 2026).
 // Precio y pago: Reglas sección 3 (8 USD al mes con Polar; 26.000 COP al mes con Wompi, por adelantado 1, 3 o 12 meses,
 // 12 al precio de 10). Día y hora de la sesión: src/data/sesion-premium.ts.
-// Dos planes desde el 31 dic 2026: Premium y Premium Plus (lib/premium-plus.ts). Puntos solo para Premium.
+// Dos planes desde el 31 dic 2026: Premium y Premium Plus (lib/premium-plus.ts). Los dos se canjean con puntos (1 ene 2027).
 // Sin indexar: la suscripción no se menciona en redes ni en la web hasta que Pablo la lance (Reglas sección 3).
 import { hayLabsDeCamino } from "../data/labs-camino.ts";
 import LayoutV2 from "../layouts/LayoutV2.astro";
@@ -20,6 +20,8 @@ import { formato, mesesCobrados } from "../lib/pagos-teams.ts";
 import {
   enlacePolarPremium, leerPremium, MESES_PREMIUM, monedaDe, PRECIO_PREMIUM, tienePremium, valorPremium, wompiPremiumListo,
 } from "../lib/premium.ts";
+import { PUNTOS_MES_PLUS } from "../lib/premium-puntos.ts";
+import { condicionInvitados } from "../lib/puntos.ts";
 import { INCLUYE_PLUS, leerPlus, MESES_PLUS, precioPlus, PRECIO_PLUS, valorPlus } from "../lib/premium-plus.ts";
 
 const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"), Astro.url.searchParams.get("moneda"));
@@ -73,8 +75,8 @@ const preguntas = [
     r: "Te quedas con tu cuenta, tu ruta, tu avance, tus puntos y lo que hayas comprado suelto. Dejas de ver el contenido que abría Premium y las grabaciones. Si vuelves, todo sigue donde estaba.",
   },
   {
-    p: "¿Puedo pagar Premium con puntos?",
-    r: "Sí. Un mes cuesta 1.200 puntos y al menos el 60 % sale de invitar y de probar proyectos en Descubre, con mínimo 4 personas invitadas. Lo canjeas desde Mi suscripción.",
+    p: "¿Puedo pagar Premium o Premium Plus con puntos?",
+    r: "Sí. Un mes cuesta 1.200 puntos y al menos el 60 % sale de invitar y de probar proyectos en Descubre, con mínimo 4 personas invitadas. Premium Plus cuesta 1.875 puntos con mínimo 6 personas. Los canjeas desde Mi suscripción.",
   },
   { p: "¿Puedo seguir comprando cada contenido suelto?", r: "Sí. Casi todo se puede comprar suelto o abrir con puntos. Lo que dice Solo en Premium, o todavía no está a la venta, se abre con Premium." },
   { p: "¿Qué no incluye por ahora?", r: "La Revisión asíncrona, que sigue aparte con su precio." },
@@ -211,6 +213,12 @@ const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-bor
             </form>
           ) : (
             <p class="text-sm font-semibold text-v2-suave">El pago en dólares abre pronto.</p>
+          )}
+          {!conPolar && (
+            <div class="flex flex-col items-start gap-1 border-t-[0.8px] border-v2-borde pt-4">
+              <p class="text-sm text-v2-cuerpo">También canjeas un mes por {new Intl.NumberFormat("es-CO", { useGrouping: "always" }).format(PUNTOS_MES_PLUS)} puntos. {condicionInvitados(PUNTOS_MES_PLUS)}</p>
+              {sesion.conSesion && <a href="/v2/mi-cuenta/premium#puntos" class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion">Canjear en Mi suscripción ›</a>}
+            </div>
           )}
         </section>
       </div>
