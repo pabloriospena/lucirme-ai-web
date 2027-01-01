@@ -108,6 +108,16 @@ const cajaDe = async (db: Db, clerkUserId: string) => {
   return db`select c.prompt_id, c.valores, c.actualizado_at from caja_prompts c join usuarios u on u.id = c.usuario_id where u.clerk_user_id = ${clerkUserId}`;
 };
 
+// Hagámoslo juntos (db/049). Se borra con la cuenta, en cascada.
+const juntosDe = async (db: Db, clerkUserId: string) => {
+  const [t] = await db`select to_regclass('juntos_marcas') is not null as hay`;
+  if (!t?.hay) return { marcas: [], propuestas: [] };
+  return {
+    marcas: await db`select m.tipo, m.clave, m.dia::text as dia from juntos_marcas m join usuarios u on u.id = m.usuario_id where u.clerk_user_id = ${clerkUserId}`,
+    propuestas: await db`select p.texto, p.estado, p.created_at from juntos_propuestas p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkUserId}`,
+  };
+};
+
 export const exportarDatos = async (db: Db, clerkUserId: string, correos: string[]) => {
   const lista = correos.map((c) => c.toLowerCase());
   const [cuenta, progreso, logros, accesos, invitaciones, casillas, autorizaciones, compras] = await Promise.all([
@@ -130,6 +140,7 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     cajaDePrompts: await cajaDe(db, clerkUserId),
     metas: await metasDe(db, clerkUserId),
     alPeso: await alPesoDe(db, clerkUserId),
+    hagamosloJuntos: await juntosDe(db, clerkUserId),
     accesos,
     personasInvitadas: (invitaciones[0]?.n as number) ?? 0,
     casillas,
