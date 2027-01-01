@@ -12,7 +12,7 @@ import { hayBaseDeDatos, sql } from "../../../lib/db.ts";
 import { formato, hoyBogota, sumarDias, sumarMeses } from "../../../lib/pagos-teams.ts";
 import {
   enlacePolarPremium, estadoPremium, GRACIA_PREMIUM, leerPremium, MESES_PREMIUM, pagoPremiumConfirmado, portalPolarPremium,
-  textoPremium, tienePremium, valorPremium, wompiPremiumListo, type MiPremium,
+  monedaDe, textoPremium, tienePremium, valorPremium, wompiPremiumListo, type MiPremium,
 } from "../../../lib/premium.ts";
 import { INCLUYE_PLUS, leerPlus, MESES_PLUS, precioPlus, textoPlus, valorPlus } from "../../../lib/premium-plus.ts";
 import { enVistaPrevia } from "../../../data/en-venta.ts";
@@ -117,6 +117,8 @@ const avisoCancelar = q.get("cancelar");
 const tarjeta = "flex flex-col gap-4 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-tarjeta p-5 lg:p-6";
 const secundario = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[0.8px] border-v2-control bg-transparent px-5 text-sm font-semibold text-v2-texto hover:bg-v2-chip";
 const primario = "inline-flex min-h-[52px] items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+// En Colombia los precios salen en pesos y fuera en dólares.
+const monedaVista = monedaDe(Astro.request.headers.get("x-vercel-ip-country"), Astro.url.searchParams.get("moneda"));
 const nombreMeses = (m: number) => (m === 1 ? "1 mes" : `${m} meses`);
 const muestras = ["plus", "activa", "polar", "por-renovar", "gracia", "cancelada", "vencida", "sin", "confirmando", "con-puntos", "sin-puntos"];
 const avisoCanje = q.get("canje");
@@ -126,6 +128,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
   // Los meses por invitados se tomaron antes del 20 dic 2026 y siguen en el historial.
   p.proveedor === "invitados" ? (p.monto > 0 ? `${miles(p.monto)} puntos de invitar` : "Por invitados")
   : p.proveedor === "puntos" ? `${miles(p.monto)} puntos`
+  : p.proveedor === "regalo" ? "De regalo"
   : `${formato(p.monto, p.moneda as "COP" | "USD")} con ${p.proveedor === "polar" ? "Polar" : "Wompi"}`;
 ---
 
@@ -172,7 +175,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
         {!mio ? (
           <>
             <h2 id="t-plan" class="text-[22px] font-bold">Todavía no tienes Premium</h2>
-            <p class="text-v2-cuerpo">Todo el contenido de pago de los caminos, la sesión en vivo de cada semana y todas sus grabaciones, por {textoPremium("COP")} o {textoPremium("USD")}.</p>
+            <p class="text-v2-cuerpo">Todo el contenido de pago de los caminos, la sesión en vivo de cada semana y todas sus grabaciones, por {textoPremium(monedaVista)}.</p>
             <div><a href="/premium?desde=mi-suscripcion" class={primario} data-accion-principal>Ver Premium</a></div>
           </>
         ) : (
@@ -238,7 +241,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
       ) : mio && (
         <section class={tarjeta} aria-labelledby="t-pasar">
           <h2 id="t-pasar" class="text-[22px] font-bold">Premium Plus</h2>
-          <p class="text-v2-cuerpo">{INCLUYE_PLUS.slice(0, 5).join(" ")} Cuesta {textoPlus("COP")} o {textoPlus("USD")}.</p>
+          <p class="text-v2-cuerpo">{INCLUYE_PLUS.slice(0, 5).join(" ")} Cuesta {textoPlus("COP")}.{monedaVista === "USD" ? " Premium Plus se paga en pesos colombianos." : ""}</p>
           <div><a href="/premium?desde=mi-suscripcion#plus" class={secundario}>Ver Premium Plus</a></div>
         </section>
       )}

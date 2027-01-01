@@ -13,6 +13,7 @@ import {
   type FormaPremio, type Pregunta, type Redes,
 } from "../data/pruebas.ts";
 import { enlaceDeRed, leerPreguntas } from "./preguntas.ts";
+import { textoPrecio } from "../data/precios.ts";
 
 export { hayPruebas };
 
@@ -430,7 +431,7 @@ export const siguienteDesbloqueo = (saldo: Saldo) => {
   const costo = paraGuia ? guia : PUNTOS_MES_PREMIUM;
   // Cuántas personas faltan para el mínimo de este canje. Se muestra siempre junto a los puntos.
   const personas = Math.max(0, Math.ceil((minimoInvitacion(costo) - saldo.invitacion) / PUNTOS_POR_INVITADO));
-  const linea = paraGuia ? `Te faltan ${miles(paraGuia)} puntos para abrir una guía de 5 USD.`
+  const linea = paraGuia ? `Te faltan ${miles(paraGuia)} puntos para abrir una guía de ${textoPrecio("ruta-claude-tramo-pago")}.`
     : paraMes ? `Ya te alcanza para una guía. Te faltan ${miles(paraMes)} puntos para un mes de Premium.`
     : "Ya te alcanza para un mes de Premium.";
   const falta = paraGuia || paraMes;

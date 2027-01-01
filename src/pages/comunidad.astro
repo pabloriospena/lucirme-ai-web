@@ -6,12 +6,18 @@
 // Comprar servicios y productos reales con puntos todavía no se puede: va escrito solo como meta.
 // Propósito, puntos como moneda y hoja de ruta (Pablo, 1 ene 2027): los valores salen del código que los da, las fechas
 // de Reglas sección 3 y de la clase abierta, y cada cosa dice si ya está en la web o si es meta. Los puntos no son plata.
-// Medición: juntos_*. Nunca va el texto del pedido ni el correo.
+// Los primeros 10 (Impulsores, db/050): la vitrina va después de los proyectos y sale solo si están las tablas.
+// La Convocatoria abierta (db/050) es el formulario de postulación al reto mensual. Solo sale si está la tabla.
+// Medición: juntos_*, impulsor_* y convocatoria_*. Nunca va el texto del pedido ni el correo.
 export const prerender = false;
 
 import LayoutV2 from "../layouts/LayoutV2.astro";
 import CasillaAutorizacion from "../components/v2/CasillaAutorizacion.astro";
 import CampoTrampa from "../components/v2/CampoTrampa.astro";
+import VitrinaImpulsor from "../components/v2/VitrinaImpulsor.astro";
+import FormConvocatoria from "../components/v2/FormConvocatoria.astro";
+import { hayConvocatoria } from "../lib/convocatoria.ts";
+import { CUPOS, cuposLibres, hayImpulsores, leerVitrina, RUTA_IMPULSORES } from "../lib/impulsores.ts";
 import { personaDe } from "../lib/cuenta-peticion.ts";
 import type { Db } from "../lib/cuenta-datos.ts";
 import { hayBaseDeDatos, sql } from "../lib/db.ts";
@@ -81,6 +87,10 @@ const visitante = Astro.cookies.get(COOKIE_JUNTOS)?.value;
 if (!conCuenta && conMarcas && visitante) {
   yaConto = (await leer(db!`select 1 as hay from juntos_marcas where tipo = 'compartio' and persona = ${`v:${visitante}`}`, [])).length > 0;
 }
+const conVitrina = db ? await leer(hayImpulsores(db), false) : false;
+const vitrina = conVitrina ? await leer(leerVitrina(db!), []) : [];
+const libres = conVitrina ? await leer(cuposLibres(db!), 0) : 0;
+const conConvocatoria = db ? await leer(hayConvocatoria(db), false) : false;
 const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 const enTemporada = (slug: string) => esProducto(slug) && venta(slug, hoy) !== "abierta";
 const miles = (n: number) => n.toLocaleString("es-CO", { useGrouping: "always" });
@@ -261,6 +271,22 @@ const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-contr
       </ul>
     </section>
 
+    {conVitrina && (
+      <section class={tarjeta} id="primeros-10" aria-labelledby="t-primeros" data-seccion="primeros-10">
+        <h2 id="t-primeros" class={h2}>Los primeros 10</h2>
+        <p class={texto}>Publica una historia y un post, y yo muestro tu negocio. Los primeros 10 entran sin costo.</p>
+        <p class="text-lg font-bold leading-7 text-v2-texto">{libres === 0 ? "Los 10 cupos ya están tomados." : libres === 1 ? `Queda 1 de ${CUPOS} cupos.` : `Quedan ${libres} de ${CUPOS} cupos.`}</p>
+        {vitrina.length === 0 ? <p class={texto}>Aquí va apareciendo cada negocio.</p> : (
+          <ul class="grid w-full gap-2.5 sm:grid-cols-2">
+            {vitrina.map((f) => <VitrinaImpulsor ficha={f} />)}
+          </ul>
+        )}
+        <a href={RUTA_IMPULSORES} class={borde} data-medir="impulsor_quiero_cupo">{libres === 0 ? "Ver mi ficha" : "Quiero mi cupo"}</a>
+      </section>
+    )}
+
+    {conConvocatoria && <FormConvocatoria correo={conCuenta ? (await personaDe(Astro.locals).catch(() => undefined))?.email : ""} />}
+
     <section class={tarjeta} id="idea" aria-labelledby="t-idea">
       <h2 id="t-idea" class={h2}>El siguiente puede ser tuyo</h2>
       <p class={texto}>¿Tienes un proyecto en mente? Hagámoslo realidad. Y cuando abra otro reto, propones tu idea. Si la elijo, la construyo y tú la vendes. Las condiciones están antes de enviar.</p>
@@ -360,13 +386,21 @@ const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-contr
         const ojo = new IntersectionObserver((vistas) => vistas.forEach((v) => {
           if (!v.isIntersecting) return;
           ojo.unobserve(v.target);
-          medir("juntos_seccion_vista", { seccion: (v.target as HTMLElement).dataset.seccion });
+          const seccion = (v.target as HTMLElement).dataset.seccion;
+          medir(seccion === "primeros-10" ? "impulsor_vitrina_vista" : "juntos_seccion_vista", { seccion });
         }), { threshold: 0.4 });
         pagina.querySelectorAll("[data-seccion]").forEach((el) => ojo.observe(el));
       }
 
       pagina.querySelectorAll<HTMLElement>("[data-medir]").forEach((el) => {
-        el.addEventListener("click", () => medir(el.dataset.medir!, { ...el.dataset.posicion && { posicion: el.dataset.posicion }, ...el.dataset.proyecto && { proyecto: el.dataset.proyecto }, ...el.dataset.opcion && { opcion: el.dataset.opcion } }));
+        el.addEventListener("click", () => medir(el.dataset.medir!, { ...el.dataset.posicion && { posicion: el.dataset.posicion }, ...el.dataset.proyecto && { proyecto: el.dataset.proyecto }, ...el.dataset.opcion && { opcion: el.dataset.opcion }, ...el.dataset.impulsor && { impulsor_codigo: el.dataset.impulsor } }));
+      });
+
+      // Lo que trae cada negocio de la vitrina se suma en la base.
+      pagina.querySelectorAll<HTMLElement>("[data-conteo]").forEach((el) => {
+        el.addEventListener("click", () => {
+          fetch("/api/impulsor-marca", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: el.dataset.conteo, codigo: el.dataset.impulsor }) }).catch(() => {});
+        });
       });
 
       // Las acciones que se guardan. Devuelve la respuesta o un error para mostrar.
@@ -386,7 +420,8 @@ const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-contr
       pagina.querySelectorAll<HTMLElement>("[data-compartir]").forEach((boton) => {
         boton.addEventListener("click", async () => {
           const proyecto = boton.dataset.proyecto;
-          if (proyecto) medir("juntos_proyecto_compartido", { proyecto });
+          if (boton.dataset.impulsor) medir("impulsor_compartida", { impulsor_codigo: boton.dataset.impulsor });
+          else if (proyecto) medir("juntos_proyecto_compartido", { proyecto });
           else if (boton.hasAttribute("data-invitar")) medir("juntos_invitar_tocado", { lugar: "lo-tuyo" });
           else medir("juntos_compartir_tocado", { lugar: "compartir" });
           medirInvitacion("invitacion_tocada", "juntos", conCuenta);

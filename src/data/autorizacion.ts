@@ -26,6 +26,8 @@
 // metasCorreo (31 dic 2026): guardar el plan de Metas dejando solo el correo, sin revisión del asesor legal todavía.
 // pedidoAprender (1 ene 2027): lo que alguien pide aprender en Hagámoslo juntos, sin revisión del asesor legal todavía.
 // propuestaPuntos (1 ene 2027): marcas o servicios que alguien propone para canjear, sin revisión del asesor legal todavía.
+// convocatoria (1 ene 2027): postulación al reto mensual, sin revisión del asesor legal todavía.
+// impulsor (1 ene 2027): nombre, fotos y logo de un negocio para su video y su ficha, sin revisión del asesor legal todavía.
 export const AUTORIZACION_VERSION = "2027-01-01.1";
 // temporadaRegalo (30 dic 2026): regalos y tarjetas de temporada, sin revisión del asesor legal todavía.
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
@@ -78,6 +80,8 @@ export const AUTORIZACION = {
   temporadaNomina: "Autorizo a LuciRMe AI a guardar mi correo y las cifras de la nómina que escribí para armar el informe. Acepto que el informe se entrega apenas pago y que no hay devoluciones.",
   pedidoAprender: "Autorizo a LuciRMe AI a guardar mi correo y lo que pido aprender, para decidir qué enseñar y escribirme sobre eso. Puedo pedir que lo borren cuando quiera.",
   propuestaPuntos: "Autorizo a LuciRMe AI a guardar lo que propongo junto con mi cuenta, y a mostrarlo en esta página sin mi nombre si lo aprueban.",
+  impulsor: "Autorizo a LuciRMe AI a usar el nombre de mi negocio, mis fotos y mi logo para hacer mi video y mi ficha y publicarlos en la web y en redes. Confirmo que puedo autorizarlo y acepto las condiciones.",
+  convocatoria: "Autorizo a LuciRMe AI a guardar estos datos y escribirme sobre mi postulación. Puedo pedir que los borren cuando quiera.",
   reto: "Autorizo a LuciRMe AI a guardar mi nombre, mi WhatsApp, mi correo y los datos de mi idea para revisarla y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
 } as const;
 

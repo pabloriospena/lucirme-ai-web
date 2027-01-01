@@ -12,6 +12,8 @@ import { casosRecientes, diaSesion, listarSesiones, marcaDe, type Sesion } from 
 import { resumenInscripciones } from "../../lib/inscripciones.ts";
 import { listarSospechosos } from "../../lib/sospechosos.ts";
 import { leerPedidos, leerPropuestas } from "../../lib/juntos.ts";
+import { colaImpulsores, hayImpulsores } from "../../lib/impulsores.ts";
+import { hayConvocatoria, leerPostulaciones } from "../../lib/convocatoria.ts";
 import { MOTIVOS } from "../../lib/robots.ts";
 import type { Db } from "../../lib/cuenta-datos.ts";
 import { TEMAS } from "../../data/temas.ts";
@@ -28,6 +30,17 @@ const inscripciones = await resumenInscripciones(sql() as unknown as Db).catch((
 const sospechosos = await listarSospechosos(sql() as unknown as Db).catch((e) => (console.warn("[clases] No se pudo leer lo marcado", e), undefined));
 const pedidos = await leerPedidos(sql() as unknown as Db).catch((e) => (console.warn("[juntos] No se pudieron leer los pedidos", e), undefined));
 const propuestas = await leerPropuestas(sql() as unknown as Db).catch((e) => (console.warn("[juntos] No se pudieron leer las propuestas", e), []));
+const impulsores = await hayImpulsores(sql() as unknown as Db)
+  .then((hay) => (hay ? colaImpulsores(sql() as unknown as Db) : undefined))
+  .catch((e) => (console.warn("[impulsores] No se pudo leer la cola", e), undefined));
+const postulaciones = await hayConvocatoria(sql() as unknown as Db)
+  .then((hay) => (hay ? leerPostulaciones(sql() as unknown as Db) : undefined))
+  .catch((e) => (console.warn("[convocatoria] No se pudo leer", e), undefined));
+const avisosImpulsor: Record<string, string> = {
+  publicada: "Ficha publicada.", "sin-publicaciones": "Todavía no manda su historia y su post.", regalado: "Mes de Premium regalado.",
+  ya: "Ya tenía el mes de regalo.", "con-polar": "Ya paga Premium en dólares: no se puede sumar desde aquí.", retirada: "Ficha retirada.",
+};
+const antesDe = (iso: string) => new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", weekday: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(Date.parse(iso) + 24 * 3600_000));
 const editar = q.get("editar") ?? q.get("guardada") ?? "";
 const [fila] = editar
   ? await sql()`
@@ -204,6 +217,66 @@ const secundario = "inline-flex min-h-11 items-center justify-center whitespace-
           </ul>
         )}
       </section>
+
+      {impulsores && (
+        <section id="impulsores" class={tarjeta} aria-labelledby="t-impulsores">
+          <h2 id="t-impulsores" class="text-[22px] font-bold">Los primeros 10</h2>
+          {avisosImpulsor[q.get("impulsor") ?? ""] && <p role="status" class="text-sm font-semibold text-v2-accion">{avisosImpulsor[q.get("impulsor")!]}</p>}
+          {impulsores.length === 0 ? <p class="text-v2-cuerpo">Todavía no hay nadie.</p> : (
+            <ul class="flex flex-col">
+              {impulsores.map((i) => (
+                <li class="ph-no-capture flex flex-col gap-2 border-t-[0.8px] border-v2-borde py-4">
+                  <p class="break-words text-base font-bold">{i.nombre}: {i.estado === "enviado" ? "te toca" : i.estado}</p>
+                  {i.estado === "enviado" && i.enviadoAt && <p class="text-sm font-semibold text-v2-accion">Publica antes del {antesDe(i.enviadoAt)}.</p>}
+                  <p class="break-words text-sm text-v2-cuerpo">{i.vende}. Para {i.paraQuien}. {i.correo}{i.instagram ? ` · @${i.instagram}` : ""}</p>
+                  <p class="flex flex-wrap gap-x-4 text-sm">
+                    <a href={i.enlace} target="_blank" rel="noopener noreferrer nofollow" class="inline-flex min-h-11 items-center font-semibold text-v2-accion">Su negocio</a>
+                    {i.postUrl && <a href={i.postUrl} target="_blank" rel="noopener noreferrer nofollow" class="inline-flex min-h-11 items-center font-semibold text-v2-accion">Su post</a>}
+                    {Array.from({ length: i.fotos }, (_, n) => <a href={`/api/impulsor-foto?id=${i.id}&n=${n}`} target="_blank" rel="noopener" class="inline-flex min-h-11 items-center font-semibold text-v2-accion">Foto {n + 1}</a>)}
+                  </p>
+                  {i.estado !== "inscrito" && <p class="text-sm text-v2-cuerpo">Visitas {i.cifras.visitas}, cuentas {i.cifras.registros}, primer paso {i.cifras.primerPaso}, toques {i.cifras.toques}, compartidas {i.cifras.compartidas}.</p>}
+                  <div class="flex flex-wrap items-end gap-2">
+                    {(i.estado === "enviado" || i.estado === "publicado") && (
+                      <form method="post" action="/api/impulsor-admin" class="flex flex-wrap items-end gap-2">
+                        <input type="hidden" name="id" value={i.id} />
+                        <label class={etiqueta}>Enlace del video<input name="video" type="url" placeholder="https://" value={i.video} class={campo} /></label>
+                        <button type="submit" name="accion" value="publicar" class={`${secundario} cursor-pointer`}>{i.estado === "publicado" ? "Cambiar el video" : "Publicar la ficha"}</button>
+                        {i.estado === "publicado" && (i.premiumHasta
+                          ? <span class="inline-flex min-h-11 items-center text-sm text-v2-cuerpo">Premium hasta {i.premiumHasta}</span>
+                          : <button type="submit" name="accion" value="regalar" class={`${secundario} cursor-pointer`}>Regalar mes de Premium</button>)}
+                      </form>
+                    )}
+                    {i.estado !== "retirado" && (
+                      <form method="post" action="/api/impulsor-admin">
+                        <input type="hidden" name="id" value={i.id} />
+                        <button type="submit" name="accion" value="retirar" class={`${secundario} cursor-pointer`}>Retirar</button>
+                      </form>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {postulaciones && (
+        <section id="convocatoria" class={tarjeta} aria-labelledby="t-convocatoria">
+          <h2 id="t-convocatoria" class="text-[22px] font-bold">Convocatoria abierta</h2>
+          {postulaciones.length === 0 ? <p class="text-v2-cuerpo">Todavía no hay postulaciones.</p> : (
+            <ul class="ph-no-capture flex flex-col">
+              {postulaciones.map((p) => (
+                <li class="flex flex-col gap-1 border-t-[0.8px] border-v2-borde py-3">
+                  <p class="break-words text-base font-bold">{p.negocio}</p>
+                  <p class="break-words text-sm text-v2-cuerpo">Problema: {p.problema}</p>
+                  <p class="break-words text-sm text-v2-cuerpo">Lo comparte con: {p.compartirCon}</p>
+                  <p class="break-words text-sm text-v2-suave">{p.email}{p.whatsapp ? ` · ${p.whatsapp}` : ""}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section class={tarjeta} aria-labelledby="t-casos">
         <h2 id="t-casos" class="text-[22px] font-bold">Casos que llegaron</h2>

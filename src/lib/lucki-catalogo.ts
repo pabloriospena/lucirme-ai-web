@@ -9,7 +9,7 @@ import { comoCamino } from "../data/caminos-nuevos-vista.ts";
 import { CAMINOS_CON_LAB, labCaminoVisible, urlDelLab } from "../data/labs-camino.ts";
 import { LABORATORIOS, labVisible } from "../data/laboratorios.ts";
 import { RECURSOS, GUIAS_SUELTAS } from "../data/recursos.ts";
-import { textoPrecio } from "../data/precios.ts";
+import { monedaVisita, textoPrecio } from "../data/precios.ts";
 import { LISTADO_TEMPORADA } from "./temporada/listado.ts";
 import { entregable } from "../data/en-venta.ts";
 import { claseAbierta } from "../data/clase-abierta.ts";
@@ -236,6 +236,8 @@ export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
   }
 
   const estreno = primeraSesionPremium(ahora);
+  // En Colombia los precios salen en pesos y fuera en dólares.
+  const moneda = monedaVisita();
   const clase = claseAbierta(ahora);
   entradas.push(
     {
@@ -245,7 +247,7 @@ export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
       resumen: `Abre todo el contenido de pago de los caminos, los laboratorios de Premium, una sesión en vivo con Pablo cada semana y las grabaciones. Premium Plus suma Al Peso, Arriendo al Día y Metas por ${textoPlus("COP")}. ${HORARIO_PREMIUM}${estreno ? ` ${estreno}` : ""}`,
       claves: "premium premium plus suscripción precio cuánto cuesta vale pagar sesiones al peso arriendo metas",
       acceso: "premium",
-      precio: `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")} al mes`,
+      precio: `${formato(PRECIO_PREMIUM[moneda], moneda)} al mes`,
     },
     {
       id: "pagina:clases",
@@ -259,7 +261,7 @@ export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
       id: "pagina:equipo",
       titulo: "LuciRMe Teams para equipos",
       url: "/empresas",
-      resumen: `Para que todo un equipo use la IA, con un plan por área y las horas medidas. El plan Autónomo vale ${formato(PRECIO_PLAN.autonomo.COP, "COP")} o ${formato(PRECIO_PLAN.autonomo.USD, "USD")} al mes y el Asíncrono ${formato(PRECIO_PLAN.asincrono.COP, "COP")} o ${formato(PRECIO_PLAN.asincrono.USD, "USD")} al mes, hasta 10 personas. El acompañamiento en vivo se conversa.`,
+      resumen: `Para que todo un equipo use la IA, con un plan por área y las horas medidas. El plan Autónomo vale ${formato(PRECIO_PLAN.autonomo[moneda], moneda)} al mes y el Asíncrono ${formato(PRECIO_PLAN.asincrono[moneda], moneda)} al mes, hasta 10 personas. El acompañamiento en vivo se conversa.`,
       claves: "equipo empresa pyme empleados compañía capacitar acompañamiento",
       acceso: "de-pago",
     }

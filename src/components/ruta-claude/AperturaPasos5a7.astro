@@ -6,7 +6,7 @@ import AvisoCorreo from "./AvisoCorreo.astro";
 import BloqueoTramo from "./BloqueoTramo.astro";
 import { DESBLOQUEO_ACTIVO, SLUG_TRAMO_PAGO, enlaceDeInvitacion, leerTramo, type EstadoTramo } from "../../lib/tramo-pago.ts";
 import { CANJE_ACTIVO, SIN_SALDO, costoDe } from "../../lib/puntos.ts";
-import { PRECIOS } from "../../data/precios.ts";
+import { textoPrecio } from "../../data/precios.ts";
 import { leerSesion, idClerk } from "../../lib/cuenta-v2.ts";
 
 interface Props {
@@ -20,7 +20,7 @@ interface Props {
 const { ubicacion, volver, titulo = "Este paso es parte de los Pasos 5 a 7", enlaceKit = true } = Astro.props;
 
 const encendido = DESBLOQUEO_ACTIVO || CANJE_ACTIVO;
-const usd = PRECIOS[SLUG_TRAMO_PAGO].valor;
+const precio = textoPrecio(SLUG_TRAMO_PAGO);
 const puntos = costoDe(SLUG_TRAMO_PAGO);
 
 const sesion = await leerSesion(Astro);
@@ -38,7 +38,7 @@ if (encendido) {
   <h2 id={`t-apertura-${ubicacion}`} class="text-xl sm:text-2xl font-bold text-v2-texto tracking-tight">{titulo}</h2>
   {encendido ? (
     <>
-      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">Los tres valen {usd} USD, o los abres con {puntos} puntos.</p>
+      <p class="text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl">Los tres valen {precio}, o los abres con {puntos} puntos.</p>
       <BloqueoTramo conSesion={sesion.conSesion} estado={estado} enlace={enlace} volver={volver} />
     </>
   ) : (
