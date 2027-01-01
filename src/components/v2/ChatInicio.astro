@@ -46,7 +46,7 @@ const datos: DatosChat = {
 const opcionesDelSaludo = opcionesInicio(orden, await hayEntradas());
 const L = etiquetas(datos);
 const N = nodos(datos);
-const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"));
+const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"), Astro.url.searchParams.get("moneda"));
 const planes = PLANES.map((p) => ({
   clave: p.clave,
   nombre: p.clave === "en-vivo" ? "En vivo" : p.nombre,
@@ -54,7 +54,7 @@ const planes = PLANES.map((p) => ({
   linea: p.clave === "autonomo" ? "La plataforma para que tu equipo avance solo." : p.clave === "asincrono" ? "La plataforma con revisiones de Pablo." : "Pablo acompaña a tu equipo en sesiones.",
   destacado: p.recomendado,
 }));
-const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
+const precioPremium = `${formato(PRECIO_PREMIUM[moneda], moneda)} al mes`;
 // Sin JavaScript los botones del saludo llevan a la página que responde lo mismo.
 const grandes: Record<string, { icono: string; href: string }> = GRANDES;
 const iconos = Object.fromEntries(Object.entries(grandes).map(([k, g]) => [k, g.icono]));

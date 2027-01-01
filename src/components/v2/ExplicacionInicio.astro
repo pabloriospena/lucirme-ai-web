@@ -2,14 +2,16 @@
 // Debajo del chat del inicio (Notion, Propuesta · Landing clara, secciones 8.2 y 8.5, corte C4): la explicación en texto para
 // Google y para quien prefiere leer. Cómo funciona, Gratis y Premium, la próxima clase, Quién te acompaña y Para empresas.
 // Precios de premium.ts y la clase de clase-abierta.ts. Nada se escribe a mano.
-import { PRECIO_PREMIUM } from "../../lib/premium.ts";
+import { PRECIO_PREMIUM, monedaDe } from "../../lib/premium.ts";
 import { formato } from "../../lib/pagos-teams.ts";
 import { claseAbierta } from "../../data/clase-abierta.ts";
 import { PREGUNTA_PAGAR_IA } from "../../data/pregunta-ia.ts";
 import FormularioClaseCorreo from "./FormularioClaseCorreo.astro";
 
 const clase = claseAbierta();
-const precioPremium = `${formato(PRECIO_PREMIUM.USD, "USD")} al mes o ${formato(PRECIO_PREMIUM.COP, "COP")}`;
+// En Colombia se muestra en pesos y fuera en dólares.
+const moneda = monedaDe(Astro.request.headers.get("x-vercel-ip-country"), Astro.url.searchParams.get("moneda"));
+const precioPremium = `${formato(PRECIO_PREMIUM[moneda], moneda)} al mes`;
 const pasos = [
   { t: "Eliges qué resolver", d: "Escribes tu meta y te mostramos por dónde empezar." },
   { t: "Lo haces con tu trabajo", d: "Cada paso trae el prompt y un ejemplo para probarlo con tu propio material. Tu avance queda guardado." },

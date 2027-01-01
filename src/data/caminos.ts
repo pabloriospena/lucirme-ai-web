@@ -84,7 +84,8 @@ const paso = (slug: string, extra: Extra = {}): PasoCamino => {
     descripcion: extra.descripcion ?? r.descripcion,
     url: extra.url ?? r.url,
     acceso: r.acceso ?? "gratis",
-    precio: r.acceso === "de-pago" ? textoPrecio(r.precio) : undefined,
+    // Getter: el precio sale en la moneda de cada visita y este archivo se arma una sola vez.
+    get precio() { return r.acceso === "de-pago" ? textoPrecio(r.precio) : undefined; },
     hrefPago: soloPremium(slug) ? undefined : extra.hrefPago,
     soloPremium: soloPremium(slug) || undefined,
     principal: extra.principal,
@@ -179,7 +180,7 @@ export const CAMINOS: Camino[] = [
         descripcion: `Una meta por semana con lo que te falta en todas tus vacantes guardadas.${entregable(SLUG_PLAN_CARRERA) ? "" : " Está dentro de la guía de Gemini Notebook."}`,
         url: urlPasoCarrera(8),
         acceso: entregable(SLUG_PLAN_CARRERA) ? "de-pago" : "gratis",
-        precio: entregable(SLUG_PLAN_CARRERA) ? textoPrecio(SLUG_PLAN_CARRERA) : undefined,
+        get precio() { return entregable(SLUG_PLAN_CARRERA) ? textoPrecio(SLUG_PLAN_CARRERA) : undefined; },
       },
     ],
   },

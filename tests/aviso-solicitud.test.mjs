@@ -27,3 +27,23 @@ test("avisa con lo mínimo y aguanta los fallos", async () => {
     process.env = antes;
   }
 });
+
+test("Los primeros 10 y la Convocatoria llevan a su parte del panel y sin contactos", async () => {
+  const antes = { ...process.env };
+  const enviados = [];
+  const pedir = async (url, o) => (enviados.push(JSON.parse(o.body)), { ok: true });
+  try {
+    process.env.SOLICITUDES_WEBHOOK_URL = "https://hook.example/abc";
+    process.env.VERCEL_ENV = "production";
+    for (const clase of ["impulsor", "convocatoria"]) {
+      assert.equal(await avisarSolicitud({ clase, marca: "Café Ruiz", detalle: "Detalle.", asunto: "Asunto", titular: "Titular.", correo: "marta@cafe.co" }, pedir), true);
+    }
+    assert.deepEqual(enviados.map((e) => [e.tipo, e.clase, e.panel]), [
+      ["solicitud_patrocinio", "impulsor", "https://lucirme.com/sesiones/admin#impulsores"],
+      ["solicitud_patrocinio", "convocatoria", "https://lucirme.com/sesiones/admin#convocatoria"],
+    ]);
+    assert.doesNotMatch(JSON.stringify(enviados), /marta@cafe.co/);
+  } finally {
+    process.env = antes;
+  }
+});

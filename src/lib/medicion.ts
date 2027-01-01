@@ -50,7 +50,7 @@ const DE_SERVIDOR = { $host: "lucirme.com", $lib: "posthog-node", origen_evento:
 // Al crear la cuenta: con qué UTM llegó y desde qué paso la pidió.
 const deRegistro = (evento: EventoMedicion) => {
   if (evento !== "registro_cuenta") return {};
-  const { interno, ...datos } = visita.getStore() ?? {};
+  const { interno, moneda, ...datos } = visita.getStore() ?? {};
   return datos;
 };
 

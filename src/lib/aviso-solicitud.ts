@@ -1,9 +1,12 @@
-// Aviso por correo de los patrocinios: cada solicitud de Descubre y cada pago de un camino. La web le pega a un webhook
+// Aviso por correo de los patrocinios, de Los primeros 10 y de la Convocatoria abierta: cada solicitud y cada pago. La web le pega a un webhook
 // de Make (variable SOLICITUDES_WEBHOOK_URL) y Make manda el correo a quien administra. Va lo mínimo: la marca, qué pasó
 // y el panel. Sin la variable o en vista previa no se envía nada. Un fallo nunca tumba la solicitud ni el aviso de pago.
 import { enVistaPrevia } from "../data/en-venta.ts";
 
-const PANEL = { camino: "https://lucirme.com/equipo/patrocinios", descubre: "https://lucirme.com/equipo/pruebas" } as const;
+const PANEL = {
+  camino: "https://lucirme.com/equipo/patrocinios", descubre: "https://lucirme.com/equipo/pruebas",
+  impulsor: "https://lucirme.com/sesiones/admin#impulsores", convocatoria: "https://lucirme.com/sesiones/admin#convocatoria",
+} as const;
 
 export const urlAvisoSolicitudes = () => (process.env.SOLICITUDES_WEBHOOK_URL || "").trim();
 

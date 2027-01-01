@@ -13,6 +13,10 @@ export interface Visita {
   utm_campaign?: string;
   camino?: string;
   paso?: number;
+  /** Código del negocio de Los primeros 10 por cuyo enlace llegó. */
+  impulsor?: string;
+  /** Moneda que se le muestra a esta visita: COP en Colombia, USD fuera. */
+  moneda?: "COP" | "USD";
   /** Producto desde el que se hizo la petición, para saber de dónde sale un registro. */
   producto?: string;
 }

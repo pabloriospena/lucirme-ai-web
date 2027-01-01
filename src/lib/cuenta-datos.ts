@@ -118,6 +118,21 @@ const juntosDe = async (db: Db, clerkUserId: string) => {
   };
 };
 
+// Los primeros 10 (db/050). La ficha, lo que vende y sus sumas se borran con la cuenta, en cascada.
+const impulsorDe = async (db: Db, clerkUserId: string) => {
+  const [t] = await db`select to_regclass('impulsores') is not null as hay`;
+  if (!t?.hay) return undefined;
+  const [f] = await db`
+    select i.id, i.nombre, i.para_quien, i.enlace, i.instagram, i.red, i.post_url, i.video_url, i.estado, i.fotos,
+      i.autorizo_version, i.created_at, o.nombre as vende
+    from impulsores i join usuarios u on u.id = i.usuario_id left join impulsor_ofertas o on o.impulsor_id = i.id
+    where u.clerk_user_id = ${clerkUserId}`;
+  return f;
+};
+
+// La Convocatoria abierta (db/050) pide correo y no pide cuenta: se exporta y se borra por los correos y la cuenta.
+const hayPostulaciones = async (db: Db) => (await db`select to_regclass('convocatoria_postulaciones') is not null as hay`)[0]?.hay === true;
+
 export const exportarDatos = async (db: Db, clerkUserId: string, correos: string[]) => {
   const lista = correos.map((c) => c.toLowerCase());
   const [cuenta, progreso, logros, accesos, invitaciones, casillas, autorizaciones, compras] = await Promise.all([
@@ -141,6 +156,11 @@ export const exportarDatos = async (db: Db, clerkUserId: string, correos: string
     metas: await metasDe(db, clerkUserId),
     alPeso: await alPesoDe(db, clerkUserId),
     hagamosloJuntos: await juntosDe(db, clerkUserId),
+    impulsor: await impulsorDe(db, clerkUserId),
+    convocatoria: (await hayPostulaciones(db))
+      ? await db`select negocio, problema, compartir_con, email, whatsapp, created_at from convocatoria_postulaciones
+          where email = any(${correos.map((c) => c.toLowerCase())}) or usuario_id in (select id from usuarios where clerk_user_id = ${clerkUserId})`
+      : [],
     accesos,
     personasInvitadas: (invitaciones[0]?.n as number) ?? 0,
     casillas,
@@ -170,6 +190,9 @@ export const borrarDatosDeCuenta = async (db: Db, clerkUserId: string, correos: 
   // Y lo que hubiera quedado apartado como robot con esos correos (db/045).
   if ((await db`select to_regclass('inscripciones_sospechosas') is not null as hay`)[0]?.hay === true) {
     await db`delete from inscripciones_sospechosas where email = any(${lista})`;
+  }
+  if (await hayPostulaciones(db)) {
+    await db`delete from convocatoria_postulaciones where email = any(${lista}) or usuario_id in (select id from usuarios where clerk_user_id = ${clerkUserId})`;
   }
   await db`delete from usuarios where clerk_user_id = ${clerkUserId}`;
 };

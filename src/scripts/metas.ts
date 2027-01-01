@@ -37,6 +37,8 @@ interface Borrador { tipo: ClaveTipo; titulo: string; meta: number; porSemana: n
 const raiz = document.getElementById("metas-app")!;
 const MODO = raiz.dataset.modo === "cuenta" ? "cuenta" : "local";
 const PREVIA = raiz.dataset.previa === "1";
+// En Colombia los precios salen en pesos y se paga con Wompi. Fuera salen en dólares y se paga con Polar.
+let moneda: "COP" | "USD" = raiz.dataset.moneda === "USD" ? "USD" : "COP";
 
 let S: Estado = estadoVacio();
 let autorizado = false;
@@ -549,6 +551,9 @@ const conMitad = (plan: ClavePlan, regalo = false) => plan !== "personal" && !re
 const pesosDe = (plan: ClavePlan, regalo = false) => (conDescuento(plan, regalo) || conMitad(plan, regalo) ? centavosConCodigo(plan) : PLANES[plan].centavos) / 100;
 const precioDe = (plan: ClavePlan, regalo = false) =>
   (conDescuento(plan, regalo) || conMitad(plan, regalo) ? `${pesosDe(plan, regalo).toLocaleString("es-CO")} COP` : precio(plan));
+/** El precio en la moneda de quien mira. Los descuentos solo existen en pesos. */
+const mostrado = (plan: ClavePlan, regalo = false) => (moneda === "USD" ? precioUsd(plan) : precioDe(plan, regalo));
+const otraMoneda = () => link(moneda === "COP" ? "¿Pagas desde otro país? Ver en dólares" : "¿Estás en Colombia? Ver en pesos", () => { moneda = moneda === "COP" ? "USD" : "COP"; pintar(); });
 /** El código que acompaña el pago en pesos, si lo hay. */
 const codigoDePago = (plan: ClavePlan, regalo = false) => (conDescuento(plan, regalo) ? DESCUENTO.codigo : conMitad(plan, regalo) ? leerGratis() : "");
 function ponerDescuento(si: boolean) {
@@ -940,7 +945,7 @@ function pantallaPagar(): Hijo[] {
   const falta = h("p", { class: "falta", role: "alert" }, "Marca la casilla para pagar.");
   falta.hidden = true;
   const camino = caminoDe();
-  const botonPagar = btn(local ? `Crear mi cuenta y pagar ${precioDe(p)}` : `Pagar ${precioDe(p)}`, () => pagar(false), "main");
+  const botonPagar = btn(local ? `Crear mi cuenta y pagar ${mostrado(p)}` : `Pagar ${mostrado(p)}`, () => pagar(moneda === "USD"), "main");
   const casilla: HTMLElement = h("label", { class: "consent" },
     h("input", { type: "checkbox", id: "acepta", checked: aceptaPago, onchange: (e: Event) => {
       aceptaPago = (e.target as HTMLInputElement).checked;
@@ -976,20 +981,20 @@ function pantallaPagar(): Hijo[] {
     faltaPara2027(hoy()) ? h("p", { class: "cuenta-atras" }, faltaPara2027(hoy())) : null,
     h("div", { class: "planes-cortos" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
       h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: false }); U.plan = k; pintar(); } },
-        h("span", null, h("b", null, PLANES[k].nombre), h("small", null, k === "personal" && leerGratis() ? "Gratis" : precioDe(k)), h("small", null, precioUsd(k)))))),
-    h("p", { class: "muted", style: "margin:10px 0 0" }, `${PLANES[p].linea}${rebaja ? ` Antes ${precio(p)}.` : ""}`),
+        h("span", null, h("b", null, PLANES[k].nombre), h("small", null, k === "personal" && leerGratis() ? "Gratis" : mostrado(k)))))),
+    h("p", { class: "muted", style: "margin:10px 0 0" }, `${PLANES[p].linea}${rebaja && moneda === "COP" ? ` Antes ${precio(p)}.` : ""}`),
     hoy() > HASTA ? h("p", { class: "aviso" }, "Los planes del año ya cerraron.") : [
       casilla,
       falta,
       autorizado ? null : aviso(),
       h("div", { class: "stack", style: "margin-top:10px" },
         botonPagar,
-        btn(`Pagar ${precioUsd(p)} desde otro país`, () => pagar(true))),
+        otraMoneda()),
     ],
-    h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar.", local ? (dentroDeApp(navigator.userAgent) ? " Primero creas tu cuenta, con un código que llega a tu correo." : " Primero creas tu cuenta, con Google o con un código al correo.") : ""),
+    h("p", { class: "muted", style: "margin-top:12px" }, moneda === "COP" ? "Se paga en pesos con Wompi." : "Se paga en dólares con Polar.", local ? (dentroDeApp(navigator.userAgent) ? " Primero creas tu cuenta, con un código que llega a tu correo." : " Primero creas tu cuenta, con Google o con un código al correo.") : ""),
     ofreceGratis() ? tarjetaReto() : null,
     conSoloCorreo(() => U.borradores.length),
-    !hayDescuento() ? null : U.descuento
+    !hayDescuento() || moneda === "USD" ? null : U.descuento
       ? h("p", { class: "aviso", role: "status" }, `Con ${DESCUENTO.codigo} el plan Personal queda en ${precioDescuento}, pagando en pesos hasta el jueves 31 de diciembre.`)
       : [
         campoTexto("descuento", "¿Tienes un código de descuento?", { maxlength: "20", autocapitalize: "characters", autocomplete: "off", oninput: (e: Event) => { escrito = (e.target as HTMLInputElement).value; } }),
@@ -1882,7 +1887,7 @@ function conPuntos(acepto: () => boolean, pedirCasilla: () => void, medirMitad: 
   const n = P.total.toLocaleString("es-CO");
   return tarjeta("", "margin-top:16px",
     h("h3", null, "Paga con tus puntos de LuciRMe"),
-    h("p", null, `Tienes ${n} puntos.${MODO === "local" ? " En la vista previa son de ejemplo." : ""}`),
+    h("p", null, `Tienes ${n} puntos.${MODO === "local" ? " En la vista previa son de ejemplo." : ""}${moneda === "USD" ? " La parte en plata se paga en pesos colombianos." : ""}`),
     h("div", { class: "stack" },
       opcion(`Pagar ${(CON_PUNTOS.centavosMitad / 100).toLocaleString("es-CO")} COP y ${CON_PUNTOS.mitad} puntos`, P.faltanMitad, "mitad"),
       opcion(`Usar ${CON_PUNTOS.completo} puntos`, P.faltanCompleto, "completo")),
@@ -1914,16 +1919,13 @@ function planes() {
   const p = U.plan;
   const yaLoTiene = !U.esRegalo && S.plan && asientos(S.plan) >= PLANES[p].asientos;
   const rebaja = Boolean(codigoDePago(p, U.esRegalo));
-  const etiqueta = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precioDe(p, U.esRegalo)}`;
+  const etiqueta = `${U.esRegalo ? "Regalar por" : "Pagar"} ${mostrado(p, U.esRegalo)}`;
   // En un regalo en dólares quedan anotados los códigos que ya había, para reconocer el nuevo al volver de Polar.
   const guardarRegalo = (dolares = false) => { try { localStorage.setItem(CLAVE_REGALO, JSON.stringify({ para: U.para, mensaje: U.mensaje, antes: dolares && U.esRegalo ? S.regalos.map((r) => r.codigo) : undefined })); } catch {} };
   const destino = `/api/metas/pagar?plan=${p}${U.esRegalo ? "&regalo=1" : ""}&acepta=1`;
   const destinoPesos = rebaja ? `${destino}&codigo=${encodeURIComponent(codigoDePago(p, U.esRegalo))}` : destino;
   const enDolares = () => {
-    if (hoy() > HASTA) return null;
-    const texto = `${U.esRegalo ? "Regalar por" : "Pagar"} ${precioUsd(p)} desde otro país`;
-    if (MODO === "local" && PREVIA) return btn(texto, () => (acepto() ? activarEnPrevia(p, U.esRegalo) : pedirCasilla()));
-    const a = enlace(texto, `${destino}&moneda=usd`, "btn");
+    const a = enlace(etiqueta, `${destino}&moneda=usd`, "btn main");
     a.addEventListener("click", (e) => {
       if (!acepto()) { e.preventDefault(); return pedirCasilla(); }
       guardarRegalo(true);
@@ -1945,6 +1947,7 @@ function planes() {
   let pagar: HTMLElement;
   if (hoy() > HASTA) pagar = h("p", { class: "aviso" }, "Los planes del año ya cerraron.");
   else if (MODO === "local" && PREVIA) pagar = btn(etiqueta, () => (acepto() ? activarEnPrevia(p, U.esRegalo) : pedirCasilla()), "main");
+  else if (moneda === "USD") pagar = enDolares();
   else {
     pagar = enlace(etiqueta, destinoPesos, "btn main");
     pagar.addEventListener("click", (e) => {
@@ -1963,7 +1966,7 @@ function planes() {
       chip("Es un regalo", U.esRegalo, () => { if (!U.esRegalo) medir("metas_regalo_elegido", { plan: p }); U.esRegalo = true; pintar(); })),
     h("div", { class: "stack" }, (Object.keys(PLANES) as ClavePlan[]).map((k) =>
       h("button", { type: "button", class: "opt", "aria-pressed": String(p === k), onclick: () => { if (k !== p) medir("metas_plan_elegido", { plan: k, regalo: U.esRegalo }); U.plan = k; pintar(); } },
-        h("span", null, h("b", null, `${PLANES[k].nombre}, ${precioDe(k, U.esRegalo)} o ${precioUsd(k)}`), h("small", null, conDescuento(k, U.esRegalo) ? `Antes ${precio(k)}. ${PLANES[k].linea}` : PLANES[k].linea))))),
+        h("span", null, h("b", null, `${PLANES[k].nombre}, ${mostrado(k, U.esRegalo)}`), h("small", null, moneda === "COP" && conDescuento(k, U.esRegalo) ? `Antes ${precio(k)}. ${PLANES[k].linea}` : PLANES[k].linea))))),
     U.esRegalo ? [
       campoTexto("para", "Para quién es", { maxlength: "30", value: U.para, oninput: (e: Event) => { U.para = (e.target as HTMLInputElement).value; } }),
       h("label", { class: "campo", for: "mensaje" }, "Tu mensaje"),
@@ -1971,8 +1974,8 @@ function planes() {
     ] : null,
     yaLoTiene
       ? h("div", { class: "aviso", style: "margin-top:20px" }, `Ya tienes el plan ${PLANES[S.plan!.id].nombre}. `, link("Ver mi plan", () => ir("plan")))
-      : h("div", { style: "margin-top:20px" }, hoy() > HASTA ? null : condicion, h("div", { class: "stack", style: "margin-top:16px" }, pagar, enDolares())),
-    h("p", { class: "muted", style: "margin-top:12px" }, "En pesos se paga con Wompi y en dólares con Polar. No se renueva."),
+      : h("div", { style: "margin-top:20px" }, hoy() > HASTA ? null : condicion, h("div", { class: "stack", style: "margin-top:16px" }, pagar, otraMoneda())),
+    h("p", { class: "muted", style: "margin-top:12px" }, moneda === "COP" ? "Se paga en pesos con Wompi. No se renueva." : "Se paga en dólares con Polar. No se renueva."),
     conPuntos(acepto, pedirCasilla, () => medirPago("COP", CON_PUNTOS.centavosMitad / 100)),
     tarjetaInvita(),
     S.regalos.length ? [

@@ -6,6 +6,7 @@ import { COOKIE_UTM, VIDA_COOKIE_UTM, utmACookie, utmDeCookie, utmDeParametros }
 import { pideCuenta, urlRegistro } from "./lib/registro-paso.ts";
 import { datosDePaso } from "./lib/paso-info.ts";
 import { COOKIE_INTERNO, COOKIE_REGISTRO, productoDeRuta, visita } from "./lib/visita.ts";
+import { monedaDe } from "./lib/premium.ts";
 import { COOKIE_CORREOS, aceptarCorreosAlRegistrarse } from "./lib/casilla-registro.ts";
 import { personaDe } from "./lib/cuenta-peticion.ts";
 import { usuarioId } from "./lib/progreso-db.ts";
@@ -96,7 +97,10 @@ const datosDeVisita = (context) => {
   const utm = utmDeCookie(context.cookies.get(COOKIE_UTM)?.value) ?? utmDeParametros(url.searchParams) ?? {};
   const desde = datosDePaso(context.cookies.get(COOKIE_REGISTRO)?.value ?? "");
   const producto = productoDeRuta(url.pathname);
+  const invito = url.searchParams.get("ref") ?? context.cookies.get("lucirme_ref")?.value;
   return {
+    moneda: monedaDe(context.isPrerendered ? null : context.request.headers.get("x-vercel-ip-country"), url.searchParams.get("moneda")),
+    ...(utm.campaign === "vitrina" && /^[A-Za-z0-9]{6,12}$/.test(invito ?? "") && { impulsor: invito.toLowerCase() }),
     ...(producto && { producto }),
     interno: context.cookies.get(COOKIE_INTERNO)?.value === "1",
     ...(utm.source && { utm_source: utm.source }),

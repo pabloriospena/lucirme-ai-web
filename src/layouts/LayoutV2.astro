@@ -117,6 +117,21 @@ const invitaTrasPaso = esPasoInvitable(Astro.url.pathname, todosLosCaminos());
       if (b && window.posthog) window.posthog.capture("invitacion_enviada", { ubicacion: location.pathname });
     });
   </script>
+  <script is:inline>
+    // Quien llega por el enlace de un impulsor (Los primeros 10): se suma la visita una vez por pestaña y los eventos
+    // de esta visita llevan su código. Sin datos de la persona.
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var c = (q.get("ref") || "").toLowerCase();
+      if (q.get("utm_campaign") !== "vitrina" || !/^[a-z0-9]{6,12}$/.test(c)) return;
+      if (window.posthog) window.posthog.register({ impulsor_codigo: c });
+      try {
+        if (sessionStorage.getItem("lucirme_vitrina_" + c)) return;
+        sessionStorage.setItem("lucirme_vitrina_" + c, "1");
+      } catch (e) {}
+      fetch("/api/impulsor-marca", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: "visita", codigo: c }) }).catch(function () {});
+    })();
+  </script>
   {!foco && <FooterV2 conRecorrido={!sinCabecera} />}
   {!foco && !sinCabecera && <Recorrido zona={zonaAuto(Astro.url.pathname)} manual={zonaManual(Astro.url.pathname)} conCuenta={sesion.conSesion} />}
   {

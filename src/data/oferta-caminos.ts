@@ -1,17 +1,17 @@
 // Lo que cuestan los pasos de pago de los caminos Claude y Evidencia, leído de precios.ts y de las reglas de puntos.
 // Aquí no se escribe ningún precio a mano: si cambia en Reglas sección 3, cambia en precios.ts y se ve en todas las páginas.
-import { PRECIOS } from "./precios.ts";
+import { enMoneda, PRECIOS } from "./precios.ts";
 import { CANJE_ACTIVO, CANJE_ENCENDIDOS, puntosDe } from "../lib/puntos.ts";
 import { DESBLOQUEO_ACTIVO } from "../lib/tramo-pago.ts";
 
 export const SLUG_PASOS_5_A_7_CLAUDE = "ruta-claude-tramo-pago";
 export const SLUG_KIT_EVIDENCIA = "kit-evidencia";
 
-/** Precio en dólares, por ejemplo 5 USD. */
+/** Precio en la moneda de quien mira, por ejemplo 16.000 COP o 5 USD. */
 export const precioDe = (slug: string) => {
   const p = PRECIOS[slug];
   if (!p) throw new Error(`Falta el precio de ${slug} en precios.ts`);
-  return `${p.valor} ${p.moneda}`;
+  return enMoneda(p);
 };
 
 /** Puntos que cuesta abrirlo, por ejemplo 500 puntos. */

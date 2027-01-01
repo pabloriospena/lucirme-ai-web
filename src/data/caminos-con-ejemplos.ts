@@ -27,7 +27,7 @@ export const CAMINO_CLAUDE: Camino = {
     acceso: p.acceso === "pago" ? "de-pago" : "gratis",
     // Los pasos de pago no se abren aquí. Solo llevan su vista previa.
     proximamente: false,
-    etiqueta: p.acceso === "pago" ? `De pago, ${ofertaDe(SLUG_PASOS_5_A_7_CLAUDE)} por los tres` : "Gratis",
+    get etiqueta() { return p.acceso === "pago" ? `De pago, ${ofertaDe(SLUG_PASOS_5_A_7_CLAUDE)} por los tres` : "Gratis"; },
     nota: p.numero === PASO_CON_PLAN_DE_CLAUDE ? `Paso ${PASO_CON_PLAN_DE_CLAUDE}. Pide un plan de pago de Claude.` : undefined,
     vistaPrevia: p.estado === "vista-previa" ? p.href : undefined,
   })),
@@ -48,7 +48,7 @@ export const CAMINO_EVIDENCIA: Camino = {
     url: p.href ?? "",
     acceso: p.acceso === "pago" ? "de-pago" : "gratis",
     proximamente: false,
-    etiqueta: p.acceso === "pago" ? `En el Kit de Evidencia, ${ofertaDe(SLUG_KIT_EVIDENCIA)}` : "Gratis",
+    get etiqueta() { return p.acceso === "pago" ? `En el Kit de Evidencia, ${ofertaDe(SLUG_KIT_EVIDENCIA)}` : "Gratis"; },
     vistaPrevia: p.acceso === "pago" ? p.href : undefined,
   })),
 };
