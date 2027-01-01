@@ -3,7 +3,7 @@
 // Sin indexar. Si la clase ya pasó o el enlace es de otro evento, vuelve a /clases.
 import LayoutV2 from "../../layouts/LayoutV2.astro";
 import { claseAbierta } from "../../data/clase-abierta.ts";
-import { calendarioArchivo, calendarioGoogle, CLAVE_APUNTADO, RUTA_LISTO } from "../../lib/clase-listo.ts";
+import { calendarioArchivo, calendarioGoogle, CLAVE_APUNTADO, enlaceInvitarClase, RUTA_LISTO } from "../../lib/clase-listo.ts";
 import { leerSesion, RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
 import { personaDe } from "../../lib/cuenta-peticion.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
@@ -23,7 +23,7 @@ if (sesion.conSesion && hayBaseDeDatos()) {
     const persona = await personaDe(Astro.locals);
     if (persona) {
       inscrito = (await misEventos(sql() as unknown as Db, [persona.email])).has(clase.slug);
-      enlace = `${Astro.url.origin}/clases?ref=${await codigoDe(persona)}`;
+      enlace = enlaceInvitarClase(Astro.url.origin, clase, await codigoDe(persona));
     }
   } catch (e) {
     console.warn("[clase] No se pudo leer la cuenta", e);

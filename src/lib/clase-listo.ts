@@ -14,6 +14,13 @@ export const rutaListo = (slug: string | undefined, ahora: Date = new Date()): s
   return c && c.slug === slug ? `${RUTA_LISTO}?evento=${c.slug}` : "";
 };
 
+/** El enlace que se comparte para invitar a la clase. Las etiquetas UTM dicen que llegó por una invitación. */
+export const enlaceInvitarClase = (origen: string, c: ClaseEnVivo, codigo: string): string => {
+  const u = new URL("/clases", origen);
+  u.search = new URLSearchParams({ ref: codigo, utm_source: "invitacion", utm_medium: "referido", utm_campaign: c.campana }).toString();
+  return u.href;
+};
+
 const sello = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
 const fin = (c: ClaseEnVivo) => Date.parse(c.inicio) + MINUTOS_CLASE * 60_000;
 const nombre = (c: ClaseEnVivo) => `Clase gratis LuciRMe AI: ${c.titulo}`;

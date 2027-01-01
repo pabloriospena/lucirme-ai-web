@@ -7,10 +7,12 @@ export interface ClaseEnVivo {
   inicio: string; // ISO con zona horaria
   cuando: string; // texto que lee la persona
   cuandoCompleto?: string; // versión con el año, para los bloques de los caminos
+  campana: string; // utm_campaign de los enlaces de invitación a esta clase
 }
 
 export const CLASE: ClaseEnVivo | null = {
   slug: "claude-14ene",
+  campana: "clase-14ene",
   titulo: "Claude para tu trabajo",
   inicio: "2027-01-14T19:00:00-05:00",
   cuando: "Jueves 14 de enero, 7 p. m. hora de Colombia.",

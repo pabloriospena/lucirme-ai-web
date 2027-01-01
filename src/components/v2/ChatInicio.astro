@@ -301,15 +301,13 @@ const burbuja = "rounded-[4px_18px_18px_18px] border-[0.8px] border-v2-borde bg-
         fetch("/api/lista-espera-clases", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: valor, temas: [], autorizo: true, soloCorreo: true, evento: form.getAttribute("data-clase") || "", confirma: (form.querySelector('input[name="confirma"]') || {}).value || "", ms: Math.round(performance.now()) }),
+          body: JSON.stringify({ email: valor, temas: [], autorizo: true, soloCorreo: true, lugar: form.getAttribute("data-lugar") || "", evento: form.getAttribute("data-clase") || "", confirma: (form.querySelector('input[name="confirma"]') || {}).value || "", ms: Math.round(performance.now()) }),
         })
           .then(function (r) { return r.json().catch(function () { return {}; }); })
           .then(function (d) {
             if (d && d.ok) {
               var clase = form.getAttribute("data-clase");
-              var lugar = form.getAttribute("data-lugar");
-              ph("avisarme_clase", { temas: "sin_tema", clase: clase || "ninguna", lugar: lugar });
-              if (clase) ph("evento_inscripcion", { producto: "personas", evento: clase, con_tema: false, lugar: lugar });
+              // La inscripción la cuenta el servidor, solo si la aceptó (lib/medir-inscripcion.ts).
               var despues = form.getAttribute("data-despues");
               if (despues) {
                 try { sessionStorage.setItem(form.getAttribute("data-clave"), clase); } catch (e) {}
