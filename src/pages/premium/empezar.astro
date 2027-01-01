@@ -1,0 +1,88 @@
+---
+// Paso 1 de la entrada de Premium Plus: una sola pregunta, qué quiere ordenar hoy. Los pasos 2 y 3 salen dentro de la
+// herramienta elegida (lib/recorrido-plus.ts). Se puede saltar y retomar. Sin Plus lleva a /premium.
+import LayoutV2 from "../../layouts/LayoutV2.astro";
+import { enVistaPrevia } from "../../data/en-venta.ts";
+import { idClerk, leerSesion, RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import { tienePlus } from "../../lib/plus-acceso.ts";
+import { HERRAMIENTAS, RUTA_EMPEZAR, TOTAL_PASOS } from "../../lib/recorrido-plus.ts";
+
+export const prerender = false;
+
+const sesion = await leerSesion(Astro);
+if (!enVistaPrevia()) {
+  if (!sesion.conSesion) return Astro.redirect(`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent(RUTA_EMPEZAR)}`);
+  let conPlus = false;
+  if (hayBaseDeDatos()) {
+    try {
+      const [u] = await sql()`select id from usuarios where clerk_user_id = ${idClerk(Astro.locals)}`;
+      conPlus = Boolean(u && (await tienePlus(sql(), u.id as string)));
+    } catch {}
+  }
+  if (!conPlus) return Astro.redirect("/premium#plus");
+}
+const despues = sesion.conSesion ? "/v2/mi-cuenta/premium" : "/premium#plus";
+---
+
+<LayoutV2 title="Empieza con Premium Plus | LuciRMe AI" description="Elige qué quieres ordenar hoy." noindex sesion={sesion} sinAvance sinChat sinPasoPendiente>
+  <div class="bg-v2-lienzo px-4 pb-16 pt-8 sm:px-8">
+    <main class="mx-auto flex w-full max-w-[560px] flex-col gap-5" data-empezar-plus>
+      <div class="flex gap-1" aria-hidden="true">
+        {Array.from({ length: TOTAL_PASOS }, (_, i) => <span class:list={["h-1.5 flex-1 rounded-full", i === 0 ? "bg-v2-accion" : "bg-v2-barra-fondo"]}></span>)}
+      </div>
+      <p class="text-sm font-semibold text-v2-suave">Paso 1 de {TOTAL_PASOS}</p>
+      <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px]">¿Qué quieres ordenar hoy?</h1>
+
+      <a data-retomar hidden href="#" class="flex min-h-[64px] flex-col justify-center rounded-[20px] border-2 border-v2-accion bg-v2-marca-tinte px-5 py-3">
+        <span class="text-lg font-bold text-v2-accion">Seguir donde ibas</span>
+        <span class="text-sm text-v2-cuerpo" data-retomar-detalle></span>
+      </a>
+
+      <ul class="flex flex-col gap-3">
+        {Object.entries(HERRAMIENTAS).map(([clave, h]) => (
+          <li>
+            <a href={h.ruta} data-herramienta={clave} data-nombre={h.nombre} class="flex min-h-[72px] flex-col justify-center rounded-[20px] border-[1.5px] border-v2-borde bg-v2-tarjeta px-5 py-3 hover:border-v2-accion">
+              <span class="text-lg font-bold text-v2-texto">{h.opcion}</span>
+              <span class="text-sm text-v2-cuerpo">{h.detalle}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      <a href={despues} data-saltar class="inline-flex min-h-11 items-center self-center text-sm font-semibold text-v2-accion underline underline-offset-4">Saltar por ahora</a>
+    </main>
+  </div>
+</LayoutV2>
+
+<script>
+  import { CLAVE_PLUS, HERRAMIENTAS, esHerramienta, leerGuia, type GuiaPlus, type Herramienta } from "../../lib/recorrido-plus.ts";
+
+  const raiz = document.querySelector<HTMLElement>("[data-empezar-plus]");
+  const medir = (evento: string, extra: Record<string, unknown> = {}) => (window as any).posthog?.capture(evento, extra);
+  const leer = () => { try { return leerGuia(localStorage.getItem(CLAVE_PLUS)); } catch { return null; } };
+  const guardar = (g: GuiaPlus) => { try { localStorage.setItem(CLAVE_PLUS, JSON.stringify(g)); } catch {} };
+
+  if (raiz) {
+    medir("plus_recorrido_visto");
+    const antes = leer();
+    const h: Herramienta | undefined = antes ? HERRAMIENTAS[antes.herramienta] : undefined;
+    const retomar = raiz.querySelector<HTMLAnchorElement>("[data-retomar]")!;
+    if (antes && h?.pasos) {
+      retomar.hidden = false;
+      retomar.href = h.ruta;
+      retomar.querySelector("[data-retomar-detalle]")!.textContent = `${h.nombre}, paso ${antes.paso} de 3`;
+      retomar.addEventListener("click", () => {
+        guardar({ ...antes, saltado: false });
+        medir("plus_recorrido_retomado", { herramienta: antes.herramienta, paso: antes.paso });
+      });
+    }
+    raiz.querySelectorAll<HTMLAnchorElement>("[data-herramienta]").forEach((a) => a.addEventListener("click", () => {
+      const clave = a.dataset.herramienta;
+      if (!esHerramienta(clave)) return;
+      guardar({ herramienta: clave, paso: 2, saltado: false });
+      medir("plus_recorrido_elegido", { herramienta: clave });
+    }));
+    raiz.querySelector("[data-saltar]")!.addEventListener("click", () => medir("plus_recorrido_saltado", { paso: 1 }));
+  }
+</script>

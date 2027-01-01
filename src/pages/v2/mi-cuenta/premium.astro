@@ -16,6 +16,7 @@ import {
 } from "../../../lib/premium.ts";
 import { INCLUYE_PLUS, leerPlus, MESES_PLUS, precioPlus, textoPlus, valorPlus } from "../../../lib/premium-plus.ts";
 import { enVistaPrevia } from "../../../data/en-venta.ts";
+import { RUTA_EMPEZAR } from "../../../lib/recorrido-plus.ts";
 import { PUNTOS_MES_PREMIUM, leerPuntosPremium, type PuntosPremium } from "../../../lib/premium-puntos.ts";
 import { faltan, minimoInvitacion, PUNTOS_POR_INVITADO, repartir } from "../../../lib/puntos.ts";
 
@@ -150,7 +151,10 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
             <p class="text-v2-cuerpo">Esta página se actualiza sola. Apenas Wompi nos avise, tu Premium queda activo.</p>
           </section>
         ) : confirmando.estado === "listo" ? (
-          <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Tu pago quedó. Ya tienes Premium.</p>
+          <div role="status" class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3">
+            <p class="text-sm font-semibold text-v2-accion">Tu pago quedó. Ya tienes {plus ? "Premium Plus" : "Premium"}.</p>
+            {plus && <a href={RUTA_EMPEZAR} class={primario}>Elegir qué ordenar primero</a>}
+          </div>
         ) : confirmando.estado === "rechazado" ? (
           <p role="alert" class="text-sm text-v2-error">Tu pago no pasó. Puedes intentar otra vez o con otro medio de pago.</p>
         ) : (
@@ -201,6 +205,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
       {plus ? (
         <section id="plus" class={tarjeta} aria-labelledby="t-plus">
           <h2 id="t-plus" class="text-[22px] font-bold">Tus herramientas</h2>
+          <div><a href={RUTA_EMPEZAR} class={primario}>Empezar paso a paso</a></div>
           <p class="text-v2-cuerpo">{plus.pagadoHasta >= hoy ? `Activas hasta el ${dia(plus.pagadoHasta)}.` : `Lo pagado terminó el ${dia(plus.pagadoHasta)}. Siguen activas hasta el ${dia(plus.accesoHasta)}.`}</p>
           <ul class="flex flex-col">
             {[["Al Peso", "/al-peso/tablero"], ["Arriendo al Día", "/arriendo-al-dia/crear"], ["Metas y propósitos", "/metas"]].map(([nombre, href]) => (
