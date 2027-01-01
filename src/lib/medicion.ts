@@ -9,6 +9,8 @@
 export type EventoMedicion =
   // Ruta guardada desde las preguntas al registrarse (30 dic 2026). Sin las respuestas.
   | "ruta_guardada"
+  // Inscripciones a clases que el servidor aceptó (1 ene 2027, lib/medir-inscripcion.ts).
+  | "avisarme_clase" | "evento_inscripcion"
   | "registro_cuenta" | "primer_paso" | "invitacion_con_cuenta" | "canje_hecho"
   // Premium de personas (corte B, 17 dic 2026): solo el servidor sabe cuándo se confirma o se cancela.
   | "suscripcion_confirmada" | "suscripcion_canjeada" | "suscripcion_cancelada"
