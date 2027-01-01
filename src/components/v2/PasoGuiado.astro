@@ -105,9 +105,11 @@ const slugCamino = caminosConAvance().find((c) => c.titulo === caminoTitulo)?.sl
       </section>
     )}
 
-    {promptPrincipal && !sesion?.conSesion && (
-      <section class="px-2">
-        <button type="button" data-ya-lo-hice={paso.slug} class="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion disabled:cursor-default sm:w-fit">Ya lo hice</button>
+    {promptPrincipal && (
+      <section class="space-y-2 px-2">
+        <p hidden data-tras-copiar class="text-sm font-semibold leading-5 text-v2-cuerpo">Cuando tu IA te responda, vuelve y toca Ya lo hice.</p>
+        <button type="button" data-ya-lo-hice={paso.slug} data-sesion={sesion?.conSesion ? "1" : undefined} class="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion disabled:cursor-default sm:w-fit">Ya lo hice</button>
+        <p class="text-sm font-semibold leading-5 text-v2-error empty:hidden" role="status" data-ya-aviso></p>
       </section>
     )}
 
@@ -135,26 +137,96 @@ const slugCamino = caminosConAvance().find((c) => c.titulo === caminoTitulo)?.sl
   {promptPrincipal && (
     <script is:inline>
       (function () {
-        // El color pasa de copiar el prompt al paso que sigue cuando la persona dice que ya lo hizo.
-        function seguir() {
-          var copiar = document.querySelector("[data-copiar-principal]"), siguiente = document.querySelector("[data-siguiente]");
-          if (copiar) { copiar.classList.replace("bg-v2-accion", "bg-v2-fondo"); copiar.classList.replace("text-v2-accion-texto", "text-v2-accion"); }
-          if (siguiente) { siguiente.classList.replace("bg-v2-fondo", "bg-v2-accion"); siguiente.classList.replace("text-v2-accion", "text-v2-accion-texto"); }
-        }
+        // Un solo botón de color: copiar el prompt, después Ya lo hice y al final el paso que sigue.
         var boton = document.querySelector("[data-ya-lo-hice]");
-        if (boton) boton.addEventListener("click", function () {
-          var slug = boton.getAttribute("data-ya-lo-hice");
+        if (!boton) return;
+        var slug = boton.getAttribute("data-ya-lo-hice");
+        var conSesion = boton.getAttribute("data-sesion") === "1";
+        var nota = document.querySelector("[data-tras-copiar]");
+        var aviso = document.querySelector("[data-ya-aviso]");
+        var hecho = false;
+        function color(el, si) {
+          if (!el) return;
+          el.classList.toggle("bg-v2-accion", si);
+          el.classList.toggle("text-v2-accion-texto", si);
+          el.classList.toggle("bg-v2-fondo", !si);
+          el.classList.toggle("text-v2-accion", !si);
+        }
+        function leer() {
+          try { return JSON.parse(localStorage.getItem("lucirme-pasos-hechos") || "{}") || {}; } catch (e) { return {}; }
+        }
+        // El día de Colombia, para saber si el paso es de esta semana (Tu paso de la semana, en el inicio).
+        function recordar() {
+          try {
+            var h = leer();
+            h[slug] = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+            localStorage.setItem("lucirme-pasos-hechos", JSON.stringify(h));
+          } catch (e) {}
+        }
+        function terminar() {
+          hecho = true;
+          boton.textContent = "Paso hecho";
+          boton.disabled = true;
+          if (nota) nota.hidden = true;
+          if (aviso) aviso.textContent = "";
+          color(boton, false);
+          color(document.querySelector("[data-copiar-principal]"), false);
+          color(document.querySelector("[data-siguiente]"), true);
+        }
+        document.addEventListener("lucirme-paso-terminado", function (e) {
+          if (hecho || (e.detail && e.detail.llevar)) return;
+          if (!e.target || !e.target.querySelector || !e.target.querySelector("[data-copiar-principal]")) return;
+          color(document.querySelector("[data-copiar-principal]"), false);
+          color(boton, true);
+          if (nota) nota.hidden = false;
+        });
+        function terminadoYLlevar() {
+          terminar();
+          boton.dispatchEvent(new CustomEvent("lucirme-paso-terminado", { bubbles: true, detail: { llevar: true } }));
+        }
+        // Con cuenta se guarda igual que la casilla Ya lo apliqué. Donde no hay casilla, directo.
+        function guardar() {
+          var casilla = document.querySelector("[data-aplique]");
+          if (casilla) {
+            if (!casilla.checked) casilla.click();
+            terminadoYLlevar();
+            return;
+          }
+          boton.disabled = true;
+          fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slug, estado: "aplicada" }) })
+            .then(function (r) {
+              if (!r.ok) throw new Error();
+              return r.json().then(function (d) {
+                recordar();
+                terminadoYLlevar();
+                if (d.celebrar) window.location.assign("/v2/logro?paso=" + encodeURIComponent(slug));
+              });
+            })
+            .catch(function () {
+              boton.disabled = false;
+              if (aviso) aviso.textContent = "No se pudo guardar. Toca otra vez.";
+            });
+        }
+        boton.addEventListener("click", function () {
+          if (window.posthog) window.posthog.capture("paso_hecho", { paso: slug, con_cuenta: conSesion });
+          if (conSesion) {
+            guardar();
+            return;
+          }
           // Queda pendiente en el navegador y pasa a la cuenta al crearla (LayoutV2).
           try { localStorage.setItem("lucirme-paso-sin-cuenta", slug); } catch (e) {}
-          if (window.posthog) window.posthog.capture("paso_hecho", { paso: slug, con_cuenta: false });
-          boton.textContent = "Hecho";
-          boton.disabled = true;
-          seguir();
-          boton.dispatchEvent(new CustomEvent("lucirme-paso-terminado", { bubbles: true, detail: { llevar: true } }));
+          recordar();
+          terminadoYLlevar();
         });
         document.addEventListener("change", function (e) {
-          if (e.target && e.target.matches && e.target.matches("[data-aplique]") && e.target.checked) seguir();
+          if (e.target && e.target.matches && e.target.matches("[data-aplique]") && e.target.checked) { recordar(); terminar(); }
         });
+        // Al volver a la página sin cuenta, el paso sigue hecho.
+        if (!conSesion) {
+          var pendiente;
+          try { pendiente = localStorage.getItem("lucirme-paso-sin-cuenta"); } catch (e) {}
+          if (leer()[slug] || pendiente === slug) terminar();
+        }
       })();
     </script>
   )}

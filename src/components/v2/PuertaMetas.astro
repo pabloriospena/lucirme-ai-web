@@ -74,7 +74,8 @@ const chico = "text-sm leading-5 text-v2-suave";
           <label for="meta-texto" class="text-sm font-semibold text-v2-texto">Tu meta</label>
           <input id="meta-texto" type="text" maxlength="200" autocomplete="off" placeholder="Quiero ahorrar para un viaje" class="ph-no-capture h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-base text-v2-texto" data-meta-campo />
         </div>
-        <button type="submit" class={principal} data-accion-principal>Armar mi plan</button>
+        {/* Con Tu paso de la semana a la vista, el color es de ese botón. */}
+        <button type="submit" class:list={[principal, "[body:has([data-paso-semana]:not([hidden]))_&]:border-[1.5px] [body:has([data-paso-semana]:not([hidden]))_&]:border-v2-accion [body:has([data-paso-semana]:not([hidden]))_&]:bg-v2-fondo [body:has([data-paso-semana]:not([hidden]))_&]:text-v2-accion"]} data-accion-principal>Armar mi plan</button>
       </form>
       <p class="pt-3 text-sm font-semibold leading-5 text-v2-error" role="status" hidden data-sin-meta>Todavía no sé dónde poner esa meta. Elige la que más se parezca.</p>
       <p class={`pt-3 ${chico}`}>El primer paso es gratis. Lo demás es de pago y lo pagas con plata o con puntos que ganas al traer gente. Cada producto dice cuál acepta.</p>
@@ -200,6 +201,7 @@ const chico = "text-sm leading-5 text-v2-suave";
 
 <script>
   import { ANCLAS_ANTERIORES, armarPlan, esMeta, METAS, type Meta, type Plan } from "../../lib/marco.ts";
+  import { CLAVE_META } from "../../lib/paso-semana.ts";
 
   const puerta = document.querySelector<HTMLElement>("[data-puerta]");
   if (puerta) {
@@ -232,6 +234,9 @@ const chico = "text-sm leading-5 text-v2-suave";
       aviso.hidden = true;
       estado = { ...plan, texto, paso: 0 };
       guardar();
+      // Para Tu paso de la semana: el camino de la meta, si la meta tiene uno.
+      const camino = plan.meta === "crear" ? "primera-herramienta" : plan.camino;
+      try { if (camino) localStorage.setItem(CLAVE_META, camino); else localStorage.removeItem(CLAVE_META); } catch {}
       medir("meta_elegida", { meta: plan.meta, como });
       return true;
     };

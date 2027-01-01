@@ -1,0 +1,33 @@
+---
+// Invitar al descargar un comparativo (1 ene 2027). Se comparte el enlace de la herramienta, nunca las cotizaciones.
+// Sale escondida y aparece al tocar Descargar en Excel. Botón secundario: el de color sigue siendo la descarga.
+import { TEXTO_COMPARATIVO, MENSAJE_COMPARATIVO } from "../../lib/invitacion-resultado.ts";
+---
+
+<aside hidden data-invita-comparativo data-mensaje={MENSAJE_COMPARATIVO} class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+  <p class="text-base font-bold leading-6 text-v2-texto">{TEXTO_COMPARATIVO}</p>
+  <button type="button" data-enviar class="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion sm:w-fit">Enviar la herramienta</button>
+  <p class="break-words text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-aviso></p>
+</aside>
+
+<script>
+  import { compartirInvitacion, medirInvitacion, pedirCodigo } from "../../scripts/invitar-resultado.ts";
+
+  const caja = document.querySelector<HTMLElement>("[data-invita-comparativo]");
+  if (caja) {
+    const aviso = caja.querySelector<HTMLElement>("[data-aviso]")!;
+    let codigo: string | undefined;
+    document.addEventListener("click", (e) => {
+      if (!caja.hidden || !(e.target as Element).closest?.("[data-descargar-comparativo]")) return;
+      caja.hidden = false;
+      // La tabla no cambia de página al descargar: la tarjeta queda debajo del botón.
+      pedirCodigo().then((c) => { codigo = c; });
+      medirInvitacion("invitacion_vista", "comparativo", true);
+    });
+    caja.querySelector("[data-enviar]")!.addEventListener("click", async () => {
+      medirInvitacion("invitacion_tocada", "comparativo", true);
+      const r = await compartirInvitacion({ ruta: "/comparador-proveedores", lugar: "comparativo", codigo, mensaje: caja.dataset.mensaje! });
+      aviso.textContent = r === "copiado" ? "Copiado. Pégalo en el chat de esa persona." : r === "compartido" || r === "cancelado" ? "" : r;
+    });
+  }
+</script>
