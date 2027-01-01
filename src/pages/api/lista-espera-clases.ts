@@ -12,6 +12,8 @@ import { hayBaseDeDatos, sql } from '../../lib/db.ts';
 import type { Db } from '../../lib/cuenta-datos.ts';
 import { NO_SE_GUARDO, origenDe, registrarFormulario } from '../../lib/funnel.ts';
 import { eventosGratis, inscribir, propuestaValida, temasValidos } from '../../lib/inscripciones.ts';
+import { capturar } from '../../lib/medicion.ts';
+import { eventosDeInscripcion } from '../../lib/medir-inscripcion.ts';
 import { motivosDeRobot } from '../../lib/robots.ts';
 import { apartarSiEsRobot, cuerpoClases, enviarAClases } from '../../lib/sospechosos.ts';
 
@@ -78,6 +80,13 @@ export const POST: APIRoute = async (ctx) => {
     const listo = async () => {
       // Desde el inicio solo se pide el correo, y la casilla que se muestra es otra.
       await registrarAutorizacion(email, casilla);
+      // PostHog cuenta la inscripción aquí, cuando ya se aceptó, con el id anónimo del navegador.
+      const origen = origenDe(ctx);
+      const visitante = origen.posthog_id ?? usuarioId ?? crypto.randomUUID();
+      const eventosMedidos = eventosDeInscripcion({
+        evento: evento?.slug, temas, conPropuesta: Boolean(propuesta), conCuenta: Boolean(persona), lugar: body.lugar, origen,
+      });
+      await Promise.all(eventosMedidos.map(([nombreEvento, props]) => capturar(nombreEvento, visitante, props, email)));
       return json({ ok: true, evento: evento?.slug }, 200);
     };
 
