@@ -435,6 +435,8 @@ function resumen() {
     }),
     MODO === "cuenta" && S.plan && !autorizado ? aviso() : null,
     h("div", { style: "margin-top:20px" }, aqui(btn(S.plan ? "Guardar" : "Guardar mi plan", crear, "main"), !S.plan)),
+    // En celular la portada ya no lo dice arriba, así que se cuenta apenas la persona elige.
+    ofreceGratis() ? h("p", { class: "muted", style: "margin-top:12px" }, `¡Gratis! Sígueme en Instagram, comparte y etiqueta a @lucirmeai. Primeras ${REGALO.cupos} personas, hasta ${REGALO.hastaTexto}.`) : null,
     !S.plan && lista.length === 1 ? tarjeta("", "margin-top:16px",
       h("h3", null, "¿Sumas otra?"),
       h("p", null, "Tu plan no tiene límite de metas ni propósitos, por el mismo precio."),
