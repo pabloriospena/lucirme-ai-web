@@ -6,6 +6,7 @@ import { CANAL_WHATSAPP } from "../../data/canal-whatsapp.ts";
 const { conRecorrido = false } = Astro.props;
 const year = new Date().getFullYear();
 const enlaces = [
+  { href: "/comunidad", texto: "Hagámoslo juntos" },
   { href: "/biblioteca", texto: "Biblioteca" },
   { href: "/descubre", texto: "Descubre" },
   { href: "/recursos/prompts", texto: "Prompts" },
@@ -25,7 +26,7 @@ const enlaces = [
       {conRecorrido && <button type="button" data-ver-recorrido class="inline-flex min-h-11 cursor-pointer items-center px-2 font-semibold text-v2-accion hover:text-v2-texto">Ver recorrido</button>}
       {
         enlaces.map((e) => (
-          <a href={e.href} class="inline-flex min-h-11 items-center px-2 hover:text-v2-texto">{e.texto}</a>
+          <a href={e.href} class="inline-flex min-h-11 items-center px-2 hover:text-v2-texto" onclick={e.href === "/comunidad" ? "if (window.posthog) { window.posthog.capture('nav_click', { destino: 'juntos', posicion: 'pie' }); }" : undefined}>{e.texto}</a>
         ))
       }
       <a href={CANAL_WHATSAPP} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center px-2 hover:text-v2-texto" onclick="if (window.posthog) { window.posthog.capture('canal_whatsapp_click', { posicion: 'pie' }); }">Canal de WhatsApp</a>

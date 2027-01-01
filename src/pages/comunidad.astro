@@ -1,139 +1,494 @@
 ---
+// Hagámoslo juntos (1 ene 2027). Reemplaza la lista de espera de la comunidad para PMs en la misma dirección.
+// Texto y orden: Notion, Product · Qué falta para lanzar LuciRMe, sección "Hagámoslo juntos", versión interactiva, más el
+// propósito y la hoja de ruta que pidió Pablo. Un solo botón de color. Los números salen solos: proyectos de la lista del
+// reto, vistas de recursos_aperturas, invitados de referidos y compartidos y votos de db/049. Ya compartí no da puntos.
+// Comprar servicios y productos reales con puntos todavía no se puede: va escrito solo como meta.
+// Propósito, puntos como moneda y hoja de ruta (Pablo, 1 ene 2027): los valores salen del código que los da, las fechas
+// de Reglas sección 3 y de la clase abierta, y cada cosa dice si ya está en la web o si es meta. Los puntos no son plata.
+// Medición: juntos_*. Nunca va el texto del pedido ni el correo.
 export const prerender = false;
 
-import RutaProductLayout from "../layouts/RutaProductLayout.astro";
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import CasillaAutorizacion from "../components/v2/CasillaAutorizacion.astro";
+import CampoTrampa from "../components/v2/CampoTrampa.astro";
+import { personaDe } from "../lib/cuenta-peticion.ts";
+import type { Db } from "../lib/cuenta-datos.ts";
+import { hayBaseDeDatos, sql } from "../lib/db.ts";
+import { usuarioId } from "../lib/progreso-db.ts";
+import { venta, esProducto } from "../lib/temporada/catalogo.ts";
+import { CANAL_WHATSAPP } from "../data/canal-whatsapp.ts";
+import { leerSesion, RUTA_ENTRAR } from "../lib/cuenta-v2.ts";
+import {
+  COOKIE_JUNTOS, hayJuntos, LARGO_PEDIDO, LARGO_PROPUESTA, leerCifras, leerLoTuyo, leerOpciones, MENSAJE_JUNTOS,
+  MINIMO_VISTAS, MINIMO_VOTOS, PROYECTOS, RUTA_JUNTOS, type LoTuyo,
+} from "../lib/juntos.ts";
+import { RUTA_NUEVA_IDEA } from "../lib/ideas.ts";
+import { PUNTOS } from "../lib/avance.ts";
+import { PUNTOS_POR_INVITADO } from "../lib/puntos.ts";
+import { PUNTOS_INVITADO_PAGA } from "../lib/metas/catalogo.ts";
+import { PUNTOS_POR_PRUEBA } from "../data/pruebas.ts";
+import { hayEntradas } from "../lib/pruebas.ts";
+import { claseAbierta } from "../data/clase-abierta.ts";
 
-const intereses = [
-  { valor: "discovery", titulo: "Discovery y entrevistas", detalle: "Pasar de lo que dicen los usuarios a una decisión con evidencia." },
-  { valor: "priorizacion", titulo: "Priorización y roadmap", detalle: "Decidir qué entra y qué no, y poder explicarlo." },
-  { valor: "metricas", titulo: "Métricas y decisiones", detalle: "Leer datos de producto sin perderte entre dashboards." },
-  { valor: "documentar", titulo: "Documentar y comunicar", detalle: "Notion y Jira al día sin que sea un segundo trabajo." },
+const sesion = await leerSesion(Astro);
+const conCuenta = sesion.conSesion;
+const conDescubre = await hayEntradas();
+// Las mismas formas de ganar que muestra la puerta del inicio en Puntos.
+const gana: [string, number][] = [
+  ["Alguien crea su cuenta con tu enlace y hace su primer paso", PUNTOS_POR_INVITADO],
+  ...(conDescubre ? ([["Pruebas un proyecto y cuentas cómo te fue", PUNTOS_POR_PRUEBA]] as [string, number][]) : []),
+  ["Alguien que entra con tu enlace de Metas paga un plan", PUNTOS_INVITADO_PAGA],
+  ["Completas un camino", PUNTOS.camino],
+  ["Completas un paso", PUNTOS.paso],
+  ["Usas un prompt, una vez al día", PUNTOS.prompt],
 ];
+
+// Solo fechas ya decididas. Cada una se quita sola cuando pasa.
+const clase = claseAbierta();
+const conFecha = [
+  ...(Date.now() < Date.parse("2027-01-13T19:00:00-05:00") ? [{ cuando: "Miércoles 13 de enero, 7 p. m. hora de Colombia.", que: "Primera sesión Premium en vivo.", href: "/premium?desde=juntos" }] : []),
+  ...(clase ? [{ cuando: clase.cuando, que: `Clase gratis en vivo, ${clase.titulo.replace(/\.$/, "")}.`, href: "/clases" }] : []),
+];
+const enLaWeb = [
+  "Caminos paso a paso, con pasos gratis.",
+  "Puntos por invitar y por avanzar, con canje.",
+  "Herramientas como Al Peso y Arriendo al Día.",
+  "El formulario para contarme tu proyecto.",
+];
+
+const cuentaPara = (ancla: string) => `${RUTA_ENTRAR}?crear=1&redirect_url=${encodeURIComponent(`${RUTA_JUNTOS}#${ancla}`)}`;
+
+// Si la base falla, la página sale igual, sin cifras ni votos.
+const db = hayBaseDeDatos() ? (sql() as unknown as Db) : undefined;
+const leer = async <T,>(que: Promise<T>, siNo: T): Promise<T> => que.catch((e) => (console.warn("[juntos]", e), siNo));
+const conMarcas = db ? await leer(hayJuntos(db), false) : false;
+const cifras = await leer(leerCifras(db), { compartieron: 0, invitados: 0, vistas: {} as Record<string, number> });
+const opciones = await leer(leerOpciones(conMarcas ? db : undefined), []);
+let lo: LoTuyo | undefined;
+if (conCuenta && db) {
+  try {
+    const persona = await personaDe(Astro.locals);
+    if (persona) {
+      lo = await leerLoTuyo(db, await usuarioId(persona), persona.email);
+    }
+  } catch (e) {
+    console.warn("[juntos] No se pudo leer lo tuyo", e);
+  }
+}
+let yaConto = lo?.compartio ?? false;
+const visitante = Astro.cookies.get(COOKIE_JUNTOS)?.value;
+if (!conCuenta && conMarcas && visitante) {
+  yaConto = (await leer(db!`select 1 as hay from juntos_marcas where tipo = 'compartio' and persona = ${`v:${visitante}`}`, [])).length > 0;
+}
+const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+const enTemporada = (slug: string) => esProducto(slug) && venta(slug, hoy) !== "abierta";
+const miles = (n: number) => n.toLocaleString("es-CO", { useGrouping: "always" });
+const compartieron = (n: number) => (n === 0 ? "Todavía nadie lo ha contado. ¿Empiezas tú?" : n === 1 ? "1 persona ya compartió." : `${miles(n)} personas ya compartieron.`);
+const cifra = "flex min-h-11 w-full items-baseline gap-3 rounded-2xl border-[0.8px] border-v2-borde bg-v2-tarjeta px-4 py-3 hover:border-v2-accion";
+
+const tarjeta = "flex scroll-mt-6 flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
+const numero = "flex h-8 w-8 flex-none items-center justify-center rounded-full bg-v2-marca-tinte text-base font-extrabold text-v2-accion";
+const h2 = "text-xl font-bold text-v2-texto";
+const texto = "text-base leading-6 text-v2-cuerpo";
+const borde = "inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion hover:bg-v2-marca-tinte disabled:cursor-wait disabled:opacity-70 sm:w-auto";
+const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto aria-[invalid=true]:border-v2-error";
 ---
 
-<RutaProductLayout
-  title="Comunidad de producto con IA"
-  description="Un espacio para PMs que quieren aplicar IA a su trabajo con casos reales. Todavía no abre. Entra a la lista de espera."
+<LayoutV2
+  sesion={sesion}
+  title="Hagámoslo juntos | LuciRMe AI"
+  description="Aprendes IA gratis, dices qué quieres aprender y lo voy subiendo. Invita, suma puntos y construyamos juntos."
 >
-  <div class="space-y-12 pb-16">
-    <section class="space-y-5 pt-6">
-      <span class="inline-block text-xs font-mono font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-md border border-teal-200 uppercase">
-        Lista de espera
-      </span>
-      <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
-        Una comunidad para PMs que usan IA en el trabajo de verdad
-      </h1>
-      <p class="text-base sm:text-lg text-slate-600 max-w-2xl leading-relaxed">
-        Todavía no abre. Estoy armando el primer grupo con PMs que ya están probando IA en su día a día y quieren compararlo con otros.
-      </p>
+  <div class="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 pb-10 pt-4 sm:px-6" data-juntos data-con-cuenta={conCuenta ? "1" : "0"} data-minimo-votos={MINIMO_VOTOS}>
+    <header class="flex flex-col items-start gap-3 rounded-3xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-5 py-7 sm:px-8">
+      <h1 class="text-[32px] font-extrabold leading-[1.15] tracking-[-0.9px] text-v2-texto sm:text-[40px]">Hagámoslo juntos</h1>
+      <p class="text-lg leading-7 text-v2-cuerpo">Yo construyo, tú aprendes y me dices qué falta. Apenas estamos empezando y cada persona que llega se nota.</p>
+      <a href="#pedir" data-accion-principal data-medir="juntos_pedir_tocado" class="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover sm:w-auto">Quiero ser parte</a>
+    </header>
+
+    <section class={tarjeta} aria-labelledby="t-llevamos" data-seccion="llevamos">
+      <h2 id="t-llevamos" class={h2}>Lo que llevamos</h2>
+      <ul class="flex w-full flex-col gap-2">
+        <li>
+          <a href="#proyectos" class={cifra}>
+            <b class="text-[32px] font-extrabold leading-none text-v2-accion">{PROYECTOS.length}</b>
+            <span class="text-base text-v2-cuerpo">proyectos hechos por LuciRMe.</span>
+          </a>
+        </li>
+        <li>
+          <a href="#idea" class={cifra}>
+            <span class="text-base text-v2-cuerpo">Los proyectos de la comunidad empiezan contigo.</span>
+          </a>
+        </li>
+        {cifras.compartieron > 0 && (
+          <li>
+            <a href="#compartir" class={cifra}>
+              <b class="text-[32px] font-extrabold leading-none text-v2-accion">{miles(cifras.compartieron)}</b>
+              <span class="text-base text-v2-cuerpo">{cifras.compartieron === 1 ? "persona ya compartió." : "personas ya compartieron."}</span>
+            </a>
+          </li>
+        )}
+        {cifras.invitados > 0 && (
+          <li>
+            <a href="#compartir" class={cifra}>
+              <b class="text-[32px] font-extrabold leading-none text-v2-accion">{miles(cifras.invitados)}</b>
+              <span class="text-base text-v2-cuerpo">{cifras.invitados === 1 ? "persona llegó por invitación." : "personas llegaron por invitación."}</span>
+            </a>
+          </li>
+        )}
+      </ul>
     </section>
 
-    <section class="grid sm:grid-cols-3 gap-4">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2 shadow-sm">
-        <h2 class="text-sm font-bold text-slate-900">Un caso resuelto por semana</h2>
-        <p class="text-sm text-slate-600 leading-relaxed">Un problema real de producto, cómo se trabajó con IA y qué no funcionó.</p>
-      </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2 shadow-sm">
-        <h2 class="text-sm font-bold text-slate-900">La Ruta y sus recursos</h2>
-        <p class="text-sm text-slate-600 leading-relaxed">Los pasos del camino Product Management con IA, con sus ejemplos y prompts.</p>
-      </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2 shadow-sm">
-        <h2 class="text-sm font-bold text-slate-900">Preguntas entre PMs</h2>
-        <p class="text-sm text-slate-600 leading-relaxed">Un lugar para preguntar y comparar, sin obligación de estar pendiente todos los días.</p>
-      </div>
+    <section class={tarjeta} aria-labelledby="t-proposito" data-seccion="proposito">
+      <h2 id="t-proposito" class={h2}>Para qué hacemos esto</h2>
+      <p class={texto}>Quiero que uses la IA en tu trabajo de verdad, recuperes tiempo y decidas con más autonomía.</p>
+      <p class={texto}>Esto importa y no lo logro solo. Cuando me dices qué necesitas, sé qué subir. Cuando compartes y traes a alguien, somos más y puedo construir más.</p>
     </section>
 
-    <section id="lista" class="bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 shadow-md max-w-2xl mx-auto space-y-6">
-      <div class="space-y-2">
-        <h2 class="text-2xl font-black text-slate-900 tracking-tight leading-tight">Entra a la lista</h2>
-        <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
-          Te escribo cuando abra el primer grupo. Tu respuesta de abajo me ayuda a decidir qué armar primero.
-        </p>
+    <section class={tarjeta} id="pedir" aria-labelledby="t-pedir">
+      <div class="flex items-center gap-3">
+        <span class={numero} aria-hidden="true">1</span>
+        <h2 id="t-pedir" class={h2}>Dime qué quieres aprender</h2>
       </div>
-
-      <form id="comunidad-form" class="space-y-5">
-        <fieldset class="space-y-2">
-          <legend class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 font-mono">
-            ¿Qué te gustaría resolver primero?
-          </legend>
-          {intereses.map((i, idx) => (
-            <label class="flex items-start gap-3 p-3 border border-slate-200 rounded-xl cursor-pointer hover:border-teal-400 transition has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50/50">
-              <input type="radio" name="interes" value={i.valor} required={idx === 0} class="mt-1 accent-[#00685F]" />
-              <span class="space-y-0.5">
-                <span class="block text-sm font-semibold text-slate-900">{i.titulo}</span>
-                <span class="block text-xs text-slate-500">{i.detalle}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-
-        <div>
-          <label for="comunidad-email" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 font-mono">
-            Tu correo
-          </label>
-          <input
-            id="comunidad-email"
-            type="email"
-            name="email"
-            required
-            autocomplete="email"
-            placeholder="tu@empresa.com"
-            class="w-full text-sm p-3 border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition"
-          />
+      <p class={texto}>Escríbelo en una línea. Con lo que me pidan armo guías, caminos, cursos y clases.</p>
+        <form class="flex w-full flex-col gap-3" novalidate data-pedido-form>
+          <div class="flex flex-col gap-1.5">
+            <label for="jun-pedido" class="text-sm font-semibold text-v2-texto">Quiero aprender</label>
+            <input id="jun-pedido" name="pedido" type="text" maxlength={LARGO_PEDIDO} autocomplete="off" placeholder="Hacer mis informes con IA" aria-describedby="jun-pedido-error" class={`ph-no-capture ${campo}`} />
+            <p id="jun-pedido-error" class="hidden text-sm text-v2-error">Escribe qué quieres aprender.</p>
+          </div>
+          {!conCuenta && (
+            <div class="flex flex-col gap-1.5">
+              <label for="jun-email" class="text-sm font-semibold text-v2-texto">Correo</label>
+              <input id="jun-email" name="email" type="email" autocomplete="email" placeholder="tu@correo.com" aria-describedby="jun-email-error" class={`ph-no-capture ${campo}`} />
+              <p id="jun-email-error" class="hidden text-sm text-v2-error">Escribe un correo válido.</p>
+            </div>
+          )}
+          <CampoTrampa />
+          <CasillaAutorizacion id="jun-autorizo" clave="pedidoAprender" error="Marca la casilla para enviar tu pedido." />
+          <button type="submit" class={borde}>Enviar</button>
+          <p role="alert" class="hidden text-sm text-v2-error" data-pedido-fallo></p>
+        </form>
+        <div class="hidden w-full flex-col items-start gap-2 rounded-2xl border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-4" role="status" tabindex="-1" data-pedido-listo>
+          <p class="text-base font-bold text-v2-texto">¡Enviado! Gracias por contarme.</p>
+          <a href="/#meta-aprender" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline" data-medir="juntos_paso_tocado">Mientras tanto, empieza un paso</a>
         </div>
+      <a href="/#meta-aprender" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline" data-medir="juntos_paso_tocado">Hay pasos y clases gratis. Empezar un paso</a>
+    </section>
 
-        <button
-          type="submit"
-          id="comunidad-btn"
-          class="w-full inline-flex items-center justify-center font-semibold bg-[#00685F] hover:bg-[#005049] text-white rounded-xl py-3 px-5 text-sm transition shadow-sm cursor-pointer"
-        >
-          Quiero entrar a la lista
-        </button>
-        <p id="comunidad-msg" class="hidden text-sm font-semibold"></p>
-        <p class="text-xs text-slate-500">Solo uso tu correo para avisarte de la comunidad. Puedes salirte cuando quieras.</p>
-      </form>
+    <section class={tarjeta} id="compartir" aria-labelledby="t-compartir" data-seccion="compartir">
+      <div class="flex items-center gap-3">
+        <span class={numero} aria-hidden="true">2</span>
+        <h2 id="t-compartir" class={h2}>¿Ya compartiste en tus redes?</h2>
+      </div>
+      <p class={texto}>Si ya lo hiciste, cuéntame. Si no, aquí tienes tu enlace. Un like o compartir por sí solo no suma. Los puntos llegan cuando tu invitado crea su cuenta y hace su primer paso.</p>
+      {conMarcas && <p class="text-lg font-bold leading-7 text-v2-texto" role="status" data-cuantos>{compartieron(cifras.compartieron)}</p>}
+      <div class="flex w-full flex-col gap-2 sm:flex-row">
+        <button type="button" class={borde} data-compartir={RUTA_JUNTOS} data-mensaje={MENSAJE_JUNTOS}>Compartir ahora</button>
+        {conMarcas && <button type="button" class={borde} data-ya-comparti disabled={yaConto}>{yaConto ? "Ya lo contaste" : "Ya compartí"}</button>}
+      </div>
+      <p class="break-words text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-aviso></p>
+      {!conCuenta && <a href={cuentaPara("compartir")} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline" data-medir="juntos_invitar_tocado">Crea tu cuenta gratis para que tu enlace te sume puntos</a>}
+    </section>
+
+    <section class={tarjeta} id="canjes" aria-labelledby="t-canjes" data-seccion="canjes">
+      <div class="flex items-center gap-3">
+        <span class={numero} aria-hidden="true">3</span>
+        <h2 id="t-canjes" class={h2}>¿En qué quieres usar tus puntos?</h2>
+      </div>
+      <p class={texto}>Dime marcas, productos o servicios. Pedir uno no significa que ya esté, me dice a quién buscar.</p>
+      {conMarcas && (
+        <>
+          <p class="text-sm text-v2-suave">{conCuenta ? "Puedes votar las que quieras, una vez cada una." : "Votar pide cuenta gratis."}</p>
+          <ul class="flex w-full flex-wrap gap-2">
+            {opciones.map((o) => {
+              const votada = lo?.votos.includes(o.texto) ?? false;
+              const clase = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-v2-control bg-v2-fondo px-4 text-sm font-semibold text-v2-texto hover:border-v2-accion aria-pressed:border-v2-accion aria-pressed:bg-v2-marca-tinte aria-pressed:text-v2-accion";
+              return (
+                <li>
+                  {conCuenta ? (
+                    <button type="button" class={clase} data-voto={o.clave} aria-pressed={votada ? "true" : "false"}>
+                      <span class="break-words">{o.texto}</span>
+                      <b class="text-v2-accion" data-votos>{o.votos >= MINIMO_VOTOS ? miles(o.votos) : ""}</b>
+                    </button>
+                  ) : (
+                    <a href={cuentaPara("canjes")} class={clase} data-medir="juntos_voto" data-opcion={o.clave.startsWith("p:") ? "propuesta" : o.clave}>
+                      <span class="break-words">{o.texto}</span>
+                      {o.votos >= MINIMO_VOTOS && <b class="text-v2-accion">{miles(o.votos)}</b>}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p class="text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-voto-aviso></p>
+          {conCuenta ? (
+            <form class="flex w-full flex-col gap-3" novalidate data-propuesta-form>
+              <div class="flex flex-col gap-1.5">
+                <label for="jun-propuesta" class="text-sm font-semibold text-v2-texto">Proponer otra</label>
+                <input id="jun-propuesta" type="text" maxlength={LARGO_PROPUESTA} autocomplete="off" aria-describedby="jun-propuesta-error" class={`ph-no-capture ${campo}`} />
+                <p id="jun-propuesta-error" class="hidden text-sm text-v2-error">Escribe qué quieres ver aquí.</p>
+              </div>
+              <CasillaAutorizacion id="jun-autorizo-propuesta" clave="propuestaPuntos" error="Marca la casilla para enviar tu propuesta." />
+              <button type="submit" class={borde}>Proponer</button>
+              <p class="text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-propuesta-aviso></p>
+            </form>
+          ) : (
+            <a href={cuentaPara("canjes")} class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion underline" data-medir="juntos_voto" data-opcion="propuesta">Proponer otra</a>
+          )}
+        </>
+      )}
+    </section>
+
+    <section class={tarjeta} id="proyectos" aria-labelledby="t-proyectos" data-seccion="proyectos">
+      <h2 id="t-proyectos" class={h2}>Estos ya existen</h2>
+      <p class={texto}>Míralos y pásale a alguien el que le sirva.</p>
+      <ul class="grid w-full gap-2.5 sm:grid-cols-2">
+        {PROYECTOS.map((p) => (
+          <li class="flex min-w-0 flex-col gap-2 rounded-2xl border-[0.8px] border-v2-borde bg-v2-tarjeta p-4">
+            <h3 class="text-base font-bold text-v2-texto">{p.nombre}</h3>
+            <p class="text-sm leading-5 text-v2-cuerpo">{p.frase}</p>
+            {enTemporada(p.slug) && <p class="text-xs font-bold text-v2-suave">Se abre en su temporada</p>}
+            {(cifras.vistas[p.slug] ?? 0) >= MINIMO_VISTAS && <p class="text-xs text-v2-suave">Abierto {miles(cifras.vistas[p.slug])} veces</p>}
+            <div class="mt-auto flex gap-2">
+              <a href={p.ruta} class="inline-flex min-h-11 flex-1 items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo px-3 text-sm font-semibold text-v2-texto hover:border-v2-accion" data-medir="juntos_proyecto_visto" data-proyecto={p.slug}>Ver<span class="sr-only">&nbsp;{p.nombre}</span></a>
+              <button type="button" class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-accion bg-v2-fondo px-3 text-sm font-semibold text-v2-accion" data-compartir={p.ruta} data-proyecto={p.slug} data-mensaje={`${p.nombre}. ${p.frase}`}>Compartir<span class="sr-only">&nbsp;{p.nombre}</span></button>
+            </div>
+            <p class="break-words text-xs font-semibold text-v2-cuerpo empty:hidden" role="status" data-aviso-proyecto></p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class={tarjeta} id="idea" aria-labelledby="t-idea">
+      <h2 id="t-idea" class={h2}>El siguiente puede ser tuyo</h2>
+      <p class={texto}>¿Tienes un proyecto en mente? Hagámoslo realidad. Y cuando abra otro reto, propones tu idea. Si la elijo, la construyo y tú la vendes. Las condiciones están antes de enviar.</p>
+      <a href={RUTA_NUEVA_IDEA} class={borde} data-medir="juntos_proyecto_tocado">Contar mi idea</a>
+    </section>
+
+    <section class={tarjeta} id="puntos" aria-labelledby="t-puntos" data-seccion="puntos">
+      <h2 id="t-puntos" class={h2}>Tus puntos, la moneda de LuciRMe</h2>
+      <p class={texto}>Los ganas haciendo cosas que ayudan a que esto crezca y los usas aquí dentro. No son plata, no se compran, no se cambian por dinero y no vencen.</p>
+      <h3 class="text-base font-bold text-v2-texto">Cómo los ganas</h3>
+      <ul class="flex w-full flex-col">
+        {gana.map(([que, cuantos]) => (
+          <li class="flex items-baseline justify-between gap-3 border-t-[0.8px] border-v2-borde py-2.5 text-sm leading-5 text-v2-cuerpo">
+            <span>{que}</span>
+            <b class="flex-none text-base text-v2-accion">{cuantos}</b>
+          </li>
+        ))}
+      </ul>
+      <h3 class="text-base font-bold text-v2-texto">Para qué sirven hoy</h3>
+      <p class={texto}>Hoy abren caminos, meses de Premium y herramientas. Para canjear, una parte tiene que venir de personas que invitaste.</p>
+      <p class={texto}>Mi meta es que también te sirvan para comprar servicios y productos reales. Lo vamos a lograr compartiendo, recomendando y creciendo.</p>
+      <a href="/#puntos" class={borde} data-medir="juntos_puntos_tocado">Ver qué puedo canjear hoy</a>
+    </section>
+
+    <section class={tarjeta} aria-labelledby="t-ruta" id="ruta" data-seccion="ruta">
+      <h2 id="t-ruta" class={h2}>Hacia dónde vamos</h2>
+
+      <h3 class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Ya está en la web</h3>
+      <ul class="flex list-disc flex-col gap-1.5 pl-5 text-base leading-6 text-v2-cuerpo">
+        {enLaWeb.map((t) => <li>{t}</li>)}
+      </ul>
+
+      {conFecha.length > 0 && (
+        <>
+          <h3 class="mt-2 rounded-full border-[0.8px] border-v2-neutro bg-v2-chip px-3 py-1 text-xs font-bold text-v2-cuerpo">Con fecha</h3>
+          <ul class="flex w-full flex-col gap-1">
+            {conFecha.map((f) => (
+              <li>
+                <a href={f.href} class="flex min-h-11 flex-col justify-center text-base leading-6 text-v2-cuerpo" data-medir="juntos_fecha_tocada">
+                  <b class="text-v2-texto">{f.cuando}</b>
+                  <span>{f.que} <span class="text-v2-accion" aria-hidden="true">›</span></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <h3 class="mt-2 rounded-full border-[0.8px] border-dashed border-v2-control bg-v2-superficie px-3 py-1 text-xs font-bold text-v2-texto">La meta, todavía no se puede</h3>
+      <p class={texto}>Que con tus puntos también compres servicios y productos reales.</p>
+    </section>
+
+    {conCuenta && lo && (
+      <section class={tarjeta} id="lo-tuyo" aria-labelledby="t-tuyo" data-seccion="lo-tuyo">
+        <h2 id="t-tuyo" class={h2}>Lo tuyo</h2>
+        <ul class="flex w-full flex-col">
+          {([
+            ["Lo que pediste aprender", lo.pedidos.join(", ")],
+            ["Lo que votaste", lo.votos.join(", ")],
+            ["Lo que propusiste", lo.propuestas.join(", ")],
+            ["Proyectos que compartiste", [...new Set(lo.proyectos)].join(", ")],
+            ["Ya contaste que compartiste", lo.compartio ? "Sí" : ""],
+          ] as [string, string][]).filter(([, v]) => v).map(([k, v]) => (
+            <li class="flex flex-col border-t-[0.8px] border-v2-borde py-2.5">
+              <span class="text-sm text-v2-suave">{k}</span>
+              <span class="ph-no-capture break-words text-base text-v2-texto">{v}</span>
+            </li>
+          ))}
+          <li class="flex items-baseline justify-between border-t-[0.8px] border-v2-borde py-2.5 text-base text-v2-cuerpo"><span>Personas que invitaste</span><b class="text-v2-accion">{lo.invitados}</b></li>
+          <li class="flex items-baseline justify-between border-t-[0.8px] border-v2-borde py-2.5 text-base text-v2-cuerpo"><span>Las que ya empezaron</span><b class="text-v2-accion">{lo.empezaron}</b></li>
+        </ul>
+        <button type="button" class={borde} data-compartir={RUTA_JUNTOS} data-mensaje={MENSAJE_JUNTOS} data-invitar>Invitar a alguien</button>
+        <p class="break-words text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-aviso></p>
+      </section>
+    )}
+
+    <section class="flex flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5" aria-labelledby="t-contacto">
+      <h2 id="t-contacto" class={h2}>Sigamos en contacto</h2>
+      <p class={texto}>Sigue el canal gratis de WhatsApp de LuciRMe AI.</p>
+      <a href={CANAL_WHATSAPP} target="_blank" rel="noopener noreferrer" class={borde} data-medir="canal_whatsapp_click" data-posicion="juntos">Seguir el canal</a>
     </section>
   </div>
-</RutaProductLayout>
 
-<script is:inline>
-  (function () {
-    if (window.posthog) {
-      window.posthog.capture('comunidad_pagina_vista');
-    }
-    var form = document.getElementById('comunidad-form');
-    if (!form) return;
-    form.addEventListener('submit', async function (e) {
-      e.preventDefault();
-      var btn = document.getElementById('comunidad-btn');
-      var msg = document.getElementById('comunidad-msg');
-      var email = (form.querySelector('input[name="email"]').value || '').trim();
-      var checked = form.querySelector('input[name="interes"]:checked');
-      var interes = checked ? checked.value : '';
-      if (btn) btn.disabled = true;
-      try {
-        var res = await fetch('/api/aviso-paso', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email, paso: 'comunidad', interes: interes })
-        });
-        var data = await res.json().catch(function () { return {}; });
-        if (res.ok && data.ok) {
-          msg.textContent = 'Listo, quedaste en la lista. Te escribo cuando abra el primer grupo.';
-          msg.className = 'text-sm font-semibold text-emerald-600';
-          if (window.posthog) {
-            window.posthog.capture('comunidad_lista_registrada', { interes: interes });
-          }
-          form.reset();
-        } else {
-          msg.textContent = data.error || 'No pudimos registrar tu correo. Intenta de nuevo.';
-          msg.className = 'text-sm font-semibold text-red-600';
-        }
-      } catch (err) {
-        msg.textContent = 'No pudimos registrar tu correo. Intenta de nuevo.';
-        msg.className = 'text-sm font-semibold text-red-600';
+  <script>
+    import { compartirInvitacion, medirInvitacion, pedirCodigo } from "../scripts/invitar-resultado.ts";
+
+    const pagina = document.querySelector<HTMLElement>("[data-juntos]");
+    if (pagina) {
+      const conCuenta = pagina.dataset.conCuenta === "1";
+      const abierta = Date.now();
+      const medir = (nombre: string, datos: Record<string, unknown> = {}) =>
+        (window as any).posthog?.capture(nombre, { con_cuenta: conCuenta, ...datos });
+      medir("juntos_visto");
+
+      // Hasta dónde llega la gente: propósito, puntos y hoja de ruta, una vez cada una.
+      if ("IntersectionObserver" in window) {
+        const ojo = new IntersectionObserver((vistas) => vistas.forEach((v) => {
+          if (!v.isIntersecting) return;
+          ojo.unobserve(v.target);
+          medir("juntos_seccion_vista", { seccion: (v.target as HTMLElement).dataset.seccion });
+        }), { threshold: 0.4 });
+        pagina.querySelectorAll("[data-seccion]").forEach((el) => ojo.observe(el));
       }
-      if (btn) btn.disabled = false;
-    });
-  })();
-</script>
+
+      pagina.querySelectorAll<HTMLElement>("[data-medir]").forEach((el) => {
+        el.addEventListener("click", () => medir(el.dataset.medir!, { ...el.dataset.posicion && { posicion: el.dataset.posicion }, ...el.dataset.proyecto && { proyecto: el.dataset.proyecto }, ...el.dataset.opcion && { opcion: el.dataset.opcion } }));
+      });
+
+      // Las acciones que se guardan. Devuelve la respuesta o un error para mostrar.
+      const enviar = async (ruta: string, cuerpo: Record<string, unknown>) => {
+        try {
+          const r = await fetch(ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+          return await r.json();
+        } catch {
+          return { ok: false, error: "No pudimos guardarlo. Intenta de nuevo." };
+        }
+      };
+      const texto = (r: string) => (r === "copiado" ? "Copiado. Pégalo en el chat de esa persona." : r === "compartido" || r === "cancelado" ? "" : r);
+
+      // Compartir: en el celular abre el menú del teléfono y donde no existe copia el mensaje. Con cuenta lleva tu enlace.
+      let codigo: string | undefined;
+      if (conCuenta) pedirCodigo().then((c) => { codigo = c; });
+      pagina.querySelectorAll<HTMLElement>("[data-compartir]").forEach((boton) => {
+        boton.addEventListener("click", async () => {
+          const proyecto = boton.dataset.proyecto;
+          if (proyecto) medir("juntos_proyecto_compartido", { proyecto });
+          else if (boton.hasAttribute("data-invitar")) medir("juntos_invitar_tocado", { lugar: "lo-tuyo" });
+          else medir("juntos_compartir_tocado", { lugar: "compartir" });
+          medirInvitacion("invitacion_tocada", "juntos", conCuenta);
+          const r = await compartirInvitacion({ ruta: boton.dataset.compartir!, lugar: "juntos", codigo, mensaje: boton.dataset.mensaje! });
+          const caja = boton.closest("li") ?? boton.closest("section")!;
+          caja.querySelector<HTMLElement>("[data-aviso], [data-aviso-proyecto]")!.textContent = texto(r);
+          if (proyecto && (r === "compartido" || r === "copiado")) enviar("/api/juntos-marca", { tipo: "proyecto", clave: proyecto });
+        });
+      });
+
+      // Ya compartí: suma una vez por persona y no da puntos.
+      const ya = pagina.querySelector<HTMLButtonElement>("[data-ya-comparti]");
+      ya?.addEventListener("click", async () => {
+        ya.disabled = true;
+        const d = await enviar("/api/juntos-marca", { tipo: "compartio" });
+        const aviso = pagina.querySelector<HTMLElement>("#compartir [data-aviso]")!;
+        if (!d.ok) { ya.disabled = false; aviso.textContent = d.error; return; }
+        medir("juntos_ya_comparti");
+        ya.textContent = "Ya lo contaste";
+        const cuantos = pagina.querySelector<HTMLElement>("[data-cuantos]")!;
+        cuantos.textContent = d.n === 1 ? "1 persona ya compartió." : `${d.n.toLocaleString("es-CO")} personas ya compartieron.`;
+        aviso.textContent = "Gracias, quedaste sumado.";
+      });
+
+      pagina.querySelectorAll<HTMLButtonElement>("[data-voto]").forEach((boton) => {
+        boton.addEventListener("click", async () => {
+          if (boton.getAttribute("aria-pressed") === "true") return;
+          const d = await enviar("/api/juntos-marca", { tipo: "voto", clave: boton.dataset.voto });
+          const aviso = pagina.querySelector<HTMLElement>("[data-voto-aviso]")!;
+          if (!d.ok) { aviso.textContent = d.error; return; }
+          medir("juntos_voto", { opcion: boton.dataset.voto!.startsWith("p:") ? "propuesta" : boton.dataset.voto });
+          boton.setAttribute("aria-pressed", "true");
+          if (d.n >= Number(pagina.dataset.minimoVotos)) boton.querySelector("[data-votos]")!.textContent = d.n.toLocaleString("es-CO");
+          aviso.textContent = "Gracias, quedaste sumado.";
+        });
+      });
+
+      const propuesta = pagina.querySelector<HTMLFormElement>("[data-propuesta-form]");
+      propuesta?.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const campo = document.getElementById("jun-propuesta") as HTMLInputElement;
+        const casilla = document.getElementById("jun-autorizo-propuesta") as HTMLInputElement;
+        const aviso = propuesta.querySelector<HTMLElement>("[data-propuesta-aviso]")!;
+        const falta = campo.value.trim().length < 2;
+        campo.setAttribute("aria-invalid", falta ? "true" : "false");
+        document.getElementById("jun-propuesta-error")!.classList.toggle("hidden", !falta);
+        const sinCasilla = document.getElementById("jun-autorizo-propuesta-error");
+        sinCasilla?.classList.toggle("hidden", casilla.checked);
+        sinCasilla?.classList.toggle("flex", !casilla.checked);
+        if (falta || !casilla.checked) return;
+        const d = await enviar("/api/juntos-propuesta", { texto: campo.value, autorizo: true });
+        if (!d.ok) { aviso.textContent = d.error || "No pudimos guardarlo. Intenta de nuevo."; return; }
+        medir("juntos_propuesta_enviada");
+        propuesta.reset();
+        aviso.textContent = "Gracias, quedaste sumado. Aparece aquí cuando la apruebe.";
+      });
+
+      // El pedido de qué aprender.
+      const form = pagina.querySelector<HTMLFormElement>("[data-pedido-form]")!;
+      const boton = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+      const fallo = form.querySelector<HTMLElement>("[data-pedido-fallo]")!;
+      const campo = (n: string) => document.getElementById(`jun-${n}`) as HTMLInputElement | null;
+      const marcar = (n: string, mal: boolean) => {
+        campo(n)?.setAttribute("aria-invalid", mal ? "true" : "false");
+        const e = document.getElementById(`jun-${n}-error`);
+        e?.classList.toggle("hidden", !mal);
+        if (n === "autorizo") e?.classList.toggle("flex", mal);
+      };
+      const error = (t?: string) => {
+        fallo.textContent = t || "No pudimos enviarlo. Intenta de nuevo.";
+        fallo.classList.remove("hidden");
+      };
+      ["pedido", "email", "autorizo", "propuesta"].forEach((n) => campo(n)?.addEventListener("input", () => marcar(n, false)));
+
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        fallo.classList.add("hidden");
+        const pedido = campo("pedido")!.value.trim();
+        const email = campo("email")?.value.trim() ?? "";
+        const autorizo = campo("autorizo")!.checked;
+        const malo = !pedido ? "pedido" : !conCuenta && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "email" : !autorizo ? "autorizo" : "";
+        if (malo) { marcar(malo, true); campo(malo)?.focus(); return; }
+        boton.disabled = true;
+        try {
+          const confirma = (form.elements.namedItem("confirma") as HTMLInputElement | null)?.value ?? "";
+          const r = await fetch("/api/juntos-pedido", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pedido, email, autorizo, conCuenta, confirma, ms: Date.now() - abierta }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (d.ok) {
+            medir("juntos_pedido_enviado");
+            form.classList.add("hidden");
+            const listo = pagina.querySelector<HTMLElement>("[data-pedido-listo]")!;
+            listo.classList.replace("hidden", "flex");
+            listo.focus();
+          } else if (d.campo) { marcar(d.campo, true); campo(d.campo)?.focus(); }
+          else error(d.error);
+        } catch { error(); }
+        boton.disabled = false;
+      });
+    }
+  </script>
+</LayoutV2>

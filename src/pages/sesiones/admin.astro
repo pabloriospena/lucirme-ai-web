@@ -11,6 +11,7 @@ import { esAdmin } from "../../lib/portal.ts";
 import { casosRecientes, diaSesion, listarSesiones, marcaDe, type Sesion } from "../../lib/sesiones.ts";
 import { resumenInscripciones } from "../../lib/inscripciones.ts";
 import { listarSospechosos } from "../../lib/sospechosos.ts";
+import { leerPedidos, leerPropuestas } from "../../lib/juntos.ts";
 import { MOTIVOS } from "../../lib/robots.ts";
 import type { Db } from "../../lib/cuenta-datos.ts";
 import { TEMAS } from "../../data/temas.ts";
@@ -25,6 +26,8 @@ const lista: Sesion[] = await listarSesiones(sql(), false).catch(() => []);
 const casos = await casosRecientes(sql()).catch(() => []);
 const inscripciones = await resumenInscripciones(sql() as unknown as Db).catch((e) => (console.warn("[inscripciones] No se pudo leer el resumen", e), undefined));
 const sospechosos = await listarSospechosos(sql() as unknown as Db).catch((e) => (console.warn("[clases] No se pudo leer lo marcado", e), undefined));
+const pedidos = await leerPedidos(sql() as unknown as Db).catch((e) => (console.warn("[juntos] No se pudieron leer los pedidos", e), undefined));
+const propuestas = await leerPropuestas(sql() as unknown as Db).catch((e) => (console.warn("[juntos] No se pudieron leer las propuestas", e), []));
 const editar = q.get("editar") ?? q.get("guardada") ?? "";
 const [fila] = editar
   ? await sql()`
@@ -168,6 +171,39 @@ const secundario = "inline-flex min-h-11 items-center justify-center whitespace-
           )}
         </section>
       )}
+
+      <section id="pedidos" class={tarjeta} aria-labelledby="t-pedidos">
+        <h2 id="t-pedidos" class="text-[22px] font-bold">Lo que piden aprender</h2>
+        {!pedidos ? <p class="text-v2-cuerpo">No se pudieron leer los pedidos.</p> : pedidos.length === 0 ? <p class="text-v2-cuerpo">Todavía no llegan pedidos.</p> : (
+          <ul class="flex flex-col">
+            {pedidos.map((p) => (
+              <li class="flex flex-col gap-1 border-t-[0.8px] border-v2-borde py-3">
+                <span class="text-sm text-v2-suave">{new Date(p.fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long" })}, {p.email}</span>
+                <span class="break-words">{p.pedido}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section id="propuestas" class={tarjeta} aria-labelledby="t-propuestas">
+        <h2 id="t-propuestas" class="text-[22px] font-bold">En qué quieren usar los puntos</h2>
+        <p class="text-sm text-v2-cuerpo">Lo que apruebas sale como opción para votar en Hagámoslo juntos.</p>
+        {propuestas.length === 0 ? <p class="text-v2-cuerpo">Todavía no hay propuestas.</p> : (
+          <ul class="flex flex-col">
+            {propuestas.map((p) => (
+              <li class="flex flex-wrap items-center justify-between gap-2 border-t-[0.8px] border-v2-borde py-3">
+                <span class="break-words">{p.texto} <span class="text-sm text-v2-suave">{p.estado === "nueva" ? "Por revisar" : p.estado === "aprobada" ? "Visible" : "Oculta"}</span></span>
+                <form method="post" action="/api/juntos-admin" class="flex gap-2">
+                  <input type="hidden" name="id" value={p.id} />
+                  {p.estado !== "aprobada" && <button name="estado" value="aprobada" class={secundario}>Mostrar</button>}
+                  {p.estado !== "oculta" && <button name="estado" value="oculta" class={secundario}>Ocultar</button>}
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section class={tarjeta} aria-labelledby="t-casos">
         <h2 id="t-casos" class="text-[22px] font-bold">Casos que llegaron</h2>
