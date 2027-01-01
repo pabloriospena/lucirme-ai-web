@@ -2,6 +2,8 @@
 export interface Prompt {
   id: string;
   texto: string;
+  /** Pregunta de cada hueco, por su clave, cuando el nombre solo no la explica. */
+  etiquetas?: Record<string, string>;
 }
 
 export interface Tabla {

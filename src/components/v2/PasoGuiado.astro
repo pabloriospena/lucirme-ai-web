@@ -26,6 +26,10 @@ const { paso, caminoTitulo, sesion, siguiente, intro, noindex = false, fin = !si
 const h2 = "text-xl font-bold text-v2-texto tracking-tight";
 const p = "text-sm sm:text-base text-v2-cuerpo leading-relaxed max-w-2xl";
 const lab = labPorNombre(paso.laboratorio);
+// En un paso gratis con prompt, el color es de copiarlo hasta que la persona lo haga. Después pasa al paso que sigue.
+const promptPrincipal = !paso.soloPremium && !paso.laboratorio && sesion?.estados?.[paso.slug] !== "aplicada"
+  ? paso.secciones.find((s) => s.prompt)?.prompt?.id
+  : undefined;
 const slugCamino = caminosConAvance().find((c) => c.titulo === caminoTitulo)?.slug;
 ---
 
@@ -83,7 +87,7 @@ const slugCamino = caminosConAvance().find((c) => c.titulo === caminoTitulo)?.sl
             </table>
           </div>
         )}
-        {s.prompt && <PromptListo id={s.prompt.id} texto={s.prompt.texto} camino={caminoTitulo} conSesion={Boolean(sesion?.conSesion)} />}
+        {s.prompt && <PromptListo id={s.prompt.id} texto={s.prompt.texto} etiquetas={s.prompt.etiquetas} camino={caminoTitulo} conSesion={Boolean(sesion?.conSesion)} principal={s.prompt.id === promptPrincipal} />}
       </section>
     ))}
 
@@ -101,6 +105,12 @@ const slugCamino = caminosConAvance().find((c) => c.titulo === caminoTitulo)?.sl
       </section>
     )}
 
+    {promptPrincipal && !sesion?.conSesion && (
+      <section class="px-2">
+        <button type="button" data-ya-lo-hice={paso.slug} class="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion disabled:cursor-default sm:w-fit">Ya lo hice</button>
+      </section>
+    )}
+
     <slot name="fin" />
     <slot name="pedidos" />
 
@@ -112,8 +122,9 @@ const slugCamino = caminosConAvance().find((c) => c.titulo === caminoTitulo)?.sl
         <h2 class={h2}>Continúa con el camino</h2>
         <a
           href={siguiente.href}
-          data-accion-principal
-          class="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-v2-accion px-6 text-lg font-bold text-v2-accion-texto hover:bg-v2-accion-hover"
+          data-accion-principal={promptPrincipal ? undefined : ""}
+          data-siguiente
+          class:list={["inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border-[1.5px] border-v2-accion px-6 text-lg font-bold", promptPrincipal ? "bg-v2-fondo text-v2-accion" : "bg-v2-accion text-v2-accion-texto hover:bg-v2-accion-hover"]}
         >
           <span>Ir al Paso {siguiente.numero}</span>
           <span class="text-base leading-none">→</span>
@@ -121,5 +132,30 @@ const slugCamino = caminosConAvance().find((c) => c.titulo === caminoTitulo)?.sl
       </section>
     )}
   </div>
+  {promptPrincipal && (
+    <script is:inline>
+      (function () {
+        // El color pasa de copiar el prompt al paso que sigue cuando la persona dice que ya lo hizo.
+        function seguir() {
+          var copiar = document.querySelector("[data-copiar-principal]"), siguiente = document.querySelector("[data-siguiente]");
+          if (copiar) { copiar.classList.replace("bg-v2-accion", "bg-v2-fondo"); copiar.classList.replace("text-v2-accion-texto", "text-v2-accion"); }
+          if (siguiente) { siguiente.classList.replace("bg-v2-fondo", "bg-v2-accion"); siguiente.classList.replace("text-v2-accion", "text-v2-accion-texto"); }
+        }
+        var boton = document.querySelector("[data-ya-lo-hice]");
+        if (boton) boton.addEventListener("click", function () {
+          var slug = boton.getAttribute("data-ya-lo-hice");
+          // Queda pendiente en el navegador y pasa a la cuenta al crearla (LayoutV2).
+          try { localStorage.setItem("lucirme-paso-sin-cuenta", slug); } catch (e) {}
+          if (window.posthog) window.posthog.capture("paso_hecho", { paso: slug, con_cuenta: false });
+          boton.textContent = "Hecho";
+          boton.disabled = true;
+          seguir();
+        });
+        document.addEventListener("change", function (e) {
+          if (e.target && e.target.matches && e.target.matches("[data-aplique]") && e.target.checked) seguir();
+        });
+      })();
+    </script>
+  )}
 </LayoutV2>
 
