@@ -26,3 +26,9 @@ test("la página mide cada acción y no habla de borradores", () => {
   }
   assert.ok(!/borrador/i.test(pagina));
 });
+
+test("los puntos no se presentan como plata y comprar cosas reales va como meta", () => {
+  assert.ok(pagina.includes("No son plata, no se compran, no se cambian por dinero y no vencen."));
+  assert.ok(pagina.includes("La meta, todavía no se puede"));
+  assert.ok(pagina.includes("por sí solo no suma"));
+});

@@ -2,6 +2,8 @@
 // Hagámoslo juntos (1 ene 2027). Reemplaza la lista de espera de la comunidad para PMs en la misma dirección.
 // Texto y orden: Notion, Product · Qué falta para lanzar LuciRMe, sección "Hagámoslo juntos". Un solo botón de color.
 // Comprar servicios y productos reales con puntos todavía no se puede: va escrito solo como meta.
+// Propósito, puntos como moneda y hoja de ruta (Pablo, 1 ene 2027): los valores salen del código que los da, las fechas
+// de Reglas sección 3 y de la clase abierta, y cada cosa dice si ya está en la web o si es meta. Los puntos no son plata.
 // Medición: juntos_*. Nunca va el texto del pedido ni el correo.
 export const prerender = false;
 
@@ -12,9 +14,39 @@ import { CANAL_WHATSAPP } from "../data/canal-whatsapp.ts";
 import { leerSesion, RUTA_ENTRAR } from "../lib/cuenta-v2.ts";
 import { LARGO_PEDIDO, MENSAJE_JUNTOS, RUTA_JUNTOS } from "../lib/juntos.ts";
 import { RUTA_NUEVA_IDEA } from "../lib/ideas.ts";
+import { PUNTOS } from "../lib/avance.ts";
+import { PUNTOS_POR_INVITADO } from "../lib/puntos.ts";
+import { PUNTOS_INVITADO_PAGA } from "../lib/metas/catalogo.ts";
+import { PUNTOS_POR_PRUEBA } from "../data/pruebas.ts";
+import { hayEntradas } from "../lib/pruebas.ts";
+import { claseAbierta } from "../data/clase-abierta.ts";
 
 const sesion = await leerSesion(Astro);
 const conCuenta = sesion.conSesion;
+const conDescubre = await hayEntradas();
+// Las mismas formas de ganar que muestra la puerta del inicio en Puntos.
+const gana: [string, number][] = [
+  ["Alguien crea su cuenta con tu enlace y hace su primer paso", PUNTOS_POR_INVITADO],
+  ...(conDescubre ? ([["Pruebas un proyecto y cuentas cómo te fue", PUNTOS_POR_PRUEBA]] as [string, number][]) : []),
+  ["Alguien que entra con tu enlace de Metas paga un plan", PUNTOS_INVITADO_PAGA],
+  ["Completas un camino", PUNTOS.camino],
+  ["Completas un paso", PUNTOS.paso],
+  ["Usas un prompt, una vez al día", PUNTOS.prompt],
+];
+
+// Solo fechas ya decididas. Cada una se quita sola cuando pasa.
+const clase = claseAbierta();
+const conFecha = [
+  ...(Date.now() < Date.parse("2027-01-13T19:00:00-05:00") ? [{ cuando: "Miércoles 13 de enero, 7 p. m. hora de Colombia.", que: "Primera sesión Premium en vivo.", href: "/premium?desde=juntos" }] : []),
+  ...(clase ? [{ cuando: clase.cuando, que: `Clase gratis en vivo, ${clase.titulo.replace(/\.$/, "")}.`, href: "/clases" }] : []),
+];
+const enLaWeb = [
+  "Caminos paso a paso, con pasos gratis.",
+  "Puntos por invitar y por avanzar, con canje.",
+  "Herramientas como Al Peso y Arriendo al Día.",
+  "El formulario para contarme tu proyecto.",
+];
+
 const crearCuenta = `${RUTA_ENTRAR}?crear=1&redirect_url=${encodeURIComponent(`${RUTA_JUNTOS}#invitar`)}`;
 
 const tarjeta = "flex scroll-mt-6 flex-col items-start gap-3 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-5";
@@ -36,6 +68,12 @@ const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-contr
       <p class="text-lg leading-7 text-v2-cuerpo">Aprendes gratis, me dices qué quieres aprender de IA y yo lo voy subiendo. Entre todos lo hacemos crecer.</p>
       <a href="#pedir" data-accion-principal data-medir="juntos_pedir_tocado" class="inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover sm:w-auto">Pedir lo que quiero aprender</a>
     </header>
+
+    <section class={tarjeta} aria-labelledby="t-proposito" data-seccion="proposito">
+      <h2 id="t-proposito" class={h2}>Para qué hacemos esto</h2>
+      <p class={texto}>Quiero que uses la IA en tu trabajo de verdad, recuperes tiempo y decidas con más autonomía.</p>
+      <p class={texto}>Esto importa y no lo logro solo. Cuando me dices qué necesitas, sé qué subir. Cuando compartes y traes a alguien, somos más y puedo construir más.</p>
+    </section>
 
     <ol class="flex list-none flex-col gap-4">
       <li class={tarjeta} id="aprende">
@@ -82,7 +120,7 @@ const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-contr
           <span class={numero} aria-hidden="true">3</span>
           <h2 class={h2}>Comparte y recomienda</h2>
         </div>
-        <p class={texto}>Cuando alguien que invitas crea su cuenta y hace su primer paso, ganas puntos.</p>
+        <p class={texto}>Vale la pena. Un like o compartir por sí solo no suma, pero cuando alguien que invitas crea su cuenta y hace su primer paso, ganas puntos.</p>
         {conCuenta ? (
           <>
             <button type="button" class={borde} data-invitar data-ruta={RUTA_JUNTOS} data-mensaje={MENSAJE_JUNTOS}>Invitar a alguien</button>
@@ -96,15 +134,54 @@ const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-contr
         )}
       </li>
 
-      <li class={tarjeta} id="puntos">
+      <li class={tarjeta} id="puntos" data-seccion="puntos">
         <div class="flex items-center gap-3">
           <span class={numero} aria-hidden="true">4</span>
-          <h2 class={h2}>Tus puntos</h2>
+          <h2 class={h2}>Tus puntos, la moneda de LuciRMe</h2>
         </div>
-        <p class={texto}>Hoy abren caminos, meses de Premium y herramientas. Mi meta es que también te sirvan para comprar servicios y productos reales. Lo vamos a lograr compartiendo, recomendando y creciendo.</p>
+        <p class={texto}>Los ganas haciendo cosas que ayudan a que esto crezca y los usas aquí dentro. No son plata, no se compran, no se cambian por dinero y no vencen.</p>
+        <h3 class="text-base font-bold text-v2-texto">Cómo los ganas</h3>
+        <ul class="flex w-full flex-col">
+          {gana.map(([que, cuantos]) => (
+            <li class="flex items-baseline justify-between gap-3 border-t-[0.8px] border-v2-borde py-2.5 text-sm leading-5 text-v2-cuerpo">
+              <span>{que}</span>
+              <b class="flex-none text-base text-v2-accion">{cuantos}</b>
+            </li>
+          ))}
+        </ul>
+        <h3 class="text-base font-bold text-v2-texto">Para qué sirven hoy</h3>
+        <p class={texto}>Abren caminos, meses de Premium y herramientas. Para canjear, una parte tiene que venir de personas que invitaste.</p>
         <a href="/#puntos" class={borde} data-medir="juntos_puntos_tocado">Ver qué puedo canjear hoy</a>
       </li>
     </ol>
+
+    <section class={tarjeta} aria-labelledby="t-ruta" id="ruta" data-seccion="ruta">
+      <h2 id="t-ruta" class={h2}>Hacia dónde vamos</h2>
+
+      <h3 class="rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Ya está en la web</h3>
+      <ul class="flex list-disc flex-col gap-1.5 pl-5 text-base leading-6 text-v2-cuerpo">
+        {enLaWeb.map((t) => <li>{t}</li>)}
+      </ul>
+
+      {conFecha.length > 0 && (
+        <>
+          <h3 class="mt-2 rounded-full border-[0.8px] border-v2-neutro bg-v2-chip px-3 py-1 text-xs font-bold text-v2-cuerpo">Con fecha</h3>
+          <ul class="flex w-full flex-col gap-1">
+            {conFecha.map((f) => (
+              <li>
+                <a href={f.href} class="flex min-h-11 flex-col justify-center text-base leading-6 text-v2-cuerpo" data-medir="juntos_fecha_tocada">
+                  <b class="text-v2-texto">{f.cuando}</b>
+                  <span>{f.que} <span class="text-v2-accion" aria-hidden="true">›</span></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <h3 class="mt-2 rounded-full border-[0.8px] border-dashed border-v2-control bg-v2-superficie px-3 py-1 text-xs font-bold text-v2-texto">La meta, todavía no se puede</h3>
+      <p class={texto}>Que con tus puntos también compres servicios y productos reales. Lo vamos a lograr compartiendo, recomendando y creciendo.</p>
+    </section>
 
     <section class={tarjeta} aria-labelledby="t-construye">
       <h2 id="t-construye" class={h2}>Construye y vende</h2>
@@ -129,6 +206,16 @@ const campo = "min-h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-contr
       const medir = (nombre: string, datos: Record<string, unknown> = {}) =>
         (window as any).posthog?.capture(nombre, { con_cuenta: conCuenta, ...datos });
       medir("juntos_visto");
+
+      // Hasta dónde llega la gente: propósito, puntos y hoja de ruta, una vez cada una.
+      if ("IntersectionObserver" in window) {
+        const ojo = new IntersectionObserver((vistas) => vistas.forEach((v) => {
+          if (!v.isIntersecting) return;
+          ojo.unobserve(v.target);
+          medir("juntos_seccion_vista", { seccion: (v.target as HTMLElement).dataset.seccion });
+        }), { threshold: 0.4 });
+        pagina.querySelectorAll("[data-seccion]").forEach((el) => ojo.observe(el));
+      }
 
       pagina.querySelectorAll<HTMLElement>("[data-medir]").forEach((el) => {
         el.addEventListener("click", () => medir(el.dataset.medir!, el.dataset.posicion ? { posicion: el.dataset.posicion } : {}));
