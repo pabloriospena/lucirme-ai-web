@@ -24,7 +24,8 @@
 // alpeso (26 dic 2026): Al Peso guarda los movimientos que la persona anota o trae del banco, sin revisión del asesor legal todavía.
 // reto (29 dic 2026): ideas del reto de co-creadores en /proyectos/reto, sin revisión del asesor legal todavía.
 // metasCorreo (31 dic 2026): guardar el plan de Metas dejando solo el correo, sin revisión del asesor legal todavía.
-export const AUTORIZACION_VERSION = "2026-12-31.1";
+// pedidoAprender (1 ene 2027): lo que alguien pide aprender en Hagámoslo juntos, sin revisión del asesor legal todavía.
+export const AUTORIZACION_VERSION = "2027-01-01.1";
 // temporadaRegalo (30 dic 2026): regalos y tarjetas de temporada, sin revisión del asesor legal todavía.
 // avisoPremium (23 dic 2026): Avísame del curso, que es solo de Premium y no se vende. Sin revisión del asesor legal todavía.
 // cotizacion (22 dic 2026): texto nuevo para Pedir cotización en /empresas, sin revisión del asesor legal todavía.
@@ -74,6 +75,7 @@ export const AUTORIZACION = {
   temporadaSorteo: "Autorizo a LuciRMe AI a guardar mi correo y los nombres del grupo para hacer el sorteo y entregar los enlaces. Confirmo que las personas saben que las incluyo. Acepto que los enlaces quedan listos apenas pago y que no hay devoluciones.",
   temporadaKit: "Autorizo a LuciRMe AI a guardar mi correo y los datos de la campaña, y a procesarlos con herramientas de inteligencia artificial para escribir los textos. El partido o movimiento y las propuestas son datos sensibles que doy porque quiero. Confirmo que soy la persona aspirante o trabajo en su campaña con su permiso. Acepto que el kit se entrega apenas pago y que no hay devoluciones.",
   temporadaNomina: "Autorizo a LuciRMe AI a guardar mi correo y las cifras de la nómina que escribí para armar el informe. Acepto que el informe se entrega apenas pago y que no hay devoluciones.",
+  pedidoAprender: "Autorizo a LuciRMe AI a guardar mi correo y lo que pido aprender, para decidir qué enseñar y escribirme sobre eso. Puedo pedir que lo borren cuando quiera.",
   reto: "Autorizo a LuciRMe AI a guardar mi nombre, mi WhatsApp, mi correo y los datos de mi idea para revisarla y escribirme sobre ella. Puedo pedir que borren mis datos cuando quiera.",
 } as const;
 

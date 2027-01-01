@@ -34,8 +34,10 @@ const menu = puerta === "empresas"
       { href: "/clases", texto: "Clases", clave: "clases" },
       { href: "/premium?desde=menu", texto: "Premium", clave: "premium" },
       ...(conDescubre ? [{ href: "/descubre?desde=menu", texto: "Descubre", clave: "descubre" }] : []),
+      // En escritorio va corto, porque el nombre completo no cabe en la fila con la cuenta abierta.
+      { href: "/comunidad", texto: "Hagámoslo juntos", corto: "Juntos", clave: "juntos" },
     ];
-const activo = (clave: string) => (clave === "caminos" ? enRuta("/camino") : clave === "recursos" ? enRuta("/recursos") : clave === "clases" ? enRuta("/clases") : clave === "premium" ? enRuta("/premium") : clave === "descubre" ? enRuta("/descubre") : false);
+const activo = (clave: string) => (clave === "caminos" ? enRuta("/camino") : clave === "recursos" ? enRuta("/recursos") : clave === "clases" ? enRuta("/clases") : clave === "premium" ? enRuta("/premium") : clave === "descubre" ? enRuta("/descubre") : clave === "juntos" ? enRuta("/comunidad") : false);
 const color = puerta === "empresas"
   ? sesion.conSesion
     ? { texto: "Ir a mi equipo", href: "/v2/destino?puerta=empresas", clave: "ir-a-mi-equipo" }
@@ -46,8 +48,8 @@ const evento = (destino: string, posicion: string) =>
 // Cuando la página ya tiene su acción principal (data-accion-principal), el botón de la cabecera va secundario.
 const secundarioSiHayAccion = "border-[0.8px] border-transparent [body:has([data-accion-principal])_&]:border-v2-control [body:has([data-accion-principal])_&]:bg-v2-fondo [body:has([data-accion-principal])_&]:text-v2-texto [body:has([data-accion-principal])_&]:hover:bg-v2-chip";
 const enlace =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-2 text-sm font-semibold transition-colors duration-150 xl:px-3";
-const segmento = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[1.5px] px-3 text-sm font-semibold xl:px-5";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-2 text-sm font-semibold transition-colors duration-150";
+const segmento = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border-[1.5px] px-3 text-sm font-semibold";
 const segmentoActivo = "border-v2-accion bg-v2-marca-tinte text-v2-accion";
 const segmentoNormal = "border-transparent text-v2-cuerpo hover:text-v2-texto";
 const botonRedondo = "h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.8px] border-v2-control bg-v2-fondo text-v2-texto";
@@ -70,8 +72,8 @@ const botonRedondo = "h-11 w-11 shrink-0 cursor-pointer items-center justify-cen
     </nav>
     <nav class="hidden items-center xl:flex" aria-label="Menú">
       {menu.map((i) => (
-        <a href={i.href} class:list={[enlace, activo(i.clave) ? "text-v2-accion" : "text-v2-cuerpo hover:text-v2-texto"]} aria-current={activo(i.clave) ? "page" : undefined} onclick={evento(i.clave, "cabecera")} data-recorrido={i.clave}>
-          {i.texto}
+        <a href={i.href} class:list={[enlace, activo(i.clave) ? "text-v2-accion" : "text-v2-cuerpo hover:text-v2-texto"]} aria-current={activo(i.clave) ? "page" : undefined} onclick={evento(i.clave, "cabecera")} data-recorrido={i.clave} title={"corto" in i ? i.texto : undefined}>
+          {"corto" in i ? i.corto : i.texto}
         </a>
       ))}
     </nav>
