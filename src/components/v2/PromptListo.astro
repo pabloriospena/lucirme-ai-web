@@ -3,8 +3,8 @@
 // y, con cuenta, el prompt queda en Mi caja de prompts y el día cuenta para la racha.
 // El botón que abre es un enlace: así el navegador no lo bloquea como ventana emergente.
 import { IAS_PROMPT, partirPrompt } from "../../lib/prompt-listo.ts";
-interface Props { id: string; texto: string; camino: string; conSesion?: boolean; valores?: Record<string, string>; muestra?: boolean }
-const { id, texto, camino, conSesion = false, valores = {}, muestra = false } = Astro.props;
+interface Props { id: string; texto: string; camino: string; conSesion?: boolean; valores?: Record<string, string>; etiquetas?: Record<string, string>; muestra?: boolean }
+const { id, texto, camino, conSesion = false, valores = {}, etiquetas = {}, muestra = false } = Astro.props;
 const trozos = partirPrompt(texto);
 const huecos = trozos.flatMap((t) => (t.hueco ? [t.hueco] : []));
 const campo = "w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
@@ -19,7 +19,7 @@ const campo = "w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fond
     <div class="flex flex-col gap-3">
       {huecos.map((h) => (
         <label class="flex flex-col gap-1.5 text-sm font-bold text-v2-texto">
-          {h.etiqueta}
+          {etiquetas[h.clave] ?? h.etiqueta}
           {h.largo
             ? <textarea rows="3" maxlength="2000" class={`${campo} min-h-[88px] py-3 font-normal`} placeholder="Pégalo o escríbelo aquí" data-campo={h.clave} data-nombre={h.nombre}>{valores[h.clave] ?? ""}</textarea>
             : <input type="text" maxlength="200" autocomplete="off" class={`${campo} min-h-[50px] font-normal`} placeholder="Escríbelo con tus palabras" value={valores[h.clave] ?? ""} data-campo={h.clave} data-nombre={h.nombre} />}

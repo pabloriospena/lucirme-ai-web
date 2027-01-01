@@ -664,13 +664,18 @@ const CAMINOS_DIEZ: CaminoNuevo[] = [
         secciones: [
           {
             titulo: "Escribe una línea para cada punto",
-            lista: [
-              "Quién la va a usar.",
-              "Qué escribe o sube esa persona.",
-              "Qué recibe a cambio.",
-              "Cómo sabes que el resultado está bien.",
-              "Qué no va a hacer.",
-            ],
+            parrafos: ["Llena los cinco campos y copia el texto. Lo que escribas aparece ya puesto en el paso 2."],
+            prompt: {
+              id: "he1-lineas",
+              texto: "Quiero construir una herramienta web pequeña. La va a usar QUIÉN. Esa persona escribe o sube DATOS. Recibe RESULTADO. Sé que el resultado está bien si PRUEBA. No va a hacer LÍMITES. Antes de construir nada, dime qué quedó vago y pregúntame lo que falte.",
+              etiquetas: {
+                "QUIÉN": "Quién la va a usar",
+                DATOS: "Qué escribe o sube esa persona",
+                RESULTADO: "Qué recibe a cambio",
+                PRUEBA: "Cómo sabes que el resultado está bien",
+                "LÍMITES": "Qué no va a hacer",
+              },
+            },
           },
         ],
         ejemplo: "El cliente escribe alto y ancho de las paredes y recibe los galones aproximados. No calcula precios.",

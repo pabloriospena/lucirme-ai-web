@@ -1,0 +1,59 @@
+---
+// Invitar al terminar un paso (31 dic 2026). Sale escondida en los pasos gratis y aparece justo debajo de lo que la
+// persona acaba de hacer: copiar el prompt o marcar el paso. Botón secundario: el de color sigue siendo el del camino.
+import { TEXTO_PASO, MENSAJE_PASO } from "../../lib/invitacion-resultado.ts";
+import { urlRegistro } from "../../lib/registro-paso.ts";
+interface Props { ruta: string; conSesion: boolean }
+const { ruta, conSesion } = Astro.props;
+---
+
+<aside hidden data-invita-resultado data-ruta={ruta} data-mensaje={MENSAJE_PASO} data-sesion={conSesion ? "1" : undefined} aria-labelledby="t-invita-resultado" class="mx-auto my-4 w-full max-w-[720px] px-2">
+  <div class="flex flex-col gap-3 rounded-[20px] border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte p-5">
+    <h2 id="t-invita-resultado" class="text-base font-bold text-v2-texto">¿A quién le sirve este paso?</h2>
+    <p class="text-sm leading-6 text-v2-cuerpo">{TEXTO_PASO}</p>
+    <button type="button" data-enviar class="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion sm:w-fit">Enviárselo a alguien</button>
+    <p class="break-words text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-aviso></p>
+    {!conSesion && (
+      <a href={urlRegistro(ruta)} class="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-v2-accion underline">Crea tu cuenta gratis para que te sume puntos.</a>
+    )}
+  </div>
+</aside>
+
+<script>
+  import { compartirInvitacion, medirInvitacion, pedirCodigo } from "../../scripts/invitar-resultado.ts";
+
+  const caja = document.querySelector<HTMLElement>("[data-invita-resultado]");
+  if (caja) {
+    const conCuenta = caja.dataset.sesion === "1";
+    const aviso = caja.querySelector<HTMLElement>("[data-aviso]")!;
+    let codigo: string | undefined;
+
+    const mostrar = (origen: Element | null) => {
+      if (!caja.hidden) return;
+      const bloque = origen?.closest("[data-prompt-listo]") ?? origen?.closest("section");
+      bloque?.after(caja);
+      caja.hidden = false;
+      if (conCuenta) pedirCodigo().then((c) => { codigo = c; });
+      medirInvitacion("invitacion_vista", "paso", conCuenta);
+    };
+
+    // Prompt listo avisa cuando de verdad copió.
+    document.addEventListener("lucirme-paso-terminado", (e) => mostrar(e.target as Element));
+    // Los demás botones de copiar de las guías.
+    const COPIAR = "[data-copiar-prompt],[data-copiar-texto],[data-copiar-pm],[data-copiar],.btn-copiar,[id^='btn-copiar-prompt']";
+    document.addEventListener("click", (e) => {
+      const b = (e.target as Element).closest?.(COPIAR);
+      if (b) mostrar(b);
+    });
+    document.addEventListener("change", (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.matches?.("[data-aplique]") && t.checked) mostrar(t);
+    });
+
+    caja.querySelector("[data-enviar]")!.addEventListener("click", async () => {
+      medirInvitacion("invitacion_tocada", "paso", conCuenta);
+      const r = await compartirInvitacion({ ruta: caja.dataset.ruta!, lugar: "paso", codigo, mensaje: caja.dataset.mensaje! });
+      aviso.textContent = r === "copiado" ? "Copiado. Pégalo en el chat de esa persona." : r === "compartido" || r === "cancelado" ? "" : r;
+    });
+  }
+</script>
