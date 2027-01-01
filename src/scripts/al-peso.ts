@@ -1,5 +1,6 @@
 // El tablero de Al Peso en el navegador. Con cuenta, lo guardado vive en /api/al-peso; en vista previa sin cuenta,
 // en este navegador. Las cuentas y el HTML salen de src/lib/alpeso.
+import { EVENTO_ANOTADO } from "../lib/recorrido-plus.ts";
 import { leerAlertas } from "../lib/alpeso/alertas.ts";
 import { archivoCalendario } from "../lib/alpeso/calendario.ts";
 import { categoriaObligacion, esTabla, leerGastos, leerObligaciones, obligacionDe, valorDicho, type FilaDicha } from "../lib/alpeso/dictado.ts";
@@ -196,7 +197,11 @@ export const iniciar = (raiz: HTMLElement) => {
     // Al guardar lo primero no se cambia de pestaña.
     paso = pestana();
     const primero = sinDatos(mio);
-    const guardado = (agregados?: number) => medir("alpeso_guardado", { accion: cuerpo.accion, modo, agregados, primero });
+    const guardado = (agregados?: number) => {
+      medir("alpeso_guardado", { accion: cuerpo.accion, modo, agregados, primero });
+      // Para la entrada paso a paso de Premium Plus.
+      document.dispatchEvent(new CustomEvent(EVENTO_ANOTADO));
+    };
     if (demo) { demo = operar(demo, accion).estado; pintar(); return { agregados: 0, repetidos: 0 }; }
     if (ocupado) return undefined;
     ocupado = true;
