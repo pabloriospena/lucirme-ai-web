@@ -58,7 +58,8 @@ const boton = "inline-flex min-h-11 cursor-pointer items-center justify-center r
       aviso.textContent = `Guarda el evento en tu calendario para que quede para ${dia.texto} a las ${hora.texto}`.replace(/\.?$/, ".");
       (window as any).posthog?.capture("cita_calendario", { via });
     };
-    google.addEventListener("click", () => listo("google"));
+    // Se vuelve a armar el enlace al tocarlo: Tu paso de la semana llena los datos después de cargar.
+    google.addEventListener("click", () => { actualizar(); listo("google"); });
     caja.querySelector("[data-archivo]")!.addEventListener("click", () => {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([archivoCita(cita())], { type: "text/calendar" }));
