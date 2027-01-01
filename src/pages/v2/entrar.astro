@@ -13,6 +13,7 @@ import { RUTA_DESTINO, idClerk } from "../../lib/cuenta-v2.ts";
 import { datosDePaso } from "../../lib/paso-info.ts";
 import { COOKIE_REGISTRO } from "../../lib/visita.ts";
 import { esCuentaNueva, urlTrasRegistro, vueltaSegura } from "../../lib/registro-preguntas.ts";
+import { RUTA_ENTRADA } from "../../lib/entrada.ts";
 
 // Solo destinos dentro del sitio, para que nadie use esta página para mandar a otra web.
 const pedido = Astro.url.searchParams.get("redirect_url") ?? "";
@@ -50,7 +51,9 @@ const deMetas = crear && desdeMetas(destino);
 const activaGratis = deMetas && q.has("gratis");
 const vaAPagar = deMetas && !activaGratis && q.has("pago");
 const pasosMetas = activaGratis ? { lista: ["Crea", "Guarda", "Tu código", "Entra"], ahora: 3 } : vaAPagar ? { lista: ["Crea", "Guarda", "Tu cuenta", "Paga"], ahora: 2 } : null;
-const titulo = seguir ? "Regístrate gratis para continuar" : activaGratis ? "Activa tu plan gratis" : vaAPagar ? "Crea tu cuenta para pagar" : crear ? "Crea tu cuenta gratis" : "Entra a LuciRMe AI";
+// Llega desde su mapa, después del primer paso (entrada, 1 ene 2027).
+const deEntrada = crear && destino.startsWith(`${RUTA_ENTRADA}?`);
+const titulo = deEntrada ? "Guarda tu mapa" : seguir ? "Regístrate gratis para continuar" : activaGratis ? "Activa tu plan gratis" : vaAPagar ? "Crea tu cuenta para pagar" : crear ? "Crea tu cuenta gratis" : "Entra a LuciRMe AI";
 const vuelta = pedido ? `redirect_url=${encodeURIComponent(destino)}` : "";
 const urlEntrar = `/v2/entrar${vuelta ? `?${vuelta}` : ""}`;
 // Desde qué página se pidió la cuenta, para registro_cuenta y para que la cuenta se anote al volver.
@@ -74,6 +77,7 @@ const apariencia = {
     <div class="flex max-w-[480px] flex-col gap-2 text-center">
       <h1 class="text-[32px] font-extrabold leading-tight tracking-[-0.9px] text-v2-texto md:text-[40px]">{titulo}</h1>
       {seguir && <p class="text-base leading-6 text-v2-cuerpo">Guardas tu avance y armas la ruta que va con tu perfil.</p>}
+      {deEntrada && <p class="text-base leading-6 text-v2-cuerpo">Crea tu cuenta gratis y no pierdes lo que hiciste.</p>}
       {deDiagnostico && <p class="text-base leading-6 text-v2-cuerpo">Con ella vuelves a tu informe desde cualquier equipo. Tu equipo responde sin cuenta.</p>}
       <p class="text-base leading-6 text-v2-cuerpo">{activaGratis
         ? (enApp ? "Escribe tu correo. Te llega un número, lo escribes aquí y listo. Si no lo ves, revisa spam." : "Entra con Google o con tu correo. Tu plan queda activo solo.")

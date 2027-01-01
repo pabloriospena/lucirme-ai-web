@@ -17,6 +17,8 @@ export interface Visita {
   impulsor?: string;
   /** Moneda que se le muestra a esta visita: COP en Colombia, USD fuera. */
   moneda?: "COP" | "USD";
+  /** Puerta por la que entró: ruta, invitación, impulsor o inicio (lib/entrada.ts). */
+  puerta?: string;
   /** Producto desde el que se hizo la petición, para saber de dónde sale un registro. */
   producto?: string;
 }

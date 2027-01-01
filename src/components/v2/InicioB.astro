@@ -1,0 +1,95 @@
+---
+// Home B (1 ene 2027, vista previa): lo primero que ve quien llega al inicio sin cuenta. Un solo botón de color y lo
+// demás en una línea. La puerta por metas sigue en la misma página y se abre con sus anclas (#puerta, #todo, #puntos).
+import { RUTA_ENTRADA } from "../../lib/entrada.ts";
+import { RUTA_JUNTOS } from "../../lib/juntos.ts";
+import { claseAbierta } from "../../data/clase-abierta.ts";
+
+const clase = claseAbierta();
+const filas = [
+  { titulo: "Un paso para esta semana", nota: "Cuando vuelves, ves cuál sigue" },
+  ...(clase ? [{ titulo: "Clase gratis en vivo", nota: clase.cuando, href: "/clases", boton: "clase" }] : []),
+  { titulo: "Pide qué quieres aprender", nota: "Lo escribes en Hagámoslo juntos", href: RUTA_JUNTOS, boton: "juntos" },
+];
+const mas: [string, string, string][] = [
+  ["Herramientas", "#todo", "herramientas"],
+  ...(clase ? ([["Clase gratis", "/clases", "clase"]] as [string, string, string][]) : []),
+  ["Premium", "/premium", "premium"],
+  ["Equipos", "#meta-empresa", "equipos"],
+  ["Escribir mi meta", "#puerta", "meta"],
+  ["Puntos", "#puntos", "puntos"],
+];
+const fila = "flex h-full min-h-16 w-full flex-col justify-center rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo px-4 py-3";
+---
+
+{/* Antes de pintar, para que no se vean las dos cosas a la vez. El script de abajo lo afina. */}
+<script is:inline>
+  document.documentElement.setAttribute("data-home-b", location.hash || /[?&]vista=puntos/.test(location.search) ? "no" : "si");
+</script>
+<section class="border-b-[0.8px] border-v2-borde bg-v2-superficie pb-8 pt-6" data-inicio-b>
+  <div class="mx-auto flex w-full max-w-[860px] flex-col items-center gap-4 px-4 text-center sm:px-6">
+    <p class="text-sm font-bold leading-5 text-v2-accion">LuciRMe AI te enseña a usar IA en tu trabajo, paso a paso y haciendo.</p>
+    <h1 class="text-[32px] font-extrabold leading-[38px] tracking-[-0.9px] text-v2-texto sm:text-[44px] sm:leading-[50px]">Aprende IA con otros, haciendo</h1>
+    <p class="text-base leading-6 text-v2-cuerpo">Un paso a la vez, con algo tuyo.</p>
+    <ul class="grid w-full gap-2 text-left sm:grid-cols-3">
+      {filas.map((f) => (
+        <li>
+          {f.href ? (
+            <a href={f.href} class={`${fila} hover:border-v2-accion`} data-inicio-boton={f.boton}>
+              <span class="text-base font-bold leading-6 text-v2-texto">{f.titulo} ›</span>
+              <span class="text-sm leading-5 text-v2-suave">{f.nota}</span>
+            </a>
+          ) : (
+            <div class={fila}>
+              <span class="text-base font-bold leading-6 text-v2-texto">{f.titulo}</span>
+              <span class="text-sm leading-5 text-v2-suave">{f.nota}</span>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+    {/* Con Tu paso de la semana a la vista, el color es de ese botón. */}
+    <a href={`${RUTA_ENTRADA}?puerta=inicio`} class="inline-flex min-h-[52px] w-full max-w-[360px] items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-accion px-6 text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover [body:has([data-paso-semana]:not([hidden]))_&]:bg-v2-fondo [body:has([data-paso-semana]:not([hidden]))_&]:text-v2-accion" data-inicio-boton="primer-paso" data-accion-principal>Hacer mi primer paso</a>
+    <p class="text-sm leading-5 text-v2-suave">Gratis y sin crear cuenta.</p>
+    <nav aria-label="Más" class="flex flex-wrap justify-center gap-x-4">
+      {mas.map(([texto, href, boton]) => <a href={href} class="inline-flex min-h-11 items-center text-sm font-bold text-v2-accion" data-inicio-boton={boton}>{texto}</a>)}
+    </nav>
+  </div>
+</section>
+
+<script>
+  import { esAnclaDePuerta } from "../../lib/entrada.ts";
+
+  const ph = () => (window as any).posthog;
+  let visto = false;
+  const decidir = () => {
+    const vista = new URLSearchParams(location.search).get("vista");
+    const si = !esAnclaDePuerta(location.hash) && vista !== "puntos";
+    document.documentElement.dataset.homeB = si ? "si" : "no";
+    if (si && !visto) {
+      visto = true;
+      ph()?.capture("puerta_llegada", { puerta: "inicio", pagina: "inicio" });
+    }
+  };
+  window.addEventListener("hashchange", () => {
+    decidir();
+    if (location.hash === "#inicio") window.scrollTo(0, 0);
+  });
+  decidir();
+
+  document.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-inicio-boton]")?.dataset.inicioBoton;
+    if (!b) return;
+    ph()?.register?.({ puerta: "inicio" });
+    ph()?.capture("cta_click", { boton: `home-b-${b}`, pagina: "inicio" });
+    if (b === "juntos") ph()?.capture("juntos_inicio_tocado");
+  });
+</script>
+
+<style is:global>
+  html[data-home-b="si"] [data-puerta],
+  html[data-home-b="si"] [data-tarjeta-juntos],
+  html[data-home-b="no"] [data-inicio-b] {
+    display: none;
+  }
+</style>

@@ -28,7 +28,7 @@ export const temaDeCamino = (slug: string | undefined): string | undefined =>
   slug ? Object.keys(CAMINOS_POR_TEMA).find((t) => CAMINOS_POR_TEMA[t].includes(slug)) : undefined;
 
 // Destinos sin camino donde también se pregunta. Los productos, los equipos, el portal y los pagos no se interrumpen.
-const GENERALES = ["/", "/recursos", "/v2/destino", "/v2/mi-cuenta"];
+const GENERALES = ["/", "/recursos", "/v2/destino", "/v2/mi-cuenta", "/entrada"];
 
 /** A dónde va una cuenta recién creada: a las preguntas, o directo si el destino no es de caminos. */
 export const urlTrasRegistro = (destino: string): string =>

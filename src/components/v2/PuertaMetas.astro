@@ -133,7 +133,7 @@ const chico = "text-sm leading-5 text-v2-suave";
 
     <!-- Todo lo que hay -->
     <div class="flex flex-col pt-1" data-vista="todo" hidden>
-      <a href="#puerta" class={volver}>‹ Inicio</a>
+      <a href={conCuenta ? "#puerta" : "#inicio"} class={volver}>‹ Inicio</a>
       <h2 class={h1}>Todo lo que hay</h2>
       {claves.map((m) => (
         <div class="flex flex-col gap-3 pt-6">
@@ -313,7 +313,8 @@ const chico = "text-sm leading-5 text-v2-suave";
         vista = ancla;
         if (ancla === "puntos") {
           medir("puntos_abiertos");
-          uno<HTMLAnchorElement>("[data-puntos-volver]").href = actual === "plan" ? "#plan" : "#puerta";
+          // Sin cuenta, volver es al Home B (InicioB), no a la puerta.
+          uno<HTMLAnchorElement>("[data-puntos-volver]").href = actual === "plan" ? "#plan" : puerta.dataset.conCuenta === "1" ? "#puerta" : "#inicio";
         }
       } else if (ancla.startsWith("ficha-")) {
         const nodo = ficha(ancla.slice(6));
@@ -379,6 +380,7 @@ const chico = "text-sm leading-5 text-v2-suave";
     // Al volver de Entrar.
     if (new URLSearchParams(location.search).get("vista") === "puntos" && !location.hash) history.replaceState(null, "", "#puntos");
     ir(Boolean(location.hash));
-    if (actual === "inicio") medir("puerta_vista");
+    // Con el Home B encima, la puerta no se ve y no se cuenta.
+    if (actual === "inicio" && (location.hash || document.documentElement.dataset.homeB !== "si")) medir("puerta_vista");
   }
 </script>

@@ -12,6 +12,7 @@ import { personaDe } from "./lib/cuenta-peticion.ts";
 import { usuarioId } from "./lib/progreso-db.ts";
 import { anotarApertura } from "./lib/recursos-aperturas.ts";
 import { PRODUCTOS_TEMPORADA, cabecerasPrivadas, esRutaSecreta } from "./lib/temporada/privado.ts";
+import { COOKIE_PUERTA, esPuerta } from "./lib/entrada.ts";
 
 // Solo para páginas que todavía existen. Las que ya no existen van en redirects de astro.config.mjs,
 // porque en Vercel el middleware responde 404 cuando la ruta no existe.
@@ -56,6 +57,7 @@ const PRIVATE_EXACT = [
   "/diagnostico-ia",
   "/oferta",
   "/clases/listo",
+  "/entrada",
   ...PRODUCTOS_TEMPORADA.map((p) => `/${p}`),
   "/al-peso",
   "/propuesta-express",
@@ -98,10 +100,12 @@ const datosDeVisita = (context) => {
   const desde = datosDePaso(context.cookies.get(COOKIE_REGISTRO)?.value ?? "");
   const producto = productoDeRuta(url.pathname);
   const invito = url.searchParams.get("ref") ?? context.cookies.get("lucirme_ref")?.value;
+  const puerta = context.cookies.get(COOKIE_PUERTA)?.value;
   return {
     moneda: monedaDe(context.isPrerendered ? null : context.request.headers.get("x-vercel-ip-country"), url.searchParams.get("moneda")),
     ...(utm.campaign === "vitrina" && /^[A-Za-z0-9]{6,12}$/.test(invito ?? "") && { impulsor: invito.toLowerCase() }),
     ...(producto && { producto }),
+    ...(esPuerta(puerta) && { puerta }),
     interno: context.cookies.get(COOKIE_INTERNO)?.value === "1",
     ...(utm.source && { utm_source: utm.source }),
     ...(utm.medium && { utm_medium: utm.medium }),

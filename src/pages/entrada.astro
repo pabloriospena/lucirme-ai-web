@@ -1,0 +1,467 @@
+---
+// La entrada de una persona nueva (1 ene 2027, vista previa). Cuatro puertas de llegada, un primer logro sin cuenta,
+// el mapa de lo que se abre, y después de crear la cuenta la bienvenida con Gratis o Premium y los puntos.
+// Todo en una sola página: cada pantalla tiene su ancla y los datos del paso salen del camino real.
+import LayoutV2 from "../layouts/LayoutV2.astro";
+import PromptListo from "../components/v2/PromptListo.astro";
+import { LOGROS } from "../data/entrada.ts";
+import { leerEntrada, urlGuardarMapa, RESULTADOS, type Resultado } from "../lib/entrada.ts";
+import { leerSesion, RUTA_ENTRAR } from "../lib/cuenta-v2.ts";
+import { claseAbierta } from "../data/clase-abierta.ts";
+import { hayEntradas } from "../lib/pruebas.ts";
+import { PUNTOS } from "../lib/avance.ts";
+import { PUNTOS_POR_INVITADO } from "../lib/puntos.ts";
+import { PUNTOS_POR_PRUEBA } from "../data/pruebas.ts";
+import { PUNTOS_MES_PREMIUM } from "../lib/premium-puntos.ts";
+import { PRECIO_PREMIUM } from "../lib/premium.ts";
+import { codigoDe } from "../lib/invitaciones.ts";
+import { hayImpulsores, leerVitrina, RUTA_IMPULSORES } from "../lib/impulsores.ts";
+import { hayBaseDeDatos, sql } from "../lib/db.ts";
+
+const q = Astro.url.searchParams;
+const entrada = leerEntrada(q);
+const sesion = await leerSesion(Astro);
+const conCuenta = sesion.conSesion;
+const bienvenida = conCuenta && q.get("bienvenida") === "1";
+
+// El nombre del negocio sale solo si su ficha está publicada. Si no, la persona entra como invitada.
+let negocio = "";
+if (entrada.puerta === "impulsor" && entrada.codigo && hayBaseDeDatos()) {
+  try {
+    const db = sql();
+    if (await hayImpulsores(db)) negocio = (await leerVitrina(db)).find((f) => f.codigo.toLowerCase() === entrada.codigo)?.nombre ?? "";
+  } catch (e) {
+    console.warn("No se pudo leer el negocio de la entrada", e);
+  }
+}
+const puerta = entrada.puerta === "impulsor" && !negocio ? "invitacion" : entrada.puerta;
+
+let enlace = "";
+if (conCuenta && hayBaseDeDatos()) {
+  try {
+    const u = await (Astro.locals as any).currentUser?.();
+    const email = u?.primaryEmailAddress?.emailAddress ?? u?.emailAddresses?.[0]?.emailAddress;
+    const auth = typeof (Astro.locals as any).auth === "function" ? (Astro.locals as any).auth() : (Astro.locals as any).auth;
+    if (auth?.userId && email) enlace = `${Astro.url.origin}/?ref=${await codigoDe({ clerkUserId: auth.userId, email })}`;
+  } catch (e) {
+    console.warn("No se pudo leer el enlace de invitación", e);
+  }
+}
+
+const clase = claseAbierta();
+const conDescubre = await hayEntradas();
+const miles = (n: number) => n.toLocaleString("es-CO", { useGrouping: "always" });
+const saldo = sesion.conSesion ? sesion.saldo.total : 0;
+const logros = RESULTADOS.map((k) => LOGROS[k]);
+const inicial = LOGROS[entrada.resultado];
+
+const QUE_ES = "LuciRMe AI te enseña a usar IA en tu trabajo, paso a paso y haciendo.";
+const gana: [string, number][] = [
+  ["Alguien crea su cuenta con tu enlace y hace su primer paso", PUNTOS_POR_INVITADO],
+  ...(conDescubre ? ([["Pruebas un proyecto y cuentas cómo te fue", PUNTOS_POR_PRUEBA]] as [string, number][]) : []),
+  ["Completas los pasos gratis de un camino", PUNTOS.camino],
+  ["Completas un paso", PUNTOS.paso],
+  ["Usas un prompt, una vez al día", PUNTOS.prompt],
+];
+
+interface Nodo { clave: string; icono: string; titulo: string; nota: string; url?: string }
+const nodos = (k: Resultado): Nodo[] => {
+  const l = LOGROS[k];
+  return [
+    { clave: "logro", icono: "✅", titulo: "Tu primer logro", nota: `Lograste ${l.sales}` },
+    { clave: "siguiente", icono: "👣", titulo: "Tu siguiente paso", nota: `${l.siguiente.titulo} · ${l.siguiente.nota}`, url: l.siguiente.url },
+    ...(l.completo ? [{ clave: "camino", icono: "🏁", titulo: "El camino completo", nota: l.completo.nota, url: l.completo.url }] : []),
+    ...(clase ? [{ clave: "clase", icono: "🎓", titulo: "Clase gratis en vivo", nota: clase.cuando, url: "/clases" }] : []),
+    ...(conDescubre ? [{ clave: "proyectos", icono: "🧰", titulo: "Proyectos", nota: `Probar y contar, +${PUNTOS_POR_PRUEBA} puntos`, url: "/descubre" }] : []),
+    { clave: "impulsores", icono: "☕", titulo: "Impulsores", nota: "Los primeros 10 negocios", url: RUTA_IMPULSORES },
+    { clave: "juntos", icono: "💡", titulo: "Pide qué quieres aprender", nota: "Hagámoslo juntos", url: "/comunidad" },
+    { clave: "invita", icono: "🤝", titulo: "Invita a alguien", nota: `+${PUNTOS_POR_INVITADO} puntos` },
+  ];
+};
+const LUGAR = ["self-start", "self-center", "self-end", "self-center"];
+
+const principal = "inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-accion px-6 text-center text-base font-bold text-v2-accion-texto hover:bg-v2-accion-hover";
+const borde = "inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-fondo px-6 text-center text-base font-bold text-v2-accion";
+const enlaceSimple = "inline-flex min-h-11 w-full cursor-pointer items-center justify-center text-sm font-semibold text-v2-accion";
+const atras = "inline-flex min-h-11 cursor-pointer items-center self-start text-sm font-semibold text-v2-accion";
+const h1 = "text-[30px] font-extrabold leading-[36px] tracking-[-0.8px] text-v2-texto sm:text-[38px] sm:leading-[44px]";
+const ojo = "text-sm font-bold text-v2-accion";
+const parrafo = "text-base leading-6 text-v2-cuerpo";
+const chico = "text-center text-sm leading-5 text-v2-suave";
+const caja = "flex flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-4";
+const pantalla = "flex flex-1 flex-col gap-4";
+const barra = (n: number, total: number) => Array.from({ length: total }, (_, i) => `h-2 flex-1 rounded-full ${i < n ? "bg-v2-barra-relleno" : "bg-v2-barra-fondo"}`);
+---
+
+<LayoutV2 title="Tu primer paso | LuciRMe AI" description={QUE_ES} noindex sesion={sesion} foco sinPasoPendiente sinChat sinAvance>
+  <main
+    class="mx-auto flex min-h-screen w-full max-w-[560px] flex-col gap-4 px-4 pb-10 pt-4 sm:px-6"
+    data-entrada
+    data-puerta={puerta}
+    data-resultado={entrada.resultado}
+    data-con-cuenta={conCuenta ? "1" : "0"}
+    data-bienvenida={bienvenida ? "1" : "0"}
+    data-logros={JSON.stringify(Object.fromEntries(logros.map((l) => [l.clave, { slug: l.slug, guardar: urlGuardarMapa(puerta, l.clave) }])))}
+  >
+    <header class="flex items-center justify-between gap-3">
+      <a href="/?vista=inicio" class="inline-flex min-h-11 items-center text-lg font-extrabold text-v2-texto">LuciRMe <span class="ml-1 text-v2-accion">AI</span></a>
+      {!conCuenta && <a href={`${RUTA_ENTRAR}?redirect_url=${encodeURIComponent("/v2/destino")}`} class="inline-flex min-h-11 items-center rounded-full border-[0.8px] border-v2-control px-4 text-sm font-bold text-v2-texto">Entrar</a>}
+    </header>
+
+    <!-- Llega por una puerta -->
+    <section class={pantalla} data-pantalla="llega" hidden>
+      {puerta === "ruta" && logros.map((l) => (
+        <div class={pantalla} data-r={l.clave} hidden>
+          <span class={ojo}>Viste la publicación del camino</span>
+          <h1 class={h1}>{l.titulo}</h1>
+          <p class={parrafo}>En este primer paso sales con {l.sales}.</p>
+          <button type="button" class={principal} data-ir="paso">Hacer mi primer logro</button>
+          <p class={chico}>Gratis y sin crear cuenta.</p>
+        </div>
+      ))}
+      {puerta === "invitacion" && (
+        <div class={pantalla}>
+          <h1 class={h1}>Te invitaron</h1>
+          <p class={parrafo}>{QUE_ES}</p>
+          <p class={parrafo}>Si haces tu primer paso y creas tu cuenta, quien te invitó gana {PUNTOS_POR_INVITADO} puntos.</p>
+          <button type="button" class={principal} data-ir="paso">Hacer mi primer paso</button>
+          <p class={chico}>Empieza sin crear cuenta.</p>
+          <button type="button" class={enlaceSimple} data-ir="elige">Prefiero escoger otra cosa</button>
+        </div>
+      )}
+      {puerta === "impulsor" && (
+        <div class={pantalla}>
+          <h1 class={`ph-no-capture ${h1}`}>{negocio} te recomienda LuciRMe</h1>
+          <p class={parrafo}>{QUE_ES}</p>
+          {logros.map((l) => (
+            <div class={caja} data-r={l.clave} hidden>
+              <span class={ojo}>Tu primer paso</span>
+              <p class="text-lg font-bold text-v2-texto">{l.titulo}</p>
+            </div>
+          ))}
+          <button type="button" class={principal} data-ir="paso">Probar un paso</button>
+          <p class={chico}>Gratis y sin crear cuenta.</p>
+          <button type="button" class={enlaceSimple} data-ir="elige">Prefiero escoger otra cosa</button>
+        </div>
+      )}
+    </section>
+
+    <!-- Escoger -->
+    <section class={pantalla} data-pantalla="elige" hidden>
+      <a href="/?vista=inicio" class={atras}>‹ Inicio</a>
+      <h1 class={h1}>¿Qué quieres hacer primero?</h1>
+      <ul class="grid grid-cols-2 gap-2">
+        {logros.map((l) => (
+          <li class="flex">
+            <button type="button" class="flex w-full cursor-pointer flex-col gap-2 rounded-[20px] border-[0.8px] border-v2-borde bg-v2-fondo p-3 text-left hover:border-v2-accion" data-elige={l.clave}>
+              <span class="text-base font-bold leading-5 text-v2-texto">{l.titulo}</span>
+              <span class="text-sm leading-5 text-v2-suave">Hoy sales con {l.sales}</span>
+              <span class="mt-auto text-sm font-bold text-v2-accion">Empezar gratis ›</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <!-- El paso -->
+    <section class={pantalla} data-pantalla="paso" hidden>
+      <button type="button" class={atras} data-atras>‹ Atrás</button>
+      <div class="flex gap-1.5">{barra(1, 2).map((c) => <span class={c}></span>)}</div>
+      <span class={ojo}>Paso 1 · 1 de 2</span>
+      {logros.map((l) => (
+        <div class={pantalla} data-r={l.clave} hidden>
+          <h1 class={h1}>{l.paso}</h1>
+          <p class={parrafo}>Copia este texto, pégalo en tu IA y mira qué te responde.</p>
+          <PromptListo id={l.prompt.id} texto={l.prompt.texto} etiquetas={l.prompt.etiquetas} camino={l.camino} principal />
+          {l.archivo && (
+            <p class={parrafo}>¿Sin una hoja a mano? <a href={l.archivo.url} download class="font-semibold text-v2-accion underline">Descarga el archivo de práctica</a>, que es inventado.</p>
+          )}
+          {l.ejemplo && (
+            <details class={caja}>
+              <summary class="cursor-pointer text-sm font-bold text-v2-texto">¿Sin una entrevista a mano? Usa esta, que es inventada</summary>
+              <pre class="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-v2-cuerpo">{l.ejemplo}</pre>
+              <p class="text-sm leading-5 text-v2-suave">Cópiala y pégala donde el texto dice entre corchetes la fuente.</p>
+            </details>
+          )}
+        </div>
+      ))}
+      <button type="button" class={borde} data-ir="check" data-tengo-resultado>Ya tengo el resultado</button>
+    </section>
+
+    <!-- Comprobar -->
+    <section class={pantalla} data-pantalla="check" hidden>
+      <button type="button" class={atras} data-atras>‹ Atrás</button>
+      <div class="flex gap-1.5">{barra(2, 2).map((c) => <span class={c}></span>)}</div>
+      <span class={ojo}>Paso 1 · 2 de 2</span>
+      <h1 class={h1}>Compruébalo</h1>
+      {logros.map((l) => <p class={`${caja} ${parrafo}`} data-r={l.clave} hidden>{l.comprobacion}</p>)}
+      <label class="flex flex-col gap-1.5 text-sm font-bold text-v2-texto">
+        ¿Qué fue lo primero que te mostró? (opcional)
+        <input type="text" maxlength="200" autocomplete="off" class="ph-no-capture h-[52px] w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-3.5 text-base font-normal text-v2-texto" data-nota />
+      </label>
+      <button type="button" class={principal} data-hecho>Ya lo hice</button>
+    </section>
+
+    <!-- El logro -->
+    <section class={`${pantalla} items-center justify-center text-center`} data-pantalla="logro" hidden>
+      <span aria-hidden="true" class="flex h-24 w-24 items-center justify-center rounded-full bg-v2-accion text-5xl text-v2-accion-texto motion-safe:animate-bounce">✓</span>
+      <h1 class={h1}>¡Lo lograste!</h1>
+      {logros.map((l) => <p class={parrafo} data-r={l.clave} hidden>Ya tienes {l.sales}. Y esto apenas empieza.</p>)}
+      <p class="ph-no-capture break-words text-sm leading-5 text-v2-suave empty:hidden" data-nota-vista></p>
+      <button type="button" class={principal} data-ir={conCuenta ? "vivo" : "mapa"}>Ver mi mapa</button>
+    </section>
+
+    <!-- El mapa, antes de la cuenta: un punto encendido -->
+    <section class={pantalla} data-pantalla="mapa" hidden>
+      <h1 class={h1}>Mira todo lo que puedes hacer</h1>
+      {logros.map((l) => (
+        <ul class="flex flex-col gap-1" data-r={l.clave} hidden>
+          {nodos(l.clave).map((n, i) => (
+            <li class={`flex w-[72%] items-center gap-3 ${LUGAR[i % 4]}`}>
+              <span aria-hidden="true" class:list={["flex h-[50px] w-[50px] flex-none items-center justify-center rounded-full border-[3px] text-xl", i === 0 ? "border-v2-accion bg-v2-marca-tinte" : "border-v2-borde bg-v2-chip"]}>{i === 0 ? n.icono : "🔒"}</span>
+              <span class="flex min-w-0 flex-col">
+                <span class:list={["text-sm font-bold leading-5", i === 0 ? "text-v2-texto" : "text-v2-suave"]}>{n.titulo}</span>
+                <span class="text-xs leading-4 text-v2-suave">{n.nota}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ))}
+      <a href={urlGuardarMapa(puerta, entrada.resultado)} class={principal} data-guardar-mapa>Guardar mi mapa</a>
+      <p class={chico}>Crea tu cuenta gratis y no pierdes lo que hiciste.</p>
+    </section>
+
+    {conCuenta && (
+      <>
+        <!-- Bienvenida 1 de 3 -->
+        <section class={pantalla} data-pantalla="gratis" hidden>
+          <span class={ojo}>Bienvenida · 1 de 3</span>
+          <div class="flex gap-1.5">{barra(1, 3).map((c) => <span class={c}></span>)}</div>
+          <h1 class={h1}>Vas gratis o con Premium</h1>
+          <p class={parrafo}>Aquí no todo es plata. Lo que haces y a quién traes también vale.</p>
+          <div class={caja}>
+            <h2 class="text-lg font-bold text-v2-texto">Gratis</h2>
+            <p class={parrafo}>El contenido gratis de los caminos, las clases gratis en vivo y puntos por avanzar.</p>
+          </div>
+          <div class={caja}>
+            <h2 class="text-lg font-bold text-v2-texto">Premium</h2>
+            <p class={parrafo}>Todo el contenido de pago, sesiones Premium en vivo y grabaciones. {miles(PRECIO_PREMIUM.COP)} COP u {PRECIO_PREMIUM.USD} USD al mes.</p>
+          </div>
+          <button type="button" class={principal} data-ir="puntos">Entendido</button>
+        </section>
+
+        <!-- Bienvenida 2 de 3 -->
+        <section class={pantalla} data-pantalla="puntos" hidden>
+          <span class={ojo}>Bienvenida · 2 de 3</span>
+          <div class="flex gap-1.5">{barra(2, 3).map((c) => <span class={c}></span>)}</div>
+          <h1 class={h1}>Así ganas puntos</h1>
+          <ul>
+            {gana.map(([que, cuanto]) => (
+              <li class="flex justify-between gap-3 border-b-[0.8px] border-v2-borde py-3 text-base leading-6 text-v2-texto"><span>{que}</span><b class="whitespace-nowrap text-v2-accion">{miles(cuanto)}</b></li>
+            ))}
+          </ul>
+          <p class={chico}>Sirven para abrir caminos, meses de Premium y herramientas.</p>
+          <button type="button" class={principal} data-ir="primeros">Ver mis puntos</button>
+        </section>
+
+        <!-- Bienvenida 3 de 3 -->
+        <section class={pantalla} data-pantalla="primeros" hidden>
+          <span class={ojo}>Bienvenida · 3 de 3</span>
+          <div class="flex gap-1.5">{barra(3, 3).map((c) => <span class={c}></span>)}</div>
+          <h1 class="text-center text-[64px] font-extrabold leading-none text-v2-accion">{miles(saldo)}<span class="sr-only"> puntos</span></h1>
+          <p class={`text-center ${parrafo}`}>{saldo === PUNTOS.paso ? "Tus primeros puntos, por el paso que hiciste." : "Tus puntos hoy."}</p>
+          <p class={chico}>Un mes de Premium son {miles(PUNTOS_MES_PREMIUM)}. Para canjear, una parte viene de personas que invitaste.</p>
+          <p class="flex justify-between gap-3 rounded-[14px] border-[0.8px] border-v2-borde px-4 py-3 text-sm leading-5 text-v2-texto"><span>Invita a alguien que haga su primer paso</span><b class="whitespace-nowrap text-v2-accion">+{PUNTOS_POR_INVITADO}</b></p>
+          {enlace && <button type="button" class={principal} data-invitar data-enlace={enlace}>Invitar a alguien</button>}
+          <p class="ph-no-capture break-all text-center text-sm font-semibold leading-5 text-v2-texto empty:hidden" role="status" data-copiado></p>
+          <button type="button" class={enlaceSimple} data-terminar>Ahora no</button>
+        </section>
+
+        <!-- El mapa encendido -->
+        <section class={pantalla} data-pantalla="vivo" hidden>
+          <h1 class={h1}>Tu mapa</h1>
+          <p class="flex justify-between gap-3 rounded-[14px] border-[0.8px] border-v2-borde px-4 py-3 text-base text-v2-texto"><span>Tus puntos</span><b class="text-v2-accion">{miles(saldo)}</b></p>
+          {logros.map((l) => (
+            <ul class="flex flex-col gap-1" data-r={l.clave} hidden>
+              {nodos(l.clave).map((n, i) => {
+                const dentro = (
+                  <>
+                    <span aria-hidden="true" class="flex h-[50px] w-[50px] flex-none items-center justify-center rounded-full border-[3px] border-v2-accion bg-v2-fondo text-xl">{n.icono}</span>
+                    <span class="flex min-w-0 flex-col text-left">
+                      <span class="text-sm font-bold leading-5 text-v2-texto">{n.titulo}</span>
+                      <span class="text-xs leading-4 text-v2-suave">{n.nota}</span>
+                    </span>
+                  </>
+                );
+                return (
+                  <li class={`flex w-[72%] ${LUGAR[i % 4]}`}>
+                    {n.url ? <a href={n.url} class="flex min-h-[54px] w-full items-center gap-3" data-nodo={n.clave}>{dentro}</a>
+                      : n.clave === "invita" && enlace ? <button type="button" class="flex min-h-[54px] w-full cursor-pointer items-center gap-3" data-invitar data-enlace={enlace}>{dentro}</button>
+                      : <span class="flex min-h-[54px] w-full items-center gap-3">{dentro}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          ))}
+          <p class="ph-no-capture break-all text-center text-sm font-semibold leading-5 text-v2-texto empty:hidden" role="status" data-copiado></p>
+        </section>
+      </>
+    )}
+  </main>
+
+  <script>
+    import { esResultado, COOKIE_PUERTA, type Resultado } from "../lib/entrada.ts";
+
+    const raiz = document.querySelector<HTMLElement>("[data-entrada]");
+    if (raiz) {
+      const puerta = raiz.dataset.puerta!;
+      const conCuenta = raiz.dataset.conCuenta === "1";
+      const bienvenida = raiz.dataset.bienvenida === "1";
+      const logros: Record<Resultado, { slug: string; guardar: string }> = JSON.parse(raiz.dataset.logros!);
+      let resultado = raiz.dataset.resultado as Resultado;
+      const GUARDADO = "lucirme-entrada";
+      const PENDIENTE = "lucirme-paso-sin-cuenta";
+      const HECHOS = "lucirme-pasos-hechos";
+
+      const ph = () => (window as any).posthog;
+      const medir = (evento: string, datos: Record<string, unknown> = {}) => ph()?.capture(evento, { puerta, resultado, pagina: "entrada", con_cuenta: conCuenta, ...datos });
+      // Cada puerta se mide: la marca viaja en los eventos del navegador y, por la cookie, en registro_cuenta.
+      if (!bienvenida) {
+        ph()?.register?.({ puerta });
+        document.cookie = `${COOKIE_PUERTA}=${puerta}; path=/; max-age=86400; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
+        medir("puerta_llegada");
+      }
+
+      const leer = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+      const hechos = (): Record<string, string> => { try { return JSON.parse(leer(HECHOS) || "{}") || {}; } catch { return {}; } };
+      let guardado: { resultado?: string; nota?: string } = {};
+      try { guardado = JSON.parse(sessionStorage.getItem(GUARDADO) || "{}") || {}; } catch {}
+      // Lo escogido en esta pestaña vale mientras el enlace no diga otra cosa.
+      const q = new URLSearchParams(location.search);
+      if (!q.has("r") && !q.get("utm_campaign")?.startsWith("ruta_") && esResultado(guardado.resultado)) resultado = guardado.resultado;
+      let nota = guardado.nota ?? "";
+      const recordar = () => { try { sessionStorage.setItem(GUARDADO, JSON.stringify({ resultado, nota })); } catch {} };
+
+      const pantallas = [...raiz.querySelectorAll<HTMLElement>("[data-pantalla]")];
+      const existe = (n: string) => pantallas.some((p) => p.dataset.pantalla === n);
+      const inicial = bienvenida ? "gratis" : puerta === "inicio" ? "elige" : "llega";
+      const hecho = () => Boolean(hechos()[logros[resultado].slug]) || leer(PENDIENTE) === logros[resultado].slug;
+
+      const pintar = () => {
+        raiz.querySelectorAll<HTMLElement>("[data-r]").forEach((x) => (x.hidden = x.dataset.r !== resultado));
+        raiz.querySelector<HTMLAnchorElement>("[data-guardar-mapa]")?.setAttribute("href", logros[resultado].guardar);
+        const vista = raiz.querySelector("[data-nota-vista]");
+        if (vista) vista.textContent = nota ? `Lo primero que viste: ${nota}` : "";
+      };
+
+      let anterior = "";
+      const mostrar = () => {
+        let n = location.hash.slice(1);
+        if (!n || !existe(n)) n = inicial;
+        // Sin haber hecho el paso no hay logro ni mapa que mostrar.
+        if ((n === "logro" || n === "mapa") && !hecho()) n = inicial;
+        if (n === "mapa" && conCuenta) n = "vivo";
+        pantallas.forEach((p) => (p.hidden = p.dataset.pantalla !== n));
+        pintar();
+        if (n !== anterior) {
+          window.scrollTo(0, 0);
+          const titulo = [...raiz.querySelectorAll<HTMLElement>(`[data-pantalla="${n}"] h1`)].find((h) => h.offsetParent !== null);
+          if (anterior && titulo) { titulo.tabIndex = -1; titulo.focus({ preventScroll: true }); }
+          if (n === "paso") medir("paso_visto", { paso: logros[resultado].slug });
+          if (n === "mapa") medir("mapa_visto");
+          if (n === "gratis" || n === "puntos" || n === "primeros") medir("bienvenida_vista", { pantalla: n });
+        }
+        anterior = n;
+      };
+      const ir = (n: string) => { if (location.hash === `#${n}`) mostrar(); else location.hash = n; };
+
+      const terminar = () => {
+        medir("bienvenida_terminada");
+        ir("vivo");
+      };
+
+      const marcarHecho = () => {
+        const slug = logros[resultado].slug;
+        const campo = raiz.querySelector<HTMLInputElement>("[data-nota]");
+        nota = campo?.value.trim() ?? "";
+        recordar();
+        medir("paso_hecho", { paso: slug });
+        try {
+          const h = hechos();
+          // El día de Colombia, como en los pasos de los caminos.
+          h[slug] = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+          localStorage.setItem(HECHOS, JSON.stringify(h));
+        } catch {}
+        if (conCuenta) {
+          fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, estado: "aplicada" }), keepalive: true }).catch(() => {});
+        } else {
+          // Queda pendiente en el navegador y pasa a la cuenta al crearla.
+          try { localStorage.setItem(PENDIENTE, slug); } catch {}
+        }
+        ir("logro");
+      };
+
+      raiz.addEventListener("click", (e) => {
+        const t = e.target as HTMLElement;
+        const elegido = t.closest<HTMLElement>("[data-elige]")?.dataset.elige;
+        if (esResultado(elegido)) {
+          resultado = elegido;
+          recordar();
+          const u = new URL(location.href);
+          u.searchParams.set("r", resultado);
+          history.replaceState(null, "", u);
+          medir("resultado_elegido");
+          return ir("paso");
+        }
+        const destino = t.closest<HTMLElement>("[data-ir]")?.dataset.ir;
+        if (destino) return ir(destino);
+        if (t.closest("[data-atras]")) return history.back();
+        if (t.closest("[data-hecho]")) return marcarHecho();
+        if (t.closest("[data-terminar]")) return terminar();
+        const invitar = t.closest<HTMLElement>("[data-invitar]");
+        if (invitar) {
+          const url = invitar.dataset.enlace!;
+          const seccion = invitar.closest<HTMLElement>("[data-pantalla]")!;
+          const decir = (texto: string) => {
+            seccion.querySelector("[data-copiado]")!.textContent = texto;
+            const salir = seccion.querySelector("[data-terminar]");
+            if (salir) salir.textContent = "Ver mi mapa";
+          };
+          medir("invitacion_tocada", { desde: seccion.dataset.pantalla });
+          if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => decir("Enlace copiado. Envíaselo a quien quieras."), () => decir(url));
+          else decir(url);
+          return;
+        }
+        const nodo = t.closest<HTMLElement>("[data-nodo]");
+        if (nodo) medir("mapa_tocado", { punto: nodo.dataset.nodo });
+        if (t.closest("[data-guardar-mapa]")) medir("guardar_mapa_tocado");
+      });
+
+      // Al copiar el prompt, el color pasa a Ya tengo el resultado.
+      raiz.addEventListener("lucirme-paso-terminado", () => {
+        const b = raiz.querySelector<HTMLElement>("[data-tengo-resultado]")!;
+        b.classList.replace("bg-v2-fondo", "bg-v2-accion");
+        b.classList.replace("text-v2-accion", "text-v2-accion-texto");
+        raiz.querySelectorAll<HTMLElement>("[data-abrir]").forEach((a) => {
+          a.classList.replace("bg-v2-accion", "bg-v2-fondo");
+          a.classList.replace("text-v2-accion-texto", "text-v2-accion");
+        });
+      });
+
+      window.addEventListener("hashchange", mostrar);
+      mostrar();
+
+      // El paso hecho antes de tener cuenta pasa a la cuenta aquí, y la página se vuelve a leer para mostrar sus puntos.
+      const pendiente = leer(PENDIENTE);
+      if (conCuenta && pendiente) {
+        fetch("/api/progreso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: pendiente, estado: "aplicada" }) })
+          .then((r) => {
+            if (!r.ok) return;
+            localStorage.removeItem(PENDIENTE);
+            location.reload();
+          })
+          .catch(() => {});
+      }
+    }
+  </script>
+</LayoutV2>

@@ -17,6 +17,8 @@ import ChatInicio from "../components/v2/ChatInicio.astro";
 import ExplicacionInicio from "../components/v2/ExplicacionInicio.astro";
 import PuertaMetas from "../components/v2/PuertaMetas.astro";
 import TarjetaJuntos from "../components/v2/TarjetaJuntos.astro";
+import InicioB from "../components/v2/InicioB.astro";
+import { llegaPorPuerta, RUTA_ENTRADA } from "../lib/entrada.ts";
 import { BANDAS } from "../data/recursos.ts";
 import { CAMINOS, pasosGratis } from "../data/caminos.ts";
 import { nuevosComoCaminos } from "../data/caminos-45.ts";
@@ -26,6 +28,8 @@ import { aplicadosEn, hayProgreso, leerSesion, siguientePaso, todosTerminados } 
 
 const sesion = await leerSesion(Astro);
 const conCuenta = sesion.conSesion;
+// Quien llega sin cuenta por una invitación, un negocio o una publicación entra por su puerta (1 ene 2027).
+if (!conCuenta && llegaPorPuerta(Astro.url.searchParams)) return Astro.redirect(RUTA_ENTRADA + Astro.url.search);
 const progreso = sesion.conSesion ? sesion.progreso : {};
 const sigue = conCuenta ? siguientePaso(progreso, sesion.conSesion ? sesion.estados : undefined) : undefined;
 const hayContinuar = Boolean(sigue);
@@ -57,6 +61,7 @@ const clase = claseAbierta();
   sesion={sesion}
   sinChat={!conCuenta}
 >
+  {!conCuenta && <InicioB />}
   <PuertaMetas sesion={sesion} />
   {!conCuenta && (
     <main data-bajo-puerta>
