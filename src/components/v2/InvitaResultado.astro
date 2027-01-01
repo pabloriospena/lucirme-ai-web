@@ -28,17 +28,21 @@ const { ruta, conSesion } = Astro.props;
     const aviso = caja.querySelector<HTMLElement>("[data-aviso]")!;
     let codigo: string | undefined;
 
-    const mostrar = (origen: Element | null) => {
-      if (!caja.hidden) return;
+    // Con llevar, la persona dijo que ya lo hizo: la tarjeta va ahí y se ve.
+    const mostrar = (origen: Element | null, llevar = false) => {
+      const primera = caja.hidden;
+      if (!primera && !llevar) return;
       const bloque = origen?.closest("[data-prompt-listo]") ?? origen?.closest("section");
       bloque?.after(caja);
       caja.hidden = false;
+      if (llevar) caja.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      if (!primera) return;
       if (conCuenta) pedirCodigo().then((c) => { codigo = c; });
       medirInvitacion("invitacion_vista", "paso", conCuenta);
     };
 
     // Prompt listo avisa cuando de verdad copió.
-    document.addEventListener("lucirme-paso-terminado", (e) => mostrar(e.target as Element));
+    document.addEventListener("lucirme-paso-terminado", (e) => mostrar(e.target as Element, Boolean((e as CustomEvent).detail?.llevar)));
     // Los demás botones de copiar de las guías.
     const COPIAR = "[data-copiar-prompt],[data-copiar-texto],[data-copiar-pm],[data-copiar],.btn-copiar,[id^='btn-copiar-prompt']";
     document.addEventListener("click", (e) => {

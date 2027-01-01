@@ -2,7 +2,7 @@
 // Los puntos no cambian: entran como siempre, cuando la otra persona crea su cuenta con el enlace y hace un primer paso.
 // Sin imports de servidor: lo usa el navegador.
 
-export type LugarInvitacion = "paso" | "diagnostico" | "informe";
+export type LugarInvitacion = "paso" | "diagnostico";
 
 export const TEXTO_PASO = "Muéstraselo a alguien que haga esta tarea. Ganas 100 puntos cuando crea su cuenta con tu enlace y hace un primer paso.";
 export const MENSAJE_PASO = "Estoy probando este paso gratis con IA. Te puede servir.";

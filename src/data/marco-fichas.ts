@@ -41,6 +41,8 @@ export interface FichaDatos {
   href: string;
   /** false la deja fuera de Todo lo que hay, por ser la versión de un camino concreto. */
   enLista?: boolean;
+  /** Segundo camino de la ficha, sin color. */
+  enlace?: { texto: string; href: string };
 }
 
 const FUERA = "desde fuera de Colombia";
@@ -104,14 +106,14 @@ export function fichasMarco() {
     { clave: "idea", meta: "crear", titulo: "Cuenta tu idea", linea: "La revisamos y te decimos si la podemos construir contigo. No se publica.", boton: "Enviar mi idea", href: RUTA_NUEVA_IDEA },
     { clave: "prototipo", meta: "crear", titulo: "Prototipo de tu idea", linea: "Si aprobamos la idea, la construimos. Pagas la mitad al empezar y la mitad al entregar.", plata: `Desde ${PRECIO_DESDE}`, boton: "Contar mi idea", href: RUTA_NUEVA_IDEA },
     { clave: "probar", meta: "crear", titulo: "Gente probando lo tuyo", linea: "Otras personas lo prueban y te cuentan cómo les fue.", plata: `Desde ${PATROCINIO.minimoUsd} USD`, boton: "Quiero que lo prueben", href: "/descubre/patrocinar" },
-    { clave: "alpeso", meta: "ordenar", titulo: "Al Peso", linea: "Anota gastos e ingresos y mira cuánto te queda libre.", boton: "Abrir Al Peso", href: "/al-peso" },
+    { clave: "alpeso", meta: "ordenar", titulo: "Al Peso", linea: "Anota gastos e ingresos y mira cuánto te queda libre.", boton: "Abrir Al Peso", href: "/al-peso/tablero" },
     { clave: "alertas", meta: "ordenar", titulo: "Al Peso con las alertas del banco", linea: "Trae las alertas de Bancolombia para no digitar.", plata: `${cop(PRECIOS_SERVICIO.alpeso.mes!)} al mes`, boton: "Traer mis alertas", href: "/al-peso" },
     { clave: "arriendo", meta: "ordenar", titulo: "Arriendo al Día", linea: `Las fechas de tus contratos de vivienda. Los primeros ${GRATIS_ARRIENDO} son gratis.`, boton: "Subir mi contrato", href: "/arriendo-al-dia" },
     { clave: "contrato", meta: "ordenar", titulo: `Arriendo desde el contrato ${GRATIS_ARRIENDO + 1}`, linea: "El mismo resumen para cada contrato nuevo.", plata: `${cop(PRECIOS_SERVICIO.arriendo.uno!)} por contrato`, ...conPuntos(PUNTOS_ARRIENDO), boton: "Abrir otro contrato", href: "/arriendo-al-dia" },
     { clave: "metas", meta: "ordenar", titulo: "Metas 2027", linea: "Arma tus metas sin cuenta y mira cómo quedan.", boton: "Armar mis metas", href: "/metas" },
     { clave: "plan-metas", meta: "ordenar", titulo: "Guardar tu plan de metas", linea: "Guarda las metas y marca el avance hasta el 31 de diciembre de 2027.", plata: `${precioMetas("personal")} un solo pago`, nota: `${precioMetasUsd("personal")} ${FUERA}`, ...conPuntos(CON_PUNTOS.completo), boton: "Guardar mi plan", href: "/metas" },
     { clave: "plus", meta: "ordenar", titulo: "Premium Plus", linea: "Premium más Al Peso, Arriendo al Día, Metas y las herramientas que vengan.", plata: `${precioPlus(PRECIO_PLUS.COP)} al mes`, nota: "El pago en dólares abre pronto.", boton: "Quiero Premium Plus", href: "/premium?desde=marco#plus" },
-    { clave: "diagnostico", meta: "empresa", titulo: "Diagnóstico de IA de tu equipo", linea: "Unos 3 minutos. Sales con el resultado por persona y la primera acción.", boton: "Hacer el diagnóstico", href: "/diagnostico-ia" },
+    { clave: "diagnostico", meta: "empresa", titulo: "Diagnóstico de IA de tu equipo", linea: "Lo creas con una cuenta gratis. Cada persona responde sin cuenta en unos 3 minutos y ves la primera acción.", boton: "Crear gratis para mi equipo", href: "/diagnostico-ia/crear", enlace: { texto: "Ver un informe de ejemplo", href: "/diagnostico-ia/ejemplo" } },
     { clave: "autonomo", meta: "empresa", titulo: "Equipo Autónomo", linea: "Plan por área para hasta 10 personas, a su ritmo.", plata: `${formato(PRECIO_PLAN.autonomo.COP, "COP")} al mes`, nota: `${formato(PRECIO_PLAN.autonomo.USD, "USD")} ${FUERA}`, boton: "Armar el plan del equipo", href: "/empresas#planes" },
     { clave: "asincrono", meta: "empresa", titulo: "Equipo con revisiones", linea: "Lo mismo, con revisiones de Pablo. Mínimo 3 meses.", plata: `${formato(PRECIO_PLAN.asincrono.COP, "COP")} al mes`, nota: `${formato(PRECIO_PLAN.asincrono.USD, "USD")} ${FUERA}`, boton: "Quiero las revisiones", href: "/empresas#planes" },
     { clave: "comparador", meta: "empresa", titulo: "Comparar cotizaciones", linea: "Sube de 2 a 4 cotizaciones y mira una parte gratis.", plata: cop(PRECIOS_SERVICIO.comparativo.uno!), ...conPuntos(PUNTOS_COMPARATIVO), boton: "Subir cotizaciones", href: "/comparador-proveedores" },

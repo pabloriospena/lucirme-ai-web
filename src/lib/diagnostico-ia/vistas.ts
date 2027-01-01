@@ -70,11 +70,11 @@ const seg = (nombre: string, opciones: [string | number, string][], actual: stri
   `<div class="seg" role="group">${opciones.map(([v, l]) => `<button type="button" id="${nombre}-${v}" data-act="${nombre}" data-v="${v}" aria-pressed="${String(actual) === String(v)}">${l}</button>`).join("")}</div>`;
 const enlaceRec = (href: string, texto: string, cls: string) => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener" data-rec="${esc(href)}">${texto}</a>`;
 
-/** Invitar justo después de ver un resultado. El enlace lleva a la portada: nunca van respuestas ni cifras del equipo. */
-function invitar(S: Estado, lugar: "diagnostico" | "informe"): string {
-  const M = m(S), propio = lugar === "informe";
-  return `<div class="card no-pdf" data-invitacion="${lugar}"><p class="lead">${propio ? M.invInforme : M.invDiagnostico}</p>
-    <div class="row"><button type="button" class="btn ghost" data-act="invitar" data-v="${lugar}">${propio ? M.invInformeBoton : M.invDiagnosticoBoton}</button></div>
+/** Invitar justo después de ver el resultado propio. El enlace lleva a la portada: nunca van respuestas. */
+function invitar(S: Estado): string {
+  const M = m(S);
+  return `<div class="card" data-invitacion="diagnostico"><p class="lead">${M.invDiagnostico}</p>
+    <div class="row"><button type="button" class="btn ghost" data-act="invitar">${M.invDiagnosticoBoton}</button></div>
     <p class="small">${S.sesion ? M.invPuntos : `<a href="/v2/entrar?crear=1&amp;redirect_url=${encodeURIComponent(RUTA)}">${M.invCuenta}</a>`}</p>
     <p class="small" id="inv-aviso" role="status"></p></div>`;
 }
@@ -341,7 +341,7 @@ export function resultado(S: Estado): string {
     <div class="card pathcard"><p class="eyebrow">${camino ? T.path : T.pathNone}</p>${camino ? `<h2>${camino}</h2>` : ""}<p>${T.pathText} ${L.pathLang}</p>
       ${enlaceRec(camino ? urlCaminoTarea(r.area, r.task) : "/recursos", camino ? T.pathGoOne : T.pathGo, "btn main")}</div>
     <p class="small center">${T.counted}</p>
-    ${invitar(S, "diagnostico")}
+    ${invitar(S)}
     <div class="row center"><button type="button" class="btn ghost" data-copy="result">${T.share}</button>
       <button type="button" class="btn ghost" data-act="again">${m(S).otraPersona}</button></div>
   </section>`;
@@ -490,7 +490,6 @@ export function informe(S: Estado): string {
     <div class="locked no-pdf"><div class="blurred" aria-hidden="true">${fantasma}${fantasma}</div>
       <div class="lock card"><h2>${T.lockTitle}</h2><p>${T.lockText}</p><button type="button" class="btn main" data-act="paywall">${T.lockCta}</button></div></div>
     ${queHacer(S, i)}
-    ${esEjemplo ? "" : invitar(S, "informe")}
     ${gestion}</section>`;
   }
 
@@ -518,7 +517,6 @@ export function informe(S: Estado): string {
       ${esEjemplo ? "" : `<form id="ask-form" class="askrow"><input id="f-ask" type="text" maxlength="200" placeholder="${T.askPh}" aria-label="${T.askPh}"><button type="submit" class="btn ghost">${T.askSend}</button></form>`}</div>
     ${queHacer(S, i)}
     <div class="row center no-pdf"><button type="button" class="btn ghost" data-copy="summary">${T.summary}</button><button type="button" class="btn ghost" data-act="pdf">${M.pdf}</button></div>
-    ${esEjemplo ? "" : invitar(S, "informe")}
     ${gestion}</section>`;
 }
 

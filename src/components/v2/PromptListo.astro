@@ -3,8 +3,8 @@
 // y, con cuenta, el prompt queda en Mi caja de prompts y el día cuenta para la racha.
 // El botón que abre es un enlace: así el navegador no lo bloquea como ventana emergente.
 import { IAS_PROMPT, partirPrompt } from "../../lib/prompt-listo.ts";
-interface Props { id: string; texto: string; camino: string; conSesion?: boolean; valores?: Record<string, string>; etiquetas?: Record<string, string>; muestra?: boolean }
-const { id, texto, camino, conSesion = false, valores = {}, etiquetas = {}, muestra = false } = Astro.props;
+interface Props { id: string; texto: string; camino: string; conSesion?: boolean; valores?: Record<string, string>; etiquetas?: Record<string, string>; muestra?: boolean; principal?: boolean }
+const { id, texto, camino, conSesion = false, valores = {}, etiquetas = {}, muestra = false, principal = false } = Astro.props;
 const trozos = partirPrompt(texto);
 const huecos = trozos.flatMap((t) => (t.hueco ? [t.hueco] : []));
 const campo = "w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fondo px-4 text-base text-v2-texto focus:border-v2-accion";
@@ -34,7 +34,7 @@ const campo = "w-full rounded-[14px] border-[0.8px] border-v2-control bg-v2-fond
     ))}
   </div>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <a href={IAS_PROMPT[0].url} target="_blank" rel="noopener noreferrer" data-abrir class="inline-flex min-h-[52px] items-center justify-center rounded-full border-[1.5px] border-v2-accion bg-v2-fondo px-6 text-base font-bold text-v2-accion">Copiar y abrir ChatGPT</a>
+    <a href={IAS_PROMPT[0].url} target="_blank" rel="noopener noreferrer" data-abrir data-copiar-principal={principal ? "" : undefined} data-accion-principal={principal ? "" : undefined} class:list={["inline-flex min-h-[52px] items-center justify-center rounded-full border-[1.5px] border-v2-accion px-6 text-base font-bold", principal ? "bg-v2-accion text-v2-accion-texto" : "bg-v2-fondo text-v2-accion"]}>Copiar y abrir ChatGPT</a>
     <button type="button" data-solo-copiar class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-v2-accion">Solo copiar</button>
   </div>
   <p class="text-sm font-semibold leading-5 text-v2-cuerpo empty:hidden" role="status" data-aviso></p>

@@ -68,20 +68,19 @@ function dibujarQR() {
   caja.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
 }
 
-/* Invitar tras un resultado. Cada tarjeta se cuenta vista una sola vez. */
+/* Invitar tras ver el resultado propio. La tarjeta se cuenta vista una sola vez. */
 let codigoInvita: string | undefined;
-const invitacionesVistas = new Set<string>();
+let invitacionVista = false;
 function prepararInvitacion() {
-  const lugar = document.querySelector<HTMLElement>("[data-invitacion]")?.dataset.invitacion as "diagnostico" | "informe" | undefined;
-  if (!lugar || invitacionesVistas.has(lugar)) return;
-  invitacionesVistas.add(lugar);
+  if (invitacionVista || !document.querySelector("[data-invitacion]")) return;
+  invitacionVista = true;
   if (S.sesion) pedirCodigo().then((c) => { codigoInvita = c; });
-  medirInvitacion("invitacion_vista", lugar, Boolean(S.sesion));
+  medirInvitacion("invitacion_vista", "diagnostico", Boolean(S.sesion));
 }
 
-async function enviarInvitacion(lugar: "diagnostico" | "informe") {
-  medirInvitacion("invitacion_tocada", lugar, Boolean(S.sesion));
-  const r = await compartirInvitacion({ ruta: "/diagnostico-ia", lugar, codigo: codigoInvita, mensaje: m(S).invMensaje });
+async function enviarInvitacion() {
+  medirInvitacion("invitacion_tocada", "diagnostico", Boolean(S.sesion));
+  const r = await compartirInvitacion({ ruta: "/diagnostico-ia", lugar: "diagnostico", codigo: codigoInvita, mensaje: m(S).invMensaje });
   const aviso = $("inv-aviso");
   if (aviso) aviso.textContent = r === "copiado" ? m(S).invCopiado : r === "compartido" || r === "cancelado" ? "" : r;
 }
@@ -242,7 +241,7 @@ document.addEventListener("click", (e) => {
       return;
     }
     case "send": enviarRespuesta(); return;
-    case "invitar": enviarInvitacion(v as "diagnostico" | "informe"); return;
+    case "invitar": enviarInvitacion(); return;
     case "skip": S.flujo!.texto = ""; siguiente(); return;
     case "again":
       guardar(claveResultado(), null);

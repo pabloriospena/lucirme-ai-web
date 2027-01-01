@@ -9,7 +9,7 @@ test("el enlace lleva el código de quien invita y de dónde salió", () => {
   const u = new URL(enlaceInvitar("https://lucirme.com", "/camino/marketing/paso-1", "paso", "abc12345"));
   assert.equal(u.pathname, "/camino/marketing/paso-1");
   assert.deepEqual(Object.fromEntries(u.searchParams), { ref: "abc12345", utm_source: "invitacion", utm_medium: "referido", utm_campaign: "paso" });
-  assert.equal(new URL(enlaceInvitar("https://lucirme.com", "/diagnostico-ia", "informe")).searchParams.has("ref"), false);
+  assert.equal(new URL(enlaceInvitar("https://lucirme.com", "/diagnostico-ia", "diagnostico")).searchParams.has("ref"), false);
 });
 
 test("solo los pasos gratis de un camino invitan", () => {
