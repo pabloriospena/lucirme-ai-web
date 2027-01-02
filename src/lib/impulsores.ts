@@ -21,7 +21,7 @@ export const REDES_HISTORIA: RedVitrina[] = ["instagram", "facebook", "tiktok"];
 export const enlaceCorto = (origen: string, codigo: string) => `${origen}/n/${codigo}`;
 /** El texto que la persona pega en su post, con su enlace. Va en voseo, igual que las imágenes. */
 export const textoPost = (codigo: string) =>
-  `En este negocio apoyamos aprender con IA. Entrá a ${enlaceCorto("lucirme.com", codigo)} y registrate gratis. Seguí a @lucirmeai`;
+  `Vamos a crecer juntos con @lucirmeai. Si querés usar IA en tu trabajo, empezá gratis en ${enlaceCorto("lucirme.com", codigo)}.`;
 
 /** Las redes elegidas, limpias y en orden. Vacío si no hay ninguna con historia. */
 export const leerRedes = (v: unknown): RedVitrina[] => {

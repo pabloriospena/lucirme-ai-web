@@ -23,7 +23,7 @@ test("se eligen varias redes y LinkedIn solo no alcanza para la historia", () =>
 });
 
 test("el post lleva el enlace corto del negocio y el corto lleva a la campaña", async () => {
-  assert.match(textoPost("abc12345"), /lucirme\.com\/n\/abc12345 /);
+  assert.match(textoPost("abc12345"), /lucirme\.com\/n\/abc12345\./);
   const { GET } = await import("../src/pages/n/[codigo].ts");
   const ir = (codigo) => GET({ params: { codigo }, redirect: (a, s) => [a, s] });
   assert.deepEqual(ir("ABC12345"), ["/?ref=abc12345&utm_source=invitacion&utm_medium=referido&utm_campaign=vitrina", 302]);
