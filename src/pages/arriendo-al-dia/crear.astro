@@ -77,8 +77,8 @@ if (Astro.request.method === "POST") {
         : await abrirConSaldo(sql(), yo.id, SERVICIO, c);
     if (r === "abierto") await capturar("arriendo_abierto", yo.id, { con: medio === "plus" ? "premium-plus" : medio === "gratis" ? "gratis" : conPuntos ? "puntos" : "saldo" }, persona!.email);
     if (r === "abierto" || r === "ya-abierto") return volverAqui(c);
-    error = r === "sin-saldo" ? (conPuntos ? "No te alcanzan los puntos." : medio === "gratis" ? "Ya usaste tus contratos gratis." : "No tienes un pago disponible.")
-      : r === "reintentar" ? "No pudimos canjear tus puntos. Intenta de nuevo."
+    error = r === "sin-saldo" ? (conPuntos ? "No te alcanzan las Luquitas." : medio === "gratis" ? "Ya usaste tus contratos gratis." : "No tienes un pago disponible.")
+      : r === "reintentar" ? "No pudimos canjear tus Luquitas. Intenta de nuevo."
       : "No encontramos ese contrato.";
   } else if (accion === "corregir" && yo) {
     const fila = await leerResultado(sql(), yo.id, SERVICIO, c);
@@ -164,9 +164,9 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
       <a href="/arriendo-al-dia" class={enlace}>Arriendo al Día</a>
       <h1 class="text-[28px] font-extrabold leading-tight text-v2-texto sm:text-[36px]">Sube tu contrato de arriendo</h1>
       <p class="text-base leading-6 text-v2-cuerpo">
-        {conPlus ? "Tus contratos vienen en tu Premium Plus." : !yo ? `Tus primeros ${GRATIS_ARRIENDO} contratos son gratis. Después, cada uno se abre por ${PRECIO} o ${PUNTOS} puntos.`
-          : quedanGratis > 0 ? `Te ${quedanGratis === 1 ? "queda 1 contrato gratis" : `quedan ${quedanGratis} contratos gratis`} de ${GRATIS_ARRIENDO}. Después, cada uno se abre por ${PRECIO} o ${PUNTOS} puntos.`
-          : `Ya usaste tus ${GRATIS_ARRIENDO} contratos gratis. De cada contrato nuevo ves una parte, y completo se abre por ${PRECIO} o ${PUNTOS} puntos.`}
+        {conPlus ? "Tus contratos vienen en tu Premium Plus." : !yo ? `Tus primeros ${GRATIS_ARRIENDO} contratos son gratis. Después, cada uno se abre por ${PRECIO} o ${PUNTOS} Luquitas.`
+          : quedanGratis > 0 ? `Te ${quedanGratis === 1 ? "queda 1 contrato gratis" : `quedan ${quedanGratis} contratos gratis`} de ${GRATIS_ARRIENDO}. Después, cada uno se abre por ${PRECIO} o ${PUNTOS} Luquitas.`
+          : `Ya usaste tus ${GRATIS_ARRIENDO} contratos gratis. De cada contrato nuevo ves una parte, y completo se abre por ${PRECIO} o ${PUNTOS} Luquitas.`}
       </p>
     </header>
 
@@ -228,13 +228,13 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
               <form method="post">
                 <input type="hidden" name="accion" value="abrir" />
                 <input type="hidden" name="c" value={fila.id} />
-                <button type="submit" name="con" value="puntos" class={secundario}>Abrir con {PUNTOS} puntos</button>
+                <button type="submit" name="con" value="puntos" class={secundario}>Abrir con {PUNTOS} Luquitas</button>
               </form>
             )}
             {!cobro && !(cuenta && cuenta.creditos > 0) && !puntos?.alcanza && <p class="text-sm text-v2-cuerpo">El pago en pesos no está disponible en este momento.</p>}
           </div>
         )}
-        {!fila.desbloqueado_por && quedanGratis === 0 && puntos && !puntos.alcanza && <p class="text-sm leading-5 text-v2-cuerpo">Para pagar con puntos te faltan {puntos.faltan.toLocaleString("es-CO", { useGrouping: "always" })}. {condicionInvitados(PUNTOS_ARRIENDO)} <a href="/v2/mi-cuenta#t-invitaciones" class={enlace}>Invitar para sumar puntos</a></p>}
+        {!fila.desbloqueado_por && quedanGratis === 0 && puntos && !puntos.alcanza && <p class="text-sm leading-5 text-v2-cuerpo">Para pagar con Luquitas te faltan {puntos.faltan.toLocaleString("es-CO", { useGrouping: "always" })}. {condicionInvitados(PUNTOS_ARRIENDO)} <a href="/v2/mi-cuenta#t-invitaciones" class={enlace}>Invitar para sumar Luquitas</a></p>}
 
         <div class="flex flex-wrap items-center gap-4">
           <a href={RUTA} class={enlace}>Subir otro contrato</a>

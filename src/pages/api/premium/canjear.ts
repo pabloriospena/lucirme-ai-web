@@ -29,7 +29,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     }
     return redirect(`${VOLVER}?canje=${r.resultado}${plus ? "&plan=plus" : ""}#puntos`, 303);
   } catch (e) {
-    console.warn("[premium] No se pudo canjear con puntos", e);
+    console.warn("[premium] No se pudo canjear con Luquitas", e);
     return redirect(`${VOLVER}?canje=error#puntos`, 303);
   }
 };

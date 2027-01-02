@@ -4,7 +4,7 @@
 
 export const NOMBRE_SECCION = "Descubre";
 export const RUTA_DESCUBRE = "/descubre";
-export const GANCHO = "Gana puntos probando proyectos";
+export const GANCHO = "Gana Luquitas probando proyectos";
 export const PUNTOS_POR_PRUEBA = 100;
 /** Mínimo de cada respuesta abierta. Estimación inicial, se ajusta con casos reales. */
 export const MIN_CARACTERES = 40;
@@ -71,7 +71,7 @@ export const PREGUNTAS = {
   cinco: "¿Qué la haría un 5?",
 } as const;
 
-export const AVISO_NOTA = "Quien califica puede recibir puntos, sea buena o mala la nota.";
+export const AVISO_NOTA = "Quien califica puede recibir Luquitas, sea buena o mala la nota.";
 
 /** Por dónde entró la persona a la sección. Se pasa en ?desde= y se recuerda un día, para la medición. */
 export const LUGARES = ["menu", "inicio", "cuenta", "logro", "recursos", "compartido", "correo"] as const;

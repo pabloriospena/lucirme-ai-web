@@ -60,8 +60,8 @@ if (Astro.request.method === "POST") {
       : await abrirConSaldo(sql(), yo.id, SERVICIO, c);
     if (r === "abierto") await capturar("comparativo_abierto", yo.id, { con: conPuntos ? "puntos" : "saldo" }, persona!.email);
     if (r === "abierto" || r === "ya-abierto") return volverAqui(c);
-    error = r === "sin-saldo" ? (conPuntos ? "No te alcanzan los puntos." : "No tienes un pago disponible.")
-      : r === "reintentar" ? "No pudimos canjear tus puntos. Intenta de nuevo."
+    error = r === "sin-saldo" ? (conPuntos ? "No te alcanzan las Luquitas." : "No tienes un pago disponible.")
+      : r === "reintentar" ? "No pudimos canjear tus Luquitas. Intenta de nuevo."
       : "No encontramos ese comparativo.";
   } else if (accion === "generar") {
     compra = String(datos?.get("compra") ?? "").trim().slice(0, 500);
@@ -127,7 +127,7 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
     <header class="flex flex-col gap-2">
       <a href="/comparador-proveedores" class={enlace}>Comparador de cotizaciones</a>
       <h1 class="text-[28px] font-extrabold leading-tight text-v2-texto sm:text-[36px]">Compara tus cotizaciones</h1>
-      <p class="text-base leading-6 text-v2-cuerpo">Ves una parte gratis. El comparativo completo se abre por {PRECIO} o {PUNTOS} puntos.</p>
+      <p class="text-base leading-6 text-v2-cuerpo">Ves una parte gratis. El comparativo completo se abre por {PRECIO} o {PUNTOS} Luquitas.</p>
     </header>
 
     {error && <p class="rounded-[14px] border-[0.8px] border-v2-error px-4 py-3 text-sm font-semibold text-v2-error" role="alert">{error}</p>}
@@ -172,12 +172,12 @@ const enlace = "inline-flex min-h-11 items-center text-sm font-semibold text-v2-
                 <form method="post">
                   <input type="hidden" name="accion" value="abrir" />
                   <input type="hidden" name="c" value={fila.id} />
-                  <button type="submit" name="con" value="puntos" class={secundario}>Abrir con {PUNTOS} puntos</button>
+                  <button type="submit" name="con" value="puntos" class={secundario}>Abrir con {PUNTOS} Luquitas</button>
                 </form>
               )}
               {!cobro && !(cuenta && cuenta.creditos > 0) && !puntos?.alcanza && <p class="text-sm text-v2-cuerpo">El pago en pesos no está disponible en este momento.</p>}
             </div>
-            {puntos && !puntos.alcanza && <p class="text-sm leading-5 text-v2-cuerpo">Para pagar con puntos te faltan {puntos.faltan.toLocaleString("es-CO", { useGrouping: "always" })}. {condicionInvitados(PUNTOS_COMPARATIVO)} <a href="/v2/mi-cuenta#t-invitaciones" class={enlace}>Invitar para sumar puntos</a></p>}
+            {puntos && !puntos.alcanza && <p class="text-sm leading-5 text-v2-cuerpo">Para pagar con Luquitas te faltan {puntos.faltan.toLocaleString("es-CO", { useGrouping: "always" })}. {condicionInvitados(PUNTOS_COMPARATIVO)} <a href="/v2/mi-cuenta#t-invitaciones" class={enlace}>Invitar para sumar Luquitas</a></p>}
           </>
         )}
         <a href={RUTA} class={enlace}>Hacer otro comparativo</a>

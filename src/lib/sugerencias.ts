@@ -342,7 +342,7 @@ export const excluidas = (filas: FilaSugerencia[], ahora: Date, p: Parametros = 
 // ---------------------------------------------------------------------------------------------
 
 export const TEXTO_ACCESO: Record<AccesoPieza, string> = {
-  gratis: "Gratis", puntos: "Con puntos", pago: "De pago", premium: "Premium", "plan-teams": "Incluido en tu plan", acompanamiento: "Con acompañamiento",
+  gratis: "Gratis", puntos: "Con Luquitas", pago: "De pago", premium: "Premium", "plan-teams": "Incluido en tu plan", acompanamiento: "Con acompañamiento",
 };
 export const TEXTO_ESTADO: Record<EstadoSugerencia, string> = {
   sugerida: "Sugerida", agregada: "En tu plan", "en-curso": "En curso", hecha: "Hecha", descartada: "Descartada", vencida: "Vencida",

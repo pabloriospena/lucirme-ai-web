@@ -408,7 +408,7 @@ export const puntosPorProbar = async () => {
     try {
       abiertas = (await listarPruebas(sql())).filter((p) => estaAbierta(p));
     } catch (e) {
-      console.warn("[pruebas] No se pudieron sumar los puntos abiertos", e);
+      console.warn("[pruebas] No se pudieron sumar las Luquitas abiertas", e);
     }
   }
   // Fuera de producción y sin proyectos se cuentan los de ejemplo, los mismos que muestra /descubre.
@@ -431,8 +431,8 @@ export const siguienteDesbloqueo = (saldo: Saldo) => {
   const costo = paraGuia ? guia : PUNTOS_MES_PREMIUM;
   // Cuántas personas faltan para el mínimo de este canje. Se muestra siempre junto a los puntos.
   const personas = Math.max(0, Math.ceil((minimoInvitacion(costo) - saldo.invitacion) / PUNTOS_POR_INVITADO));
-  const linea = paraGuia ? `Te faltan ${miles(paraGuia)} puntos para abrir una guía de ${textoPrecio("ruta-claude-tramo-pago")}.`
-    : paraMes ? `Ya te alcanza para una guía. Te faltan ${miles(paraMes)} puntos para un mes de Premium.`
+  const linea = paraGuia ? `Te faltan ${miles(paraGuia)} Luquitas para abrir una guía de ${textoPrecio("ruta-claude-tramo-pago")}.`
+    : paraMes ? `Ya te alcanza para una guía. Te faltan ${miles(paraMes)} Luquitas para un mes de Premium.`
     : "Ya te alcanza para un mes de Premium.";
   const falta = paraGuia || paraMes;
   return {

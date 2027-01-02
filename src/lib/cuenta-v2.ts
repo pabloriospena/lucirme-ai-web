@@ -136,7 +136,7 @@ export const leerSesion = async (astro?: { locals?: any }): Promise<SesionV2> =>
       db`select p.contenido_slug, p.estado from progreso p join usuarios u on u.id = p.usuario_id where u.clerk_user_id = ${clerkId}`,
       db`select d.contenido_slug, d.origen from derechos d join usuarios u on u.id = d.usuario_id
          where u.clerk_user_id = ${clerkId} and (d.hasta is null or d.hasta > now())`,
-      leerSaldo(db, clerkId).catch((e) => (console.warn("No se pudieron leer los puntos", e), SIN_SALDO)),
+      leerSaldo(db, clerkId).catch((e) => (console.warn("No se pudieron leer las Luquitas", e), SIN_SALDO)),
       // Aparte del resto: si la tabla de logros falla, el progreso se sigue viendo.
       db`select a.dia::text as dia, a.puntos, a.tipo, a.cuenta_racha from avance_eventos a join usuarios u on u.id = a.usuario_id
          where u.clerk_user_id = ${clerkId}`.catch(() => undefined),

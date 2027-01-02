@@ -1005,7 +1005,7 @@ function pantallaPagar(): Hijo[] {
     tarjeta("tint", "--c:#0F766E;margin:16px 0 12px", h("h3", null, "Así vas a ver tu avance"), U.borradores.map(filaPlan)),
     h("div", { class: "stack" },
       local && !PREVIA ? link("Ya tengo cuenta", () => aEntrar(false)) : null,
-      !local && P?.total ? link("Tengo puntos", conMisPuntos) : null,
+      !local && P?.total ? link("Tengo Luquitas", conMisPuntos) : null,
       link("Tengo un código", () => ir("canjear")),
       alTocar(enlace("Envíame el plan por correo", correoDelPlan(), "link"), () => medir("metas_compartida", { que: "plan-armado", red: "correo" })),
       link("Empezar de nuevo", descartarPendiente)),
@@ -1131,7 +1131,7 @@ function invitacionMetas() {
       nota.textContent = r === "copiado" ? "Copiado. Pégalo en el chat de esa persona." : r === "compartido" || r === "cancelado" ? "" : r;
     }, "small teal"),
     nota,
-    conCuenta ? null : h("p", { class: "muted", style: "margin:8px 0 0" }, enlace("Crea tu cuenta gratis para que te sume puntos.", "/v2/entrar?crear=1&redirect_url=%2Fmetas", "link")));
+    conCuenta ? null : h("p", { class: "muted", style: "margin:8px 0 0" }, enlace("Crea tu cuenta gratis para que te sume Luquitas.", "/v2/entrar?crear=1&redirect_url=%2Fmetas", "link")));
 }
 
 function tarjetaContar(nuevos: Item[]) {
@@ -1148,7 +1148,7 @@ function tarjetaContar(nuevos: Item[]) {
     h("div", { class: "row" }, whatsapp,
       btn("Compartir en historia", () => ir("compartir", { compartirId: uno?.id ?? "" }), "small teal")),
     invitaEnMetas() ? invitacionMetas()
-      : P ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Ganas ${PUNTOS_INVITADO_PAGA} puntos cuando alguien que crea su cuenta con tu enlace paga un plan.`) : null);
+      : P ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Ganas ${PUNTOS_INVITADO_PAGA} Luquitas cuando alguien que crea su cuenta con tu enlace paga un plan.`) : null);
 }
 
 // ---------- desde una foto ----------
@@ -1855,8 +1855,8 @@ function tarjetaInvita() {
   const nota = h("p", { class: "muted", role: "status", style: "margin:8px 0 0" });
   const texto = `Arma tus metas y propósitos del año en LuciRMe AI. ${miEnlace}`;
   return tarjeta("tint", "--c:#0F766E;margin-top:20px",
-    h("h3", null, "Invita y gana puntos"),
-    h("p", null, `Ganas ${PUNTOS_INVITADO_PAGA} puntos cuando alguien que crea su cuenta con tu enlace paga un plan.`),
+    h("h3", null, "Invita y gana Luquitas"),
+    h("p", null, `Ganas ${PUNTOS_INVITADO_PAGA} Luquitas cuando alguien que crea su cuenta con tu enlace paga un plan.`),
     h("p", { class: "muted", style: "overflow-wrap:anywhere" }, miEnlace.replace(/^https?:\/\//, "")),
     h("div", { class: "row" },
       btn("Copiar mi enlace", () => { medir("metas_compartida", { que: "invitacion", red: "copiar" }); copiar(miEnlace, nota); }, "small teal", { "data-copiar-enlace": "" }),
@@ -1877,7 +1877,7 @@ function conPuntos(acepto: () => boolean, pedirCasilla: () => void, medirMitad: 
       if (d.destino) { medirMitad(); location.assign(d.destino); }
       else { confeti(36); if (!estrenar()) ir("plan"); }
     } catch (e) {
-      const mensaje = e instanceof Error && !(e instanceof TypeError) ? e.message : "No pudimos usar tus puntos. Revisa tu conexión.";
+      const mensaje = e instanceof Error && !(e instanceof TypeError) ? e.message : "No pudimos usar tus Luquitas. Revisa tu conexión.";
       falla("puntos", mensaje);
       toast(mensaje);
     } finally {
@@ -1888,13 +1888,13 @@ function conPuntos(acepto: () => boolean, pedirCasilla: () => void, medirMitad: 
     btn(texto, () => usar(modo), "", falta ? { disabled: true } : {});
   const n = P.total.toLocaleString("es-CO");
   return tarjeta("", "margin-top:16px",
-    h("h3", null, "Paga con tus puntos de LuciRMe"),
-    h("p", null, `Tienes ${n} puntos.${MODO === "local" ? " En la vista previa son de ejemplo." : ""}${moneda === "USD" ? " La parte en plata se paga en pesos colombianos." : ""}`),
+    h("h3", null, "Paga con tus Luquitas de LuciRMe"),
+    h("p", null, `Tienes ${n} Luquitas.${MODO === "local" ? " En la vista previa son de ejemplo." : ""}${moneda === "USD" ? " La parte en plata se paga en pesos colombianos." : ""}`),
     h("div", { class: "stack" },
-      opcion(`Pagar ${(CON_PUNTOS.centavosMitad / 100).toLocaleString("es-CO")} COP y ${CON_PUNTOS.mitad} puntos`, P.faltanMitad, "mitad"),
-      opcion(`Usar ${CON_PUNTOS.completo} puntos`, P.faltanCompleto, "completo")),
-    h("p", { class: "muted", style: "margin:10px 0 0" }, "Al menos 200 puntos deben salir de invitar para pagar la mitad, y 300 para cubrirlo todo."),
-    P.faltanCompleto ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Te faltan ${P.faltanMitad || P.faltanCompleto} puntos para ${P.faltanMitad ? "pagar la mitad" : "cubrirlo todo"}.`) : null);
+      opcion(`Pagar ${(CON_PUNTOS.centavosMitad / 100).toLocaleString("es-CO")} COP y ${CON_PUNTOS.mitad} Luquitas`, P.faltanMitad, "mitad"),
+      opcion(`Usar ${CON_PUNTOS.completo} Luquitas`, P.faltanCompleto, "completo")),
+    h("p", { class: "muted", style: "margin:10px 0 0" }, "Al menos 200 Luquitas deben salir de invitar para pagar la mitad, y 300 para cubrirlo todo."),
+    P.faltanCompleto ? h("p", { class: "muted", style: "margin:10px 0 0" }, `Te faltan ${P.faltanMitad || P.faltanCompleto} Luquitas para ${P.faltanMitad ? "pagar la mitad" : "cubrirlo todo"}.`) : null);
 }
 
 // ---------- planes, regalo y código ----------

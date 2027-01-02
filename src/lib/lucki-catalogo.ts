@@ -50,7 +50,7 @@ const CLAVES: Record<string, string> = {
 };
 
 const pesos = (centavos: number) => `${(centavos / 100).toLocaleString("es-CO")} COP`;
-const puntos = (n: number) => `${n.toLocaleString("es-CO", { useGrouping: "always" })} puntos`;
+const puntos = (n: number) => `${n.toLocaleString("es-CO", { useGrouping: "always" })} Luquitas`;
 
 // Los pasos que ya se pueden abrir, en el orden del camino.
 const abiertos = (c: Camino) => c.pasos.filter((p) => !p.proximamente && p.acceso !== "cierre-por-definir");
@@ -211,8 +211,8 @@ export function catalogoLucki(ahora: Date = new Date()): Entrada[] {
       id: "producto:descubre",
       titulo: "LuciRMe Descubre",
       url: "/descubre",
-      resumen: "Pruebas un proyecto, cuentas cómo te fue y ganas puntos que se redimen por guías y Premium.",
-      claves: "puntos ganar probar invitar redimir canjear",
+      resumen: "Pruebas un proyecto, cuentas cómo te fue y ganas Luquitas que se redimen por guías y Premium.",
+      claves: "luquitas puntos ganar probar invitar redimir canjear",
       acceso: "gratis",
     }
   );

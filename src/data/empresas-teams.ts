@@ -71,7 +71,7 @@ export const PILARES = [
       { t: "Evidencias de uso con capturas, documentos, enlaces o prompts reales" },
       { t: "Reporte de mejora con tiempo ahorrado y calificación de 1 a 5" },
       { t: "Comentarios entre compañeros, líderes y tu mentor de LuciRMe AI" },
-      { t: "Club de recompensas con puntos e insignias por evidencias", enCamino: true },
+      { t: "Club de recompensas con Luquitas e insignias por evidencias", enCamino: true },
     ],
   },
   {

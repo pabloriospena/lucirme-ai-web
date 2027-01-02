@@ -92,7 +92,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   if (uid && cuerpo.accion === "generar") {
     const actualizado = cuerpo.id && (await actualizarResultado(db, uid, cuerpo.id, resultado));
     id = actualizado ? cuerpo.id : await guardarResultado(db, uid, lab.slug, tituloDe(lab, entradas, resultado), resultado);
-    puntos = await premiarPrimerUso(db, uid, lab.slug).catch((e) => (console.warn("No se pudieron sumar los puntos del laboratorio", e), 0));
+    puntos = await premiarPrimerUso(db, uid, lab.slug).catch((e) => (console.warn("No se pudieron sumar las Luquitas del laboratorio", e), 0));
     await capturar("laboratorio_generado", uid, { camino: lab.camino, laboratorio: lab.slug }, persona!.email);
   }
   const quedan = uid ? Math.max(0, USOS_POR_DIA - (await usosHoy(db, uid, lab.slug))) : undefined;

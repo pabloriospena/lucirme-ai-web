@@ -124,8 +124,8 @@ export const POST: APIRoute = async ({ locals, request }) => {
       ? await abrirConPuntos(db, usuario, SERVICIO, id, CANJE_PROPUESTA)
       : await abrirConSaldo(db, usuario.id, SERVICIO, id);
     if (r === "no-existe") return falla("No encontramos esa propuesta.", 404);
-    if (r === "sin-saldo") return falla(cuerpo.con === "puntos" ? "No te alcanzan los puntos." : "No tienes un pago ni un plan activo.", 402);
-    if (r === "reintentar") return falla("No pudimos canjear tus puntos. Intenta de nuevo.", 409);
+    if (r === "sin-saldo") return falla(cuerpo.con === "puntos" ? "No te alcanzan las Luquitas." : "No tienes un pago ni un plan activo.", 402);
+    if (r === "reintentar") return falla("No pudimos canjear tus Luquitas. Intenta de nuevo.", 409);
     if (r === "abierto") await capturar("propuesta_abierta", usuario.id, { con: cuerpo.con === "puntos" ? "puntos" : "saldo" }, yo!.persona.email);
     const fila = (await leerResultado(db, usuario.id, SERVICIO, id))!;
     return json({ resultado: salida(fila), cuenta: await estadoCuenta(db, usuario.id, SERVICIO) });

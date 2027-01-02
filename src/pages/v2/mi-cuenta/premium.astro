@@ -77,7 +77,7 @@ if (muestra) {
     mio = usuario ? await leerPremium(sql(), usuario, hoy) : undefined;
     plus = usuario ? await leerPlus(sql(), usuario, hoy).catch(() => undefined) : undefined;
     puntos = usuario ? await leerPuntosPremium(sql(), { id: usuario, clerkUserId: idClerk(Astro.locals)! }, hoy).catch((e) => {
-      console.warn("[premium] No se pudieron leer los puntos", e);
+      console.warn("[premium] No se pudieron leer las Luquitas", e);
       return undefined;
     }) : undefined;
   } catch (e) {
@@ -126,8 +126,8 @@ const canjeDe = q.get("plan") === "plus" ? "Premium Plus" : "Premium";
 const miles = (n: number) => new Intl.NumberFormat("es-CO").format(n);
 const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
   // Los meses por invitados se tomaron antes del 20 dic 2026 y siguen en el historial.
-  p.proveedor === "invitados" ? (p.monto > 0 ? `${miles(p.monto)} puntos de invitar` : "Por invitados")
-  : p.proveedor === "puntos" ? `${miles(p.monto)} puntos`
+  p.proveedor === "invitados" ? (p.monto > 0 ? `${miles(p.monto)} Luquitas de invitar` : "Por invitados")
+  : p.proveedor === "puntos" ? `${miles(p.monto)} Luquitas`
   : p.proveedor === "regalo" ? "De regalo"
   : `${formato(p.monto, p.moneda as "COP" | "USD")} con ${p.proveedor === "polar" ? "Polar" : "Wompi"}`;
 ---
@@ -197,7 +197,7 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
               <p class="text-v2-cuerpo">Cancelaste Premium. Sigues con todo hasta el {dia(mio.pagadoHasta)} y nada se borra.</p>
             )}
             {(mio.estado === "vencida" || mio.estado === "terminada") && (
-              <p class="text-v2-cuerpo">Sigues con tu cuenta, tu ruta, tu avance, tus puntos y lo que compraste suelto. Si vuelves a Premium, todo sigue donde estaba.</p>
+              <p class="text-v2-cuerpo">Sigues con tu cuenta, tu ruta, tu avance, tus Luquitas y lo que compraste suelto. Si vuelves a Premium, todo sigue donde estaba.</p>
             )}
             {mio.proveedor === "polar" && portal && conPremium && (
               <div><a href={portal} class={secundario}>Cambiar mi medio de pago en Polar</a></div>
@@ -272,43 +272,43 @@ const comoPago = (p: { proveedor: string; monto: number; moneda: string }) =>
 
       {puntos && (
         <section id="puntos" class={tarjeta} aria-labelledby="t-puntos">
-          <h2 id="t-puntos" class="text-[22px] font-bold">Con tus puntos</h2>
-          {avisoCanje === "canjeado" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Listo, canjeaste un mes de {canjeDe} con tus puntos.</p>}
-          {avisoCanje === "ya-canjeado" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Ese canje ya quedó hecho. No gastamos tus puntos dos veces.</p>}
-          {avisoCanje === "puntos-insuficientes" && <p role="alert" class="text-sm text-v2-error">Todavía no te alcanzan los puntos para un mes.</p>}
+          <h2 id="t-puntos" class="text-[22px] font-bold">Con tus Luquitas</h2>
+          {avisoCanje === "canjeado" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Listo, canjeaste un mes de {canjeDe} con tus Luquitas.</p>}
+          {avisoCanje === "ya-canjeado" && <p role="status" class="rounded-[14px] border border-v2-marca-borde bg-v2-marca-tinte px-4 py-3 text-sm font-semibold text-v2-accion">Ese canje ya quedó hecho. No gastamos tus Luquitas dos veces.</p>}
+          {avisoCanje === "puntos-insuficientes" && <p role="alert" class="text-sm text-v2-error">Todavía no te alcanzan las Luquitas para un mes.</p>}
           {(avisoCanje === "reintentar" || avisoCanje === "error") && <p role="alert" class="text-sm text-v2-error">No pudimos hacerlo ahora. Intenta otra vez en un momento.</p>}
           {avisoCanje === "con-polar" && <p role="alert" class="text-sm text-v2-error">Tu Premium se paga con Polar cada mes, así que no hace falta canjear.</p>}
           {puntos.conPolar ? (
-            <p class="text-v2-cuerpo">Tu Premium se renueva con Polar. Si un día la cancelas, cuando termine el mes pagado puedes seguir con tus puntos.</p>
+            <p class="text-v2-cuerpo">Tu Premium se renueva con Polar. Si un día la cancelas, cuando termine el mes pagado puedes seguir con tus Luquitas.</p>
           ) : (
             <>
               <div class="flex flex-col gap-2">
-                <p class="text-v2-cuerpo">Un mes de Premium cuesta {miles(PUNTOS_MES_PREMIUM)} puntos. Al menos el 60 % sale de invitar y de probar proyectos en Descubre, con mínimo {minimoInvitacion(PUNTOS_MES_PREMIUM) / PUNTOS_POR_INVITADO} personas invitadas. Lo aprendido y las redes cubren hasta el 20 % cada uno. Tienes {miles(puntos.saldo.total)} puntos.</p>
+                <p class="text-v2-cuerpo">Un mes de Premium cuesta {miles(PUNTOS_MES_PREMIUM)} Luquitas. Al menos el 60 % sale de invitar y de probar proyectos en Descubre, con mínimo {minimoInvitacion(PUNTOS_MES_PREMIUM) / PUNTOS_POR_INVITADO} personas invitadas. Lo aprendido y las redes cubren hasta el 20 % cada uno. Tienes {miles(puntos.saldo.total)} Luquitas.</p>
                 {puntos.alcanza ? (
                   <form method="post" action="/api/premium/canjear" data-canjear-mes>
                     <input type="hidden" name="vistos" value={puntos.canjes} />
-                    <button type="submit" class:list={[secundario, "cursor-pointer"]} disabled={Boolean(muestra)}>Canjear un mes por {miles(PUNTOS_MES_PREMIUM)} puntos</button>
+                    <button type="submit" class:list={[secundario, "cursor-pointer"]} disabled={Boolean(muestra)}>Canjear un mes por {miles(PUNTOS_MES_PREMIUM)} Luquitas</button>
                   </form>
                 ) : (
                   <div class="flex flex-col items-start gap-2">
-                    <p class="text-sm font-semibold text-v2-suave">Te faltan {miles(puntos.faltan)} puntos para un mes.</p>
-                    <a href="/v2/mi-cuenta#t-invitaciones" class={secundario}>Invitar para sumar {miles(puntos.faltan)} puntos</a>
+                    <p class="text-sm font-semibold text-v2-suave">Te faltan {miles(puntos.faltan)} Luquitas para un mes.</p>
+                    <a href="/v2/mi-cuenta#t-invitaciones" class={secundario}>Invitar para sumar {miles(puntos.faltan)} Luquitas</a>
                   </div>
                 )}
               </div>
               <div class="flex flex-col items-start gap-2 border-t-[0.8px] border-v2-borde pt-4">
-                <p class="text-v2-cuerpo">Un mes de Premium Plus cuesta {miles(PUNTOS_MES_PLUS)} puntos. Suma un mes de Premium y abre las herramientas por un mes. {condicionInvitados(PUNTOS_MES_PLUS)}</p>
+                <p class="text-v2-cuerpo">Un mes de Premium Plus cuesta {miles(PUNTOS_MES_PLUS)} Luquitas. Suma un mes de Premium y abre las herramientas por un mes. {condicionInvitados(PUNTOS_MES_PLUS)}</p>
                 {repartir(PUNTOS_MES_PLUS, puntos.saldo) ? (
                   <form method="post" action="/api/premium/canjear" data-canjear-plus>
                     <input type="hidden" name="plan" value="plus" />
                     <input type="hidden" name="vistos" value={puntos.canjes} />
-                    <button type="submit" class:list={[secundario, "cursor-pointer"]} disabled={Boolean(muestra)}>Canjear un mes de Plus por {miles(PUNTOS_MES_PLUS)} puntos</button>
+                    <button type="submit" class:list={[secundario, "cursor-pointer"]} disabled={Boolean(muestra)}>Canjear un mes de Plus por {miles(PUNTOS_MES_PLUS)} Luquitas</button>
                   </form>
                 ) : (
-                  <p class="text-sm font-semibold text-v2-suave">Te faltan {miles(faltan(PUNTOS_MES_PLUS, puntos.saldo))} puntos para un mes de Plus.</p>
+                  <p class="text-sm font-semibold text-v2-suave">Te faltan {miles(faltan(PUNTOS_MES_PLUS, puntos.saldo))} Luquitas para un mes de Plus.</p>
                 )}
               </div>
-              {puntos.alcanza && <a href="/v2/mi-cuenta#t-invitaciones" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Ver mis puntos y mi enlace para invitar</a>}
+              {puntos.alcanza && <a href="/v2/mi-cuenta#t-invitaciones" class="inline-flex min-h-11 items-center text-sm font-semibold text-v2-accion">Ver mis Luquitas y mi enlace para invitar</a>}
             </>
           )}
         </section>

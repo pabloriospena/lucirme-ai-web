@@ -49,7 +49,7 @@ export function pasosDe(zona: Zona, conCuenta: boolean): Paso[] {
         { clave: "caja", texto: "Los prompts que llenes quedan guardados aquí." },
         { clave: "progreso", texto: "Aquí ves los pasos que ya aplicaste." },
       ],
-      paso("puntos", "Aquí ves tus puntos y tu enlace para invitar."),
+      paso("puntos", "Aquí ves tus Luquitas y tu enlace para invitar."),
     ];
   }
   if (zona === "empresas") {
