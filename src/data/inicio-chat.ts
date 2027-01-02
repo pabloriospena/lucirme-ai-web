@@ -81,7 +81,7 @@ export const etiquetas = (d: DatosChat): Record<Opcion, string> => ({
   como: "¿Cómo funciona?",
   cuanto: "¿Cuánto cuesta?",
   equipo: "Es para mi equipo",
-  puntos: "Gana puntos probando proyectos",
+  puntos: "Gana Luquitas probando proyectos",
   plata: "Saber en qué se me va la plata",
   excel: "Ordenar un Excel",
   correo: "Poner al día mi correo",
@@ -178,7 +178,7 @@ export const nodos = (d: DatosChat): Record<Opcion, Nodo> => {
     },
     puntos: {
       mensajes: [
-        { texto: "En LuciRMe Descubre pruebas un proyecto, cuentas cómo te fue y ganas 100 puntos. Junto con los de invitar, los redimes por guías y Premium. Para redimir necesitas al menos 2 personas invitadas para una guía y 4 para Premium." },
+        { texto: "En LuciRMe Descubre pruebas un proyecto, cuentas cómo te fue y ganas 100 Luquitas. Junto con las de invitar, las redimes por guías y Premium. Para redimir necesitas al menos 2 personas invitadas para una guía y 4 para Premium." },
         { tarjeta: "enlace", boton: "Ver proyectos para probar", href: "/descubre?desde=inicio", clave: "ver-descubre" },
       ],
       opciones: ["resolver", "cuanto"],

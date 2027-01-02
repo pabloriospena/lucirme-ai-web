@@ -12,7 +12,7 @@ import { casosRecientes, diaSesion, listarSesiones, marcaDe, type Sesion } from 
 import { resumenInscripciones } from "../../lib/inscripciones.ts";
 import { listarSospechosos } from "../../lib/sospechosos.ts";
 import { leerPedidos, leerPropuestas } from "../../lib/juntos.ts";
-import { colaImpulsores, hayImpulsores } from "../../lib/impulsores.ts";
+import { colaImpulsores, hayImpulsores, REDES_VITRINA, type RedVitrina } from "../../lib/impulsores.ts";
 import { hayConvocatoria, leerPostulaciones } from "../../lib/convocatoria.ts";
 import { MOTIVOS } from "../../lib/robots.ts";
 import type { Db } from "../../lib/cuenta-datos.ts";
@@ -37,10 +37,32 @@ const postulaciones = await hayConvocatoria(sql() as unknown as Db)
   .then((hay) => (hay ? leerPostulaciones(sql() as unknown as Db) : undefined))
   .catch((e) => (console.warn("[convocatoria] No se pudo leer", e), undefined));
 const avisosImpulsor: Record<string, string> = {
-  publicada: "Ficha publicada.", "sin-publicaciones": "Todavía no manda su historia y su post.", regalado: "Mes de Premium regalado.",
-  ya: "Ya tenía el mes de regalo.", "con-polar": "Ya paga Premium en dólares: no se puede sumar desde aquí.", retirada: "Ficha retirada.",
+  publicada: "Ficha publicada y mes de Premium activo.", "sin-publicaciones": "Todavía no manda sus pruebas.", retirada: "Ficha retirada.",
+  "publicada-con-polar": "Ficha publicada. Ya paga Premium en dólares, así que el mes no se suma.",
+  "publicada-fallo": "Ficha publicada. No se pudo activar Premium, toca Cambiar el video para intentarlo de nuevo.",
 };
+// Lo que haces con cada negocio y cuánto toma. Es un cálculo, no está medido. Las marcas quedan en este navegador.
+const tareas: [string, string][] = [
+  ["Mirar la captura y abrir los posts", "Cerca de 2 minutos"],
+  ["Armar y revisar el video con el guion de abajo", "Cerca de 5 minutos"],
+  ["Publicarlo en Instagram como colaboración", "Invitas su usuario. Cerca de 3 minutos"],
+  ["Subirlo a tus otras redes", "Cerca de 3 minutos"],
+  ["Compartir lo que publicaron", "En cada red. Cerca de 3 minutos y 2 más por cada red extra"],
+  ["Poner su historia en Aprender con IA", "Cerca de 2 minutos"],
+  ["Publicar su ficha y activar Premium", "Un botón. Cerca de 1 minuto"],
+];
+const horasHasta = (iso: string) => {
+  const min = Math.round((Date.parse(iso) - Date.now()) / 60_000);
+  return min <= 0 ? "Se pasó el plazo" : min < 60 ? `Quedan ${min} min` : `Quedan ${Math.floor(min / 60)} h ${min % 60} min`;
+};
+const guion = (nombre: string) => [`Conocé a ${nombre}`, "Lo que vende y para quién", "Dónde comprarle", "Apoya aprender con IA. Entrá a lucirme.com"];
+const pie = (nombre: string) => `${nombre} es de los primeros 10 que apoyan LuciRMe. Si te sirve lo que hace, escribile desde su perfil. ¡Apoyan aprender con IA! Entrá a lucirme.com y registrate gratis.`;
+const INVITACION = "¡Hola! Soy Pablo. En LuciRMe enseño a usar IA en el trabajo.\nQuiero mostrar tu negocio gratis. Vos me seguís y publicás que apoyás aprender con IA, y yo te hago un video.\nSon 3 pasos. ¿Te animás?\nhttps://lucirme.com/comunidad/impulsores";
+const correoListo = (correo: string) => `mailto:${correo}?subject=${encodeURIComponent("Tu ficha ya está publicada")}&body=${encodeURIComponent("Hola. Tu ficha ya está en https://lucirme.com/comunidad#primeros-10 y tu Premium quedó activo.\n\nPablo")}`;
 const antesDe = (iso: string) => new Intl.DateTimeFormat("es-CO", { timeZone: "America/Bogota", weekday: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(Date.parse(iso) + 24 * 3600_000));
+const enVitrina = (impulsores ?? []).filter((i) => i.estado === "publicado");
+const suma = (k: "visitas" | "registros" | "primerPaso" | "toques") => (impulsores ?? []).reduce((n, i) => n + i.cifras[k], 0);
+const liga = "inline-flex min-h-11 items-center font-semibold text-v2-accion";
 const editar = q.get("editar") ?? q.get("guardada") ?? "";
 const [fila] = editar
   ? await sql()`
@@ -200,7 +222,7 @@ const secundario = "inline-flex min-h-11 items-center justify-center whitespace-
       </section>
 
       <section id="propuestas" class={tarjeta} aria-labelledby="t-propuestas">
-        <h2 id="t-propuestas" class="text-[22px] font-bold">En qué quieren usar los puntos</h2>
+        <h2 id="t-propuestas" class="text-[22px] font-bold">En qué quieren usar las Luquitas</h2>
         <p class="text-sm text-v2-cuerpo">Lo que apruebas sale como opción para votar en Hagámoslo juntos.</p>
         {propuestas.length === 0 ? <p class="text-v2-cuerpo">Todavía no hay propuestas.</p> : (
           <ul class="flex flex-col">
@@ -222,30 +244,66 @@ const secundario = "inline-flex min-h-11 items-center justify-center whitespace-
         <section id="impulsores" class={tarjeta} aria-labelledby="t-impulsores">
           <h2 id="t-impulsores" class="text-[22px] font-bold">Los primeros 10</h2>
           {avisosImpulsor[q.get("impulsor") ?? ""] && <p role="status" class="text-sm font-semibold text-v2-accion">{avisosImpulsor[q.get("impulsor")!]}</p>}
+          <details class="text-sm">
+            <summary class="flex min-h-11 cursor-pointer items-center font-semibold text-v2-accion">Tu invitación</summary>
+            <p class="whitespace-pre-line rounded-[12px] border-[0.8px] border-v2-borde bg-v2-fondo p-3 leading-5">{INVITACION}</p>
+            <button type="button" class={`${secundario} mt-2 cursor-pointer`} data-copiar-texto={INVITACION}>Copiar invitación</button>
+          </details>
+          <p class="text-sm text-v2-cuerpo">Se abren 2 cupos cada día. Cada negocio te toma cerca de 20 minutos, y los 10 de 3 a 4 horas, según en cuántas redes publiquen. Es un cálculo, no está medido.</p>
           {impulsores.length === 0 ? <p class="text-v2-cuerpo">Todavía no hay nadie.</p> : (
+            <>
+            <p class="text-sm text-v2-cuerpo">Quién trajo gente, en total: visitas {suma("visitas")}, cuentas {suma("registros")}, primer paso {suma("primerPaso")}, toques en Conocer {suma("toques")}.</p>
             <ul class="flex flex-col">
               {impulsores.map((i) => (
                 <li class="ph-no-capture flex flex-col gap-2 border-t-[0.8px] border-v2-borde py-4">
-                  <p class="break-words text-base font-bold">{i.nombre}: {i.estado === "enviado" ? "te toca" : i.estado}</p>
-                  {i.estado === "enviado" && i.enviadoAt && <p class="text-sm font-semibold text-v2-accion">Publica antes del {antesDe(i.enviadoAt)}.</p>}
-                  <p class="break-words text-sm text-v2-cuerpo">{i.vende}. Para {i.paraQuien}. {i.correo}{i.instagram ? ` · @${i.instagram}` : ""}</p>
+                  <p class="break-words text-base font-bold">{i.nombre}</p>
+                  {i.estado === "enviado" && i.enviadoAt && (
+                    <p class="text-sm font-semibold text-v2-accion">{horasHasta(new Date(Date.parse(i.enviadoAt) + 24 * 3600_000).toISOString())}. Publica antes del {antesDe(i.enviadoAt)}. Falta tu revisión.</p>
+                  )}
+                  {i.estado === "inscrito" && <p class="text-sm font-semibold">Le faltan pasos.{i.venceAt && Date.parse(i.venceAt) > Date.now() ? ` ${horasHasta(i.venceAt)} para que se libere el cupo.` : " Su cupo se liberó."}</p>}
+                  {i.estado === "espera" && <p class="text-sm font-semibold">En lista de espera.</p>}
+                  {i.estado === "publicado" && <p class="text-sm font-semibold text-v2-accion">Publicado.{i.premiumHasta ? ` Premium hasta ${i.premiumHasta}.` : ""}</p>}
+                  {i.estado === "retirado" && <p class="text-sm text-v2-suave">Retirado.</p>}
+                  <p class="break-words text-sm text-v2-cuerpo">{i.vende}. {i.correo}{i.instagram ? ` · @${i.instagram}` : ""}</p>
                   <p class="flex flex-wrap gap-x-4 text-sm">
-                    <a href={i.enlace} target="_blank" rel="noopener noreferrer nofollow" class="inline-flex min-h-11 items-center font-semibold text-v2-accion">Su negocio</a>
-                    {i.postUrl && <a href={i.postUrl} target="_blank" rel="noopener noreferrer nofollow" class="inline-flex min-h-11 items-center font-semibold text-v2-accion">Su post</a>}
-                    {Array.from({ length: i.fotos }, (_, n) => <a href={`/api/impulsor-foto?id=${i.id}&n=${n}`} target="_blank" rel="noopener" class="inline-flex min-h-11 items-center font-semibold text-v2-accion">Foto {n + 1}</a>)}
+                    <a href={i.enlace} target="_blank" rel="noopener noreferrer nofollow" class={liga}>Su negocio</a>
+                    {i.captura && <a href={`/api/impulsor-foto?id=${i.id}&n=captura`} target="_blank" rel="noopener" class={liga}>Captura de su historia</a>}
+                    {Object.entries(i.posts).map(([red, url]) => <a href={url} target="_blank" rel="noopener noreferrer nofollow" class={liga}>Post en {REDES_VITRINA[red as RedVitrina] ?? red}</a>)}
+                    {Object.keys(i.posts).length === 0 && i.postUrl && <a href={i.postUrl} target="_blank" rel="noopener noreferrer nofollow" class={liga}>Su post</a>}
+                    {Array.from({ length: i.fotos }, (_, n) => <a href={`/api/impulsor-foto?id=${i.id}&n=${n}`} target="_blank" rel="noopener" class={liga}>Foto {n + 1}</a>)}
                   </p>
-                  {i.estado !== "inscrito" && <p class="text-sm text-v2-cuerpo">Visitas {i.cifras.visitas}, cuentas {i.cifras.registros}, primer paso {i.cifras.primerPaso}, toques {i.cifras.toques}, compartidas {i.cifras.compartidas}.</p>}
+                  {(i.estado === "enviado" || i.estado === "publicado") && (
+                    <>
+                      <details class="text-sm">
+                        <summary class="flex min-h-11 cursor-pointer items-center font-semibold text-v2-accion">Tus pasos con este negocio</summary>
+                        <ul class="flex flex-col gap-1" data-tareas={i.id}>
+                          {tareas.map(([que, como], n) => (
+                            <li><label class="flex min-h-11 cursor-pointer items-start gap-3 py-1.5"><input type="checkbox" value={n} class="mt-0.5 h-6 w-6 shrink-0" /><span class="flex flex-col"><b>{que}</b><span class="text-v2-suave">{como}</span></span></label></li>
+                          ))}
+                        </ul>
+                      </details>
+                      <details class="text-sm">
+                        <summary class="flex min-h-11 cursor-pointer items-center font-semibold text-v2-accion">Video, pie e historia para publicar</summary>
+                        <p class="font-semibold">Video de 20 a 30 segundos, texto en pantalla con sus fotos</p>
+                        <ol class="list-decimal pl-5 leading-6">{guion(i.nombre).map((g) => <li>{g}</li>)}</ol>
+                        <p class="mt-2 font-semibold">Pie de la publicación</p>
+                        <p class="break-words leading-5">{pie(i.nombre)}</p>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                          <button type="button" class={`${secundario} cursor-pointer`} data-copiar-texto={pie(i.nombre)}>Copiar pie</button>
+                          <button type="button" class={`${secundario} cursor-pointer`} data-destacada={i.nombre} data-usuario={i.instagram}>Bajar su historia para destacadas</button>
+                        </div>
+                      </details>
+                    </>
+                  )}
                   <div class="flex flex-wrap items-end gap-2">
                     {(i.estado === "enviado" || i.estado === "publicado") && (
                       <form method="post" action="/api/impulsor-admin" class="flex flex-wrap items-end gap-2">
                         <input type="hidden" name="id" value={i.id} />
                         <label class={etiqueta}>Enlace del video<input name="video" type="url" placeholder="https://" value={i.video} class={campo} /></label>
-                        <button type="submit" name="accion" value="publicar" class={`${secundario} cursor-pointer`}>{i.estado === "publicado" ? "Cambiar el video" : "Publicar la ficha"}</button>
-                        {i.estado === "publicado" && (i.premiumHasta
-                          ? <span class="inline-flex min-h-11 items-center text-sm text-v2-cuerpo">Premium hasta {i.premiumHasta}</span>
-                          : <button type="submit" name="accion" value="regalar" class={`${secundario} cursor-pointer`}>Regalar mes de Premium</button>)}
+                        <button type="submit" name="accion" value="publicar" class={`${secundario} cursor-pointer`}>{i.estado === "publicado" ? "Cambiar el video" : "Publicar ficha y activar Premium"}</button>
                       </form>
                     )}
+                    {i.estado === "publicado" && <a href={correoListo(i.correo)} class={`${secundario} no-underline`}>Escribirle que ya está</a>}
                     {i.estado !== "retirado" && (
                       <form method="post" action="/api/impulsor-admin">
                         <input type="hidden" name="id" value={i.id} />
@@ -256,6 +314,16 @@ const secundario = "inline-flex min-h-11 items-center justify-center whitespace-
                 </li>
               ))}
             </ul>
+            <details class="text-sm">
+              <summary class="flex min-h-11 cursor-pointer items-center font-semibold text-v2-accion">Diapositiva para la próxima clase</summary>
+              <div class="flex flex-col gap-2 rounded-[12px] border-[0.8px] border-v2-borde bg-v2-fondo p-4">
+                <p class="text-xl font-extrabold">Apoyan aprender con IA</p>
+                {enVitrina.length === 0 ? <p>Los nombres aparecen al publicar cada ficha.</p> : <ol class="list-decimal pl-5 leading-6">{enVitrina.map((i) => <li>{i.nombre}</li>)}</ol>}
+                <p class="font-semibold text-v2-accion">lucirme.com/descubre/los10</p>
+              </div>
+              <p class="mt-2 leading-5">Lo que dices. Antes de cerrar, quiero que conozcan a quienes están apoyando esto. Les leo cada nombre y lo que hace. Si alguno les sirve, escríbanle.</p>
+            </details>
+            </>
           )}
         </section>
       )}
@@ -303,5 +371,65 @@ const secundario = "inline-flex min-h-11 items-center justify-center whitespace-
         b.textContent = "No se pudo copiar";
       }
     }));
+  </script>
+  <script>
+    // Los primeros 10: copiar textos, recordar tus pasos en este navegador y armar la historia de cada negocio.
+    if (new URLSearchParams(location.search).get("impulsor")?.startsWith("publicada")) (window as any).posthog?.capture("impulsor_ficha_publicada");
+    document.querySelectorAll<HTMLButtonElement>("[data-copiar-texto]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(b.dataset.copiarTexto!);
+          b.textContent = "Copiado";
+        } catch {
+          b.textContent = "No se pudo copiar";
+        }
+      }),
+    );
+    document.querySelectorAll<HTMLElement>("[data-tareas]").forEach((lista) => {
+      const clave = `imp-tareas-${lista.dataset.tareas}`;
+      const cajas = [...lista.querySelectorAll<HTMLInputElement>("input")];
+      let hechas: string[] = [];
+      try { hechas = JSON.parse(localStorage.getItem(clave) ?? "[]"); } catch {}
+      cajas.forEach((c) => {
+        c.checked = hechas.includes(c.value);
+        c.addEventListener("change", () => {
+          try { localStorage.setItem(clave, JSON.stringify(cajas.filter((x) => x.checked).map((x) => x.value))); } catch {}
+        });
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-destacada]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const insignia = new Image();
+        insignia.src = "/vitrina/insignia-registro.png";
+        await insignia.decode();
+        const c = document.createElement("canvas");
+        c.width = 1080;
+        c.height = 1920;
+        const g = c.getContext("2d")!;
+        const fondo = g.createLinearGradient(0, 0, 400, 1920);
+        fondo.addColorStop(0, "#ccfbf1");
+        fondo.addColorStop(1, "#ffffff");
+        g.fillStyle = fondo;
+        g.fillRect(0, 0, 1080, 1920);
+        g.drawImage(insignia, 130, 260, 820, 820);
+        g.textAlign = "center";
+        const linea = (t: string, y: number, tamano: number, color: string, peso: number) => {
+          g.fillStyle = color;
+          g.font = `${peso} ${tamano}px Inter, system-ui, sans-serif`;
+          g.fillText(t, 540, y, 940);
+        };
+        linea(b.dataset.destacada!, 1290, 84, "#0f172b", 800);
+        linea("Entrá a lucirme.com y registrate gratis", 1420, 46, "#45556c", 600);
+        if (b.dataset.usuario) linea(`@${b.dataset.usuario}`, 1530, 46, "#00786f", 700);
+        c.toBlob((blob) => {
+          if (!blob) return;
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "destacada-aprender-con-ia.png";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }, "image/png");
+      }),
+    );
   </script>
 </LayoutV2>

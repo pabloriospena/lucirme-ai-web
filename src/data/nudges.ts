@@ -59,7 +59,7 @@ export const FRASES_NUDGE: Frase[] = [
   { texto: "Ya tienes la base. Falta sacarle provecho." },
   { texto: "Hazlo una vez bien y úsalo muchas." },
   { texto: "¿Listo para que se note en tu trabajo?", menos: PERSONALES },
-  { texto: "Aprender IA da puntos. Aplicarla da tiempo.", solo: DAN_PUNTOS },
+  { texto: "Aprender IA da Luquitas. Aplicarla da tiempo.", solo: DAN_PUNTOS },
   { texto: "No te quedes a mitad de camino." },
 ];
 

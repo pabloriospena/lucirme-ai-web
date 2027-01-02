@@ -1,5 +1,5 @@
 ---
-// La ficha de un negocio en Los primeros 10: video, nombre, qué vende, para quién, botón a su negocio e insignia.
+// La ficha de un negocio en Los primeros 10: video, insignia, nombre, qué vende, botón a su negocio y compartir.
 // El enlace lo escribió la persona y sale solo después de que Pablo la aprueba.
 import { RUTA_JUNTOS } from "../../lib/juntos.ts";
 import type { Ficha } from "../../lib/impulsores.ts";
@@ -12,11 +12,15 @@ const boton = "inline-flex min-h-11 flex-1 cursor-pointer items-center justify-c
   {f.video && (
     <a href={f.video} target="_blank" rel="noopener noreferrer" class="flex min-h-11 items-center text-sm font-semibold text-v2-accion underline" data-medir="impulsor_video_tocado" data-impulsor={f.codigo}>Ver el video<span class="sr-only">&nbsp;de {f.nombre}</span></a>
   )}
-  <h3 class="break-words text-base font-bold text-v2-texto">{f.nombre}</h3>
-  {f.instagram && <p class="break-words text-xs text-v2-suave">@{f.instagram}</p>}
+  <div class="flex items-center gap-3">
+    <img src="/vitrina/insignia.png" alt="Insignia. Este negocio apoya aprender con IA" width="72" height="72" loading="lazy" class="h-[72px] w-[72px] flex-none" />
+    <div class="min-w-0">
+      <h3 class="break-words text-base font-bold text-v2-texto">{f.nombre}</h3>
+      {f.instagram && <p class="break-words text-xs text-v2-suave">@{f.instagram}</p>}
+    </div>
+  </div>
   <p class="break-words text-sm leading-5 text-v2-cuerpo">{f.vende}</p>
-  <p class="w-fit rounded-full border-[0.8px] border-v2-marca-borde bg-v2-marca-tinte px-3 py-1 text-xs font-bold text-v2-accion">Apoya aprender con IA</p>
-  <p class="break-words text-sm leading-5 text-v2-suave">Para {f.paraQuien}</p>
+  {f.paraQuien && <p class="break-words text-sm leading-5 text-v2-suave">Para {f.paraQuien}</p>}
   <div class="mt-auto flex gap-2">
     <a href={f.enlace} target="_blank" rel="noopener noreferrer nofollow ugc" class={`${boton} border-v2-control bg-v2-fondo text-v2-texto hover:border-v2-accion`} data-medir="impulsor_boton_tocado" data-impulsor={f.codigo} data-conteo="boton">Conocer<span class="sr-only">&nbsp;{f.nombre}</span></a>
     <button type="button" class={`${boton} border-v2-accion bg-v2-fondo text-v2-accion`} data-compartir={`${RUTA_JUNTOS}#primeros-10`} data-impulsor={f.codigo} data-conteo="compartida" data-mensaje={`Mira a ${f.nombre}. Apoya aprender con IA.`}>Compartir<span class="sr-only">&nbsp;{f.nombre}</span></button>

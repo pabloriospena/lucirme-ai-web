@@ -28,7 +28,7 @@ const alcanza = faltan(costo, estado.saldo) === 0;
 // Wompi y Polar aparecen solo cuando existan sus llaves y /api/pagos/comprar acepte el producto.
 const opciones = cobrosDe(slug);
 const canje = canjeDisponible(slug);
-const formas = [...opciones.map((o) => nombreCobro[o.id] ?? o.etiqueta), ...(canje ? [`Con ${costo} puntos, que ganas invitando y avanzando en los caminos. ${condicionInvitados(costo)}`] : [])];
+const formas = [...opciones.map((o) => nombreCobro[o.id] ?? o.etiqueta), ...(canje ? [`Con ${costo} Luquitas, que ganas invitando y avanzando en los caminos. ${condicionInvitados(costo)}`] : [])];
 const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
 ---
 
@@ -101,16 +101,16 @@ const destino = `/v2/entrar?redirect_url=${encodeURIComponent(volver)}`;
 
       <div class="space-y-3 rounded-[20px] border border-v2-borde bg-v2-fondo p-5">
         <p class="text-xs font-bold uppercase tracking-widest text-v2-suave">Segunda salida</p>
-        <h3 class="text-lg font-bold text-v2-texto">Canjear {costo} puntos</h3>
+        <h3 class="text-lg font-bold text-v2-texto">Canjear {costo} Luquitas</h3>
         <p class="text-sm text-v2-cuerpo leading-relaxed">
-          Sumas {PUNTOS_POR_INVITADO} puntos por cada persona que crea su cuenta con tu enlace y hace su primer paso. Lo que ganas aprendiendo cubre hasta el 20 % del canje. {condicionInvitados(costo)}
+          Sumas {PUNTOS_POR_INVITADO} Luquitas por cada persona que crea su cuenta con tu enlace y hace su primer paso. Lo que ganas aprendiendo cubre hasta el 20 % del canje. {condicionInvitados(costo)}
           {!canjeDisponible(slug) && " Canjear todavía no está activo."}
         </p>
         <ContadorPuntos puntos={costo - faltan(costo, estado.saldo)} meta={costo} />
         {canjeDisponible(slug) && alcanza && <BotonCanje slug={slug} puntos={costo} />}
         {canjeDisponible(slug) && !alcanza && (
           <p class="text-sm font-semibold text-v2-texto">
-            Te faltan {faltan(costo, estado.saldo)} puntos. Los ganas invitando a otras personas o avanzando en los caminos.{pruebasSinUso(costo, estado.saldo) > 0 && " Parte de lo que ganaste probando no cuenta aquí, porque este canje pide un mínimo de invitados."}
+            Te faltan {faltan(costo, estado.saldo)} Luquitas. Las ganas invitando a otras personas o avanzando en los caminos.{pruebasSinUso(costo, estado.saldo) > 0 && " Parte de lo que ganaste probando no cuenta aquí, porque este canje pide un mínimo de invitados."}
           </p>
         )}
         {enlace ? (

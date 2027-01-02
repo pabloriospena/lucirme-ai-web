@@ -54,7 +54,7 @@ const EN_PESOS = "Se paga en pesos colombianos.";
 const miles = (n: number) => n.toLocaleString("es-CO", { useGrouping: "always" });
 const cop = (centavos: number) => `${miles(centavos / 100)} COP`;
 const pesos = (n: number) => `${miles(n)} COP`;
-export const textoPuntos = (n: number) => `${miles(n)} puntos`;
+export const textoPuntos = (n: number) => `${miles(n)} Luquitas`;
 const conPuntos = (puntos: number) => ({ puntos, invitados: minimoInvitacion(puntos) / PUNTOS_POR_INVITADO });
 
 /** Los caminos con camino completo a la venta, con el producto que se cobra. */

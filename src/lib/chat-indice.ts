@@ -21,7 +21,7 @@ const ETIQUETA_ACCESO: Record<string, string> = {
   gratis: "gratis",
   "gratis-correo": "gratis, se abre con tu correo",
   "de-pago": "de pago",
-  "o-con-invitaciones": "de pago o con puntos",
+  "o-con-invitaciones": "de pago o con Luquitas",
 };
 
 export interface Trozo { id: string; titulo: string; url: string; texto: string; tipo: string }

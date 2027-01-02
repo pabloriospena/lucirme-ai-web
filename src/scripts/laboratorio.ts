@@ -177,7 +177,7 @@ const iniciar = (raiz: HTMLElement) => {
         decir(d.error === "falta" ? `Falta completar. ${d.campo}` : d.error === "faltan" ? `Necesitas al menos ${d.minimo} guardados.` : ERRORES[d.error] || d.error || ERRORES.ia, true);
         return null;
       }
-      decir([d.puntos ? `Sumaste ${d.puntos} puntos.` : "", d.id ? "Guardado en Mi cuenta." : "", typeof d.quedan === "number" ? `Te quedan ${d.quedan} intentos hoy.` : ""].filter(Boolean).join(" "));
+      decir([d.puntos ? `Sumaste ${d.puntos} Luquitas.` : "", d.id ? "Guardado en Mi cuenta." : "", typeof d.quedan === "number" ? `Te quedan ${d.quedan} intentos hoy.` : ""].filter(Boolean).join(" "));
       return d;
     } catch {
       decir(ERRORES.ia, true);

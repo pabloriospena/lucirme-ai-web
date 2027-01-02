@@ -1,4 +1,5 @@
-// Publicar, regalar el mes de Premium o retirar una ficha, desde /sesiones/admin. Solo administradores del portal.
+// Publicar la ficha (que de una vez activa el mes de Premium), cambiar el video o retirar, desde /sesiones/admin.
+// Solo administradores del portal.
 import type { APIRoute } from "astro";
 import { personaDe } from "../../lib/cuenta-peticion.ts";
 import type { Db } from "../../lib/cuenta-datos.ts";
@@ -15,7 +16,13 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
   let aviso = "";
   if (/^[0-9a-f-]{36}$/.test(id)) {
     const db = sql() as unknown as Db;
-    if (accion === "publicar") aviso = (await publicarFicha(db, id, enlaceSeguro(datos.get("video"), 300))) ? "publicada" : "sin-publicaciones";
+    if (accion === "publicar") {
+      aviso = (await publicarFicha(db, id, enlaceSeguro(datos.get("video"), 300))) ? "publicada" : "sin-publicaciones";
+      if (aviso === "publicada") {
+        const regalo = await regalarMes(db, id).catch((e) => (console.warn("[impulsores] No se pudo activar Premium", e), "fallo"));
+        if (regalo === "con-polar" || regalo === "fallo") aviso = `publicada-${regalo}`;
+      }
+    }
     else if (accion === "regalar") aviso = await regalarMes(db, id);
     else if (accion === "retirar") { await ocultarFicha(db, id); aviso = "retirada"; }
   }

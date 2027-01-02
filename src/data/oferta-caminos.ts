@@ -15,7 +15,7 @@ export const precioDe = (slug: string) => {
 };
 
 /** Puntos que cuesta abrirlo, por ejemplo 500 puntos. */
-export const puntosDeSlug = (slug: string) => `${puntosDe(PRECIOS[slug].valor)} puntos`;
+export const puntosDeSlug = (slug: string) => `${puntosDe(PRECIOS[slug].valor)} Luquitas`;
 
 /** El precio y los puntos juntos, por ejemplo 5 USD o 500 puntos. */
 export const ofertaDe = (slug: string) => `${precioDe(slug)} o ${puntosDeSlug(slug)}`;

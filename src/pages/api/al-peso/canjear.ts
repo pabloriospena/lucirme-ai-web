@@ -23,7 +23,7 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     if (r === "canjeado") await capturar("suscripcion_canjeada", id, { producto: "alpeso", meses: 1, puntos: PUNTOS_MES_ALPESO }, persona.email);
     return redirect(`${VOLVER}?canje=${r}`, 303);
   } catch (e) {
-    console.warn("[al-peso] No se pudo canjear con puntos", e);
+    console.warn("[al-peso] No se pudo canjear con Luquitas", e);
     return redirect(`${VOLVER}?canje=error`, 303);
   }
 };

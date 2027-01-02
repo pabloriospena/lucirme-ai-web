@@ -39,7 +39,7 @@ const puntosDe = async (s: Sesion, origen: string) => {
     const p = await leerPuntosMetas(s.db, { id: s.id, clerkUserId: s.p.clerkUserId });
     return p ? { ...p, enlace: `${origen}/metas?ref=${await codigoDe(s.p)}` } : null;
   } catch (e) {
-    console.warn("[metas] No se pudieron leer los puntos", e);
+    console.warn("[metas] No se pudieron leer las Luquitas", e);
     return null;
   }
 };
@@ -132,10 +132,10 @@ export const POST: APIRoute = async ({ locals, request }) => {
       if (!destino) return json({ error: "El pago no está disponible en este momento. Intenta más tarde." }, 503);
     }
     const r = c.modo === "mitad" ? await apartarMitad(s.db, quien, sello, hoy) : await canjearPersonal(s.db, quien, hoy);
-    if (r === "apartados") return json({ error: "Tienes un pago a medias sin terminar. Sus puntos vuelven en un par de horas." }, 400);
-    if (r === "puntos-insuficientes") return json({ error: "Todavía no te alcanzan los puntos." }, 400);
+    if (r === "apartados") return json({ error: "Tienes un pago a medias sin terminar. Sus Luquitas vuelven en un par de horas." }, 400);
+    if (r === "puntos-insuficientes") return json({ error: "Todavía no te alcanzan las Luquitas." }, 400);
     if (r === "ya-tienes") return json({ error: MENSAJES["ya-tienes"] }, 400);
-    if (r !== "listo") return json({ error: "No pudimos usar tus puntos. Intenta de nuevo." }, 503);
+    if (r !== "listo") return json({ error: "No pudimos usar tus Luquitas. Intenta de nuevo." }, 503);
     if (!destino) await capturar("metas_canje_puntos", s.id, { plan: "personal" }, s.p.email);
     else await capturar("metas_checkout_abierto", s.id, datosPagoMetas("personal", false, "wompi", true), s.p.email);
     return responder(s, { ...(destino && { destino }), puntos: await puntosDe(s, origen) });

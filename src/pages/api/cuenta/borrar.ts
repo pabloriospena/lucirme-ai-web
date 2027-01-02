@@ -26,7 +26,7 @@ export const POST: APIRoute = async (context) => {
     if (await hayImpulsores(db as unknown as Db)) {
       const [u] = await db`select id from usuarios where clerk_user_id = ${p.clerkUserId}`;
       const ficha = u && (await miFicha(db as unknown as Db, u.id as string));
-      if (ficha) await borrarFotosImpulsor(ficha.id, ficha.fotos);
+      if (ficha) await borrarFotosImpulsor(ficha.id, ficha.fotos, ficha.captura);
     }
   } catch (e) {
     console.warn("No se pudieron borrar las fotos de impulsor", e);

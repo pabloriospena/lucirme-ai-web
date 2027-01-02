@@ -123,7 +123,7 @@ const impulsorDe = async (db: Db, clerkUserId: string) => {
   const [t] = await db`select to_regclass('impulsores') is not null as hay`;
   if (!t?.hay) return undefined;
   const [f] = await db`
-    select i.id, i.nombre, i.para_quien, i.enlace, i.instagram, i.red, i.post_url, i.video_url, i.estado, i.fotos,
+    select i.id, i.nombre, i.para_quien, i.enlace, i.instagram, i.red, i.post_url, i.video_url, i.estado, i.fotos, i.sigue, i.redes, i.posts, i.captura,
       i.autorizo_version, i.created_at, o.nombre as vende
     from impulsores i join usuarios u on u.id = i.usuario_id left join impulsor_ofertas o on o.impulsor_id = i.id
     where u.clerk_user_id = ${clerkUserId}`;
