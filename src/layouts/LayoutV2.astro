@@ -129,6 +129,7 @@ const invitaTrasPaso = esPasoInvitable(Astro.url.pathname, todosLosCaminos());
         if (sessionStorage.getItem("lucirme_vitrina_" + c)) return;
         sessionStorage.setItem("lucirme_vitrina_" + c, "1");
       } catch (e) {}
+      if (window.posthog) window.posthog.capture("impulsor_visita_por_codigo", { impulsor_codigo: c });
       fetch("/api/impulsor-marca", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo: "visita", codigo: c }) }).catch(function () {});
     })();
   </script>

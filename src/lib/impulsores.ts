@@ -17,8 +17,11 @@ export const REDES_VITRINA = { instagram: "Instagram", facebook: "Facebook", tik
 export type RedVitrina = keyof typeof REDES_VITRINA;
 /** LinkedIn no tiene historias: ahí solo va el post, y hace falta otra red para la historia. */
 export const REDES_HISTORIA: RedVitrina[] = ["instagram", "facebook", "tiktok"];
-/** El texto que la persona pega en su post. Va en voseo, igual que las imágenes. */
-export const TEXTO_POST = "En este negocio apoyamos aprender con IA. Entrá a lucirme.com y registrate gratis. Seguí a @lucirmeai";
+/** Enlace corto del negocio, para escribirlo en un post. La ruta /n/codigo lleva a enlaceVitrina. */
+export const enlaceCorto = (origen: string, codigo: string) => `${origen}/n/${codigo}`;
+/** El texto que la persona pega en su post, con su enlace. Va en voseo, igual que las imágenes. */
+export const textoPost = (codigo: string) =>
+  `En este negocio apoyamos aprender con IA. Entrá a ${enlaceCorto("lucirme.com", codigo)} y registrate gratis. Seguí a @lucirmeai`;
 
 /** Las redes elegidas, limpias y en orden. Vacío si no hay ninguna con historia. */
 export const leerRedes = (v: unknown): RedVitrina[] => {
@@ -257,12 +260,12 @@ export const regalarMes = async (db: Db, id: string, hoy = hoyBogota()): Promise
 
 export type TipoConteo = "visita" | "boton" | "compartida";
 
-/** Suma una visita, un toque o una compartida al negocio publicado o por publicar de ese código. */
+/** Suma una visita, un toque o una compartida al negocio de ese código. Cuenta desde que toma el cupo, porque publica antes de mandar la prueba. */
 export const anotarConteo = async (db: Db, codigo: string, tipo: TipoConteo) => {
   await db`
     insert into impulsor_conteo (impulsor_id, tipo, n)
     select i.id, ${tipo}, 1 from impulsores i join usuarios u on u.id = i.usuario_id
-    where u.codigo_invitacion = ${codigo.toLowerCase()} and i.estado in ('enviado', 'publicado')
+    where u.codigo_invitacion = ${codigo.toLowerCase()} and i.estado in ('inscrito', 'enviado', 'publicado')
     on conflict (impulsor_id, tipo, dia) do update set n = impulsor_conteo.n + 1`;
 };
 
@@ -278,6 +281,14 @@ export const cifrasDe = async (db: Db, id: string): Promise<Cifras> => {
     from referidos r join impulsores i on i.usuario_id = r.aliado_id
     where i.id = ${id} and r.created_at >= i.created_at`;
   return { visitas: de("visita"), toques: de("boton"), compartidas: de("compartida"), registros: r?.registros ?? 0, primerPaso: r?.pasos ?? 0 };
+};
+
+/** Código del negocio por cuyo enlace llegó una cuenta, si la trajo uno de Los primeros 10. Solo para medir. */
+export const impulsorDeReferido = async (db: Db, usuarioId: string): Promise<string | undefined> => {
+  const [f] = await db`
+    select u.codigo_invitacion as codigo from referidos r join impulsores i on i.usuario_id = r.aliado_id join usuarios u on u.id = r.aliado_id
+    where r.referido_id = ${usuarioId} and r.created_at >= i.created_at`;
+  return (f?.codigo as string | undefined) ?? undefined;
 };
 
 export interface Fila extends MiFicha { correo: string; cifras: Cifras }

@@ -4,7 +4,10 @@ import { reducir } from "./temporada/fotos.ts";
 
 const pagina = document.querySelector<HTMLElement>("[data-impulsores]");
 if (pagina) {
-  const medir = (nombre: string, datos: Record<string, unknown> = {}) => (window as any).posthog?.capture(nombre, datos);
+  // negocio_codigo es el negocio que está haciendo los pasos. impulsor_codigo (del sitio) es el negocio por cuyo enlace llegó la visita.
+  let negocioCodigo = pagina.dataset.codigo ?? "";
+  const medir = (nombre: string, datos: Record<string, unknown> = {}) =>
+    (window as any).posthog?.capture(nombre, { ...(negocioCodigo && { negocio_codigo: negocioCodigo }), ...datos });
   medir("impulsor_pagina_vista", { estado: pagina.dataset.estado || "sin-ficha" });
   pagina.querySelectorAll<HTMLElement>("[data-medir]").forEach((el) => el.addEventListener("click", () => medir(el.dataset.medir!)));
 
@@ -84,6 +87,7 @@ if (pagina) {
         return;
       }
     }
+    negocioCodigo = d.codigo || negocioCodigo;
     medir("impulsor_negocio_guardado", { fotos: fotos.length, lista_de_espera: Boolean(d.espera) });
     seguir(d.espera ? "negocio" : "redes");
   });

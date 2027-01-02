@@ -5,6 +5,8 @@ import { CAMINOS, pasosGratis } from "../data/caminos.ts";
 import { caminosConAvance, nuevosComoCaminos, pasoGratisNuevo } from "../data/caminos-45.ts";
 import { SLUGS_RUTA_CLAUDE } from "../data/ruta-claude.ts";
 import { sql } from "./db.ts";
+import type { Db } from "./cuenta-datos.ts";
+import { impulsorDeReferido } from "./impulsores.ts";
 import { comprasDeCuentaNueva } from "./pagos/cuenta-nueva.ts";
 import { hoyColombia, PUNTOS, type TipoEvento } from "./avance.ts";
 import { aliadoDe, revisarInvitaciones } from "./atipicos.ts";
@@ -106,9 +108,15 @@ export const registrarLogro = async (id: string, clave: string, tipo: TipoEvento
     await revisarAliado(db, id).catch((e) => console.warn("No se pudo revisar la invitación", e));
     // Primer paso de la persona: es el momento en que su invitación cuenta.
     const pasos = await db`select count(*)::int as n from avance_eventos where usuario_id = ${id} and tipo = 'paso'`.catch(() => undefined);
-    if (pasos?.[0]?.n === 1) await capturar("primer_paso", id, { paso: slug });
+    if (pasos?.[0]?.n === 1) await capturar("primer_paso", id, { paso: slug, ...(await delImpulsor(db, id)) });
   }
   return nuevas.length > 0;
+};
+
+// Si la cuenta llegó por el enlace de un negocio de Los primeros 10, su código va en los eventos. Nunca frena nada.
+const delImpulsor = async (db: ReturnType<typeof sql>, id: string) => {
+  const codigo = await impulsorDeReferido(db as unknown as Db, id).catch(() => undefined);
+  return codigo ? { impulsor_codigo: codigo } : {};
 };
 
 const revisarAliado = async (db: ReturnType<typeof sql>, referidoId: string) => {
