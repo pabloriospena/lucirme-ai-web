@@ -1,7 +1,9 @@
 // Invitaciones de la persona con sesión. GET devuelve su código, su enlace y cuántas personas crearon cuenta con él.
 // POST registra que esta persona llegó con el enlace de otra (el código viene en la cookie que deja el middleware).
 import type { APIRoute } from "astro";
-import { hayBaseDeDatos } from "../../lib/db.ts";
+import { hayBaseDeDatos, sql } from "../../lib/db.ts";
+import type { Db } from "../../lib/cuenta-datos.ts";
+import { impulsorDeReferido } from "../../lib/impulsores.ts";
 import { codigoDe, codigoValido, contarInvitados, COOKIE_REF, registrarInvitacion } from "../../lib/invitaciones.ts";
 import { usuarioId } from "../../lib/progreso-db.ts";
 import { capturar } from "../../lib/medicion.ts";
@@ -40,7 +42,8 @@ export const POST: APIRoute = async ({ locals, cookies }) => {
   const resultado = await registrarInvitacion(p, codigo);
   if (resultado === "registrada") {
     const id = await usuarioId(p);
-    await capturar("invitacion_con_cuenta", id, {}, p.email);
+    const negocio = await impulsorDeReferido(sql() as unknown as Db, id).catch(() => undefined);
+    await capturar("invitacion_con_cuenta", id, negocio ? { impulsor_codigo: negocio } : {}, p.email);
   }
   // El código se usa una sola vez por navegador, haya contado o no.
   cookies.delete(COOKIE_REF, { path: "/" });

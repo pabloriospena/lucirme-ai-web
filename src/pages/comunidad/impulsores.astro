@@ -17,8 +17,8 @@ import { leerSesion, RUTA_ENTRAR } from "../../lib/cuenta-v2.ts";
 import { hayBaseDeDatos, sql } from "../../lib/db.ts";
 import { hayAlmacen } from "../../lib/impulsor-fotos.ts";
 import {
-  cifrasDe, CUPOS, cuposDeHoy, cuposLibres, enlaceVitrina, hayImpulsores, MAX_FOTOS, miFicha, PLAZO_HORAS, POR_DIA,
-  REDES_VITRINA, RUTA_IMPULSORES, TEXTO_POST, type Cifras, type MiFicha, type RedVitrina,
+  cifrasDe, CUPOS, cuposDeHoy, cuposLibres, enlaceCorto, hayImpulsores, MAX_FOTOS, miFicha, PLAZO_HORAS, POR_DIA,
+  REDES_VITRINA, RUTA_IMPULSORES, textoPost, type Cifras, type MiFicha, type RedVitrina,
 } from "../../lib/impulsores.ts";
 import { codigoDe } from "../../lib/invitaciones.ts";
 import { usuarioId } from "../../lib/progreso-db.ts";
@@ -57,7 +57,8 @@ const libres = await cuposLibres(db!, uid || undefined).catch(() => 0);
 const conCupo = Boolean(viva && (viva.estado === "enviado" || viva.estado === "publicado" || (viva.estado === "inscrito" && viva.venceAt && Date.parse(viva.venceAt) > Date.now())));
 const puedeEntrar = conCupo || libres > 0;
 const hoyLleno = !conCupo && (await cuposDeHoy(db!, uid || undefined).catch(() => 0)) >= POR_DIA;
-const enlace = codigo ? enlaceVitrina("https://lucirme.com", codigo) : "";
+const enlace = codigo ? enlaceCorto("https://lucirme.com", codigo) : "";
+const post = codigo ? textoPost(codigo) : "";
 
 const publicado = viva?.estado === "publicado";
 const conFormulario = conCuenta && puedeEntrar && !publicado;
@@ -119,7 +120,7 @@ const datos = [
 ---
 
 <LayoutV2 sesion={sesion} title="Los primeros 10 | LuciRMe AI" description="Muestro tu negocio gratis. Tú me sigues y publicas que apoyas aprender con IA." noindex>
-  <div class="mx-auto flex w-full max-w-[560px] flex-col gap-4 px-4 pb-10 pt-4 sm:px-6" data-impulsores data-enlace={enlace} data-estado={viva?.estado ?? ""} data-paso={paso} data-texto={TEXTO_POST}>
+  <div class="mx-auto flex w-full max-w-[560px] flex-col gap-4 px-4 pb-10 pt-4 sm:px-6" data-impulsores data-enlace={enlace} data-estado={viva?.estado ?? ""} data-paso={paso} data-texto={post} data-codigo={codigo}>
     <a href="/comunidad#primeros-10" class={atras}>‹ Hagámoslo juntos</a>
 
     <div class="flex flex-col gap-4" data-pantalla="inicio" hidden={paso !== "inicio"}>
@@ -239,13 +240,13 @@ const datos = [
         <p class="text-sm font-semibold text-v2-cuerpo empty:hidden" role="status" data-aviso-imagen></p>
         <div class={tarjeta}>
           <h2 class="text-sm font-bold text-v2-accion">Texto para tu post</h2>
-          <p class="text-base leading-6 text-v2-texto">{TEXTO_POST}</p>
+          <p class="ph-no-capture break-words text-base leading-6 text-v2-texto">{post}</p>
           <button type="button" class={borde} data-copiar="texto">Copiar texto</button>
           <p class="text-sm font-semibold text-v2-cuerpo empty:hidden" role="status" data-aviso-copia></p>
         </div>
         <div class={tarjeta}>
           <h2 class="text-sm font-bold text-v2-accion">Tu enlace</h2>
-          <p class="ph-no-capture break-all text-base font-semibold text-v2-texto">lucirme.com/?ref={codigo}</p>
+          <p class="ph-no-capture break-all text-base font-semibold text-v2-texto">lucirme.com/n/{codigo}</p>
           <p class="text-sm leading-5 text-v2-cuerpo">Pégalo en tu historia y en los posts de Facebook y LinkedIn.</p>
           <button type="button" class={borde} data-copiar="enlace">Copiar enlace</button>
           <p class="text-sm font-semibold text-v2-cuerpo empty:hidden" role="status" data-aviso-copia></p>

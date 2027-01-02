@@ -38,12 +38,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
       if ("falta" in leido) return json({ ok: false, campo: leido.falta });
       if (b.autorizo !== true) return json({ ok: false, campo: "autorizo" });
       // El enlace de la ficha es el código de invitación de la cuenta.
-      await codigoDe(p);
+      const codigo = await codigoDe(p);
       const antes = (await miFicha(db, id))?.estado;
       const r = await guardarNegocio(db, id, leido.datos, AUTORIZACION_VERSION);
       if (r === "sin-cupos") return json({ ok: false, error: SIN_CUPOS }, 409);
       if (r === "publicado") return json({ ok: false, error: "Tu ficha ya está publicada. Para cambiarla escríbeme." }, 409);
-      if (r === "espera") return json({ ok: true, espera: true });
+      if (r === "espera") return json({ ok: true, espera: true, codigo });
       // Aviso a Pablo solo cuando toma un cupo, no en cada cambio.
       if (antes !== "inscrito" && antes !== "enviado") {
         await avisarSolicitud({
@@ -51,7 +51,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
           titular: "Un negocio tomó un cupo de Los primeros 10.", detalle: "Tiene 48 horas para terminar los pasos.",
         });
       }
-      return json({ ok: true });
+      return json({ ok: true, codigo });
     }
 
     if (b.accion === "redes") {
